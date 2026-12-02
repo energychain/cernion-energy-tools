@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Intake record: channel, receipt time, sensitivity, processing status
+
+- Each stored original records its channel of arrival (`open-webui`, `api`, `mcp` or `webhook`;
+  Open WebUI when the upload carries its identity) and the processing status `received`.
+- The file reference names receipt time, channel and sensitivity level.
+- Reading an original reports its processing status: `extracted`, `partially_readable` (scanned
+  pages or images whose content could not be read) or `unreadable` (RFP FR-INT-002).
+
 ## Unreleased — Re-test 37bbc4b2: the station holds, no internal key in answers
 
 - The case keeps its station. A lower station number on the same card is never taken; before,

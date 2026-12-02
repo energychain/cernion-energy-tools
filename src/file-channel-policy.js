@@ -140,7 +140,27 @@ function reference(file) {
     mimeType: file.mimeType,
     size: file.size,
     hash: file.hash,
+    receivedAt: file.createdAt ? new Date(file.createdAt).toISOString() : null,
+    channel: file.channel || null,
+    sensitivityLevel: file.sensitivityLevel || null,
   };
+}
+
+// Channel of arrival: Open WebUI when the upload carries its identity, otherwise the API caller.
+const INTAKE_CHANNELS = ['open-webui', 'api', 'mcp', 'webhook'];
+function intakeChannel(input = {}) {
+  if (INTAKE_CHANNELS.includes(input.channel)) return input.channel;
+  return input.openWebuiUserId || input.openWebuiOrgId ? 'open-webui' : 'api';
+}
+
+// Processing state of an extracted original: fully read, partly read (scanned pages or images
+// whose content could not be read stay marked), or no readable text.
+function processingStatus(document = {}) {
+  const text = String(document.text || '');
+  if (!text.trim()) return 'unreadable';
+  return /Inhalt nicht gelesen|konnte gerade nicht gelesen werden/u.test(text)
+    ? 'partially_readable'
+    : 'extracted';
 }
 function signDownload(file, now = Date.now()) {
   const expires = Math.floor(now / 1000) + LINK_SECONDS;
@@ -180,6 +200,8 @@ function verifyDownload(ticket, p, file, now = Date.now()) {
   authorizeFile(p, file);
 }
 module.exports = {
+  intakeChannel,
+  processingStatus,
   TYPES,
   LINK_SECONDS,
   storeCapability,
