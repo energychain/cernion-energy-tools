@@ -11,13 +11,13 @@ const { principal, deny } = require('../src/domain-router-policy');
 const orgModel = require('../src/org-model');
 
 const TAG = 'Organisation Model';
-const MANAGERS = ['ROLE_TENANT_ADMIN', 'ROLE_ADMIN', 'ROLE_UTILITY_HQ'];
+const MANAGERS = new Set(['ROLE_TENANT_ADMIN', 'ROLE_ADMIN', 'ROLE_UTILITY_HQ']);
 const PAD = 8;
 const prefix = (tenantId) => `orgmodel:${encodeURIComponent(tenantId)}:`;
 const docId = (tenantId, version) => `${prefix(tenantId)}${String(version).padStart(PAD, '0')}`;
 
 function manager(p) {
-  if (!p.roles.some((role) => MANAGERS.includes(role)))
+  if (!p.roles.some((role) => MANAGERS.has(role)))
     deny('Organisation model changes require a tenant administrator');
 }
 
@@ -194,7 +194,7 @@ module.exports = {
         throw new Errors.MoleculerClientError('at ist kein Datum.', 422, 'ORG_MODEL_INVALID');
       const iso = new Date(time).toISOString();
       // Before the first save there is no model: every scope is then an owner gap.
-      return (await this.all(tenantId)).filter((doc) => doc.changedAt <= iso).at(-1) || null;
+      return (await this.all(tenantId)).findLast((doc) => doc.changedAt <= iso) || null;
     },
     async append(p, model, reason, basedOn) {
       const previous = await this.latest(p.tenantId);

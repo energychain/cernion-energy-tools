@@ -119,26 +119,25 @@ function normalizeGates(input) {
 }
 
 // Why a gate applies to the case, from its signals; null when it does not.
+const TRIGGERS = {
+  low_confidence: (signals, gate) => {
+    if (signals.ownerGap) return 'Zuständigkeit nicht benannt';
+    return Number.isFinite(signals.confidence) && signals.confidence < gate.threshold
+      ? `Einordnungskonfidenz ${signals.confidence} unter ${gate.threshold}`
+      : null;
+  },
+  contradictory_evidence: (signals) =>
+    signals.contradictions > 0 ? `${signals.contradictions} widersprüchliche Quellen` : null,
+  sensitive_data: (signals) => (signals.sensitive ? 'Fall enthält sensible Daten' : null),
+  productive_change: (signals) =>
+    signals.productiveChange ? 'Änderung in einem Fachsystem vorgesehen' : null,
+  external_communication: (signals) =>
+    signals.externalCommunication ? 'Schreiben an Dritte vorgesehen' : null,
+};
 function trigger(gate, signals) {
-  switch (gate.kind) {
-    case 'low_confidence':
-      if (signals.ownerGap) return 'Zuständigkeit nicht benannt';
-      return Number.isFinite(signals.confidence) && signals.confidence < gate.threshold
-        ? `Einordnungskonfidenz ${signals.confidence} unter ${gate.threshold}`
-        : null;
-    case 'contradictory_evidence':
-      return signals.contradictions > 0
-        ? `${signals.contradictions} widersprüchliche Quellen`
-        : null;
-    case 'sensitive_data':
-      return signals.sensitive ? 'Fall enthält sensible Daten' : null;
-    case 'productive_change':
-      return signals.productiveChange ? 'Änderung in einem Fachsystem vorgesehen' : null;
-    case 'external_communication':
-      return signals.externalCommunication ? 'Schreiben an Dritte vorgesehen' : null;
-    default:
-      return signals.relevance.includes(gate.kind) ? `${gate.kind} relevant` : null;
-  }
+  const own = TRIGGERS[gate.kind];
+  if (own) return own(signals, gate);
+  return signals.relevance.includes(gate.kind) ? `${gate.kind} relevant` : null;
 }
 
 // Case signals from the case view and the turn (all optional): confidence and owner gap of the
