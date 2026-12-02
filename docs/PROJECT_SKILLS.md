@@ -1,11 +1,12 @@
 # Gelernte Checks einer Projektakte (#889)
 
-CET lernt lesende Auswertungen ohne Nutzerfreigabe. Ein `ProjectSkill` liegt als
+CET entwirft lesende Auswertungen selbst; wirksam werden sie erst nach fachlicher Freigabe. Ein `ProjectSkill` liegt als
 `workbench_playbook` im vorhandenen Workbench-Skill-Register. `tenantId` und
 `projectId` stammen ausschließlich aus Principal und autorisierter Aktenwahl.
 `program` ist **CET-Skript-v1-Quelltext**, kein `steps`-Objekt. Die drei Exporte
 `meta`, `tests`, `default` sind in [CET_SCRIPT.md](CET_SCRIPT.md) beschrieben.
-Es gibt weder eine Freigabeoberfläche noch einen zusätzlichen öffentlichen Endpunkt.
+Die Freigabe läuft über einen HITL-Vorgang (`project-skill-approval`) für die freigebende Rolle
+(`projectSkills.approverRole`, Standard `ROLE_TENANT_ADMIN`); einen zusätzlichen öffentlichen Endpunkt gibt es nicht.
 
 ## Datenfluss
 
@@ -21,8 +22,13 @@ Es gibt weder eine Freigabeoberfläche noch einen zusätzlichen öffentlichen En
 3. `llm-client.generateStructured` entwirft genau ein CET-Skript aus Manifest,
    Graphausschnitt, Spaltenmetadaten und erfolgreichem Antwortpfad. Die Ausgabe
    enthält nur Programm und JSON-Eingabe; sie darf keine Tenant-/Aktenbindung setzen.
-4. Die automatische Prüfkette entscheidet über Aktivierung. Jeder Fehler belässt
-   den Entwurf in `draft`. Die Aktivierung benötigt auch ein verfügbares Journal.
+4. Die automatische Prüfkette entscheidet, ob ein Entwurf zur Freigabe kommt. Jeder Fehler
+   belässt ihn in `draft`. Ein bestandener Entwurf wartet in `awaiting_approval`, und ein
+   HITL-Vorgang geht an die freigebende Rolle. Eine Freigabe prüft den Check erneut gegen den
+   aktuellen Aktenstand und aktiviert ihn (`approved`). Eine Ablehnung legt ihn still
+   (`approval_rejected`). Die Aktivierung benötigt auch ein verfügbares Journal. Mit
+   `projectSkills.requireApproval=false` entfällt die Freigabe; das ist für Testumgebungen
+   gedacht (RFP FR-AUD-003).
 5. Aktive Skills erscheinen als `skillRefs` am bestehenden Manifest-Fragetyp.
    Nach dessen Wahl prüft ein begrenzter Parameteraufruf, ob die aktuelle Bitte
    dieselbe Auswertung verlangt, und bindet ausschließlich schema-valide Eingaben.

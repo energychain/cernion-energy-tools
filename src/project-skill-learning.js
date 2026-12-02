@@ -22,6 +22,9 @@ const settingsFor = (service) => ({
   draftsPerProject: 3,
   draftsPerTenant: 12,
   manifestTrigger: true,
+  // RFP FR-AUD-003: a learned check takes effect only after a professional approval.
+  requireApproval: true,
+  approverRole: 'ROLE_TENANT_ADMIN',
   ...service.settings?.projectSkills,
 });
 const keyFor = (ctx, projectId) => JSON.stringify([principal(ctx).tenantId, projectId]);
@@ -271,6 +274,7 @@ async function createDraft(
     const attempts = service.settings?.projectSkills?.draftAttempts ?? 2;
     let feedback = null;
     let done = false;
+    let validated = null;
     for (let attempt = 1; !done; attempt++) {
       try {
         const prompt = JSON.stringify({
@@ -334,12 +338,7 @@ async function createDraft(
           (stateFor(service).versions.get(keyFor(ctx, projectId)) || 0) !== epoch
         )
           throw new Error('Project changed during validation');
-        await save(
-          ctx,
-          { ...skill, lifecycle: 'active', validation },
-          'decided',
-          'automatic_validation_passed'
-        );
+        validated = validation;
         done = true;
       } catch (error) {
         if (attempt >= attempts || /Project changed|Draft prompt budget/u.test(error.message))
@@ -350,6 +349,16 @@ async function createDraft(
         };
       }
     }
+    // RFP FR-AUD-003: a validated check waits for approval unless the tenant turned that off.
+    const approval = settingsFor(service).requireApproval !== false;
+    const passed = await save(
+      ctx,
+      { ...skill, lifecycle: approval ? 'awaiting_approval' : 'active', validation: validated },
+      'decided',
+      'automatic_validation_passed'
+    );
+    if (approval)
+      await requestApproval(service, ctx, passed || { ...skill, validation: validated });
   } catch (error) {
     await save(
       ctx,
@@ -458,7 +467,7 @@ async function performJob(service, job) {
     skills.some(
       (skill) =>
         skill.questionTypeId === observation.selected.questionType.id &&
-        ['active', 'retired', 'draft'].includes(skill.lifecycle)
+        ['active', 'retired', 'draft', 'awaiting_approval'].includes(skill.lifecycle)
     )
   )
     return;
@@ -535,7 +544,74 @@ async function stop(service) {
   state.history.clear();
   state.versions.clear();
 }
+// Approval of a learned check (RFP FR-AUD-003): a HITL item for the approving role; the check stays
+// out of answers until a person approves it. Without the HITL service it simply keeps waiting.
+async function requestApproval(service, ctx, skill) {
+  try {
+    await ctx.call('hitl.create', {
+      kind: 'project-skill-approval',
+      governance: true,
+      originService: 'workbench',
+      originAction: 'project-skill-learning',
+      severity: 'info',
+      responsibleRole: settingsFor(service).approverRole,
+      payload: {
+        skillId: skill.skillId,
+        projectId: skill.projectId,
+        title: skill.title,
+        intent: skill.intent,
+        checks: (skill.validation?.checks || []).length,
+      },
+    });
+  } catch (error) {
+    service.logger?.warn?.(`Project skill approval request failed: ${error.message}`);
+  }
+}
+
+// The decision on a learned check arrives as the resolution of its HITL item. The approver acts in
+// the item's tenant with their own roles; the check is validated again against the current file
+// before it becomes active, a rejection retires it.
+async function decideApproval(broker, event) {
+  if (event?.kind !== 'project-skill-approval' || !event.resolvedBy) return null;
+  const meta = {
+    tenantId: event.tenantId,
+    authUser: {
+      userId: event.resolvedBy,
+      tenantId: event.tenantId,
+      roles: event.resolverRoles || [],
+    },
+  };
+  const ctx = {
+    broker,
+    meta,
+    params: {},
+    call: (name, params, options = {}) =>
+      broker.call(name, params, { ...options, meta: { ...meta, ...options.meta } }),
+  };
+  const { skillId, projectId } = event.payload || {};
+  const skill = (await projectSkills(ctx, projectId)).find(
+    (row) => row.skillId === skillId && row.lifecycle === 'awaiting_approval'
+  );
+  if (!skill) return null;
+  if (event.status !== 'approved')
+    return save(ctx, { ...skill, lifecycle: 'retired' }, 'retired', 'approval_rejected');
+  const manifest = await ctx.call('project-manifest.get', { projectId });
+  try {
+    const validation = await validateProjectSkill(ctx, skill, manifest);
+    return save(
+      ctx,
+      { ...skill, lifecycle: 'active', validation, approvedBy: event.resolvedBy },
+      'decided',
+      'approved'
+    );
+  } catch {
+    return save(ctx, { ...skill, lifecycle: 'degraded' }, 'decided', 'revalidation_failed');
+  }
+}
+
 module.exports = {
+  decideApproval,
+  requestApproval,
   observe,
   enqueue,
   changed,

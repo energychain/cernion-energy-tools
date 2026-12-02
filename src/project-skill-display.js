@@ -5,6 +5,7 @@ const lifecycles = {
   active: 'aktiv',
   degraded: 'herabgestuft',
   retired: 'stillgelegt',
+  awaiting_approval: 'wartet auf Freigabe',
 };
 const reasons = {
   repeated_evidenced_question: 'zwei bedeutungsähnliche belegte Fragen',
@@ -22,6 +23,8 @@ const reasons = {
   transferred_skill: 'Übertragung mit eigener Aktenprüfung',
   parent_retired: 'Ausgangscheck stillgelegt',
   superseded_evidence: 'neuere belegte Antwort ersetzt den fehlgeschlagenen Entwurf',
+  approved: 'fachlich freigegeben',
+  approval_rejected: 'Freigabe abgelehnt',
 };
 const kinds = {
   created: 'angelegt',

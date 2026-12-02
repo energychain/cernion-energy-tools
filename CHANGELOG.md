@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Governance decisions only by the named role, always with a reason
+
+- A HITL item created with `governance: true` (review gates, approval of learned checks) is
+  decided only by its named role. Full access no longer bypasses that check, and an item without
+  a named role cannot be decided by anyone (RFP FR-ORG-004, FR-GAT-003).
+- Approving or rejecting such an item needs a reason (`comment`); without one the call is refused
+  with 422 (FR-GAT-004). Asking, deferring and redirecting already required one.
+- The approval of a learned project check is a governance item.
+
 ## Unreleased — HITL: ask, defer and redirect with a mandatory reason
 
 - HITL items get three open decisions next to approve, reject and escalate:
@@ -12,6 +21,17 @@
   check as a resolution, and lands in the intervention and workflow audit trails
   (`decision_*`) together with the `hitl.item.decision` event.
 - The resolver-role check now lives in `assertResolver`, shared by resolutions and decisions.
+## Unreleased — Learned project checks take effect only after approval
+
+- A learned project check that passes the automatic validation now waits in
+  `awaiting_approval` instead of becoming active. A HITL item (`project-skill-approval`) goes to
+  the approving role (`projectSkills.approverRole`, default `ROLE_TENANT_ADMIN`). An approval
+  validates the check again against the current file and activates it (`approved`); a rejection
+  retires it (`approval_rejected`). Waiting checks never answer.
+- `hitl.item.resolved` now carries who decided and their roles (`resolvedBy`, `resolverRoles`)
+  and the item payload, so a consumer acts in the approver's name.
+- `projectSkills.requireApproval=false` skips the approval, for test environments (RFP
+  FR-AUD-003).
 
 ## Unreleased — Governance documentation: data processing, AI functions, integrations, operations
 

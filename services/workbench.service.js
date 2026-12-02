@@ -2111,6 +2111,17 @@ module.exports = {
       caseParams
     ),
   },
+  events: {
+    // A decision on a learned project check (RFP FR-AUD-003) arrives as a resolved HITL item.
+    async 'hitl.item.resolved'(event) {
+      try {
+        await require('../src/project-skill-learning').decideApproval(this.broker, event);
+      } catch (error) {
+        this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
+      }
+    },
+  },
+
   async started() {
     await startLocalProvisioning(this);
     require('../src/tenant-memory').startRecovery(this);
