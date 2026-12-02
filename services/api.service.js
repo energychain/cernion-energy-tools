@@ -565,7 +565,20 @@ function buildOpenAiErrorBody(err) {
   };
 }
 
+function recordRefusal(service, req, err) {
+  require('../src/security-events').recordSecurityEvent({
+    status: resolveHttpStatus(err),
+    code: err?.type || err?.code,
+    method: req?.method,
+    url: req?.originalUrl || req?.url,
+    meta: req?.$ctx?.meta || {},
+    remoteAddress: req?.socket?.remoteAddress || req?.connection?.remoteAddress || '',
+    broker: service?.broker,
+  });
+}
+
 function handleOpenAiRouteError(req, res, err) {
+  recordRefusal(this, req, err);
   if (res.headersSent) return;
   if (err?.type === 'entity.too.large' || resolveHttpStatus(err) === 413) {
     const sizeBytes = Number(err.length ?? err.received ?? req.headers?.['content-length']);
@@ -3288,6 +3301,7 @@ module.exports = {
         },
 
         onError(req, res, err) {
+          recordRefusal(this, req, err);
           if (req?.$ctx?.meta?.$httpSpan) {
             tracing.setError(req.$ctx.meta.$httpSpan, err);
             req.$ctx.meta.$httpSpan.end();
