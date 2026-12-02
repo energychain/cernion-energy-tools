@@ -156,7 +156,7 @@ function client(base, { token, model }) {
       }
       state.history.messages[assistantId] = {
         ...state.history.messages[assistantId],
-        ...(stored || {}),
+        ...stored,
       };
       return {
         content: stored?.content || '',
@@ -215,6 +215,33 @@ async function judge(testCase, turns) {
   };
 }
 
+// Turns of a conversation and cases of a run build on each other: they run one after another.
+function inSequence(items, step) {
+  return items.reduce(
+    (previous, item, index) => previous.then(async (done) => [...done, await step(item, index)]),
+    Promise.resolve([])
+  );
+}
+
+async function runCase(testCase, { accounts, base, opts }) {
+  const account = accounts[testCase.tenant];
+  if (!account) throw new Error(`no account for tenant ${testCase.tenant}`);
+  const chat = client(base, account);
+  const state = await chat.start(`RFP-GATE ${testCase.id}`);
+  const turns = await inSequence(testCase.turns, async (spec, index) => {
+    const files = await Promise.all((spec.files || []).map((file) => chat.upload(file)));
+    const answer = await chat.turn(state, spec.text, files);
+    const id = spec.id || `T${index + 1}`;
+    console.log(`== ${testCase.id} ${id} ${answer.ms} ms ${answer.content.length} chars`);
+    return { id, user: spec.text, ...answer };
+  });
+  // The case of this conversation is discarded, so the next run starts clean.
+  await chat.turn(state, 'kein Fall');
+  const findings = checkConversation(turns);
+  const verdict = opts['no-judge'] ? { criteria: {}, hardFails: [] } : await judge(testCase, turns);
+  return { chatId: state.chatId, findings, ...verdict, turns };
+}
+
 async function main() {
   const opts = args(process.argv.slice(2));
   if (!opts.cases || !opts.out) throw new Error('--cases and --out are required');
@@ -226,31 +253,13 @@ async function main() {
   fs.mkdirSync(opts.out, { recursive: true });
   const resultFile = path.join(opts.out, 'result.json');
   const result = { startedAt: new Date().toISOString(), cases: {} };
-  for (const testCase of cases) {
-    if (only && !only.has(testCase.id)) continue;
-    const account = accounts[testCase.tenant];
-    if (!account) throw new Error(`no account for tenant ${testCase.tenant}`);
-    const chat = client(base, account);
-    const state = await chat.start(`RFP-GATE ${testCase.id}`);
-    const turns = [];
-    for (const [index, spec] of testCase.turns.entries()) {
-      const files = [];
-      for (const file of spec.files || []) files.push(await chat.upload(file));
-      const answer = await chat.turn(state, spec.text, files);
-      turns.push({ id: spec.id || `T${index + 1}`, user: spec.text, ...answer });
-      console.log(
-        `== ${testCase.id} ${turns.at(-1).id} ${answer.ms} ms ${answer.content.length} chars`
-      );
+  await inSequence(
+    cases.filter((testCase) => !only || only.has(testCase.id)),
+    async (testCase) => {
+      result.cases[testCase.id] = await runCase(testCase, { accounts, base, opts });
+      fs.writeFileSync(resultFile, JSON.stringify(result, null, 2));
     }
-    // The case of this conversation is discarded, so the next run starts clean.
-    await chat.turn(state, 'kein Fall');
-    const findings = checkConversation(turns);
-    const verdict = opts['no-judge']
-      ? { criteria: {}, hardFails: [] }
-      : await judge(testCase, turns);
-    result.cases[testCase.id] = { chatId: state.chatId, findings, ...verdict, turns };
-    fs.writeFileSync(resultFile, JSON.stringify(result, null, 2));
-  }
+  );
   result.finishedAt = new Date().toISOString();
   if (opts.baseline)
     result.gate = compareToBaseline(result, JSON.parse(fs.readFileSync(opts.baseline, 'utf8')));
