@@ -111,7 +111,11 @@ module.exports = {
           ...document,
           reference: {
             ...policy.reference(file),
-            processingStatus: policy.processingStatus(document),
+            // An intake in clarification stays there until its fields are fixed (FR-INT-002).
+            processingStatus:
+              file.processingStatus === 'clarification'
+                ? 'clarification'
+                : policy.processingStatus(document),
           },
         };
       }
@@ -252,6 +256,16 @@ module.exports = {
     },
     async storeFile(ctx, p, input) {
       const validated = policy.validateFile(input);
+      const intake = require('../src/file-intake-record');
+      const channel = policy.intakeChannel(input);
+      try {
+        intake.assertChannelReleased(p.tenantId, channel);
+      } catch (error) {
+        // A refused channel keeps the receipt evidence: the audit names the content hash.
+        await this.audit(ctx, p, validated.hash, `upload:${channel}`, 'denied');
+        throw error;
+      }
+      const record = intake.intakeRecord(p.tenantId, input);
       require('../src/workbench-evidence').assertSensitivityAllowed(
         validated.sensitivityLevel,
         p.clearance
@@ -298,12 +312,13 @@ module.exports = {
         createdAt: Date.now(),
         expiresAt: Date.now() + policy.fileSetting('RETENTION_DAYS', 30) * 86400000,
         // Intake record (RFP FR-INT-002): channel of arrival and processing state of the original.
-        channel: policy.intakeChannel(input),
-        processingStatus: 'received',
+        channel,
+        ...record,
       };
       // Serialize per-tenant uploads; ordinary Object Store CAS semantics are unchanged.
       await this.object(ctx, 'put', p.tenantId, id, { payload: file });
       await this.audit(ctx, p, id, 'upload', 'allowed');
+      if (record.clarification.length) await this.audit(ctx, p, id, 'intake', 'clarification');
       return { ...policy.reference(file), duplicate: false };
     },
     async attach(ctx, p, file, caseId) {
