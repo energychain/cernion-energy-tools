@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Intake record: channel, receipt time, sensitivity, processing status
+
+- Each stored original records its channel of arrival (`open-webui`, `api`, `mcp` or `webhook`;
+  Open WebUI when the upload carries its identity) and the processing status `received`.
+- The file reference names receipt time, channel and sensitivity level.
+- Reading an original reports its processing status: `extracted`, `partially_readable` (scanned
+  pages or images whose content could not be read) or `unreadable` (RFP FR-INT-002).
+
 ## Unreleased — Learned project checks take effect only after approval
 
 - A learned project check that passes the automatic validation now waits in
