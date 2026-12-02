@@ -1577,3 +1577,32 @@ describe('purpose-bound readiness', () => {
     expect(readiness.blocked.at(-1)).toMatch(/produktive Änderung durch CET/u);
   });
 });
+
+describe('versions in force per case', () => {
+  const {
+    applyCaseUpdate,
+    createCaseState,
+    versionStamp,
+    versionsAt,
+  } = require('../src/case-state');
+  test('a version entry is added when a version changes and can be looked up per turn', () => {
+    const before = process.env.WORKBENCH_LLM_MODEL;
+    process.env.WORKBENCH_LLM_MODEL = 'model-a';
+    let state = applyCaseUpdate(createCaseState(), {}, { turn: 1 });
+    state = applyCaseUpdate(state, {}, { turn: 2 });
+    expect(state.versions).toHaveLength(1);
+    process.env.WORKBENCH_LLM_MODEL = 'model-b';
+    state = applyCaseUpdate(state, {}, { turn: 3 });
+    expect(state.versions.map((row) => [row.since, row.model])).toEqual([
+      [1, 'model-a'],
+      [3, 'model-b'],
+    ]);
+    expect(versionsAt(state, 2).model).toBe('model-a');
+    expect(versionsAt(state, 3).model).toBe('model-b');
+    const stamp = versionStamp();
+    expect(stamp.instructions).toMatch(/^[0-9a-f]{16}$/u);
+    expect(stamp.release).toMatch(/^cet-/u);
+    if (before === undefined) delete process.env.WORKBENCH_LLM_MODEL;
+    else process.env.WORKBENCH_LLM_MODEL = before;
+  });
+});

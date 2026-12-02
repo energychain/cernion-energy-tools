@@ -4,7 +4,11 @@ const crypto = require('crypto');
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { MoleculerClientError } = require('moleculer').Errors;
 const { getTenantId } = require('../src/tenant-context');
-const { hasFullAccessPrincipal, callerHasAnyRole } = require('../src/auth-role-helpers');
+const {
+  hasFullAccessPrincipal,
+  callerHasAnyRole,
+  extractCallerRoles,
+} = require('../src/auth-role-helpers');
 const {
   evaluateWorkflowCompletionPlausibility,
 } = require('../src/workflow-completion-plausibility');
@@ -1279,6 +1283,10 @@ module.exports = {
         routingContext: updated.routingContext,
         comment: comment || null,
         feedbackToAgent: options.feedbackToAgent || null,
+        // Who decided, with their roles: consumers act on the decision in that person's name.
+        resolvedBy: intervention.actor || null,
+        resolverRoles: extractCallerRoles(ctx),
+        payload: updated.payload,
       });
 
       return updated;

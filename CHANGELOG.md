@@ -9,6 +9,40 @@
   approval, sending or productive change by CET.
 - The answer names readiness and allowed next use in handovers, closings and status questions.
   Readiness is never an approval (RFP FR-EVI-004/005).
+## Unreleased — Learned project checks take effect only after approval
+
+- A learned project check that passes the automatic validation now waits in
+  `awaiting_approval` instead of becoming active. A HITL item (`project-skill-approval`) goes to
+  the approving role (`projectSkills.approverRole`, default `ROLE_TENANT_ADMIN`). An approval
+  validates the check again against the current file and activates it (`approved`); a rejection
+  retires it (`approval_rejected`). Waiting checks never answer.
+- `hitl.item.resolved` now carries who decided and their roles (`resolvedBy`, `resolverRoles`)
+  and the item payload, so a consumer acts in the approver's name.
+- `projectSkills.requireApproval=false` skips the approval, for test environments (RFP
+  FR-AUD-003).
+
+## Unreleased — Governance documentation: data processing, AI functions, integrations, operations
+
+- `docs/governance/data-processing-transparency.md` covers the processing chain, the model
+  providers by adapter, what reaches the provider, the storage locations, and the exclusion of
+  training on productive data. Operator-dependent entries (site, provider tariff, subprocessors,
+  data processing agreement) are marked for the operator to fill in.
+- `docs/governance/ai-function-register.md` states for each decision-relevant function whether
+  it is rule-based, statistical or generative, and where its boundary lies.
+- `docs/governance/integration-matrix.md` lists, per integration, the leading system, the data
+  objects, the read and write direction, the behaviour on failure and the responsible role.
+- `docs/governance/operations-exit.md` covers the operating zone, blue/green provisioning and
+  rollback, backup, data portability and exit.
+
+## Unreleased — Each case records the versions in force per turn
+
+- The case state carries `versions`. Each entry records the case-state schema, a digest of the
+  instruction set (update, case-view rules, review, authority gate, artefact), the taxonomy
+  (signal catalog over the function model), provider, models and phase models, and the release
+  fingerprint (`buildInfo`), each since the turn it took effect.
+- A new entry appears only when one of these changes. `versionsAt(state, turn)` gives the
+  versions behind any turn, so a classification can be traced back to what was in force (RFP
+  FR-ROU-007, AI-002).
 
 ## Unreleased — Re-test 37bbc4b2: the station holds, no internal key in answers
 
