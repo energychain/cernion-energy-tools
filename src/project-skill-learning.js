@@ -274,6 +274,7 @@ async function createDraft(
     const attempts = service.settings?.projectSkills?.draftAttempts ?? 2;
     let feedback = null;
     let done = false;
+    let validated = null;
     for (let attempt = 1; !done; attempt++) {
       try {
         const prompt = JSON.stringify({
@@ -337,14 +338,7 @@ async function createDraft(
           (stateFor(service).versions.get(keyFor(ctx, projectId)) || 0) !== epoch
         )
           throw new Error('Project changed during validation');
-        const approval = settingsFor(service).requireApproval !== false;
-        const passed = await save(
-          ctx,
-          { ...skill, lifecycle: approval ? 'awaiting_approval' : 'active', validation },
-          'decided',
-          'automatic_validation_passed'
-        );
-        if (approval) await requestApproval(service, ctx, passed || { ...skill, validation });
+        validated = validation;
         done = true;
       } catch (error) {
         if (attempt >= attempts || /Project changed|Draft prompt budget/u.test(error.message))
@@ -355,6 +349,16 @@ async function createDraft(
         };
       }
     }
+    // RFP FR-AUD-003: a validated check waits for approval unless the tenant turned that off.
+    const approval = settingsFor(service).requireApproval !== false;
+    const passed = await save(
+      ctx,
+      { ...skill, lifecycle: approval ? 'awaiting_approval' : 'active', validation: validated },
+      'decided',
+      'automatic_validation_passed'
+    );
+    if (approval)
+      await requestApproval(service, ctx, passed || { ...skill, validation: validated });
   } catch (error) {
     await save(
       ctx,
