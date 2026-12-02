@@ -21,6 +21,12 @@ const PROVIDERS = [
   'backlog_reduction',
   'quality_assurance',
 ];
+// Rights an entry holds when it names none.
+const DEFAULT_RIGHTS = {
+  main: ['responsible', 'execute'],
+  deputy: ['execute'],
+  competence: ['execute'],
+};
 const SCOPE_FIELDS = ['marketRole', 'caseType', 'competence'];
 const LIMITS = { assignments: 2000, absences: 1000, text: 200, list: 20 };
 // A function that carries main responsibility for more scopes than this is an overload risk.
@@ -75,7 +81,7 @@ function normalizeAssignment(row, index) {
     ...Object.fromEntries(SCOPE_FIELDS.map((field) => [field, text(row[field])])),
     function: fn,
     kind,
-    rights: rights.length ? rights : kind === 'main' ? ['responsible', 'execute'] : ['execute'],
+    rights: rights.length ? rights : DEFAULT_RIGHTS[kind],
     escalation: text(row.escalation),
     allowedActions: texts(row.allowedActions),
     provider,
@@ -101,8 +107,8 @@ function normalizeModel(input = {}) {
   if (assignments.length > LIMITS.assignments) invalid('Zu viele Zuordnungen.');
   if (absences.length > LIMITS.absences) invalid('Zu viele Abwesenheiten.');
   const model = {
-    assignments: assignments.map(normalizeAssignment),
-    absences: absences.map(normalizeAbsence),
+    assignments: assignments.map((row, index) => normalizeAssignment(row, index)),
+    absences: absences.map((row, index) => normalizeAbsence(row, index)),
   };
   const ids = model.assignments.map((row) => row.id);
   const twice = ids.find((id, index) => ids.indexOf(id) !== index);
