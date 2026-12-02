@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Governance documentation: data processing, AI functions, integrations, operations
+
+- `docs/governance/data-processing-transparency.md` covers the processing chain, the model
+  providers by adapter, what reaches the provider, the storage locations, and the exclusion of
+  training on productive data. Operator-dependent entries (site, provider tariff, subprocessors,
+  data processing agreement) are marked for the operator to fill in.
+- `docs/governance/ai-function-register.md` states for each decision-relevant function whether
+  it is rule-based, statistical or generative, and where its boundary lies.
+- `docs/governance/integration-matrix.md` lists, per integration, the leading system, the data
+  objects, the read and write direction, the behaviour on failure and the responsible role.
+- `docs/governance/operations-exit.md` covers the operating zone, blue/green provisioning and
+  rollback, backup, data portability and exit.
+
 ## Unreleased — Re-test 37bbc4b2: the station holds, no internal key in answers
 
 - The case keeps its station. A lower station number on the same card is never taken; before,
