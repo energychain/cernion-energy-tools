@@ -188,6 +188,12 @@ async function createLocalTransport({ budget }) {
     },
     { name: 'agent-receipts', actions: { select: () => ({ data: { selected: false } }) } },
   ]);
+  // The practice suite evaluates learning and answering with learned checks; their approval
+  // (RFP FR-AUD-003) has its own test, so checks become active after validation here.
+  app.workbench.settings.projectSkills = {
+    ...app.workbench.settings.projectSkills,
+    requireApproval: false,
+  };
   await app.broker.start();
   async function startRun(scenario) {
     const prefix = randomUUID();
