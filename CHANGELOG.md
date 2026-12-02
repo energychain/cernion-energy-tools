@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Each case carries an envelope
+
+- The case view carries `envelope`: object, task, organisation role, process family, case type,
+  urgency, confidence, deadline, open identifiers and missing mandatory information (RFP
+  FR-INT-003).
+- The case update fills these from the conversation and the sources. A value nobody gives stays
+  empty or `offen`, never guessed. Without its own process family the envelope names the method
+  card.
+
 ## Unreleased — Each case records the versions in force per turn
 
 - The case state carries `versions`. Each entry records the case-state schema, a digest of the

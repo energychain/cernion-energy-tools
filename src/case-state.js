@@ -35,6 +35,7 @@ const TRANSITIONS = {
 };
 
 const RELATIONS = ['agrees', 'contradicts', 'not_comparable', 'outdated', 'unresolved'];
+const URGENCY = ['niedrig', 'normal', 'hoch', 'kritisch', 'offen'];
 const ACTION_KINDS = ['reversible_check', 'recommendation', 'consequential', 'human_decision'];
 // Execution status of a step (DEV-UAT-005): proposed by CET, asked for by the person, or executed
 // with a tool result that shows it; a follow-up or message is never set up without that result.
@@ -449,6 +450,20 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
       consequenceOfMisframing: text(intent.consequenceOfMisframing),
       ambiguous: intent.ambiguous === true,
       separatingQuestion: intent.ambiguous === true ? text(intent.separatingQuestion) : '',
+      // Case envelope (RFP FR-INT-003): classification with its confidence and open mandatory
+      // information; a value no source or person gives stays empty, never guessed.
+      organisationRole: text(intent.organisationRole, 200),
+      processFamily: text(intent.processFamily, 200),
+      caseType: text(intent.caseType, 200),
+      urgency: oneOf(intent.urgency, URGENCY, 'offen'),
+      confidence: Number.isFinite(intent.confidence)
+        ? Math.min(1, Math.max(0, intent.confidence))
+        : null,
+      deadline: text(intent.deadline, 200),
+      missingMandatory: list(intent.missingMandatory)
+        .map((row) => text(row, 200))
+        .filter(Boolean)
+        .slice(0, 6),
       revisedAtTurn: now,
     };
   }
@@ -1043,6 +1058,7 @@ function caseStateView(state) {
     })),
     handlungsgrenzen: s.boundaries,
     deliverable: s.deliverable,
+    envelope: envelopeOf(s),
     method: s.method && { card: s.method.card, station: s.method.station, since: s.method.since },
     artifact: s.artifact && {
       name: s.artifact.name,
@@ -1180,6 +1196,13 @@ const CASE_UPDATE_SCHEMA = obj(
       consequenceOfMisframing: str(300),
       ambiguous: { type: 'boolean' },
       separatingQuestion: str(300),
+      organisationRole: str(200),
+      processFamily: str(200),
+      caseType: str(200),
+      urgency: { type: 'string', enum: URGENCY },
+      confidence: { type: 'number', minimum: 0, maximum: 1 },
+      deadline: str(200),
+      missingMandatory: arr(str(200), 6),
     }),
     routeFit: arr(
       obj({ candidateId: str(120), fit: { type: 'string', enum: ROUTE_FITS }, reason: str(300) }),
@@ -1407,7 +1430,7 @@ const CASE_UPDATE_SCHEMA = obj(
 
 const UPDATE_INSTRUCTION = [
   'Du führst den Fallzustand eines Arbeitsfalls wie ein erfahrener Kollege. Antworte ausschließlich als JSON nach Schema.',
-  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage.',
+  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Was weder Person noch Quelle tragen, bleibt leer oder offen.',
   'routeFit: Bewerte jeden Kandidaten in candidates danach, ob er den Auftrag tatsächlich bearbeitet (fits), nur teilweise (partial) oder einen anderen Auftrag (unrelated). Gemeinsame Begriffe allein sind keine Passung.',
   'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person, source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich.',
   'claims: Nur neue oder geänderte wesentliche Aussagen dieses Turns (bestehende Aussagen aus caseState nicht wiederholen), je mit basis und evidenceRefs (neue refs oder bestehende E-ids). source_observed oder confirmed nur, wenn genau diese Aussage samt Zeitbezug und Reichweite in der zitierten Evidenz steht; eine Nutzerangabe bleibt user_reported, eine Folgerung derived, Unbelegtes hypothesis. Ersetzt eine Aussage eine frühere, setze replacesClaimId. central für die Kernaussagen.',
@@ -2168,7 +2191,29 @@ function versionsAt(state, turn) {
   );
 }
 
+// The case envelope (RFP FR-INT-003): classification, objects, identifiers, deadline, urgency,
+// confidence and missing mandatory information in one place, for answers, API and views.
+function envelopeOf(state) {
+  const intent = state?.workIntent || {};
+  return {
+    object: intent.object || '',
+    task: intent.task || '',
+    organisationRole: intent.organisationRole || '',
+    processFamily: intent.processFamily || state?.method?.card || '',
+    caseType: intent.caseType || '',
+    urgency: intent.urgency || 'offen',
+    confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
+    deadline: intent.deadline || '',
+    identifiers: list(state?.identifiers)
+      .filter((row) => !CLOSED_IDENTIFIERS.has(row.status))
+      .map((row) => ({ value: row.observedValue, kind: row.kind, status: row.status }))
+      .slice(0, 10),
+    missingMandatory: list(intent.missingMandatory),
+  };
+}
+
 module.exports = {
+  envelopeOf,
   versionStamp,
   versionsAt,
   withPositionNote,
