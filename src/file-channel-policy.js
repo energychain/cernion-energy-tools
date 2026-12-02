@@ -147,9 +147,9 @@ function reference(file) {
 }
 
 // Channel of arrival: Open WebUI when the upload carries its identity, otherwise the API caller.
-const INTAKE_CHANNELS = ['open-webui', 'api', 'mcp', 'webhook'];
+const INTAKE_CHANNELS = new Set(['open-webui', 'api', 'mcp', 'webhook']);
 function intakeChannel(input = {}) {
-  if (INTAKE_CHANNELS.includes(input.channel)) return input.channel;
+  if (INTAKE_CHANNELS.has(input.channel)) return input.channel;
   return input.openWebuiUserId || input.openWebuiOrgId ? 'open-webui' : 'api';
 }
 
