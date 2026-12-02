@@ -685,7 +685,7 @@ describe('case-work core: authority, decisions, withdrawn recommendations, limit
       },
     });
     const view = caseStateView(state);
-    expect(view.doNotAct).toEqual([
+    expect(view.handlungsgrenzen).toEqual([
       { action: 'Bestand ändern', reason: 'Zielzustand offen', until: 'Zielzustand belegt' },
     ]);
     expect(view.deliverable).toMatchObject({
@@ -1474,5 +1474,46 @@ describe('gate on letters only, keeping asked details and rules', () => {
       { turn: 3 }
     );
     expect(state.method.station).toBe('S3 Bewertung');
+  });
+});
+
+describe('station keeps its progress', () => {
+  const { applyCaseUpdate, createCaseState } = require('../src/case-state');
+  test('a reworded card name is the same card, and no step back passes, even with a reason', () => {
+    let state = applyCaseUpdate(
+      createCaseState(),
+      { methodUpdate: { set: true, card: 'LK-003-datenqualitaet Karte', station: 'S1 Signal' } },
+      { turn: 1 }
+    );
+    state = applyCaseUpdate(
+      state,
+      { methodUpdate: { set: true, card: 'LK-003 Datenqualität', station: 'S2 Zuordnung' } },
+      { turn: 3 }
+    );
+    expect(state.method).toMatchObject({
+      card: 'LK-003-datenqualitaet Karte',
+      station: 'S2 Zuordnung',
+    });
+    state = applyCaseUpdate(
+      state,
+      {
+        methodUpdate: {
+          set: true,
+          card: 'LK-003 Datenqualität',
+          station: 'S1 Signal',
+          reason: 'neue Behauptung',
+        },
+      },
+      { turn: 5 }
+    );
+    expect(state.method.station).toBe('S2 Zuordnung');
+    expect(state.violations.some((row) => row.rule === 'station_step_back')).toBe(true);
+    // Another card without reason stays out.
+    state = applyCaseUpdate(
+      state,
+      { methodUpdate: { set: true, card: 'LK-006 MaKo', station: 'S3' } },
+      { turn: 6 }
+    );
+    expect(state.method.card).toBe('LK-003-datenqualitaet Karte');
   });
 });
