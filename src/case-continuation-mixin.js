@@ -86,5 +86,43 @@ module.exports = {
         };
       },
     },
+    // Reverses a confirmed merge (RFP FR-COR-004): the source case becomes an open, independent
+    // case again with its retained document and journal; the target keeps everything it gained in
+    // the meantime. Without sourceCaseId the most recent merge is reversed. Audited like the merge.
+    'cases.unmergeConfirmed': {
+      visibility: 'protected',
+      params: {
+        cetCaseId: 'string',
+        sourceCaseId: { type: 'string', optional: true },
+        confirmed: { type: 'boolean' },
+      },
+      async handler(ctx) {
+        const p = principal(ctx, ctx.params);
+        if (ctx.params.confirmed !== true) deny('Explicit confirmation required');
+        const target = await this.loadCase(p, ctx.params.cetCaseId);
+        const merged = target.mergedCases || [];
+        const entry = ctx.params.sourceCaseId
+          ? merged.find((item) => item.cetCaseId === ctx.params.sourceCaseId)
+          : merged.at(-1);
+        if (!entry) deny('No merged case to separate');
+        const source = await this.loadCase(p, entry.cetCaseId);
+        if (source.mergedInto !== target.cetCaseId) deny('Case is not merged into this case');
+        await this.auditCaseAccess(p, target, 'corrected', randomUUID(), source.cetCaseId, {
+          decision: 'unmerge_confirmed',
+          mergeEntryId: entry.entryId,
+        });
+        target.mergedCases = merged.filter((item) => item.cetCaseId !== source.cetCaseId);
+        target.caseStateVersion++;
+        await this.saveState(p, target);
+        delete source.mergedInto;
+        source.caseStateVersion++;
+        await this.saveState(p, source);
+        return {
+          restored: source.cetCaseId,
+          cetCaseId: target.cetCaseId,
+          caseStateVersion: target.caseStateVersion,
+        };
+      },
+    },
   },
 };
