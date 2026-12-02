@@ -84882,6 +84882,27 @@
         }
       }
     },
+    "/api/org-model/gates": {
+      "post": {
+        "operationId": "org-model_gates",
+        "summary": "Review gates a case must pass, with role, evidence, decisions, deadline",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/webhooks": {
       "post": {
         "operationId": "webhooks_create",

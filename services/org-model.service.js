@@ -122,6 +122,36 @@ module.exports = {
         return { version: doc?.version || 0, ...orgModel.resolve(model, ctx.params, at) };
       },
     },
+    gates: {
+      params: {
+        processFamily: 'string',
+        marketRole: { type: 'string', optional: true },
+        caseType: { type: 'string', optional: true },
+        competence: { type: 'string', optional: true },
+        at: { type: 'string', optional: true },
+        signals: { type: 'object', optional: true },
+      },
+      openapi: {
+        summary: 'Review gates a case must pass, with role, evidence, decisions, deadline',
+        tags: [TAG],
+      },
+      async handler(ctx) {
+        const p = principal(ctx, ctx.params);
+        const at = ctx.params.at || new Date().toISOString();
+        const doc = await this.inForce(p.tenantId, at);
+        const model = doc?.model || orgModel.normalizeModel();
+        const gates = require('../src/review-gates');
+        const resolved = orgModel.resolve(model, ctx.params, at);
+        const signals = gates.signalsOf(ctx.params.signals);
+        return {
+          version: doc?.version || 0,
+          gates: gates.requiredGates(model.gates || gates.normalizeGates(), signals, {
+            resolved,
+            now: Date.parse(at),
+          }),
+        };
+      },
+    },
     gaps: {
       params: { at: { type: 'string', optional: true } },
       openapi: { summary: 'Aggregated gaps and overload risks of the model', tags: [TAG] },
