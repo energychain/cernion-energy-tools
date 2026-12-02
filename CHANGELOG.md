@@ -17,6 +17,27 @@
 - `--baseline` fails the gate on a hard fail, a new finding, or a criterion that passed before
   and fails now. The reference cases stay outside the repository; see
   `docs/rfp-reference-gate.md`.
+
+## Unreleased — Intake record: channel, receipt time, sensitivity, processing status
+
+- Each stored original records its channel of arrival (`open-webui`, `api`, `mcp` or `webhook`;
+  Open WebUI when the upload carries its identity) and the processing status `received`.
+- The file reference names receipt time, channel and sensitivity level.
+- Reading an original reports its processing status: `extracted`, `partially_readable` (scanned
+  pages or images whose content could not be read) or `unreadable` (RFP FR-INT-002).
+
+## Unreleased — Learned project checks take effect only after approval
+
+- A learned project check that passes the automatic validation now waits in
+  `awaiting_approval` instead of becoming active. A HITL item (`project-skill-approval`) goes to
+  the approving role (`projectSkills.approverRole`, default `ROLE_TENANT_ADMIN`). An approval
+  validates the check again against the current file and activates it (`approved`); a rejection
+  retires it (`approval_rejected`). Waiting checks never answer.
+- `hitl.item.resolved` now carries who decided and their roles (`resolvedBy`, `resolverRoles`)
+  and the item payload, so a consumer acts in the approver's name.
+- `projectSkills.requireApproval=false` skips the approval, for test environments (RFP
+  FR-AUD-003).
+
 ## Unreleased — Governance documentation: data processing, AI functions, integrations, operations
 
 - `docs/governance/data-processing-transparency.md` covers the processing chain, the model
