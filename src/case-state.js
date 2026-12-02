@@ -141,6 +141,8 @@ function createCaseState() {
     // Task register (REG-01 T13–T15): tasks ended with status and reason; they never return
     // silently and are never listed as open again.
     closedTasks: [],
+    // Versions in force per turn (RFP FR-ROU-007, AI-002): a new entry when one of them changes.
+    versions: [],
     // Background reflection: the turn it last covered and an addendum for the next answer.
     reflectedAtTurn: 0,
     pendingAddendum: '',
@@ -435,6 +437,7 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
   const state = structuredClone(normalizeCaseState(previous));
   state.turn = Number.isInteger(turn) ? turn : state.turn + 1;
   const now = state.turn;
+  keepVersions(state, now);
 
   if (delta.workIntent && typeof delta.workIntent === 'object') {
     const intent = delta.workIntent;
@@ -2101,7 +2104,73 @@ async function appendCaseSections(answer, state, options = {}) {
   return sections.length ? [String(answer).trimEnd(), ...sections].join('\n\n') : answer;
 }
 
+// Versions that shape a turn: case-state schema, the instruction set (digest), the taxonomy the
+// routing uses (signal catalog over the function model) and the configured models. Recorded per
+// case so a classification can be traced back to what was in force (RFP FR-ROU-007, AI-002).
+const VERSION_LIMIT = 50;
+let instructionDigest = '';
+let catalogVersion = null;
+function versionStamp(env = process.env) {
+  instructionDigest ||= require('node:crypto')
+    .createHash('sha256')
+    .update(
+      [
+        UPDATE_INSTRUCTION,
+        CASE_VIEW_RULES.join('\n'),
+        REVIEW_INSTRUCTION,
+        AUTHORITY_INSTRUCTION,
+        AUTHORITY_REWRITE_INSTRUCTION,
+        ARTIFACT_INSTRUCTION,
+      ].join('\n')
+    )
+    .digest('hex')
+    .slice(0, 16);
+  if (!catalogVersion) {
+    try {
+      const catalog = require('../signal-catalog.json');
+      catalogVersion = `${catalog.version}:${String(catalog.modelSourceHash || '').slice(0, 16)}`;
+    } catch {
+      catalogVersion = 'unknown';
+    }
+  }
+  return {
+    caseState: CASE_STATE_VERSION,
+    instructions: instructionDigest,
+    taxonomy: catalogVersion,
+    provider: (env.LLM_PROVIDER || 'gemini').trim(),
+    model: (env.WORKBENCH_LLM_MODEL || env.LLM_MODEL || env.GEMINI_MODEL || '').trim(),
+    phaseModels: (env.LLM_PHASE_MODELS || '').trim(),
+    release: releaseFingerprint(),
+  };
+}
+
+function releaseFingerprint() {
+  try {
+    return require('./build-info').buildInfo().fingerprint;
+  } catch {
+    return 'unknown';
+  }
+}
+
+function keepVersions(state, turn) {
+  const stamp = versionStamp();
+  const last = state.versions.at(-1);
+  const same = last && Object.keys(stamp).every((key) => last[key] === stamp[key]);
+  if (!same) state.versions = [...state.versions, { since: turn, ...stamp }].slice(-VERSION_LIMIT);
+}
+
+// The versions in force at a turn of the case.
+function versionsAt(state, turn) {
+  return (
+    list(state?.versions)
+      .filter((row) => row.since <= turn)
+      .at(-1) || null
+  );
+}
+
 module.exports = {
+  versionStamp,
+  versionsAt,
   withPositionNote,
   appendCaseSections,
   artifactSection,
