@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — No personal activity profiles from coverage data
+
+- Reading another person's function coverage no longer returns scores, signal counts or
+  timings. Only function, pseudonymous actor, origin and observed activity are returned, so the
+  data serves routing and never a personal profile or ranking. The own view stays complete.
+- Administrators see real actor IDs only in tenants with a separately recorded legal and
+  governance basis (`COVERAGE_IDENTITY_BASIS_TENANTS`, or `settings.identityBasisTenants`). The
+  internal routing use (`coverageRows`) is unchanged (RFP FR-AUD-004).
+
 ## Unreleased — Each case records the versions in force per turn
 
 - The case state carries `versions`. Each entry records the case-state schema, a digest of the
