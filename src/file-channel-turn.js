@@ -55,20 +55,34 @@ async function loadReferencedDocuments(service, ctx, p, envelope, meta) {
   const refs = await newFileRefs(service, p, envelope, envelope.fileRefs || []);
   if (refs.length) {
     const documents = [];
+    const inputs = require('./input-clarification');
+    const issues = [];
     for (const ref of refs) {
-      const document = await ctx.call('files.read', { fileId: ref.fileId }, { meta });
+      let document;
+      try {
+        document = await ctx.call('files.read', { fileId: ref.fileId }, { meta });
+      } catch (error) {
+        // A damaged or unreadable original goes to the clarification path (RFP FR-INT-005)
+        // instead of failing the turn; access and identity errors still fail it.
+        if (!inputs.contentError(error)) throw error;
+        issues.push(inputs.unreadableIssue(ref, error));
+        continue;
+      }
       for (const key of ['hash', 'name', 'mimeType', 'size'])
         if (ref[key] != null && ref[key] !== document.reference[key])
           fileError('Dateireferenz stimmt nicht mit dem Original überein.');
+      const partial = inputs.partialIssue(document);
+      if (partial) issues.push(partial);
       documents.push(document);
     }
+    if (issues.length) envelope.inputIssues = issues;
     // Reference path prefers the original. The uninstalled-filter path never enters here.
     if (
       documents.reduce((sum, doc) => sum + doc.text.length, 0) >
       Number(process.env.WORKBENCH_DOCUMENT_MAX_CHARS || 4000000)
     )
       fileError('Dokumente überschreiten gemeinsam das Textbudget.', 413);
-    envelope.documents = documents;
+    if (documents.length) envelope.documents = documents;
   }
 }
 async function prepareFileTurn(service, ctx, p, envelope, meta) {

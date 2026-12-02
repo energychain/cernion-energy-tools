@@ -143,6 +143,9 @@ function createCaseState() {
     closedTasks: [],
     // Versions in force per turn (RFP FR-ROU-007, AI-002): a new entry when one of them changes.
     versions: [],
+    // Inputs CET could not or only partly read (RFP FR-INT-005), open until a readable version
+    // of the same file arrives.
+    inputIssues: [],
     // Background reflection: the turn it last covered and an addendum for the next answer.
     reflectedAtTurn: 0,
     pendingAddendum: '',
@@ -1003,6 +1006,8 @@ function caseStateView(state) {
         clarification: row.clarification,
       })),
     openQuestions: s.openQuestions,
+    // Files that could not or only partly be read: the case names them as open clarification.
+    eingangsklaerung: require('./input-clarification').openInputs(s),
     nextActions: s.nextActions.filter((action) => !weakened(action)),
     // Ended tasks with their reason: named as done or withdrawn, never as open (REG-01 T14).
     closedTasks: list(s.closedTasks).map(({ action, status, reason, closedAtTurn }) => ({
