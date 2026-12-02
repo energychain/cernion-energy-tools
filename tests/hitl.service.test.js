@@ -963,4 +963,48 @@ describe('hitl service', () => {
     expect(event).toBeDefined();
     expect(event.payload.workflowCompletionState).toBe('completed');
   });
+
+  // RFP FR-GAT-004: ask, defer and redirect keep the item open, need a reason and are audited.
+  test('open decisions: request info, defer, redirect with mandatory reason', async () => {
+    const created = await createItem('tenant-open-decisions');
+    const id = created.item ? created.item.id : created.id;
+    const meta = tenantMeta('tenant-open-decisions');
+    await expect(broker.call('hitl.requestInfo', { id, reason: '' }, meta)).rejects.toThrow();
+    const asked = await broker.call(
+      'hitl.requestInfo',
+      { id, reason: 'Beleg fehlt', question: 'Liegt die Antwort vor?' },
+      meta
+    );
+    expect(asked.item.status).toBe('pending');
+    expect(asked.item.awaitingInformation).toMatchObject({ reason: 'Beleg fehlt' });
+    const deferred = await broker.call(
+      'hitl.defer',
+      { id, reason: 'Gremium abwarten', until: '2030-01-15T09:00:00Z' },
+      meta
+    );
+    expect(deferred.item.deferredUntil).toBe('2030-01-15T09:00:00.000Z');
+    await expect(
+      broker.call('hitl.defer', { id, reason: 'x y z', until: 'kein Datum' }, meta)
+    ).rejects.toThrow();
+    const redirected = await broker.call(
+      'hitl.redirect',
+      { id, reason: 'Vertragsfrage', toRole: 'ROLE_VENDOR_MANAGEMENT' },
+      meta
+    );
+    expect(redirected.item.responsibleRole).toBe('ROLE_VENDOR_MANAGEMENT');
+    expect(redirected.item.workflowAuditTrail.map((row) => row.action)).toEqual(
+      expect.arrayContaining([
+        'decision_information_requested',
+        'decision_deferred',
+        'decision_redirected',
+      ])
+    );
+    expect(
+      redirected.item.workflowAuditTrail.every(
+        (row) => !row.action.startsWith('decision_') || row.reason
+      )
+    ).toBe(true);
+    // The redirected item now requires the new role to resolve it.
+    await expect(broker.call('hitl.approve', { id }, meta)).rejects.toMatchObject({ code: 403 });
+  });
 });

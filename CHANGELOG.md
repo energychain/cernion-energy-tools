@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — HITL: ask, defer and redirect with a mandatory reason
+
+- HITL items get three open decisions next to approve, reject and escalate:
+  - `POST /items/:id/request-info` (`hitl.requestInfo`) asks for missing information and records
+    the question.
+  - `POST /items/:id/defer` (`hitl.defer`) sets a review date and moves the due date to it.
+  - `POST /items/:id/redirect` (`hitl.redirect`) hands the item to another responsible role,
+    which then has to resolve it.
+- Each of them requires a reason and keeps the item open. Each passes the same resolver-role
+  check as a resolution, and lands in the intervention and workflow audit trails
+  (`decision_*`) together with the `hitl.item.decision` event.
+- The resolver-role check now lives in `assertResolver`, shared by resolutions and decisions.
+
 ## Unreleased — Re-test 37bbc4b2: the station holds, no internal key in answers
 
 - The case keeps its station. A lower station number on the same card is never taken; before,
