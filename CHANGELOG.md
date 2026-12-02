@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Re-test 37bbc4b2: the station holds, no internal key in answers
+
+- The case keeps its station. A lower station number on the same card is never taken; before,
+  the update could step back by giving a reason (UAT re-test: S2 in T03, S1 from T05 on after an
+  unbacked rule claim). The step back is recorded as `station_step_back`.
+- Cards are compared by their numbered label (LK-003). Before, a reworded card name counted as
+  another card, and that branch overwrote the station without the step-back check.
+- The case view calls the boundaries `handlungsgrenzen`. Before, the internal key `doNotAct`
+  surfaced in answers (T06/T07).
+- The review flags `misrouted_method`: a card whose signals require a context the person
+  excludes, while another card's signals fit (the re-test kept the MaKo card for a data and
+  adapter case).
+- A check ends when the person reports its result as part of new evidence, without naming the
+  check. A general check whose partial results are all in also ends. Before, T08 still listed
+  the import check as open.
+
 ## Unreleased — UAT replay on e4d86c78: letters only, no block rewrites, R/A/C/I columns
 
 - The gate removes positions only from a letter to a third party (`outbound`). It never removes a
