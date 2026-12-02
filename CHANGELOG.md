@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — A withheld draft shows its reason instead of the fallback
+
+- When a draft is requested but mandatory information is missing, the answer model may withhold
+  the draft and explain why. If every attempt withholds it, CET now shows that explanation and
+  says the draft follows once the open information is there. Before, the turn ended in the
+  fallback "Der Entwurf ist gerade nicht sauber zustande gekommen" (UAT-AI-004 edge case: "you may
+  estimate the consumption"). Answers without an explanation keep the fallback.
+
 ## Unreleased — Learned project checks take effect only after approval
 
 - A learned project check that passes the automatic validation now waits in
