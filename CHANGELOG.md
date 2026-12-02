@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — RFP reference gate
+
+- `scripts/rfp-reference-gate.js` (`npm run rfp:gate`) runs synthetic reference conversations
+  through the real Open WebUI path, attachments included. Each conversation ends with
+  `kein Fall`, so the next run starts clean.
+- Deterministic checks (`scripts/rfp-reference-checks.js`) find the failure patterns from the
+  UATs. They are format checks on the visible output, never routing rules:
+  - internal field names of the case view,
+  - an orphaned review marker,
+  - a block turned into an open question,
+  - the position note without a letter,
+  - a station stepping back.
+- A judge on the central LLM facade scores each RFP criterion of the case, citing turn and
+  quote, and lists hard fails.
+- `--baseline` fails the gate on a hard fail, a new finding, or a criterion that passed before
+  and fails now. The reference cases stay outside the repository; see
+  `docs/rfp-reference-gate.md`.
+
 ## Unreleased — Re-test 37bbc4b2: the station holds, no internal key in answers
 
 - The case keeps its station. A lower station number on the same card is never taken; before,
