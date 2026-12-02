@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — One route recommendation per case, no invented responsibility
+
+- The case envelope carries `route`: primary route, alternative routes, confidence, the features
+  that carry the recommendation and what stays open (RFP FR-ROU-002).
+- A route enters only as the message, a source or the case so far names it. A route nobody named
+  is dropped, and `ownerGap` shows the open responsibility (FR-ROU-004). The live probe before
+  this check named "Abrechnung" for a customer objection that named no unit.
+
 ## Unreleased — Each case carries an envelope
 
 - The case view carries `envelope`: object, task, organisation role, process family, case type,
