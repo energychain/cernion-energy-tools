@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "49a36bcf0c9635d514da1480ca9b7b1a54c43ae97caaea15e6e1e45bf46dbaf8",
+  "sourceHash": "570c523d07d6c0a6e1c40115a494738817bacfb8e4e5f175b22eeb5a07dfe7b5",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -9283,6 +9283,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -13202,6 +13206,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -21801,6 +21809,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -32754,6 +32766,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -36975,6 +36991,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -57319,6 +57339,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -67905,6 +67929,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -73844,6 +73872,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -79556,6 +79588,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -85879,6 +85915,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -89125,6 +89165,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -92041,6 +92085,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -101145,6 +101193,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -115176,6 +115228,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -128047,6 +128103,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -131533,6 +131593,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -136929,6 +136993,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -141699,6 +141767,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -146620,6 +146692,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -151576,6 +151652,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -166306,6 +166386,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -176360,6 +176444,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/build-info.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/canonical-order.js"
         },
         {
@@ -183880,6 +183968,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
@@ -206520,6 +206612,10 @@
         {
           "kind": "service",
           "ref": "src/blueprint-registry.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/build-info.js"
         },
         {
           "kind": "service",
