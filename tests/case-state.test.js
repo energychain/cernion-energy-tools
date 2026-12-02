@@ -1517,3 +1517,63 @@ describe('station keeps its progress', () => {
     expect(state.method.card).toBe('LK-003-datenqualitaet Karte');
   });
 });
+
+describe('purpose-bound readiness', () => {
+  const { applyCaseUpdate, createCaseState, caseStateView } = require('../src/case-state');
+  const intent = {
+    workIntent: {
+      object: 'Vorgang',
+      task: 'einordnen',
+      requestedOutcome: 'Stand',
+      role: 'Fachbereich',
+      consequenceOfMisrouting: '',
+      ambiguous: false,
+      separatingQuestion: '',
+    },
+  };
+  test('levels follow the case state; readiness is never an approval', () => {
+    expect(caseStateView(createCaseState()).readiness).toMatchObject({ level: 'triage' });
+    let state = applyCaseUpdate(
+      createCaseState(),
+      {
+        ...intent,
+        evidence: [
+          {
+            ref: 'n1',
+            kind: 'user_reported',
+            source: 'Person',
+            content: 'Wert fehlt',
+            timeRef: '',
+            scope: '',
+          },
+        ],
+      },
+      { turn: 1 }
+    );
+    expect(caseStateView(state).readiness).toMatchObject({ level: 'review' });
+    expect(caseStateView(state).readiness.missing[0]).toMatch(/Beleg/u);
+    state = applyCaseUpdate(
+      state,
+      {
+        evidence: [
+          {
+            ref: 'n2',
+            kind: 'source_observed',
+            source: 'Log',
+            content: 'Fehler im Log',
+            timeRef: '',
+            scope: '',
+          },
+        ],
+        decisionUpdates: [{ statement: 'Behebungsweg wählen', status: 'open', evidenceRefs: [] }],
+      },
+      { turn: 2 }
+    );
+    const readiness = caseStateView(state).readiness;
+    expect(readiness).toMatchObject({
+      level: 'decision',
+      allowedUse: expect.stringMatching(/Entscheidung/u),
+    });
+    expect(readiness.blocked.at(-1)).toMatch(/produktive Änderung durch CET/u);
+  });
+});
