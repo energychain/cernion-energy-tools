@@ -433,3 +433,43 @@ test('an auxiliary count result cannot substitute for the numeric answer shown t
     })
   ).toBe(true);
 });
+
+// RFP FR-AUD-003: a learned check takes effect only after a professional approval.
+test('a learned check waits for approval; the approver decides, a rejection retires it', async () => {
+  const waiting = { ...skill(), lifecycle: 'awaiting_approval' };
+  await save(ctx, waiting, 'decided', 'automatic_validation_passed');
+  const requested = [];
+  await learning.requestApproval(
+    service,
+    { call: async (name, params) => requested.push([name, params]) },
+    waiting
+  );
+  expect(requested[0][0]).toBe('hitl.create');
+  expect(requested[0][1]).toMatchObject({
+    kind: 'project-skill-approval',
+    responsibleRole: 'ROLE_TENANT_ADMIN',
+    payload: { skillId: 'sample', projectId: 'p1' },
+  });
+  // A waiting check is no active check.
+  expect((await projectSkills(ctx, 'p1')).filter((row) => row.lifecycle === 'active')).toEqual([]);
+  const broker = {
+    ...ctx.broker,
+    call: (name, params, options) => ctx.call(name, params, options),
+  };
+  const event = {
+    kind: 'project-skill-approval',
+    status: 'rejected',
+    tenantId: 't1',
+    resolvedBy: 'u1',
+    resolverRoles: ['ROLE_TENANT_ADMIN'],
+    payload: { skillId: 'sample', projectId: 'p1' },
+  };
+  // Another kind or an unknown approver changes nothing.
+  expect(await learning.decideApproval(broker, { ...event, kind: 'other' })).toBeNull();
+  expect(await learning.decideApproval(broker, { ...event, resolvedBy: null })).toBeNull();
+  await learning.decideApproval(broker, event);
+  expect((await projectSkills(ctx, 'p1'))[0]).toMatchObject({
+    lifecycle: 'retired',
+    reason: 'approval_rejected',
+  });
+});

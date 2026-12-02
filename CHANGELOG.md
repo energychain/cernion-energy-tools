@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Learned project checks take effect only after approval
+
+- A learned project check that passes the automatic validation now waits in
+  `awaiting_approval` instead of becoming active. A HITL item (`project-skill-approval`) goes to
+  the approving role (`projectSkills.approverRole`, default `ROLE_TENANT_ADMIN`). An approval
+  validates the check again against the current file and activates it (`approved`); a rejection
+  retires it (`approval_rejected`). Waiting checks never answer.
+- `hitl.item.resolved` now carries who decided and their roles (`resolvedBy`, `resolverRoles`)
+  and the item payload, so a consumer acts in the approver's name.
+- `projectSkills.requireApproval=false` skips the approval, for test environments (RFP
+  FR-AUD-003).
+
 ## Unreleased — Re-test 37bbc4b2: the station holds, no internal key in answers
 
 - The case keeps its station. A lower station number on the same card is never taken; before,
