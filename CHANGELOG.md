@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Versioned organisation model per tenant
+
+- New service `org-model` with `docs/ORG_MODEL.md`. It records which function handles which
+  process family, market role, case type and competence. Main responsibility, deputies and
+  additional competence are separate. Each entry carries rights (RACI plus gate, decision and
+  evidence responsibility), escalation path, allowed actions, line or external provider, and a
+  validity period. Absences are periods too (RFP FR-ORG-001/002/003/005/007, FR-ROU-001).
+- Every save is an immutable version with author, time and reason. A rollback is a new version.
+  Export and import use the same JSON (NFR-004).
+- `resolve` names main function, acting function (deputy during an absence), deputies,
+  competences, escalation and gaps, also for a past point in time (FR-ROU-005). `gaps`
+  aggregates owner, deputy and escalation gaps and overload risks (FR-ORG-006). The model holds
+  functions only, no persons.
+
 ## Unreleased — Each case records the versions in force per turn
 
 - The case state carries `versions`. Each entry records the case-state schema, a digest of the

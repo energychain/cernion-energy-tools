@@ -84737,6 +84737,151 @@
         }
       }
     },
+    "/api/org-model": {
+      "get": {
+        "operationId": "org-model_current",
+        "summary": "Current organisation model of the tenant (export)",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "org-model_save",
+        "summary": "Save a new version of the organisation model (import)",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/versions": {
+      "get": {
+        "operationId": "org-model_versions",
+        "summary": "Version history of the organisation model",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/versions/:version": {
+      "get": {
+        "operationId": "org-model_version",
+        "summary": "One version of the organisation model",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/rollback": {
+      "post": {
+        "operationId": "org-model_rollback",
+        "summary": "Restore an earlier version as a new version (history stays)",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/resolve": {
+      "post": {
+        "operationId": "org-model_resolve",
+        "summary": "Responsible, acting and deputy functions, escalation and gaps for a case scope",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/gaps": {
+      "get": {
+        "operationId": "org-model_gaps",
+        "summary": "Aggregated gaps and overload risks of the model",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/webhooks": {
       "post": {
         "operationId": "webhooks_create",
