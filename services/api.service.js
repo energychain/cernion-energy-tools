@@ -2074,6 +2074,14 @@ module.exports = {
             'interface-placeholder.returnMinimalStatus',
           'POST /interface-placeholder/gaps/:placeholderId/resolve':
             'interface-placeholder.resolveGap',
+          // Organisation model (RFP FR-ORG): versioned, functions only
+          'GET /org-model': 'org-model.current',
+          'PUT /org-model': 'org-model.save',
+          'GET /org-model/versions': 'org-model.versions',
+          'GET /org-model/versions/:version': 'org-model.version',
+          'POST /org-model/rollback': 'org-model.rollback',
+          'POST /org-model/resolve': 'org-model.resolve',
+          'GET /org-model/gaps': 'org-model.gaps',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',
           'GET /hitl/items': 'hitl.list',
