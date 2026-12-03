@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Routing through the tenant's organisation model
+
+- The case update receives the process families of the tenant's organisation model and names the
+  case's family from that list; without a fitting one it describes the process in its own words
+  (RFP FR-ROU-001).
+- After the update CET resolves the case in the organisation model: responsible function, the
+  function acting now (the deputy during an absence), deputies, competences and escalation, with
+  the model version (`orgRoute`). Without a route named by the person or a source, the acting
+  function becomes the primary route, deputies and competences the alternatives, and the source is
+  named ("Organisationsmodell vN"); the case then has no owner gap (FR-ROU-005, FR-ORG-001/005).
+  A model without a matching entry keeps the owner gap, which goes to triage.
+
 ## Unreleased — No rankings or performance profiles of individual persons in the chat
 
 - The understanding marks a request for scores, rankings, profiles or performance comparisons of

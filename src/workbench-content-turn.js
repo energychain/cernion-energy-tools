@@ -1674,6 +1674,7 @@ async function runContentTurn(
     });
   }
   const caseStateStarted = performance.now();
+  const orgRouting = require('./org-routing');
   let caseState = await workbenchCaseState.updateTurnCaseState({
     previous: pending?.caseState,
     envelope,
@@ -1681,7 +1682,10 @@ async function runContentTurn(
     lastAnswer: pending?.caseAnswer || '',
     tenantId: p.tenantId,
     logger: service.logger,
+    processFamilies: await orgRouting.processFamilies(ctx, meta),
   });
+  // The tenant's organisation model names the responsible function (RFP FR-ROU-005).
+  caseState = await orgRouting.applyOrgRoute(ctx, meta, caseState, service.logger);
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const answerStarted = performance.now();
   let loopAdmission = null;
