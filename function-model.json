@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "b522d65037801d0dac1ec0bdd553925a0ad52a6e237a5d6d70bed54f84817d7c",
+  "sourceHash": "73422c9178427c01059a8e0f1ab3f0441283ba093df02641b2ee7e900a3e3bcf",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -167075,6 +167075,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",

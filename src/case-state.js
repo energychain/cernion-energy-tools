@@ -149,6 +149,8 @@ function createCaseState() {
     closedTasks: [],
     // Versions in force per turn (RFP FR-ROU-007, AI-002): a new entry when one of them changes.
     versions: [],
+    // Human triage requested for an open responsibility (RFP FR-ROU-003): item, role, turn.
+    triageRequest: null,
     // Inputs CET could not or only partly read (RFP FR-INT-005), open until a readable version
     // of the same file arrives.
     inputIssues: [],
