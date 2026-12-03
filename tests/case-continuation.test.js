@@ -138,6 +138,51 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     ).rejects.toMatchObject({ code: 403 });
   });
 
+  // RFP FR-COR-004: a confirmed merge is reversible; the separation is audited.
+  test('a confirmed merge can be reversed: the source case is open and independent again', async () => {
+    const first = await app.create(ids);
+    const second = await app.create(ids);
+    const p = principal({ meta: auth() });
+    await app.call('domain-router.cases.mergeConfirmed', {
+      cetCaseId: second.cetCaseId,
+      sourceCaseIds: [first.cetCaseId],
+      confirmed: true,
+    });
+    expect((await candidates()).items).toHaveLength(1);
+    await expect(
+      app.call('domain-router.cases.unmergeConfirmed', {
+        cetCaseId: second.cetCaseId,
+        confirmed: false,
+      })
+    ).rejects.toMatchObject({ code: 403 });
+    const result = await app.call('domain-router.cases.unmergeConfirmed', {
+      cetCaseId: second.cetCaseId,
+      confirmed: true,
+    });
+    expect(result.restored).toBe(first.cetCaseId);
+    expect((await app.router.loadCase(p, first.cetCaseId)).mergedInto).toBeUndefined();
+    expect((await app.router.loadCase(p, second.cetCaseId)).mergedCases).toEqual([]);
+    expect((await candidates()).items).toHaveLength(2);
+    const events = (await app.router.eventsDb.allDocs({ include_docs: true })).rows.map(
+      ({ doc }) => doc
+    );
+    expect(events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'corrected',
+          correction: expect.objectContaining({ decision: 'unmerge_confirmed' }),
+        }),
+      ])
+    );
+    // Nothing merged any more: no second reversal.
+    await expect(
+      app.call('domain-router.cases.unmergeConfirmed', {
+        cetCaseId: second.cetCaseId,
+        confirmed: true,
+      })
+    ).rejects.toMatchObject({ code: 403 });
+  });
+
   test('open choice answers content normally, lasts two turns and expires silently without creating a case', async () => {
     await app.create(ids);
     await app.create([...ids, { kind: 'reference-a', value: 'ANON-OTHER' }]);

@@ -66,9 +66,11 @@ Partial sources produce a clear incomplete-state note; absent activation produce
 `state_unavailable`.
 
 Non-managers receive only observed human responsibility, without identities.
-ROLE_TENANT_ADMIN / ROLE_ADMIN may receive Coverage's visible actor IDs;
-ROLE_UTILITY_HQ retains Coverage's tenant-specific pseudonyms and cannot re-identify
-them from activation or journal. Coverage is observed activity, not organizational
+Readers of other people's coverage get tenant-specific pseudonyms and no scores, counts or
+timings: coverage serves routing, never a personal profile or ranking (RFP FR-AUD-004).
+ROLE_TENANT_ADMIN / ROLE_ADMIN see actor IDs only in tenants listed in
+`COVERAGE_IDENTITY_BASIS_TENANTS`, i.e. with a separately recorded legal and governance basis.
+Pseudonyms cannot be re-identified from activation or journal. Coverage is observed activity, not organizational
 ownership, competence or permission. Missing Coverage is explicitly a source gap.
 Journal reference policy stays authoritative. Responses contain scalar summaries,
 timestamps and hidden-reference counts, never raw refs, prompts, private activation
