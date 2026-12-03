@@ -9,6 +9,152 @@
 - A call asking for training (`training: true`, `allowTraining`) is refused before anything is
   sent and reported as `governance.event`. With `LLM_NO_TRAINING_STRICT=true` a provider without
   verified exclusion is refused as well.
+## Unreleased — Intake record with released channels and clarification
+
+- Released intake channels per tenant (`CET_INTAKE_CHANNELS`). An upload over a channel that is
+  not released is refused with 403; the audit keeps the content hash, so no receipt is lost
+  silently (RFP FR-INT-001).
+- An upload may carry the original reference (`sourceRef`) and receipt time (`receivedAt`) from
+  the leading system. An empty reference or a time without time zone puts the intake into
+  `clarification` with a reason per field; the file reference shows the fields, and reading keeps
+  the status (FR-INT-002).
+- The origin of the sensitivity is recorded (`declared` or `default`). Tenants in
+  `CET_INTAKE_STRICT_TENANTS` get a missing label as clarification (FR-INT-007).
+
+## Unreleased — Governance decisions only by the named role, always with a reason
+
+- A HITL item created with `governance: true` (review gates, approval of learned checks) is
+  decided only by its named role. Full access no longer bypasses that check, and an item without
+  a named role cannot be decided by anyone (RFP FR-ORG-004, FR-GAT-003).
+- Approving or rejecting such an item needs a reason (`comment`); without one the call is refused
+  with 422 (FR-GAT-004). Asking, deferring and redirecting already required one.
+- The approval of a learned project check is a governance item.
+
+## Unreleased — A withheld draft shows its reason instead of the fallback
+
+- When a draft is requested but mandatory information is missing, the answer model may withhold
+  the draft and explain why. If every attempt withholds it, CET now shows that explanation and
+  says the draft follows once the open information is there. Before, the turn ended in the
+  fallback "Der Entwurf ist gerade nicht sauber zustande gekommen" (UAT-AI-004 edge case: "you may
+  estimate the consumption"). Answers without an explanation keep the fallback.
+
+## Unreleased — Case state without the SonarCloud findings of the UAT fixes
+
+- The station rule of the company method sits in its own function; behaviour unchanged. The
+  replacement patterns use `String.raw`; the version lookup uses `findLast`. These are the five
+  findings PRs #54, #55 and #63 brought in unnoticed: the merge script queried SonarCloud under a
+  wrong project key.
+
+## Unreleased — Configurable review gates
+
+- The organisation model carries the review gate catalog (RFP FR-GAT-001/002). Gate kinds: low
+  confidence, contradictory evidence, sensitive data, productive change, external communication,
+  financial, legal, regulatory and contractual relevance. Each can be switched off and carries
+  required evidence, allowed decisions, deadline and escalation. The catalog is versioned with the
+  model.
+- `POST /api/org-model/gates` derives the gates a case must pass from its signals. Each gate names
+  its responsible role (configured, or the function with the gate right; otherwise a role gap).
+  Every gate requires an approval, whatever the model confidence (FR-GAT-003).
+
+## Unreleased — Security event log for refused requests
+
+- Every request the API refuses for missing authentication or authorisation (401/403) is
+  recorded in `src/security-events.js`. Each event holds kind, status, code, method, route
+  without query, tenant and actor when known, and a hash of the client address (never the
+  address itself). Events go one JSON line each into daily files, chained by hash so that an
+  altered or removed line is detected (`verifyDay`), and are pruned after
+  `SECURITY_EVENTS_RETENTION_DAYS` (180).
+- A flood is capped per minute (`SECURITY_EVENTS_PER_MINUTE`, 300); the next event counts the
+  ones left out. The `security.event` broker event lets alerting react (RFP SEC-010).
+
+## Unreleased — Purpose-bound readiness of a case
+
+- The case view carries `readiness`, derived from the case state rather than estimated by the
+  model. It has the level the case is ready for (triage, professional review, processing,
+  decision by the authorised function, implementation in the leading system), the one allowed
+  next use, what is missing for the next level, and what stays blocked: the case boundaries plus
+  approval, sending or productive change by CET.
+- The answer names readiness and allowed next use in handovers, closings and status questions.
+  Readiness is never an approval (RFP FR-EVI-004/005).
+
+## Unreleased — One route recommendation per case, no invented responsibility
+
+- The case envelope carries `route`: primary route, alternative routes, confidence, the features
+  that carry the recommendation and what stays open (RFP FR-ROU-002).
+- A route enters only as the message, a source or the case so far names it. A route nobody named
+  is dropped, and `ownerGap` shows the open responsibility (FR-ROU-004). The live probe before
+  this check named "Abrechnung" for a customer objection that named no unit.
+
+## Unreleased — HITL: ask, defer and redirect with a mandatory reason
+
+- HITL items get three open decisions next to approve, reject and escalate:
+  - `POST /items/:id/request-info` (`hitl.requestInfo`) asks for missing information and records
+    the question.
+  - `POST /items/:id/defer` (`hitl.defer`) sets a review date and moves the due date to it.
+  - `POST /items/:id/redirect` (`hitl.redirect`) hands the item to another responsible role,
+    which then has to resolve it.
+- Each of them requires a reason and keeps the item open. Each passes the same resolver-role
+  check as a resolution, and lands in the intervention and workflow audit trails
+  (`decision_*`) together with the `hitl.item.decision` event.
+- The resolver-role check now lives in `assertResolver`, shared by resolutions and decisions.
+
+
+
+## Unreleased — Wallet tamper test no longer fails at random
+
+- The tamper cases of `tests/wallet-crypto.test.js` change one Base64 character in the middle
+  instead of overwriting the last two with "AA", which was a no-op when the value already ended
+  that way or the changed bits were Base64 padding.
+
+## Unreleased — Versioned organisation model per tenant
+
+- New service `org-model` with `docs/ORG_MODEL.md`. It records which function handles which
+  process family, market role, case type and competence. Main responsibility, deputies and
+  additional competence are separate. Each entry carries rights (RACI plus gate, decision and
+  evidence responsibility), escalation path, allowed actions, line or external provider, and a
+  validity period. Absences are periods too (RFP FR-ORG-001/002/003/005/007, FR-ROU-001).
+- Every save is an immutable version with author, time and reason. A rollback is a new version.
+  Export and import use the same JSON (NFR-004).
+- `resolve` names main function, acting function (deputy during an absence), deputies,
+  competences, escalation and gaps, also for a past point in time (FR-ROU-005). `gaps`
+  aggregates owner, deputy and escalation gaps and overload risks (FR-ORG-006). The model holds
+  functions only, no persons.
+## Unreleased — Unreadable inputs take a clarification path
+
+- A damaged, unreadable or only partly read attachment no longer fails the turn (RFP FR-INT-005).
+  The answer names the file, the reason, what is needed (a readable version, or the marked parts)
+  and what the answer does meanwhile.
+- The case keeps the file under `eingangsklaerung` until a readable version of the same file
+  arrives. A parser failure of an original is a content error (422), not a server error. Access
+  and identity errors still fail the turn.
+
+## Unreleased — Each case carries an envelope
+
+- The case view carries `envelope`: object, task, organisation role, process family, case type,
+  urgency, confidence, deadline, open identifiers and missing mandatory information (RFP
+  FR-INT-003).
+- The case update fills these from the conversation and the sources. A value nobody gives stays
+  empty or `offen`, never guessed. Without its own process family the envelope names the method
+  card.
+
+## Unreleased — No personal activity profiles from coverage data
+
+- Reading another person's function coverage no longer returns scores, signal counts or
+  timings. Only function, pseudonymous actor, origin and observed activity are returned, so the
+  data serves routing and never a personal profile or ranking. The own view stays complete.
+- Administrators see real actor IDs only in tenants with a separately recorded legal and
+  governance basis (`COVERAGE_IDENTITY_BASIS_TENANTS`, or `settings.identityBasisTenants`). The
+  internal routing use (`coverageRows`) is unchanged (RFP FR-AUD-004).
+
+## Unreleased — Confirmed case merges can be reversed
+
+- `cases.unmergeConfirmed` reverses a confirmed merge. The source case is again an open,
+  independent case with its retained document and journal; the target keeps what it gained.
+  Without a named case the most recent merge is reversed. The reversal requires explicit
+  confirmation and is audited (`unmerge_confirmed` with the merge entry).
+- In the conversation, the turn-action classifier recognises the request to undo a merge or
+  separate a merged case (`case_unmerge`, optionally with a case reference such as F-12). CET
+  names the restored case so it can be continued (RFP FR-COR-004).
 
 ## Unreleased — RFP reference gate
 
@@ -35,6 +181,8 @@
 - The file reference names receipt time, channel and sensitivity level.
 - Reading an original reports its processing status: `extracted`, `partially_readable` (scanned
   pages or images whose content could not be read) or `unreadable` (RFP FR-INT-002).
+
+
 
 ## Unreleased — Learned project checks take effect only after approval
 

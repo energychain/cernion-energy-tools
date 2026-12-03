@@ -51221,6 +51221,189 @@
         }
       }
     },
+    "/api/hitl/items/:id/request-info": {
+      "post": {
+        "operationId": "hitl_requestInfo",
+        "summary": "Ask for missing information on a HITL item (stays open)",
+        "tags": [
+          "HITL"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "question": {
+                    "type": "string"
+                  }
+                }
+              },
+              "examples": {
+                "default": {
+                  "value": {
+                    "reason": "Beleg fehlt",
+                    "question": "Liegt die Fachantwort vor?"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hitl/items/:id/defer": {
+      "post": {
+        "operationId": "hitl_defer",
+        "summary": "Defer a HITL item to a review date with a reason (stays open)",
+        "tags": [
+          "HITL"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason",
+                  "until"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              "examples": {
+                "default": {
+                  "value": {
+                    "reason": "Auf Gremium warten",
+                    "until": "2026-12-15T09:00:00Z"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hitl/items/:id/redirect": {
+      "post": {
+        "operationId": "hitl_redirect",
+        "summary": "Redirect a HITL item to another responsible role with a reason (stays open)",
+        "tags": [
+          "HITL"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason",
+                  "toRole"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "toRole": {
+                    "type": "string"
+                  }
+                }
+              },
+              "examples": {
+                "default": {
+                  "value": {
+                    "reason": "Vertragsfrage",
+                    "toRole": "ROLE_VENDOR_MANAGEMENT"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/hitl/items/bulk-approve": {
       "post": {
         "operationId": "hitl_bulkApprove",
@@ -84722,6 +84905,172 @@
         "summary": "domain-routes.list",
         "tags": [
           "domain-routes"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model": {
+      "get": {
+        "operationId": "org-model_current",
+        "summary": "Current organisation model of the tenant (export)",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "org-model_save",
+        "summary": "Save a new version of the organisation model (import)",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/versions": {
+      "get": {
+        "operationId": "org-model_versions",
+        "summary": "Version history of the organisation model",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/versions/:version": {
+      "get": {
+        "operationId": "org-model_version",
+        "summary": "One version of the organisation model",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/rollback": {
+      "post": {
+        "operationId": "org-model_rollback",
+        "summary": "Restore an earlier version as a new version (history stays)",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/resolve": {
+      "post": {
+        "operationId": "org-model_resolve",
+        "summary": "Responsible, acting and deputy functions, escalation and gaps for a case scope",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/gaps": {
+      "get": {
+        "operationId": "org-model_gaps",
+        "summary": "Aggregated gaps and overload risks of the model",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/gates": {
+      "post": {
+        "operationId": "org-model_gates",
+        "summary": "Review gates a case must pass, with role, evidence, decisions, deadline",
+        "tags": [
+          "Organisation Model"
         ],
         "responses": {
           "200": {
