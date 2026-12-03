@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A tenant header naming another tenant is recorded
+
+- With a tenant-bound token, an `x-tenant-id` header naming another tenant still has no effect,
+  and the attempt is now recorded as a security event (`TENANT_HEADER_MISMATCH`) with route and
+  authenticated tenant (RFP SEC-002, SEC-010). The response is unchanged, so helper scripts that
+  send the header keep working.
+
 ## Unreleased — A withheld draft shows its reason instead of the fallback
 
 - When a draft is requested but mandatory information is missing, the answer model may withhold
