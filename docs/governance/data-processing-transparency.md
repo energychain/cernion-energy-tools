@@ -58,6 +58,22 @@ ausdrücklich angebundenen Integrationen.
   zulässig, die Training auf Kundendaten vertraglich ausschließen, oder der lokale Betrieb
   über `ollama`.
 
+### Durchsetzung je Aufruf
+
+Jeder Modellaufruf läuft durch `src/llm-training-guard.js`:
+
+| Anbieter | Modus | Wie |
+|---|---|---|
+| `ollama` | `local` | Verarbeitung lokal, kein Anbietertraining |
+| `openai`, `openai-compat`, `azure` | `request_option` | jede Chat-Anfrage trägt `store: false` |
+| `gemini` | `contract` oder `unverified` | kein Anfrageparameter; vertraglicher Ausschluss wird mit `LLM_TRAINING_EXCLUSION=contract` und `LLM_TRAINING_EXCLUSION_REF` festgehalten |
+
+Ein Aufruf mit `training: true` oder `allowTraining` wird vor dem Versand abgewiesen
+(`LLM_TRAINING_BLOCKED`) und als `governance.event` gemeldet. Mit `LLM_NO_TRAINING_STRICT=true`
+wird auch ein Anbieter ohne belegten Ausschluss (`unverified`) abgewiesen; für den Betrieb mit
+Produktivdaten ist das die vorgesehene Einstellung. Der Modus steht am Trace jedes Aufrufs
+(`cernion.training_exclusion`) und im Versionsstempel jedes Falls.
+
 ## Betreiberangaben
 
 Der Betreiber trägt hier ein und hält aktuell:
