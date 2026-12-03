@@ -186,7 +186,61 @@ async function reviewTurnReply(
   }
 }
 
+const ENVELOPE_LABELS = {
+  object: 'Gegenstand',
+  task: 'Aufgabe',
+  organisationRole: 'Rolle des Unternehmens',
+  processFamily: 'Prozessfamilie',
+  caseType: 'Falltyp',
+  urgency: 'Dringlichkeit',
+  deadline: 'Frist',
+};
+
+// A person sets or corrects an envelope field of the case (RFP FR-INT-003). The entry is marked
+// human with roles and time; the previous value stays with it. CET_ENVELOPE_CORRECTION_ROLES
+// restricts who may do this; without it every authenticated role may, and is recorded.
+async function envelopeCommand(service, p, envelope, turnAction) {
+  const request = turnAction?.envelopeCorrection;
+  if (!request) return null;
+  const allowed = String(process.env.CET_ENVELOPE_CORRECTION_ROLES || '')
+    .split(',')
+    .map((role) => role.trim())
+    .filter(Boolean);
+  const label = ENVELOPE_LABELS[request.field];
+  if (allowed.length && !(p.roles || []).some((role) => allowed.includes(role)))
+    return {
+      mode: 'correction',
+      responseText: `${label} darf nur eine dafür befugte Rolle ändern; nichts wurde geändert.`,
+    };
+  const saved = await require('./workbench-conversation').saveCaseState(
+    service.conversationsDb,
+    p,
+    envelope,
+    (current) =>
+      current
+        ? require('./case-state').correctEnvelope(current, {
+            ...request,
+            actorId: p.actorId,
+            roles: p.roles,
+          })
+        : null
+  );
+  if (!saved)
+    return {
+      mode: 'correction',
+      responseText: 'Diesem Gespräch ist noch kein Fallstand zugeordnet; nichts wurde geändert.',
+    };
+  const entry = saved.envelopeCorrections.at(-1);
+  return {
+    mode: 'correction',
+    responseText: `${label}: ${entry.value || '(leer)'}. Als Angabe einer Person vermerkt${
+      entry.previous ? `; vorher ${entry.previous}` : ''
+    }.`,
+  };
+}
+
 module.exports = {
+  envelopeCommand,
   reflections,
   caseStateView,
   reflectionEnabled,

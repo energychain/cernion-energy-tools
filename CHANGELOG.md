@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — A person can set the case envelope; conflicting identifiers stay visible
+
+- In the chat a person can set or correct an envelope field ("Die Marktrolle ist …",
+  "Dringlichkeit auf hoch"). The turn action `envelope_correction` reads field and value; the case
+  records value, previous value, person, roles and time as `origin: human`. The person's value wins
+  over later model classifications, which stay in the case state (RFP FR-INT-003).
+  `CET_ENVELOPE_CORRECTION_ROLES` restricts who may correct.
+- The envelope names the origin per field (`model` or `human`), lists the corrections, and shows
+  two open identifiers of the same kind with different values as `identifierConflicts` without
+  preferring one.
+
 ## Unreleased — Each case carries an envelope
 
 - The case view carries `envelope`: object, task, organisation role, process family, case type,
