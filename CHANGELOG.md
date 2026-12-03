@@ -7,6 +7,15 @@
   identifiers), `CASE_NOT_OPEN` or `SAME_CASE`. Each refusal is audited with its reason; nothing
   is merged (RFP FR-COR-003). In the chat, the person reads the reason instead of an error.
 
+## Unreleased — Every model call excludes training on the data
+
+- Each model call records how its exclusion from provider training is ensured: locally (Ollama),
+  by `store: false` on every OpenAI-compatible chat request, or by a recorded contract
+  (`LLM_TRAINING_EXCLUSION=contract`, `LLM_TRAINING_EXCLUSION_REF`). The mode is on the call's
+  trace and in each case's version stamp (RFP SEC-006).
+- A call asking for training (`training: true`, `allowTraining`) is refused before anything is
+  sent and reported as `governance.event`. With `LLM_NO_TRAINING_STRICT=true` a provider without
+  verified exclusion is refused as well.
 ## Unreleased — Intake record with released channels and clarification
 
 - Released intake channels per tenant (`CET_INTAKE_CHANNELS`). An upload over a channel that is
