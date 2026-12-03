@@ -2,7 +2,13 @@
 
 const { principal, deny } = require('./domain-router-policy');
 const { normalizeIdentifiers, rawContentAllowed } = require('./case-linking');
-const { sameStrongSubject, openCase } = require('./case-continuation');
+const {
+  sameStrongSubject,
+  openCase,
+  mergeRefusal,
+  MERGE_REFUSALS,
+} = require('./case-continuation');
+const { Errors } = require('moleculer');
 const { randomUUID } = require('node:crypto');
 
 module.exports = {
@@ -48,17 +54,31 @@ module.exports = {
         const target = await this.loadCase(p, ctx.params.cetCaseId);
         if (!openCase(target)) deny('Open case required');
         const types = this.casePolicy(p).identifierTypes;
-        const sources = [];
-        for (const id of new Set(ctx.params.sourceCaseIds)) {
-          const source = await this.loadCase(p, id);
-          if (source.mergedInto === target.cetCaseId) continue;
-          if (
-            id === target.cetCaseId ||
-            !openCase(source) ||
-            !sameStrongSubject(target.typedIdentifiers, source.typedIdentifiers, types, true)
-          )
-            deny('Only identical open cases in the authenticated tenant can be merged');
-          sources.push(source);
+        const loaded = await Promise.all(
+          [...new Set(ctx.params.sourceCaseIds)].map((id) => this.loadCase(p, id))
+        );
+        const sources = loaded.filter((source) => source.mergedInto !== target.cetCaseId);
+        // A refused merge is named and audited (RFP FR-COR-003); nothing is merged.
+        const refused = sources
+          .map((source) => ({ source, refusal: mergeRefusal(target, source, types) }))
+          .find((row) => row.refusal);
+        if (refused) {
+          await this.auditCaseAccess(
+            p,
+            target,
+            'corrected',
+            randomUUID(),
+            refused.source.cetCaseId,
+            { decision: 'merge_refused', reason: refused.refusal }
+          );
+          throw new Errors.MoleculerClientError(
+            MERGE_REFUSALS[refused.refusal],
+            403,
+            refused.refusal,
+            {
+              sourceCaseId: refused.source.cetCaseId,
+            }
+          );
         }
         for (const source of sources) {
           // Retain the complete source as evidence; never delete its document or journal.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A refused case merge says why
+
+- A confirmed merge that may not happen is refused with a specific reason: `IDENTIFIER_CONFLICT`
+  (same identifier kind, different value), `IDENTIFIER_INSUFFICIENT` (no identical strong
+  identifiers), `CASE_NOT_OPEN` or `SAME_CASE`. Each refusal is audited with its reason; nothing
+  is merged (RFP FR-COR-003). In the chat, the person reads the reason instead of an error.
+
 ## Unreleased — Every model call excludes training on the data
 
 - Each model call records how its exclusion from provider training is ensured: locally (Ollama),
