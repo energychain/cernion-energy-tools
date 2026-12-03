@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "72657369329441478091a94904e2587cbdb6986f388cc49fc46f2b2cb42d0434",
+  "sourceHash": "86d40c7ff532247e580332215143c66b1a416b8dc752bff325782fe1fc46fe91",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -167406,6 +167406,7 @@
           "project.skill.lifecycle.v1"
         ],
         "listens": [
+          "hitl.item.resolved",
           "project.graph.changed.v1",
           "project.manifest.changed.v1",
           "shared-service.correction.v1"
