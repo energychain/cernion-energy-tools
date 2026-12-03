@@ -8,6 +8,38 @@
   is dropped, and `ownerGap` shows the open responsibility (FR-ROU-004). The live probe before
   this check named "Abrechnung" for a customer objection that named no unit.
 
+## Unreleased — HITL: ask, defer and redirect with a mandatory reason
+
+- HITL items get three open decisions next to approve, reject and escalate:
+  - `POST /items/:id/request-info` (`hitl.requestInfo`) asks for missing information and records
+    the question.
+  - `POST /items/:id/defer` (`hitl.defer`) sets a review date and moves the due date to it.
+  - `POST /items/:id/redirect` (`hitl.redirect`) hands the item to another responsible role,
+    which then has to resolve it.
+- Each of them requires a reason and keeps the item open. Each passes the same resolver-role
+  check as a resolution, and lands in the intervention and workflow audit trails
+  (`decision_*`) together with the `hitl.item.decision` event.
+- The resolver-role check now lives in `assertResolver`, shared by resolutions and decisions.
+
+## Unreleased — Wallet tamper test no longer fails at random
+
+- The tamper cases of `tests/wallet-crypto.test.js` change one Base64 character in the middle
+  instead of overwriting the last two with "AA", which was a no-op when the value already ended
+  that way or the changed bits were Base64 padding.
+
+## Unreleased — Versioned organisation model per tenant
+
+- New service `org-model` with `docs/ORG_MODEL.md`. It records which function handles which
+  process family, market role, case type and competence. Main responsibility, deputies and
+  additional competence are separate. Each entry carries rights (RACI plus gate, decision and
+  evidence responsibility), escalation path, allowed actions, line or external provider, and a
+  validity period. Absences are periods too (RFP FR-ORG-001/002/003/005/007, FR-ROU-001).
+- Every save is an immutable version with author, time and reason. A rollback is a new version.
+  Export and import use the same JSON (NFR-004).
+- `resolve` names main function, acting function (deputy during an absence), deputies,
+  competences, escalation and gaps, also for a past point in time (FR-ROU-005). `gaps`
+  aggregates owner, deputy and escalation gaps and overload risks (FR-ORG-006). The model holds
+  functions only, no persons.
 ## Unreleased — Unreadable inputs take a clarification path
 
 - A damaged, unreadable or only partly read attachment no longer fails the turn (RFP FR-INT-005).
