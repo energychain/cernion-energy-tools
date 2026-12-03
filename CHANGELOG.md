@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Unreadable inputs take a clarification path
+
+- A damaged, unreadable or only partly read attachment no longer fails the turn (RFP FR-INT-005).
+  The answer names the file, the reason, what is needed (a readable version, or the marked parts)
+  and what the answer does meanwhile.
+- The case keeps the file under `eingangsklaerung` until a readable version of the same file
+  arrives. A parser failure of an original is a content error (422), not a server error. Access
+  and identity errors still fail the turn.
+
 ## Unreleased — Each case carries an envelope
 
 - The case view carries `envelope`: object, task, organisation role, process family, case type,
@@ -53,6 +62,8 @@
 - The file reference names receipt time, channel and sensitivity level.
 - Reading an original reports its processing status: `extracted`, `partially_readable` (scanned
   pages or images whose content could not be read) or `unreadable` (RFP FR-INT-002).
+
+
 
 ## Unreleased — Learned project checks take effect only after approval
 
