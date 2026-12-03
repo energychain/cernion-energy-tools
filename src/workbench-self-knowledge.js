@@ -74,6 +74,13 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
       )
         candidates.push({
           caseId: state.cetCaseId,
+          // The case number the person sees (F-12): a named number binds the case directly.
+          displayRef: service.store?.existingDisplayRef
+            ? await service.store.existingDisplayRef({
+                tenantId: p.tenantId,
+                caseId: state.cetCaseId,
+              })
+            : null,
           summary: summary.summary,
           topic: situation?.concern,
           situation: situation?.situation,

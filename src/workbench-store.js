@@ -160,6 +160,16 @@ class WorkbenchStore {
     await this.conversationsDb.remove(doc);
   }
 
+  // The display reference of a case if it has one; never allocates a new one.
+  async existingDisplayRef({ tenantId, caseId }) {
+    try {
+      return (await this.conversationsDb.get(key('case-display', tenantId, caseId))).ref;
+    } catch (error) {
+      if (error.status === 404) return null;
+      throw error;
+    }
+  }
+
   async caseDisplayRef({ tenantId, caseId }) {
     const _id = key('case-display', tenantId, caseId);
     try {
