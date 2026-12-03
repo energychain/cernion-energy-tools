@@ -257,3 +257,22 @@ test('fallback renderer rejects polluted persisted postal fields and reference f
   });
   expect(reference).toBe('MaLo: 50855117576');
 });
+
+test('a draft withheld for missing mandatory information shows the reason, not the fallback (AI-004)', async () => {
+  const log = logger();
+  const reason = claim(
+    'Den Entwurf kann ich noch nicht erstellen, weil der dokumentierte Bearbeitungsstand fehlt; ich schätze ihn nicht.'
+  );
+  llm.generateText.mockResolvedValue(
+    JSON.stringify({ expectation: [], nextSteps: [], interpretation: [reason], draft: [] })
+  );
+  const result = await draftAnswer(log);
+  expect(result.draft).toBe('');
+  expect(result.answerStatus).not.toBe('fallback');
+  expect(result.responseText).toContain('Bearbeitungsstand fehlt');
+  expect(result.responseText).toContain('sobald die offenen Angaben vorliegen');
+  expect(result.responseText).not.toContain('Entwurf ist gerade nicht sauber');
+  expect(log.info.mock.calls.some(([message]) => message === 'Workbench draft withheld')).toBe(
+    true
+  );
+});
