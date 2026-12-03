@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — The answer says what the case is ready for and what stays blocked
+
+- Without a named responsibility a case stays in triage; the readiness then names the missing
+  responsible function and the missing mandatory information first (RFP FR-ROU-004, FR-EVI-004).
+- When the person asks what the case is ready for, what the safe next step is or which actions are
+  blocked (`readinessQuestion`, graded by the understanding), or asks for an action with effect
+  outside, the answer ends with a fixed readiness block: ready for, next safe step, blocked actions
+  (FR-GAT-005, FR-EVI-005). UAT run on 8365b652: the case state held the readiness, but the answers
+  did not say it, and a draft request returned only the draft.
+
 ## Unreleased — Case state without the SonarCloud findings of the UAT fixes
 
 - The station rule of the company method sits in its own function; behaviour unchanged. The
