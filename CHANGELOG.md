@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Purpose-bound readiness of a case
+
+- The case view carries `readiness`, derived from the case state rather than estimated by the
+  model. It has the level the case is ready for (triage, professional review, processing,
+  decision by the authorised function, implementation in the leading system), the one allowed
+  next use, what is missing for the next level, and what stays blocked: the case boundaries plus
+  approval, sending or productive change by CET.
+- The answer names readiness and allowed next use in handovers, closings and status questions.
+  Readiness is never an approval (RFP FR-EVI-004/005).
+
 ## Unreleased — One route recommendation per case, no invented responsibility
 
 - The case envelope carries `route`: primary route, alternative routes, confidence, the features

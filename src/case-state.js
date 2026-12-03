@@ -1071,6 +1071,7 @@ function caseStateView(state) {
     })),
     handlungsgrenzen: s.boundaries,
     deliverable: s.deliverable,
+    readiness: readinessOf(s),
     envelope: envelopeOf(s),
     method: s.method && { card: s.method.card, station: s.method.station, since: s.method.since },
     artifact: s.artifact && {
@@ -1176,6 +1177,7 @@ const CASE_VIEW_RULES = [
   'Eine Entscheidung, ein Beschluss oder eine Freigabe, die die Person als getroffen berichtet, erscheint als Angabe der Person mit genau dem Stand, den sie berichtet hat, nicht als Option oder Vorschlag; was sie nicht als getroffen berichtet hat, wird nie als beschlossen wiedergegeben; CET sperrt sie nicht, sondern nennt, welche Belege oder Schritte für die Umsetzung noch fehlen.',
   'Parkstand und Wiedervorlage: den Ausführungsstatus nennen; eine Wiedervorlage, ein Termin, eine Erinnerung oder Nachricht ist ein Vorschlag, solange kein Werkzeugergebnis ihre Einrichtung zeigt. Ohne belegte Frist kein Datum, sondern Kontrolltermin: festzulegen durch die zuständige Funktion, und den nächsten Befassungspunkt; die nötige Autorisierung für jede Folgehandlung nennen.',
   'artifact und resolution werden der Antwort als eigene Abschnitte angefügt: arbeite sie nicht selbst aus und wiederhole sie nicht; nenne das Artefakt höchstens beim Namen, wo es in den Text gehört.',
+  'readiness nennt die Reife des Falls (level) und die einzige jetzt erlaubte Nächstnutzung (allowedUse); sie ist keine Freigabe. In Übergaben, Abschlüssen und auf die Frage nach dem Stand nenne Reife und erlaubte Nächstnutzung, was für die nächste Stufe fehlt (missing) und was weiterhin gesperrt bleibt (blocked).',
   'method: Ist method gesetzt, ordne den Fall nach dieser Prozesskarte und ihrer Station ein und nenne beide mit Herkunft; wechsle nie stillschweigend zu einer anderen Karte, und nenne beim Voranschreiten die neue Station. Nennt evidence keine Arbeitsmethode mit Karten oder Stationen, nenne keine Laufkarte, Prozesskarte oder Station, auch nicht umschrieben oder als Vorschlag; sage einmal, dass für diesen Fall keine Unternehmensmethode vorliegt, und ordne nach Signal, Prüfung, Entscheidung und Abschluss ein. Ohne method wähle die Karte aus evidence, die den Fallgegenstand trägt: hat die Methode einen Signal-Router oder Signale je Karte, die Karte, deren Signale zum Fall passen; eine Karte, deren Signale einen Bezug voraussetzen, den die Person ausschließt, passt nicht. Nenne die Karte mit ihrer Kennung und Bezeichnung und die Station mit ihrer Bezeichnung aus der Quelle. Liefert neue Evidenz, was die aktuelle Station klären soll, oder verlangt die Person das Vorrücken, nenne die nächste Station der Karte mit dem Grund; bleibt der Fall stehen, nenne, was für das Vorrücken fehlt.',
   'Sieht eine Arbeitsmethode des Unternehmens in evidence für eine Aufgabe eine Rollenfamilie vor, nenne diese Rollenfamilie mit ihrem Beitrag (etwa bearbeitet, liefert oder validiert den Nachweis, gibt frei, entscheidet, wird informiert) und Herkunft, die lokale Besetzung als offen (Owner-Gap); nennen weder Gespräch noch Methode eine Rolle, beschreibe die benötigte Funktion über ihre Aufgabe in diesem Fall (wer was prüft, liefert, freigibt oder entscheidet), nie mit einem allgemeinen Platzhalter für eine Stelle.',
   'Eine Angabe der Person belegt, was sie berichtet, nicht eine Ursache, Folge oder Zuordnung, die sie nicht nennt: ein solcher Zusammenhang bleibt Hypothese mit dem unterscheidenden Prüfschritt. Beispiele, Musterfälle oder Prüfbeispiele aus allgemeinen Quellen sind Vergleichsmaterial, kein Beleg für diesen Fall. Eine Abkürzung, die weder Gespräch noch evidence auflöst, in der Form der Person verwenden und ihre Bedeutung, wo sie entscheidet, als Rückfrage führen.',
@@ -2175,6 +2177,50 @@ async function appendCaseSections(answer, state, options = {}) {
   return sections.length ? [String(answer).trimEnd(), ...sections].join('\n\n') : answer;
 }
 
+// Purpose-bound readiness (RFP FR-EVI-004/005), derived from the case state, not estimated by the
+// model: the level names the one next use the case is ready for, never a general approval. A case
+// without a task is ready for triage; open contradictions or no observed evidence keep it at
+// professional review; an open decision makes it ready for the deciding function; a taken
+// decision without remaining boundaries makes it ready for implementation in the leading system;
+// otherwise it is ready for processing without productive change.
+const READINESS = {
+  triage: 'Triage: Einordnung, Zuständigkeit und Rückfragen',
+  review: 'fachliche Prüfung der offenen Belege und Widersprüche',
+  processing: 'fachliche Bearbeitung ohne produktive Änderung',
+  decision: 'Vorlage zur Entscheidung durch die befugte Funktion',
+  implementation: 'Umsetzung im führenden System durch die befugte Rolle',
+};
+const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET';
+function readinessOf(state) {
+  const s = state || {};
+  const observed = list(s.evidence).some((row) =>
+    ['source_observed', 'confirmed'].includes(row.kind)
+  );
+  const contested = list(s.contradictions).filter((row) =>
+    ['contradicts', 'unresolved'].includes(row.relation)
+  );
+  const open = list(s.decisions).filter((row) => !SETTLED_DECISIONS.has(row.status));
+  const taken = list(s.decisions).some((row) => row.status === 'taken');
+  const boundaries = list(s.boundaries);
+  let level = 'processing';
+  if (!s.workIntent?.task) level = 'triage';
+  else if (!observed || contested.length) level = 'review';
+  else if (open.length) level = 'decision';
+  else if (taken && !boundaries.length) level = 'implementation';
+  const missing = [
+    ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
+    ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
+    ...list(s.openQuestions).map((row) => row.question),
+    ...open.map((row) => `Entscheidung: ${row.statement}`),
+  ].slice(0, 6);
+  return {
+    level,
+    allowedUse: READINESS[level],
+    missing,
+    blocked: [...boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
+  };
+}
+
 // Versions that shape a turn: case-state schema, the instruction set (digest), the taxonomy the
 // routing uses (signal catalog over the function model) and the configured models. Recorded per
 // case so a classification can be traced back to what was in force (RFP FR-ROU-007, AI-002).
@@ -2271,6 +2317,7 @@ function envelopeOf(state) {
 }
 
 module.exports = {
+  readinessOf,
   envelopeOf,
   groundedRoutes,
   versionStamp,
