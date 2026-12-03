@@ -1600,7 +1600,16 @@ describe('API Gateway Service', () => {
         await pending;
         expect(res.ended).toBe(true);
         expect(res.writes.at(-1)).toBe('data: [DONE]\n\n');
-        expect(JSON.parse(res.writes.at(-2).slice('data: '.length, -2))).toHaveProperty('error');
+        const frame = JSON.parse(res.writes.at(-2).slice('data: '.length, -2));
+        // RFP NFR-003: reference, phase, class, time and safe next step, reference in the text.
+        expect(frame.error.cernion).toMatchObject({
+          correlationId: expect.any(String),
+          phase: 'request',
+          errorClass: expect.any(String),
+          at: expect.any(String),
+          safeNextStep: expect.stringContaining('erneut senden'),
+        });
+        expect(frame.error.message).toContain(`Referenz ${frame.error.cernion.correlationId}`);
         await jest.advanceTimersByTimeAsync(20000);
         expect(res.writes.at(-1)).toBe('data: [DONE]\n\n');
       } finally {
