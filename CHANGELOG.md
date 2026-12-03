@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Knowledge in force: released documents are evidence, drafts and expired ones are named
+
+- Knowledge documents can carry release status (`released`, `draft`, `expired`), validity
+  (`validFrom`, `validTo`) and the responsible knowledge function (`ownerFunction`); search results
+  return them (RFP FR-EVI-006).
+- The workbench uses only released, valid knowledge as evidence and references it with version and
+  validity. A draft, an expired document or one outside its validity is not used; the answer lists
+  it under "Wissensstand" with reason and the function to ask for the current released version
+  (FR-EVI-007). `CET_KNOWLEDGE_REQUIRE_RELEASE` makes tenants treat documents without status or
+  owner as unresolved. Documents without metadata stay usable elsewhere, as before.
+
 ## Unreleased — No rankings or performance profiles of individual persons in the chat
 
 - The understanding marks a request for scores, rankings, profiles or performance comparisons of

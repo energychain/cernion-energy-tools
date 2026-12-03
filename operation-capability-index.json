@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "b1f241f214e28df5e9499810b91f8d62b261fbb1e467ffcc9a49c0717e5a1687",
+  "sourceOpenApiHash": "ce5fdd0bb594dcea0d13220fc3c1efc5beeecb07901bc1647519d7a617c702ff",
   "coverage": {
     "rawOperationCount": 1311,
     "operationCount": 1055,
