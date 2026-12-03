@@ -28,7 +28,9 @@ function buildHeaders() {
 }
 
 async function post(path, body) {
-  const response = await axios.post(`${getBaseUrl()}${path}`, body, {
+  // RFP SEC-006: chat requests are never stored by the provider for training or evaluation.
+  const payload = path === '/chat/completions' ? { ...body, store: false } : body;
+  const response = await axios.post(`${getBaseUrl()}${path}`, payload, {
     headers: buildHeaders(),
     timeout: Number(process.env.LLM_TIMEOUT_MS) || 30000,
   });

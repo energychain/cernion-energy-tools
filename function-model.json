@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "83076cfd6db4ccc03592b231696b14c50e32a8169a4497dbea749eec147c9802",
+  "sourceHash": "edf89c3dff3e5c186c9b57f29dbb54ed248bed752f3981dee0aac53d8a53ce31",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -5572,6 +5572,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mcp-client.js"
         },
         {
@@ -9566,6 +9570,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -13492,6 +13500,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -20577,6 +20589,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/metrics.js"
         },
         {
@@ -22107,6 +22123,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -33056,6 +33076,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -37288,6 +37312,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -42372,6 +42400,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -51959,6 +51991,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/metrics.js"
         },
         {
@@ -57619,6 +57655,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -68216,6 +68256,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -74143,6 +74187,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -79879,6 +79927,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -86194,6 +86246,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -89436,6 +89492,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -92392,6 +92452,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -96356,6 +96420,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -101495,6 +101563,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -110346,6 +110418,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mcp-client.js"
         },
         {
@@ -115514,6 +115590,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -128485,6 +128565,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/location-resolution.js"
         },
         {
@@ -131862,6 +131946,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -133960,6 +134048,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -137282,6 +137374,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -139644,6 +139740,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -142064,6 +142164,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -146961,6 +147065,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -151917,6 +152025,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -158270,6 +158382,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -166671,6 +166787,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -176789,6 +176909,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -184256,6 +184380,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -187458,6 +187586,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -206897,6 +207029,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
