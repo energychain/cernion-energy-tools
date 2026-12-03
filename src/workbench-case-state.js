@@ -113,15 +113,23 @@ async function updateTurnCaseState({
   logger,
   lastAnswer = '',
 }) {
+  // Unreadable or partly read files of the turn stay open in the case (RFP FR-INT-005).
+  const withInputs = (state) =>
+    require('./input-clarification').recordInputs(state, {
+      issues: envelope?.inputIssues,
+      documents: envelope?.documents,
+    });
   try {
-    return await updateCaseState(
-      previous || null,
-      {
-        message: envelope?.userRequest || '',
-        newEvidence: turnEvidence(envelope, retrieval),
-        lastAnswer,
-      },
-      { tenantId }
+    return withInputs(
+      await updateCaseState(
+        previous || null,
+        {
+          message: envelope?.userRequest || '',
+          newEvidence: turnEvidence(envelope, retrieval),
+          lastAnswer,
+        },
+        { tenantId }
+      )
     );
   } catch (error) {
     logger?.warn?.(`Workbench case state update failed: ${error.message}`);

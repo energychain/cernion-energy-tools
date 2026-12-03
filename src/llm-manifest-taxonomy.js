@@ -236,6 +236,8 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Grid Connection Validation': 'grid-ops',
   'Grid Operations': 'grid-ops',
   HITL: 'platform',
+  // Tenant organisation model: responsibilities, deputies, escalation (RFP FR-ORG)
+  'Organisation Model': 'governance',
   Analytics: 'platform',
   'Interface Placeholder': 'platform',
   'Investment Planning': 'grid-planning',

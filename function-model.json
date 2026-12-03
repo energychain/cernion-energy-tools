@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "747c247db58d779f6f48a816703498a9c8ee202c1b1b0ba2af6d4f835365f889",
+  "sourceHash": "d29e270a1d6d09c1bb84e115f85d5c70b8cd336e8626fb7f42c9953e017eb3e8",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1044,
+    "indexOperationCount": 1055,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -5572,6 +5572,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mcp-client.js"
         },
         {
@@ -5896,6 +5900,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -9526,6 +9531,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -9563,6 +9572,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -10231,6 +10244,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -13451,6 +13465,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -13492,6 +13510,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -20577,6 +20599,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/metrics.js"
         },
         {
@@ -22062,6 +22088,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -22107,6 +22137,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -33012,6 +33046,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -33053,6 +33091,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -33717,6 +33759,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -37247,6 +37290,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -37288,6 +37335,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -37892,6 +37943,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -42375,6 +42427,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/metrics.js"
         },
         {
@@ -42598,6 +42654,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -51959,6 +52016,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/metrics.js"
         },
         {
@@ -57578,6 +57639,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -57619,6 +57684,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -68172,6 +68241,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -68213,6 +68286,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -74103,6 +74180,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -74140,6 +74221,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -79838,6 +79923,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -79879,6 +79968,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -86154,6 +86247,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -86191,6 +86288,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -89396,6 +89497,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -89433,6 +89538,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -92347,6 +92456,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -92392,6 +92505,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -93071,6 +93188,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -96356,6 +96474,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -101450,6 +101572,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -101495,6 +101621,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -102206,6 +102336,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -110346,6 +110477,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mcp-client.js"
         },
         {
@@ -115469,6 +115604,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -115514,6 +115653,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -116320,6 +116463,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -120497,6 +120641,7 @@
           "datasource.cache.refreshed",
           "datasource.cache.stale",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -126380,6 +126525,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -128437,6 +128583,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -128482,6 +128632,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -131822,6 +131976,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -131859,6 +132017,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -133963,6 +134125,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/metrics.js"
         },
         {
@@ -134153,6 +134319,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -137238,6 +137405,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -137279,6 +137450,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -139644,6 +139819,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -142019,6 +142198,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -142064,6 +142247,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -146924,6 +147111,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -146961,6 +147152,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -151880,6 +152075,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -151917,6 +152116,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -158273,6 +158476,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mcp-client.js"
         },
         {
@@ -158455,6 +158662,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -166626,6 +166834,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -166671,6 +166883,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -176749,6 +176965,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -176786,6 +177006,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -184212,6 +184436,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -184253,6 +184481,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -187458,6 +187690,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",
@@ -206852,6 +207088,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -206897,6 +207137,10 @@
         {
           "kind": "service",
           "ref": "src/llm-phases.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-training-guard.js"
         },
         {
           "kind": "service",

@@ -1830,6 +1830,10 @@ async function runContentTurn(
       outbound: Boolean(situation.requestedOutput?.parts?.some((part) => part.letter === true)),
       message: envelope.userRequest,
     });
+    // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
+    const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
+    if (inputNote && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
     if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
       reply = {
         ...reply,

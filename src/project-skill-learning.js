@@ -550,6 +550,7 @@ async function requestApproval(service, ctx, skill) {
   try {
     await ctx.call('hitl.create', {
       kind: 'project-skill-approval',
+      governance: true,
       originService: 'workbench',
       originAction: 'project-skill-learning',
       severity: 'info',
