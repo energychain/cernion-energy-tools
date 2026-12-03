@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Security event log for refused requests
+
+- Every request the API refuses for missing authentication or authorisation (401/403) is
+  recorded in `src/security-events.js`. Each event holds kind, status, code, method, route
+  without query, tenant and actor when known, and a hash of the client address (never the
+  address itself). Events go one JSON line each into daily files, chained by hash so that an
+  altered or removed line is detected (`verifyDay`), and are pruned after
+  `SECURITY_EVENTS_RETENTION_DAYS` (180).
+- A flood is capped per minute (`SECURITY_EVENTS_PER_MINUTE`, 300); the next event counts the
+  ones left out. The `security.event` broker event lets alerting react (RFP SEC-010).
+
 ## Unreleased — Purpose-bound readiness of a case
 
 - The case view carries `readiness`, derived from the case state rather than estimated by the
