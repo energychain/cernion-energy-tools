@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A failed draft names the open information
+
+- When a requested draft fails (for example on the answer time budget), the answer now lists up to
+  three open items from the situation and says that missing information is not estimated and the
+  draft follows once it is there (RFP AI-004). Before, it said only that the draft did not come
+  out cleanly.
+
 ## Unreleased — Every model call excludes training on the data
 
 - Each model call records how its exclusion from provider training is ensured: locally (Ollama),
