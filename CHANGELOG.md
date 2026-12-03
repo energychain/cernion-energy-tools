@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Intake channels from the RFP, unknown channels clarified, export carries intake data
+
+- Intake channels now include `email`, `form`, `dms`, `portal` and `scan`. A declared channel CET
+  does not know puts the intake into clarification (`channel`) instead of being stored as `api`
+  (RFP FR-INT-001/002).
+- The stored original of a document carries channel, receipt time, original reference, original
+  receipt time, sensitivity and processing status; the case document export lists them for each
+  document, as the API does. UAT run on 7298e44c: an e-mail intake was stored as `api`, and the
+  export had no intake data.
+
 ## Unreleased — Intake record with released channels and clarification
 
 - Released intake channels per tenant (`CET_INTAKE_CHANNELS`). An upload over a channel that is

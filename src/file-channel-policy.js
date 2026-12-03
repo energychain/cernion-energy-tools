@@ -152,11 +152,24 @@ function reference(file) {
 }
 
 // Channel of arrival: Open WebUI when the upload carries its identity, otherwise the API caller.
-const INTAKE_CHANNELS = new Set(['open-webui', 'api', 'mcp', 'webhook']);
+// Channels an original can arrive through (RFP FR-INT-001/002). A declared channel outside this
+// list is not silently replaced: the intake record sends it to clarification.
+const INTAKE_CHANNELS = new Set([
+  'open-webui',
+  'api',
+  'mcp',
+  'webhook',
+  'email',
+  'form',
+  'dms',
+  'portal',
+  'scan',
+]);
 function intakeChannel(input = {}) {
   if (INTAKE_CHANNELS.has(input.channel)) return input.channel;
   return input.openWebuiUserId || input.openWebuiOrgId ? 'open-webui' : 'api';
 }
+const knownChannel = (channel) => INTAKE_CHANNELS.has(channel);
 
 // Processing state of an extracted original: fully read, partly read (scanned pages or images
 // whose content could not be read stay marked), or no readable text.
@@ -206,6 +219,7 @@ function verifyDownload(ticket, p, file, now = Date.now()) {
 }
 module.exports = {
   intakeChannel,
+  knownChannel,
   processingStatus,
   TYPES,
   LINK_SECONDS,
