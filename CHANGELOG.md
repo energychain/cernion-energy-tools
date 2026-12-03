@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Confirmed case merges can be reversed
+
+- `cases.unmergeConfirmed` reverses a confirmed merge. The source case is again an open,
+  independent case with its retained document and journal; the target keeps what it gained.
+  Without a named case the most recent merge is reversed. The reversal requires explicit
+  confirmation and is audited (`unmerge_confirmed` with the merge entry).
+- In the conversation, the turn-action classifier recognises the request to undo a merge or
+  separate a merged case (`case_unmerge`, optionally with a case reference such as F-12). CET
+  names the restored case so it can be continued (RFP FR-COR-004).
+
 ## Unreleased — RFP reference gate
 
 - `scripts/rfp-reference-gate.js` (`npm run rfp:gate`) runs synthetic reference conversations

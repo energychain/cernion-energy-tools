@@ -152,6 +152,65 @@ async function duplicateProposal(service, p, selected, items) {
   };
 }
 
+// Reversal of a confirmed merge, on the person's explicit command (RFP FR-COR-004). The restored
+// case is named so it can be continued; this conversation stays with the case it works on.
+async function unmergeCommand(service, ctx, p, envelope, meta, command) {
+  if (command?.action !== 'case_unmerge') return null;
+  const conversation = await service.store.resolveConversation(
+    { tenantId: p.tenantId, client: envelope.channel, conversationId: envelope.conversationId },
+    { optional: true }
+  );
+  if (!conversation?.cetCaseId)
+    return { mode: 'correction', responseText: 'Diesem Gespräch ist kein Fall zugeordnet.' };
+  const router = service.broker.getLocalService('domain-router');
+  const target = await router.loadCase(p, conversation.cetCaseId);
+  const refs = await Promise.all(
+    (target.mergedCases || []).map(async (item) => ({
+      cetCaseId: item.cetCaseId,
+      displayRef: await caseDisplayRef(service, p, item.cetCaseId),
+    }))
+  );
+  const named = command.identifier
+    ? refs.find((item) => [item.displayRef, item.cetCaseId].includes(command.identifier))
+    : null;
+  if (!refs.length || (command.identifier && !named))
+    return {
+      mode: 'correction',
+      responseText: refs.length
+        ? `Zusammengeführt sind: ${refs.map((item) => item.displayRef).join(', ')}. Welchen Fall soll ich wieder abtrennen?`
+        : 'In diesen Fall wurde kein anderer Fall zusammengeführt.',
+    };
+  const result = await ctx.call(
+    'domain-router.cases.unmergeConfirmed',
+    {
+      cetCaseId: target.cetCaseId,
+      ...(named ? { sourceCaseId: named.cetCaseId } : {}),
+      confirmed: true,
+    },
+    { meta }
+  );
+  const restored = refs.find((item) => item.cetCaseId === result.restored);
+  return {
+    ...result,
+    mode: 'correction',
+    responseText: `Die Zusammenführung ist rückgängig gemacht: ${restored?.displayRef || 'der Fall'} ist wieder ein eigenständiger, offener Fall mit seinem Inhalt und Journal. Der Vorgang ist auditiert.`,
+  };
+}
+
+async function caseDisplayRef(service, p, cetCaseId) {
+  try {
+    const summary = await service.broker
+      .getLocalService('domain-router')
+      .readCaseSummary(
+        p,
+        await service.broker.getLocalService('domain-router').loadCase(p, cetCaseId)
+      );
+    return summary?.displayRef || cetCaseId;
+  } catch {
+    return cetCaseId;
+  }
+}
+
 async function mergeCommand(service, ctx, p, envelope, meta, command) {
   if (
     command
@@ -228,4 +287,5 @@ module.exports = {
   recordContribution,
   duplicateProposal,
   mergeCommand,
+  unmergeCommand,
 };
