@@ -680,13 +680,20 @@ function keepMethod(state, update, turn) {
   // offered a reason without it (UAT 37bbc4b2: S2 in T03, S1 from T05 on after an unbacked claim).
   const back = sameCard && stationNumber(station) < stationNumber(current.station);
   if (back) state.violations.push({ turn, rule: 'station_step_back', station });
-  state.method = {
-    card: sameCard ? current.card : card,
-    station: back ? current.station : station || (sameCard ? current.station : ''),
-    since: sameCard ? current.since : turn,
-    stationSince:
-      sameCard && (back || sameStatement(current.station, station)) ? current.stationSince : turn,
-    reason: sameCard ? current.reason : reason,
+  state.method = sameCard
+    ? continuedMethod(current, station, back, turn)
+    : { card, station, since: turn, stationSince: turn, reason };
+}
+
+// The same card goes on: card, start and reason stay; the station moves forward or stays.
+function continuedMethod(current, station, back, turn) {
+  const kept = back || sameStatement(current.station, station);
+  return {
+    card: current.card,
+    station: back ? current.station : station || current.station,
+    since: current.since,
+    stationSince: kept ? current.stationSince : turn,
+    reason: current.reason,
   };
 }
 
@@ -1856,7 +1863,7 @@ const AUTHORITY_INSTRUCTION = [
 ].join(' ');
 // A letter to a third party while the case holds an open stance towards it: the note stands in
 // front of the answer, outside the letter, also when no passage had to be removed.
-const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
 function withPositionNote(reply, state, { outbound = false } = {}) {
   const answer = String(reply || '');
@@ -1949,7 +1956,7 @@ async function authorityGate(reply, state, options = {}) {
     .reduce(
       (value, row) =>
         value.replace(
-          new RegExp(`${escapeRegExp(row.excerpt)}(?:[ \\t]*\\(bitte gegenprüfen\\))?`, 'u'),
+          new RegExp(String.raw`${escapeRegExp(row.excerpt)}(?:[ \t]*\(bitte gegenprüfen\))?`, 'u'),
           ''
         ),
       draft
@@ -2278,11 +2285,7 @@ function keepVersions(state, turn) {
 
 // The versions in force at a turn of the case.
 function versionsAt(state, turn) {
-  return (
-    list(state?.versions)
-      .filter((row) => row.since <= turn)
-      .at(-1) || null
-  );
+  return list(state?.versions).findLast((row) => row.since <= turn) || null;
 }
 
 // The case envelope (RFP FR-INT-003): classification, objects, identifiers, deadline, urgency,

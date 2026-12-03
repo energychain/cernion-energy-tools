@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Case state without the SonarCloud findings of the UAT fixes
+
+- The station rule of the company method sits in its own function; behaviour unchanged. The
+  replacement patterns use `String.raw`; the version lookup uses `findLast`. These are the five
+  findings PRs #54, #55 and #63 brought in unnoticed: the merge script queried SonarCloud under a
+  wrong project key.
+
 ## Unreleased — Configurable review gates
 
 - The organisation model carries the review gate catalog (RFP FR-GAT-001/002). Gate kinds: low
