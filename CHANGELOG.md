@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Configurable review gates
+
+- The organisation model carries the review gate catalog (RFP FR-GAT-001/002). Gate kinds: low
+  confidence, contradictory evidence, sensitive data, productive change, external communication,
+  financial, legal, regulatory and contractual relevance. Each can be switched off and carries
+  required evidence, allowed decisions, deadline and escalation. The catalog is versioned with the
+  model.
+- `POST /api/org-model/gates` derives the gates a case must pass from its signals. Each gate names
+  its responsible role (configured, or the function with the gate right; otherwise a role gap).
+  Every gate requires an approval, whatever the model confidence (FR-GAT-003).
+
 ## Unreleased — Security event log for refused requests
 
 - Every request the API refuses for missing authentication or authorisation (401/403) is

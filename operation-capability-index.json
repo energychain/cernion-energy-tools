@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "edd61c57cb205e645787b5783cb3b86e625c194ded06449e269572bbb3231b99",
+  "sourceOpenApiHash": "b1f241f214e28df5e9499810b91f8d62b261fbb1e467ffcc9a49c0717e5a1687",
   "coverage": {
-    "rawOperationCount": 1310,
-    "operationCount": 1054,
-    "agentableCount": 1052,
+    "rawOperationCount": 1311,
+    "operationCount": 1055,
+    "agentableCount": 1053,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 462,
       "admin": 25,
-      "object_store_write": 284,
+      "object_store_write": 285,
       "process_step": 27,
       "process_start": 54,
       "advisory_plan": 48,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1034,
+    "resolvedActionCount": 1035,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -73176,6 +73176,77 @@
         "negativeCues": [],
         "examples": [
           "Show me aggregated gaps and overload risks of the model"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "org-model_gates",
+      "method": "POST",
+      "path": "/api/org-model/gates",
+      "service": "org-model",
+      "action": "org-model.gates",
+      "summary": "Review gates a case must pass, with role, evidence, decisions, deadline",
+      "tags": [
+        "Organisation Model"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "org-model.gates"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "org-model:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "org-model"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "org",
+          "model",
+          "gates",
+          "review",
+          "case",
+          "must",
+          "pass,",
+          "with",
+          "role,",
+          "evidence,",
+          "decisions,",
+          "deadline",
+          "organisation"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please review gates a case must pass, with role, evidence, decisions, deadline"
         ],
         "synonyms": [
           "VDMI",

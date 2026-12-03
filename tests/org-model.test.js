@@ -164,6 +164,16 @@ describe('org-model service', () => {
       'Reorganisation verschoben',
     ]);
     expect((await call('current', {}, meta(['ROLE_USER'], 'tenant-b'))).version).toBe(0);
+    const required = await call('gates', {
+      processFamily: 'Messwertprüfung',
+      signals: { externalCommunication: true },
+    });
+    expect(required.gates).toEqual([
+      expect.objectContaining({
+        kind: 'external_communication',
+        escalation: 'Leitung Netzwirtschaft',
+      }),
+    ]);
     await expect(call('save', { model: MODEL, reason: ' ' })).rejects.toMatchObject({ code: 422 });
   });
 });
