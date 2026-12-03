@@ -170,6 +170,18 @@ describe('authenticated original-file channel HTTP', () => {
     expect((await request('/v1/files', 'POST', payload, gateway.token, userId)).status).toBe(403);
     expect((await request(link.body.url, 'GET', null, gateway.token, userId)).status).toBe(403);
   });
+  test('a damaged PDF reads as a content error for the clarification path (FR-INT-005)', async () => {
+    const bytes = Buffer.from('%PDF-1.7\n1 0 obj << /Type /Catalog >> damaged');
+    const stored = await request('/v1/files', 'POST', {
+      name: 'Beschaedigt.pdf',
+      contentBase64: bytes.toString('base64'),
+    });
+    expect(stored.status).toBe(200);
+    const meta = auth('person-a', ['ROLE_GRID_OPERATOR'], 'public');
+    await expect(
+      app.broker.call('files.read', { fileId: stored.body.fileId }, { meta })
+    ).rejects.toMatchObject({ code: 422, type: 'FILE_CHANNEL_INVALID' });
+  });
   test('original XLSX bytes/hash, all sheets/formulas, repeated/concurrent uploads deduplicate', async () => {
     const bytes = syntheticWorkbook();
     const body = { name: 'Synthetic.xlsx', contentBase64: bytes.toString('base64') };
