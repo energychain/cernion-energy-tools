@@ -565,7 +565,20 @@ function buildOpenAiErrorBody(err) {
   };
 }
 
+function recordRefusal(service, req, err) {
+  require('../src/security-events').recordSecurityEvent({
+    status: resolveHttpStatus(err),
+    code: err?.type || err?.code,
+    method: req?.method,
+    url: req?.originalUrl || req?.url,
+    meta: req?.$ctx?.meta || {},
+    remoteAddress: req?.socket?.remoteAddress || req?.connection?.remoteAddress || '',
+    broker: service?.broker,
+  });
+}
+
 function handleOpenAiRouteError(req, res, err) {
+  recordRefusal(this, req, err);
   if (res.headersSent) return;
   if (err?.type === 'entity.too.large' || resolveHttpStatus(err) === 413) {
     const sizeBytes = Number(err.length ?? err.received ?? req.headers?.['content-length']);
@@ -2074,6 +2087,15 @@ module.exports = {
             'interface-placeholder.returnMinimalStatus',
           'POST /interface-placeholder/gaps/:placeholderId/resolve':
             'interface-placeholder.resolveGap',
+          // Organisation model (RFP FR-ORG): versioned, functions only
+          'GET /org-model': 'org-model.current',
+          'PUT /org-model': 'org-model.save',
+          'GET /org-model/versions': 'org-model.versions',
+          'GET /org-model/versions/:version': 'org-model.version',
+          'POST /org-model/rollback': 'org-model.rollback',
+          'POST /org-model/resolve': 'org-model.resolve',
+          'GET /org-model/gaps': 'org-model.gaps',
+          'POST /org-model/gates': 'org-model.gates',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',
           'GET /hitl/items': 'hitl.list',
@@ -3288,6 +3310,7 @@ module.exports = {
         },
 
         onError(req, res, err) {
+          recordRefusal(this, req, err);
           if (req?.$ctx?.meta?.$httpSpan) {
             tracing.setError(req.$ctx.meta.$httpSpan, err);
             req.$ctx.meta.$httpSpan.end();

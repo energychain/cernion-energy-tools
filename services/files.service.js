@@ -106,7 +106,13 @@ module.exports = {
       async function (ctx) {
         const p = principal(ctx);
         const file = await this.readFile(ctx, p, ctx.params.fileId);
-        const document = await extractOriginal(file);
+        // A parser failure is a property of the original (damaged or unsupported content), so it
+        // reaches the turn as a content error and takes the clarification path (FR-INT-005).
+        const document = await extractOriginal(file).catch((error) => {
+          if (error?.type === 'FILE_CHANNEL_INVALID') throw error;
+          this.logger.warn('File extraction failed', { fileId: file.fileId, error: error.message });
+          return policy.fileError('Die Datei ist beschädigt oder in diesem Format nicht lesbar.');
+        });
         return {
           ...document,
           reference: {
