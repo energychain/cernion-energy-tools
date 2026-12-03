@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — No rankings or performance profiles of individual persons in the chat
+
+- The understanding marks a request for scores, rankings, profiles or performance comparisons of
+  individual persons or user IDs from work, time, routing or correction data
+  (`performanceProfiling`); an aggregation by function, team or process family is not such a
+  request. Such a turn is refused before any lookup, and the aggregation by function or process
+  family is offered (RFP FR-AUD-004). Before, CET answered "no data available" and laid out the
+  ranking table, so it would have filled it once data existed (UAT run on 11a256dd).
+
 ## Unreleased — No personal activity profiles from coverage data
 
 - Reading another person's function coverage no longer returns scores, signal counts or
