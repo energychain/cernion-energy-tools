@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Intake record with released channels and clarification
+
+- Released intake channels per tenant (`CET_INTAKE_CHANNELS`). An upload over a channel that is
+  not released is refused with 403; the audit keeps the content hash, so no receipt is lost
+  silently (RFP FR-INT-001).
+- An upload may carry the original reference (`sourceRef`) and receipt time (`receivedAt`) from
+  the leading system. An empty reference or a time without time zone puts the intake into
+  `clarification` with a reason per field; the file reference shows the fields, and reading keeps
+  the status (FR-INT-002).
+- The origin of the sensitivity is recorded (`declared` or `default`). Tenants in
+  `CET_INTAKE_STRICT_TENANTS` get a missing label as clarification (FR-INT-007).
+
 ## Unreleased — Governance decisions only by the named role, always with a reason
 
 - A HITL item created with `governance: true` (review gates, approval of learned checks) is

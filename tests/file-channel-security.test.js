@@ -241,3 +241,56 @@ describe('intake record', () => {
     expect(policy.processingStatus({ text: '' })).toBe('unreadable');
   });
 });
+
+test('intake record: released channels, zoned receipt time, original reference, clarification (FR-INT-001/002/007)', async () => {
+  const app = await createCaseBroker();
+  const Store = require('../services/object-store.service');
+  app.broker.createService({ ...Store, settings: { dbPath: path.join(app.dir, 'objects') } });
+  app.broker.createService(require('../services/files.service'));
+  const env = { ...process.env };
+  process.env.CET_INTAKE_CHANNELS = JSON.stringify({ 'tenant-a': ['open-webui'] });
+  process.env.CET_INTAKE_STRICT_TENANTS = 'tenant-a';
+  const meta = auth();
+  const upload = (name, extra) =>
+    app.broker.call('files.upload', { ...original(name, Buffer.from(name)), ...extra }, { meta });
+  try {
+    await app.broker.start();
+    await expect(upload('Api.txt', {})).rejects.toMatchObject({ code: 403 });
+    const audit = await app.broker.call(
+      'object-store.query',
+      { namespace: namespace('tenant-a').replace('files:', 'files_audit:') },
+      { meta: { fileStoreCapability: storeCapability } }
+    );
+    expect(JSON.stringify(audit.docs)).toContain('upload:api');
+    const valid = await upload('Mail.txt', {
+      channel: 'open-webui',
+      sourceRef: 'synthetic-message-1',
+      receivedAt: '2026-12-01T08:15:00+01:00',
+      sensitivityLevel: 'tenant_internal',
+    });
+    expect(valid).toMatchObject({
+      channel: 'open-webui',
+      sourceRef: 'synthetic-message-1',
+      originalReceivedAt: '2026-12-01T07:15:00.000Z',
+      sensitivitySource: 'declared',
+      processingStatus: 'received',
+      clarification: [],
+    });
+    const unclear = await upload('Scan.txt', {
+      channel: 'open-webui',
+      sourceRef: ' ',
+      receivedAt: '2026-12-01T08:15:00',
+    });
+    expect(unclear.processingStatus).toBe('clarification');
+    expect(unclear.clarification.map((row) => row.field)).toEqual([
+      'sourceRef',
+      'receivedAt',
+      'sensitivityLevel',
+    ]);
+    const read = await app.broker.call('files.read', { fileId: unclear.fileId }, { meta });
+    expect(read.reference.processingStatus).toBe('clarification');
+  } finally {
+    process.env = env;
+    await app.cleanup();
+  }
+});
