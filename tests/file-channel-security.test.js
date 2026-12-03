@@ -212,3 +212,32 @@ test('Markdown is a UTF-8 text document in the file channel', async () => {
     'Binärdaten'
   );
 });
+
+// RFP FR-INT-002: each intake names channel, receipt time, sensitivity and processing status.
+describe('intake record', () => {
+  const policy = require('../src/file-channel-policy');
+  test('channel, receipt time and processing status', () => {
+    expect(policy.intakeChannel({ openWebuiUserId: 'u' })).toBe('open-webui');
+    expect(policy.intakeChannel({})).toBe('api');
+    expect(policy.intakeChannel({ channel: 'mcp' })).toBe('mcp');
+    expect(policy.intakeChannel({ channel: 'fax' })).toBe('api');
+    const ref = policy.reference({
+      fileId: 'f',
+      name: 'a.pdf',
+      hash: 'h',
+      createdAt: Date.UTC(2026, 0, 1),
+      channel: 'open-webui',
+      sensitivityLevel: 'tenant_internal',
+    });
+    expect(ref).toMatchObject({
+      receivedAt: '2026-01-01T00:00:00.000Z',
+      channel: 'open-webui',
+      sensitivityLevel: 'tenant_internal',
+    });
+    expect(policy.processingStatus({ text: 'Inhalt' })).toBe('extracted');
+    expect(
+      policy.processingStatus({ text: 'Seite 2: gescannte Seite, Inhalt nicht gelesen.' })
+    ).toBe('partially_readable');
+    expect(policy.processingStatus({ text: '' })).toBe('unreadable');
+  });
+});

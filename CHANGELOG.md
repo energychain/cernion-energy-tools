@@ -9,6 +9,67 @@
   governance basis (`COVERAGE_IDENTITY_BASIS_TENANTS`, or `settings.identityBasisTenants`). The
   internal routing use (`coverageRows`) is unchanged (RFP FR-AUD-004).
 
+## Unreleased — Confirmed case merges can be reversed
+
+- `cases.unmergeConfirmed` reverses a confirmed merge. The source case is again an open,
+  independent case with its retained document and journal; the target keeps what it gained.
+  Without a named case the most recent merge is reversed. The reversal requires explicit
+  confirmation and is audited (`unmerge_confirmed` with the merge entry).
+- In the conversation, the turn-action classifier recognises the request to undo a merge or
+  separate a merged case (`case_unmerge`, optionally with a case reference such as F-12). CET
+  names the restored case so it can be continued (RFP FR-COR-004).
+
+## Unreleased — RFP reference gate
+
+- `scripts/rfp-reference-gate.js` (`npm run rfp:gate`) runs synthetic reference conversations
+  through the real Open WebUI path, attachments included. Each conversation ends with
+  `kein Fall`, so the next run starts clean.
+- Deterministic checks (`scripts/rfp-reference-checks.js`) find the failure patterns from the
+  UATs. They are format checks on the visible output, never routing rules:
+  - internal field names of the case view,
+  - an orphaned review marker,
+  - a block turned into an open question,
+  - the position note without a letter,
+  - a station stepping back.
+- A judge on the central LLM facade scores each RFP criterion of the case, citing turn and
+  quote, and lists hard fails.
+- `--baseline` fails the gate on a hard fail, a new finding, or a criterion that passed before
+  and fails now. The reference cases stay outside the repository; see
+  `docs/rfp-reference-gate.md`.
+
+## Unreleased — Intake record: channel, receipt time, sensitivity, processing status
+
+- Each stored original records its channel of arrival (`open-webui`, `api`, `mcp` or `webhook`;
+  Open WebUI when the upload carries its identity) and the processing status `received`.
+- The file reference names receipt time, channel and sensitivity level.
+- Reading an original reports its processing status: `extracted`, `partially_readable` (scanned
+  pages or images whose content could not be read) or `unreadable` (RFP FR-INT-002).
+
+## Unreleased — Learned project checks take effect only after approval
+
+- A learned project check that passes the automatic validation now waits in
+  `awaiting_approval` instead of becoming active. A HITL item (`project-skill-approval`) goes to
+  the approving role (`projectSkills.approverRole`, default `ROLE_TENANT_ADMIN`). An approval
+  validates the check again against the current file and activates it (`approved`); a rejection
+  retires it (`approval_rejected`). Waiting checks never answer.
+- `hitl.item.resolved` now carries who decided and their roles (`resolvedBy`, `resolverRoles`)
+  and the item payload, so a consumer acts in the approver's name.
+- `projectSkills.requireApproval=false` skips the approval, for test environments (RFP
+  FR-AUD-003).
+
+## Unreleased — Governance documentation: data processing, AI functions, integrations, operations
+
+- `docs/governance/data-processing-transparency.md` covers the processing chain, the model
+  providers by adapter, what reaches the provider, the storage locations, and the exclusion of
+  training on productive data. Operator-dependent entries (site, provider tariff, subprocessors,
+  data processing agreement) are marked for the operator to fill in.
+- `docs/governance/ai-function-register.md` states for each decision-relevant function whether
+  it is rule-based, statistical or generative, and where its boundary lies.
+- `docs/governance/integration-matrix.md` lists, per integration, the leading system, the data
+  objects, the read and write direction, the behaviour on failure and the responsible role.
+- `docs/governance/operations-exit.md` covers the operating zone, blue/green provisioning and
+  rollback, backup, data portability and exit.
+
 ## Unreleased — Each case records the versions in force per turn
 
 - The case state carries `versions`. Each entry records the case-state schema, a digest of the
