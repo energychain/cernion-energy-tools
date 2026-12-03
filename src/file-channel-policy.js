@@ -143,6 +143,11 @@ function reference(file) {
     receivedAt: file.createdAt ? new Date(file.createdAt).toISOString() : null,
     channel: file.channel || null,
     sensitivityLevel: file.sensitivityLevel || null,
+    sensitivitySource: file.sensitivitySource || null,
+    sourceRef: file.sourceRef || null,
+    originalReceivedAt: file.originalReceivedAt || null,
+    processingStatus: file.processingStatus || null,
+    clarification: file.clarification || [],
   };
 }
 

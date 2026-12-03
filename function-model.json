@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "5c7805a99fc9d81938a7af1559d9842da23f19ec454919e5461ff9b0c5ebc5bf",
+  "sourceHash": "c998b72de1972e57e3fd997f2b97bfd42f51fcf7043cc47c97060cde52fca7f8",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1044,
+    "indexOperationCount": 1055,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -5896,6 +5896,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -9526,6 +9527,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -10231,6 +10236,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -13448,6 +13454,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -22059,6 +22069,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -33012,6 +33026,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -33717,6 +33735,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -37247,6 +37266,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -37892,6 +37915,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -42598,6 +42622,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -57578,6 +57603,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -68172,6 +68201,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -74103,6 +74136,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -79835,6 +79872,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -86154,6 +86195,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -89396,6 +89441,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -92347,6 +92396,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -93071,6 +93124,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -101450,6 +101504,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -102206,6 +102264,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -115469,6 +115528,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -116320,6 +116383,7 @@
           "finance-agent.analysis.completed",
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -120497,6 +120561,7 @@
           "datasource.cache.refreshed",
           "datasource.cache.stale",
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -126380,6 +126445,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -128434,6 +128500,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -131822,6 +131892,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -134153,6 +134227,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -137235,6 +137310,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -142016,6 +142095,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -146921,6 +147004,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -151877,6 +151964,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -158455,6 +158546,7 @@
       "events": {
         "emits": [
           "hitl.item.created",
+          "hitl.item.decision",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -166623,6 +166715,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -176749,6 +176845,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -184209,6 +184309,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -206849,6 +206953,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",

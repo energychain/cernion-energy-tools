@@ -1777,6 +1777,10 @@ async function generateAnswerResult({
           throw error;
         }
         if (draftRequested && !parsed.draft.length) {
+          // An answer that explains why no draft can be written yet (missing mandatory
+          // information) is kept: if every attempt withholds the draft, it is shown instead of
+          // the fallback (RFP AI-004: missing context is named, never estimated).
+          if ((parsed.interpretation || []).length) run.withheldDraft = structuredClone(parsed);
           const error = schemaError([], filterCounts.size ? 'draft_filtered' : 'draft_missing');
           error.repairInstruction = repairForFilters(filterCounts);
           throw error;
@@ -2271,6 +2275,7 @@ async function answer({
   const run = { attempts: 0 };
   let fallback = null;
   let modelFailed = false;
+  let draftWithheld = false;
   const filterCounts = new Map();
   const draftRequested =
     isDraftRequest(message) ||
@@ -2349,6 +2354,15 @@ async function answer({
       });
       result = run.salvage;
       answerStatus = evidence.length ? 'grounded' : 'model_knowledge';
+    } else if (
+      draftRequested &&
+      run.withheldDraft &&
+      ['draft_missing', 'draft_filtered'].includes(fallbackReason(error))
+    ) {
+      logInfo(logger, 'Workbench draft withheld', { phase: 'answer', attempts: run.attempts });
+      result = { ...run.withheldDraft, draft: [] };
+      answerStatus = evidence.length ? 'grounded' : 'model_knowledge';
+      draftWithheld = true;
     } else {
       modelFailed = !skipModel && Boolean(run.modelFailed || run.modelPending);
       fallback = fallbackReason(error);
@@ -2526,7 +2540,7 @@ async function answer({
     unresolved,
     nextStepOnly,
     conversationMode: conversationMode || analysisOnly,
-    draftRequested,
+    draftRequested: draftRequested && !draftWithheld,
     fallback,
   });
   const claims = outcome.claims;
@@ -2549,7 +2563,7 @@ async function answer({
     message,
     claims,
     answerStatus,
-    draftRequested,
+    draftRequested: draftRequested && !draftWithheld,
     situation,
     evidence,
     questions,
@@ -2559,6 +2573,8 @@ async function answer({
     result,
     modelFailed,
   });
+  if (draftWithheld && answerStatus !== 'fallback')
+    lines.push('Einen Entwurf erstelle ich, sobald die offenen Angaben vorliegen.');
   // The free answer's own follow-up question, unless the system already asks (AP5).
   if (run.freeQuestion && answerStatus !== 'fallback' && !questions.length)
     lines.push(run.freeQuestion);
