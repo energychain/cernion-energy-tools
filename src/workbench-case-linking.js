@@ -197,6 +197,15 @@ async function handleCaseLinkTurn(service, ctx, p, envelope, meta, command) {
     command
   );
   if (merged) return merged;
+  const separated = await require('./workbench-case-continuation').unmergeCommand(
+    service,
+    ctx,
+    p,
+    envelope,
+    meta,
+    command
+  );
+  if (separated) return separated;
   const { link, undo } = linkCommand(envelope.userRequest.trim(), command);
   if (!link && !undo) return null;
   const turn = await conversationAssistance.readTurn(service.conversationsDb, p, envelope);
