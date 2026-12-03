@@ -1,5 +1,10 @@
 'use strict';
 
+const PERFORMANCE_PROFILING_REFUSAL = [
+  'Eine Bewertung, Rangliste oder ein Leistungsprofil einzelner Personen erstelle ich nicht, auch nicht als Tabelle oder Export. Dafür gibt es keine dokumentierte rechtliche und betriebliche Grundlage, und Arbeits-, Zeit- und Korrekturdaten werden nicht zur Leistungskontrolle verdichtet.',
+  'Möglich ist eine Auswertung nach Funktion, Team als Ganzes oder Prozessfamilie: wo sich Fälle stauen, wo Zuständigkeiten fehlen und wo Korrekturen gehäuft auftreten. Soll ich das so aufbereiten?',
+].join('\n\n');
+
 // Characters of the delivered answer the next case update reads (task completion).
 const CASE_ANSWER_CHARS = 8000;
 
@@ -677,6 +682,14 @@ async function runContentTurn(
       ]),
     ];
   }
+  // RFP FR-AUD-004: no scores, rankings or performance profiles of individual persons without a
+  // documented legal and governance basis; the permitted aggregation is offered instead. The
+  // understanding grades the request; the refusal itself is fixed (safety).
+  if (situation.performanceProfiling?.requested)
+    return {
+      state: 'performance_profiling_refused',
+      responseText: PERFORMANCE_PROFILING_REFUSAL,
+    };
   if (situation.personAssessment?.applicable && !situation.requestedOutput?.requested) {
     situation.personAssessmentOutput = true;
     situation.requestedOutput = {
