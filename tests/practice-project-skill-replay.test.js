@@ -196,7 +196,12 @@ beforeAll(async () => {
   const create = harness.createLiveHarness;
   const spy = jest.spyOn(harness, 'createLiveHarness').mockImplementation((...args) => {
     app = create(...args);
-    app.workbench.settings.projectSkills = { delayMs: 2 ** 31 - 1, manifestTrigger: false };
+    app.workbench.settings.projectSkills = {
+      delayMs: 2 ** 31 - 1,
+      manifestTrigger: false,
+      // The replay checks learning and answering; approval is covered in project-skills.test.js.
+      requireApproval: false,
+    };
     for (const service of app.broker.services)
       service.settings.tenantEvidenceEnrichment = { delayMs: 2 ** 31 - 1 };
     return app;

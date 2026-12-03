@@ -4,7 +4,11 @@ const crypto = require('crypto');
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { MoleculerClientError } = require('moleculer').Errors;
 const { getTenantId } = require('../src/tenant-context');
-const { hasFullAccessPrincipal, callerHasAnyRole } = require('../src/auth-role-helpers');
+const {
+  hasFullAccessPrincipal,
+  callerHasAnyRole,
+  extractCallerRoles,
+} = require('../src/auth-role-helpers');
 const {
   evaluateWorkflowCompletionPlausibility,
 } = require('../src/workflow-completion-plausibility');
@@ -551,6 +555,136 @@ module.exports = {
       },
     },
 
+    requestInfo: {
+      rest: 'POST /items/:id/request-info',
+      params: {
+        id: { type: 'string' },
+        reason: { type: 'string', min: 3 },
+        question: { type: 'string', optional: true },
+      },
+      openapi: {
+        summary: 'Ask for missing information on a HITL item (stays open)',
+        tags: [OPENAPI_TAG],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reason'],
+                properties: { reason: { type: 'string' }, question: { type: 'string' } },
+              },
+              examples: {
+                default: {
+                  value: { reason: 'Beleg fehlt', question: 'Liegt die Fachantwort vor?' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const item = await this.getItemById(ctx.params.id, getTenantId(ctx));
+        const question = ctx.params.question || null;
+        const updated = await this.recordOpenDecision(item, 'information_requested', ctx, {
+          reason: ctx.params.reason,
+          changes: { awaitingInformation: { reason: ctx.params.reason, question, at: nowIso() } },
+          details: { question },
+        });
+        return { success: true, item: this.toPublic(updated) };
+      },
+    },
+
+    defer: {
+      rest: 'POST /items/:id/defer',
+      params: {
+        id: { type: 'string' },
+        reason: { type: 'string', min: 3 },
+        until: { type: 'string' },
+      },
+      openapi: {
+        summary: 'Defer a HITL item to a review date with a reason (stays open)',
+        tags: [OPENAPI_TAG],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reason', 'until'],
+                properties: {
+                  reason: { type: 'string' },
+                  until: { type: 'string', format: 'date-time' },
+                },
+              },
+              examples: {
+                default: { value: { reason: 'Auf Gremium warten', until: '2026-12-15T09:00:00Z' } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const until = new Date(ctx.params.until);
+        if (Number.isNaN(until.getTime()))
+          throw new MoleculerClientError('until must be a date', 422, 'HITL_INVALID_DATE');
+        const item = await this.getItemById(ctx.params.id, getTenantId(ctx));
+        const updated = await this.recordOpenDecision(item, 'deferred', ctx, {
+          reason: ctx.params.reason,
+          changes: { deferredUntil: until.toISOString(), dueAt: until.toISOString() },
+          details: { until: until.toISOString(), previousDueAt: item.dueAt || null },
+        });
+        return { success: true, item: this.toPublic(updated) };
+      },
+    },
+
+    redirect: {
+      rest: 'POST /items/:id/redirect',
+      params: {
+        id: { type: 'string' },
+        reason: { type: 'string', min: 3 },
+        toRole: { type: 'string', min: 2 },
+      },
+      openapi: {
+        summary: 'Redirect a HITL item to another responsible role with a reason (stays open)',
+        tags: [OPENAPI_TAG],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reason', 'toRole'],
+                properties: { reason: { type: 'string' }, toRole: { type: 'string' } },
+              },
+              examples: {
+                default: { value: { reason: 'Vertragsfrage', toRole: 'ROLE_VENDOR_MANAGEMENT' } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const item = await this.getItemById(ctx.params.id, getTenantId(ctx));
+        const updated = await this.recordOpenDecision(item, 'redirected', ctx, {
+          reason: ctx.params.reason,
+          changes: {
+            responsibleRole: ctx.params.toRole,
+            requiredResolverRoles: [ctx.params.toRole],
+          },
+          details: {
+            toRole: ctx.params.toRole,
+            fromRole: item.responsibleRole || null,
+            fromResolverRoles: item.requiredResolverRoles || [],
+          },
+        });
+        return { success: true, item: this.toPublic(updated) };
+      },
+    },
+
     bulkApprove: {
       rest: 'POST /items/bulk-approve',
       params: {
@@ -963,6 +1097,70 @@ module.exports = {
       return item;
     },
 
+    // Resolver-role enforcement (#288): only when the item declares a requirement; full-access
+    // and cross-tenant admins bypass, as in personal-agent.service.js.
+    assertResolver(item, ctx) {
+      const requiredRoles = [
+        ...(Array.isArray(item.requiredResolverRoles) ? item.requiredResolverRoles : []),
+        ...(item.responsibleRole ? [item.responsibleRole] : []),
+      ];
+      if (
+        requiredRoles.length > 0 &&
+        !hasFullAccessPrincipal(ctx) &&
+        !callerHasAnyRole(ctx, requiredRoles)
+      ) {
+        throw new MoleculerClientError(
+          `Caller is not authorized to resolve this item — requires one of: ${requiredRoles.join(', ')}`,
+          403,
+          'HITL_RESOLVER_ROLE_REQUIRED',
+          { requiredRoles }
+        );
+      }
+    },
+
+    // Decisions that keep the item open (RFP FR-GAT-004): ask, defer, redirect. Each needs a reason
+    // and is recorded in the intervention and workflow audit trails like a resolution.
+    async recordOpenDecision(item, action, ctx, { reason, changes = {}, details = {} }) {
+      if (normalizeStatus(item.status) !== 'pending') {
+        throw new MoleculerClientError(
+          `Cannot ${action} item with status '${item.status}'`,
+          400,
+          'HITL_INVALID_STATUS'
+        );
+      }
+      this.assertResolver(item, ctx);
+      const at = nowIso();
+      const actor = this.buildInterventionActor(ctx);
+      const intervention = { at, action, ...actor, comment: reason, ...details };
+      const auditEntry = {
+        at,
+        action: `decision_${action}`,
+        actor: actor.actor || 'system',
+        stepNumber: (item.agent_interventions || []).length + 1,
+        reason,
+        ...details,
+      };
+      const updated = {
+        ...item,
+        ...changes,
+        updatedAt: at,
+        agent_interventions: [...(item.agent_interventions || []), intervention],
+        workflowAuditTrail: [...(item.workflowAuditTrail || []), auditEntry],
+      };
+      await this.db.put(updated);
+      this.broker.emit('hitl.item.decision', {
+        eventId: crypto.randomUUID(),
+        itemId: updated.id,
+        tenantId: updated.tenantId,
+        action,
+        reason,
+        at,
+        responsibleRole: updated.responsibleRole,
+        ...details,
+      });
+      return updated;
+    },
+
     toPublic(item) {
       const publicDoc = { ...item };
       delete publicDoc._rev;
@@ -1211,22 +1409,7 @@ module.exports = {
       // change for existing items without role metadata). full-access/cross-tenant-
       // admin always bypasses, consistent with personal-agent.service.js's
       // hasFullAccessPrincipal bypass convention.
-      const requiredRoles = [
-        ...(Array.isArray(item.requiredResolverRoles) ? item.requiredResolverRoles : []),
-        ...(item.responsibleRole ? [item.responsibleRole] : []),
-      ];
-      if (
-        requiredRoles.length > 0 &&
-        !hasFullAccessPrincipal(ctx) &&
-        !callerHasAnyRole(ctx, requiredRoles)
-      ) {
-        throw new MoleculerClientError(
-          `Caller is not authorized to resolve this item — requires one of: ${requiredRoles.join(', ')}`,
-          403,
-          'HITL_RESOLVER_ROLE_REQUIRED',
-          { requiredRoles }
-        );
-      }
+      this.assertResolver(item, ctx);
 
       const resolvedAt = nowIso();
       const comment = options.comment || options.feedbackToAgent || null;
@@ -1279,6 +1462,10 @@ module.exports = {
         routingContext: updated.routingContext,
         comment: comment || null,
         feedbackToAgent: options.feedbackToAgent || null,
+        // Who decided, with their roles: consumers act on the decision in that person's name.
+        resolvedBy: intervention.actor || null,
+        resolverRoles: extractCallerRoles(ctx),
+        payload: updated.payload,
       });
 
       return updated;
