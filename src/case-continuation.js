@@ -24,6 +24,31 @@ function sameStrongSubject(source, target, types = {}, exact = false) {
   );
 }
 
+// Why two cases may not be merged (RFP FR-COR-003), or null when they may: a merge needs the same
+// open subject proven by identical strong identifiers. A conflicting value of the same identifier
+// kind and missing proof are named apart, so the refusal says what a person has to check.
+function mergeRefusal(target, source, types = {}) {
+  if (source.cetCaseId === target.cetCaseId) return 'SAME_CASE';
+  if (!openCase(target) || !openCase(source)) return 'CASE_NOT_OPEN';
+  const left = strongIdentifiers(target.typedIdentifiers, types);
+  const right = strongIdentifiers(source.typedIdentifiers, types);
+  const conflict = left.some((id) =>
+    right.some((other) => other.kind === id.kind && other.value !== id.value)
+  );
+  if (conflict) return 'IDENTIFIER_CONFLICT';
+  if (!sameStrongSubject(target.typedIdentifiers, source.typedIdentifiers, types, true))
+    return 'IDENTIFIER_INSUFFICIENT';
+  return null;
+}
+const MERGE_REFUSALS = {
+  SAME_CASE: 'Ein Fall kann nicht mit sich selbst zusammengeführt werden.',
+  CASE_NOT_OPEN: 'Nur offene Fälle können zusammengeführt werden.',
+  IDENTIFIER_CONFLICT:
+    'Die Fälle tragen für dieselbe Kennungsart verschiedene Werte; sie bleiben getrennt.',
+  IDENTIFIER_INSUFFICIENT:
+    'Gleiche starke Kennungen fehlen; ohne diesen Nachweis bleiben die Fälle getrennt.',
+};
+
 function openCase(state) {
   return (
     !state.mergedInto &&
@@ -56,6 +81,8 @@ function caseLabel(item) {
 module.exports = {
   strongIdentifiers,
   sameStrongSubject,
+  mergeRefusal,
+  MERGE_REFUSALS,
   openCase,
   statusLabel,
   caseLabel,

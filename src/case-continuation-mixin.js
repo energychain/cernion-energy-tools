@@ -2,7 +2,13 @@
 
 const { principal, deny } = require('./domain-router-policy');
 const { normalizeIdentifiers, rawContentAllowed } = require('./case-linking');
-const { sameStrongSubject, openCase } = require('./case-continuation');
+const {
+  sameStrongSubject,
+  openCase,
+  mergeRefusal,
+  MERGE_REFUSALS,
+} = require('./case-continuation');
+const { Errors } = require('moleculer');
 const { randomUUID } = require('node:crypto');
 
 module.exports = {
@@ -52,12 +58,17 @@ module.exports = {
         for (const id of new Set(ctx.params.sourceCaseIds)) {
           const source = await this.loadCase(p, id);
           if (source.mergedInto === target.cetCaseId) continue;
-          if (
-            id === target.cetCaseId ||
-            !openCase(source) ||
-            !sameStrongSubject(target.typedIdentifiers, source.typedIdentifiers, types, true)
-          )
-            deny('Only identical open cases in the authenticated tenant can be merged');
+          // A refused merge is named and audited (RFP FR-COR-003); nothing is merged.
+          const refusal = mergeRefusal(target, source, types);
+          if (refusal) {
+            await this.auditCaseAccess(p, target, 'corrected', randomUUID(), source.cetCaseId, {
+              decision: 'merge_refused',
+              reason: refusal,
+            });
+            throw new Errors.MoleculerClientError(MERGE_REFUSALS[refusal], 403, refusal, {
+              sourceCaseId: source.cetCaseId,
+            });
+          }
           sources.push(source);
         }
         for (const source of sources) {
