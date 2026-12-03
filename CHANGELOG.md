@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Every visible error names a reference and a safe next step
+
+- Errors of the OpenAI-compatible API (JSON and the error frame of an open stream) carry
+  `error.cernion` with reference (`correlationId`, taken from `x-request-id` when valid), phase,
+  error class, status, time and a safe next step. The message ends with the next step and
+  "(Referenz …)"; the same reference is logged with status, class and route, never with request
+  content (RFP NFR-003). A message that already says what to do keeps its own instruction.
+
 ## Unreleased — No personal activity profiles from coverage data
 
 - Reading another person's function coverage no longer returns scores, signal counts or
