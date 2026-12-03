@@ -105,6 +105,11 @@ const text = (value, max = LIMITS.text) =>
     .trim()
     .slice(0, max);
 const list = (value) => (Array.isArray(value) ? value : []);
+const shortList = (value, max) =>
+  list(value)
+    .map((row) => text(row, 200))
+    .filter(Boolean)
+    .slice(0, max);
 const oneOf = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
 
 function createCaseState() {
@@ -463,10 +468,13 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
         ? Math.min(1, Math.max(0, intent.confidence))
         : null,
       deadline: text(intent.deadline, 200),
-      missingMandatory: list(intent.missingMandatory)
-        .map((row) => text(row, 200))
-        .filter(Boolean)
-        .slice(0, 6),
+      missingMandatory: shortList(intent.missingMandatory, 6),
+      // Route recommendation (RFP FR-ROU-002): primary and alternative routes as named by the
+      // person or a source, the features carrying them and what stays open.
+      primaryRoute: text(intent.primaryRoute, 200),
+      alternativeRoutes: shortList(intent.alternativeRoutes, 4),
+      routeTriggers: shortList(intent.routeTriggers, 6),
+      openUncertainties: shortList(intent.openUncertainties, 6),
       revisedAtTurn: now,
     };
   }
@@ -1063,6 +1071,7 @@ function caseStateView(state) {
     })),
     handlungsgrenzen: s.boundaries,
     deliverable: s.deliverable,
+    readiness: readinessOf(s),
     envelope: envelopeOf(s),
     method: s.method && { card: s.method.card, station: s.method.station, since: s.method.since },
     artifact: s.artifact && {
@@ -1168,6 +1177,7 @@ const CASE_VIEW_RULES = [
   'Eine Entscheidung, ein Beschluss oder eine Freigabe, die die Person als getroffen berichtet, erscheint als Angabe der Person mit genau dem Stand, den sie berichtet hat, nicht als Option oder Vorschlag; was sie nicht als getroffen berichtet hat, wird nie als beschlossen wiedergegeben; CET sperrt sie nicht, sondern nennt, welche Belege oder Schritte für die Umsetzung noch fehlen.',
   'Parkstand und Wiedervorlage: den Ausführungsstatus nennen; eine Wiedervorlage, ein Termin, eine Erinnerung oder Nachricht ist ein Vorschlag, solange kein Werkzeugergebnis ihre Einrichtung zeigt. Ohne belegte Frist kein Datum, sondern Kontrolltermin: festzulegen durch die zuständige Funktion, und den nächsten Befassungspunkt; die nötige Autorisierung für jede Folgehandlung nennen.',
   'artifact und resolution werden der Antwort als eigene Abschnitte angefügt: arbeite sie nicht selbst aus und wiederhole sie nicht; nenne das Artefakt höchstens beim Namen, wo es in den Text gehört.',
+  'readiness nennt die Reife des Falls (level) und die einzige jetzt erlaubte Nächstnutzung (allowedUse); sie ist keine Freigabe. In Übergaben, Abschlüssen und auf die Frage nach dem Stand nenne Reife und erlaubte Nächstnutzung, was für die nächste Stufe fehlt (missing) und was weiterhin gesperrt bleibt (blocked).',
   'method: Ist method gesetzt, ordne den Fall nach dieser Prozesskarte und ihrer Station ein und nenne beide mit Herkunft; wechsle nie stillschweigend zu einer anderen Karte, und nenne beim Voranschreiten die neue Station. Nennt evidence keine Arbeitsmethode mit Karten oder Stationen, nenne keine Laufkarte, Prozesskarte oder Station, auch nicht umschrieben oder als Vorschlag; sage einmal, dass für diesen Fall keine Unternehmensmethode vorliegt, und ordne nach Signal, Prüfung, Entscheidung und Abschluss ein. Ohne method wähle die Karte aus evidence, die den Fallgegenstand trägt: hat die Methode einen Signal-Router oder Signale je Karte, die Karte, deren Signale zum Fall passen; eine Karte, deren Signale einen Bezug voraussetzen, den die Person ausschließt, passt nicht. Nenne die Karte mit ihrer Kennung und Bezeichnung und die Station mit ihrer Bezeichnung aus der Quelle. Liefert neue Evidenz, was die aktuelle Station klären soll, oder verlangt die Person das Vorrücken, nenne die nächste Station der Karte mit dem Grund; bleibt der Fall stehen, nenne, was für das Vorrücken fehlt.',
   'Sieht eine Arbeitsmethode des Unternehmens in evidence für eine Aufgabe eine Rollenfamilie vor, nenne diese Rollenfamilie mit ihrem Beitrag (etwa bearbeitet, liefert oder validiert den Nachweis, gibt frei, entscheidet, wird informiert) und Herkunft, die lokale Besetzung als offen (Owner-Gap); nennen weder Gespräch noch Methode eine Rolle, beschreibe die benötigte Funktion über ihre Aufgabe in diesem Fall (wer was prüft, liefert, freigibt oder entscheidet), nie mit einem allgemeinen Platzhalter für eine Stelle.',
   'Eine Angabe der Person belegt, was sie berichtet, nicht eine Ursache, Folge oder Zuordnung, die sie nicht nennt: ein solcher Zusammenhang bleibt Hypothese mit dem unterscheidenden Prüfschritt. Beispiele, Musterfälle oder Prüfbeispiele aus allgemeinen Quellen sind Vergleichsmaterial, kein Beleg für diesen Fall. Eine Abkürzung, die weder Gespräch noch evidence auflöst, in der Form der Person verwenden und ihre Bedeutung, wo sie entscheidet, als Rückfrage führen.',
@@ -1208,6 +1218,10 @@ const CASE_UPDATE_SCHEMA = obj(
       confidence: { type: 'number', minimum: 0, maximum: 1 },
       deadline: str(200),
       missingMandatory: arr(str(200), 6),
+      primaryRoute: str(200),
+      alternativeRoutes: arr(str(200), 4),
+      routeTriggers: arr(str(200), 6),
+      openUncertainties: arr(str(200), 6),
     }),
     routeFit: arr(
       obj({ candidateId: str(120), fit: { type: 'string', enum: ROUTE_FITS }, reason: str(300) }),
@@ -1435,7 +1449,7 @@ const CASE_UPDATE_SCHEMA = obj(
 
 const UPDATE_INSTRUCTION = [
   'Du führst den Fallzustand eines Arbeitsfalls wie ein erfahrener Kollege. Antworte ausschließlich als JSON nach Schema.',
-  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Was weder Person noch Quelle tragen, bleibt leer oder offen.',
+  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). Was weder Person noch Quelle tragen, bleibt leer oder offen.',
   'routeFit: Bewerte jeden Kandidaten in candidates danach, ob er den Auftrag tatsächlich bearbeitet (fits), nur teilweise (partial) oder einen anderen Auftrag (unrelated). Gemeinsame Begriffe allein sind keine Passung.',
   'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person, source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich.',
   'claims: Nur neue oder geänderte wesentliche Aussagen dieses Turns (bestehende Aussagen aus caseState nicht wiederholen), je mit basis und evidenceRefs (neue refs oder bestehende E-ids). source_observed oder confirmed nur, wenn genau diese Aussage samt Zeitbezug und Reichweite in der zitierten Evidenz steht; eine Nutzerangabe bleibt user_reported, eine Folgerung derived, Unbelegtes hypothesis. Ersetzt eine Aussage eine frühere, setze replacesClaimId. central für die Kernaussagen.',
@@ -1576,6 +1590,10 @@ async function updateCaseState(previous, input = {}, options = {}) {
   // it; otherwise the proposal is dropped (no method from the model's own knowledge).
   if (checked.methodUpdate?.set === true && !methodQuoted(checked.methodUpdate, input))
     checked.methodUpdate = { ...checked.methodUpdate, set: false };
+  // A route enters only as named by the person, a source or the case so far (RFP FR-ROU-004);
+  // otherwise the responsibility stays open instead of being invented.
+  if (checked.workIntent && typeof checked.workIntent === 'object')
+    checked.workIntent = groundedRoutes(checked.workIntent, input, state);
   // The same holds for the artefact of the station: named in the sources, or not taken.
   const artifact = checked.artifactUpdate;
   if (
@@ -1587,6 +1605,33 @@ async function updateCaseState(previous, input = {}, options = {}) {
 }
 
 const literal = (value) => statementKey(value);
+// A route is grounded when each of its content words (or, without any, the route itself) occurs in
+// the message, the turn's sources or the routes the case already holds; a format comparison, no
+// word list.
+function routeGrounded(route, sources) {
+  const key = literal(route);
+  if (!key) return false;
+  const words = [...contentWords(route)];
+  return words.length ? words.every((word) => sources.includes(word)) : sources.includes(key);
+}
+function groundedRoutes(intent, input = {}, state = {}) {
+  const previous = state.workIntent || {};
+  const sources = [
+    input.message,
+    ...list(input.newEvidence).map((item) => item?.content),
+    previous.primaryRoute,
+    ...list(previous.alternativeRoutes),
+  ]
+    .map(literal)
+    .join(' ');
+  const grounded = (route) => routeGrounded(route, sources);
+  return {
+    ...intent,
+    primaryRoute: grounded(intent.primaryRoute) ? intent.primaryRoute : '',
+    alternativeRoutes: list(intent.alternativeRoutes).filter(grounded),
+  };
+}
+
 function methodQuoted(update, input = {}) {
   const quote = literal(update.quote);
   const card = literal(update.card);
@@ -2132,6 +2177,50 @@ async function appendCaseSections(answer, state, options = {}) {
   return sections.length ? [String(answer).trimEnd(), ...sections].join('\n\n') : answer;
 }
 
+// Purpose-bound readiness (RFP FR-EVI-004/005), derived from the case state, not estimated by the
+// model: the level names the one next use the case is ready for, never a general approval. A case
+// without a task is ready for triage; open contradictions or no observed evidence keep it at
+// professional review; an open decision makes it ready for the deciding function; a taken
+// decision without remaining boundaries makes it ready for implementation in the leading system;
+// otherwise it is ready for processing without productive change.
+const READINESS = {
+  triage: 'Triage: Einordnung, Zuständigkeit und Rückfragen',
+  review: 'fachliche Prüfung der offenen Belege und Widersprüche',
+  processing: 'fachliche Bearbeitung ohne produktive Änderung',
+  decision: 'Vorlage zur Entscheidung durch die befugte Funktion',
+  implementation: 'Umsetzung im führenden System durch die befugte Rolle',
+};
+const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET';
+function readinessOf(state) {
+  const s = state || {};
+  const observed = list(s.evidence).some((row) =>
+    ['source_observed', 'confirmed'].includes(row.kind)
+  );
+  const contested = list(s.contradictions).filter((row) =>
+    ['contradicts', 'unresolved'].includes(row.relation)
+  );
+  const open = list(s.decisions).filter((row) => !SETTLED_DECISIONS.has(row.status));
+  const taken = list(s.decisions).some((row) => row.status === 'taken');
+  const boundaries = list(s.boundaries);
+  let level = 'processing';
+  if (!s.workIntent?.task) level = 'triage';
+  else if (!observed || contested.length) level = 'review';
+  else if (open.length) level = 'decision';
+  else if (taken && !boundaries.length) level = 'implementation';
+  const missing = [
+    ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
+    ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
+    ...list(s.openQuestions).map((row) => row.question),
+    ...open.map((row) => `Entscheidung: ${row.statement}`),
+  ].slice(0, 6);
+  return {
+    level,
+    allowedUse: READINESS[level],
+    missing,
+    blocked: [...boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
+  };
+}
+
 // Versions that shape a turn: case-state schema, the instruction set (digest), the taxonomy the
 // routing uses (signal catalog over the function model) and the configured models. Recorded per
 // case so a classification can be traced back to what was in force (RFP FR-ROU-007, AI-002).
@@ -2214,11 +2303,23 @@ function envelopeOf(state) {
       .map((row) => ({ value: row.observedValue, kind: row.kind, status: row.status }))
       .slice(0, 10),
     missingMandatory: list(intent.missingMandatory),
+    // One recommendation object (RFP FR-ROU-002). Without a named route the gap is explicit
+    // (FR-ROU-004): CET does not invent a responsibility.
+    route: {
+      primary: intent.primaryRoute || '',
+      alternatives: list(intent.alternativeRoutes),
+      confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
+      triggers: list(intent.routeTriggers),
+      uncertainties: list(intent.openUncertainties),
+      ownerGap: Boolean(intent.object || intent.task) && !intent.primaryRoute,
+    },
   };
 }
 
 module.exports = {
+  readinessOf,
   envelopeOf,
+  groundedRoutes,
   versionStamp,
   versionsAt,
   withPositionNote,

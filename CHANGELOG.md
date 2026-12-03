@@ -10,6 +10,25 @@
   `SECURITY_EVENTS_RETENTION_DAYS` (180).
 - A flood is capped per minute (`SECURITY_EVENTS_PER_MINUTE`, 300); the next event counts the
   ones left out. The `security.event` broker event lets alerting react (RFP SEC-010).
+
+## Unreleased — Purpose-bound readiness of a case
+
+- The case view carries `readiness`, derived from the case state rather than estimated by the
+  model. It has the level the case is ready for (triage, professional review, processing,
+  decision by the authorised function, implementation in the leading system), the one allowed
+  next use, what is missing for the next level, and what stays blocked: the case boundaries plus
+  approval, sending or productive change by CET.
+- The answer names readiness and allowed next use in handovers, closings and status questions.
+  Readiness is never an approval (RFP FR-EVI-004/005).
+
+## Unreleased — One route recommendation per case, no invented responsibility
+
+- The case envelope carries `route`: primary route, alternative routes, confidence, the features
+  that carry the recommendation and what stays open (RFP FR-ROU-002).
+- A route enters only as the message, a source or the case so far names it. A route nobody named
+  is dropped, and `ownerGap` shows the open responsibility (FR-ROU-004). The live probe before
+  this check named "Abrechnung" for a customer objection that named no unit.
+
 ## Unreleased — HITL: ask, defer and redirect with a mandatory reason
 
 - HITL items get three open decisions next to approve, reject and escalate:
