@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "12e40347bb8ede87ad428110dfb5c323a7bf9913b11fa186af73769135e62216",
+  "sourceHash": "9f6950a7cbee444a5e9dbc8e4b8edf3609ae49ac3b034b1582d8e7f766874cd3",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -9526,6 +9526,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -13448,6 +13452,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -22059,6 +22067,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -33012,6 +33024,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -37244,6 +37260,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -57578,6 +57598,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -68172,6 +68196,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -74103,6 +74131,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -79835,6 +79867,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -86154,6 +86190,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -89396,6 +89436,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -92344,6 +92388,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -101447,6 +101495,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -115469,6 +115521,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -128437,6 +128493,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -131819,6 +131879,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -137238,6 +137302,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/interface-placeholder-schema.js"
         },
         {
@@ -142016,6 +142084,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -146921,6 +146993,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -151877,6 +151953,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -166626,6 +166706,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -167322,6 +167406,7 @@
           "project.skill.lifecycle.v1"
         ],
         "listens": [
+          "hitl.item.resolved",
           "project.graph.changed.v1",
           "project.manifest.changed.v1",
           "shared-service.correction.v1"
@@ -176748,6 +176833,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/input-clarification.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/job-store.js"
         },
         {
@@ -184208,6 +184297,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",
@@ -206848,6 +206941,10 @@
         {
           "kind": "service",
           "ref": "src/image-understanding.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/input-clarification.js"
         },
         {
           "kind": "service",

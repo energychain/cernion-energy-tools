@@ -51,25 +51,36 @@ async function newFileRefs(service, p, envelope, refs) {
       });
   return fresh;
 }
+// One referenced original: its document, or the issue that sends it to the clarification path
+// (RFP FR-INT-005). Access and identity errors still fail the turn.
+async function readReference(ctx, ref, meta) {
+  const inputs = require('./input-clarification');
+  let document;
+  try {
+    document = await ctx.call('files.read', { fileId: ref.fileId }, { meta });
+  } catch (error) {
+    if (!inputs.contentError(error)) throw error;
+    return { issue: inputs.unreadableIssue(ref, error) };
+  }
+  for (const key of ['hash', 'name', 'mimeType', 'size'])
+    if (ref[key] != null && ref[key] !== document.reference[key])
+      fileError('Dateireferenz stimmt nicht mit dem Original überein.');
+  return { document, issue: inputs.partialIssue(document) };
+}
 async function loadReferencedDocuments(service, ctx, p, envelope, meta) {
   const refs = await newFileRefs(service, p, envelope, envelope.fileRefs || []);
-  if (refs.length) {
-    const documents = [];
-    for (const ref of refs) {
-      const document = await ctx.call('files.read', { fileId: ref.fileId }, { meta });
-      for (const key of ['hash', 'name', 'mimeType', 'size'])
-        if (ref[key] != null && ref[key] !== document.reference[key])
-          fileError('Dateireferenz stimmt nicht mit dem Original überein.');
-      documents.push(document);
-    }
-    // Reference path prefers the original. The uninstalled-filter path never enters here.
-    if (
-      documents.reduce((sum, doc) => sum + doc.text.length, 0) >
-      Number(process.env.WORKBENCH_DOCUMENT_MAX_CHARS || 4000000)
-    )
-      fileError('Dokumente überschreiten gemeinsam das Textbudget.', 413);
-    envelope.documents = documents;
-  }
+  if (!refs.length) return;
+  const read = await Promise.all(refs.map((ref) => readReference(ctx, ref, meta)));
+  const documents = read.map((row) => row.document).filter(Boolean);
+  const issues = read.map((row) => row.issue).filter(Boolean);
+  if (issues.length) envelope.inputIssues = issues;
+  // Reference path prefers the original. The uninstalled-filter path never enters here.
+  if (
+    documents.reduce((sum, doc) => sum + doc.text.length, 0) >
+    Number(process.env.WORKBENCH_DOCUMENT_MAX_CHARS || 4000000)
+  )
+    fileError('Dokumente überschreiten gemeinsam das Textbudget.', 413);
+  if (documents.length) envelope.documents = documents;
 }
 async function prepareFileTurn(service, ctx, p, envelope, meta) {
   await require('./openwebui-project-context').excludeProjectContext(service, ctx, envelope, meta);

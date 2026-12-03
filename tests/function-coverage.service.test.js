@@ -128,8 +128,16 @@ describe('observed function coverage', () => {
     await expect(call('byActor', { tenantId: 'tenant-b' })).rejects.toThrow('Tenant');
     expect((await call('byActor', {}, meta('actor-a', 'tenant-b'))).items).toEqual([]);
     const admin = meta('admin-a', 'tenant-a', ['ROLE_TENANT_ADMIN']);
+    // RFP FR-AUD-004: without a recorded basis even administrators see pseudonyms and no scores.
+    const pseudonymous = await call('byFunction', { functionId: 'fn-a' }, admin);
+    expect(pseudonymous.items.map((row) => row.actorId)).not.toContain('actor-a');
+    expect(pseudonymous.items[0].score).toBeUndefined();
+    expect(pseudonymous.items[0].counts).toBeUndefined();
+    process.env.COVERAGE_IDENTITY_BASIS_TENANTS = 'tenant-a';
     const matrix = await call('byFunction', { functionId: 'fn-a' }, admin);
-    expect(matrix.items.map((row) => row.actorId)).toEqual(['actor-a', 'actor-b']);
+    delete process.env.COVERAGE_IDENTITY_BASIS_TENANTS;
+    expect(matrix.items.map((row) => row.actorId).sort()).toEqual(['actor-a', 'actor-b']);
+    expect(matrix.items[0].score).toBeUndefined();
     const page = await call('matrix', { limit: 1 }, admin);
     expect(page.items).toHaveLength(1);
     expect(page.nextOffset).toBe(1);

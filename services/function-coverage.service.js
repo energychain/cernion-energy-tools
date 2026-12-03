@@ -362,13 +362,31 @@ module.exports = {
         }
       }
     },
+    // Observed activity of other people is shown for routing, never as a profile or ranking
+    // (RFP FR-AUD-004): the own view is complete; for anyone else scores, counts and timings are
+    // left out, and the identity stays a tenant pseudonym unless the tenant has recorded a
+    // separate legal and governance basis (settings.identityBasisTenants /
+    // COVERAGE_IDENTITY_BASIS_TENANTS) and the reader is a tenant administrator.
     readRow(item, p, kind) {
-      if (
-        kind === 'actor' ||
-        p.roles.some((role) => ['ROLE_TENANT_ADMIN', 'ROLE_ADMIN'].includes(role))
+      if (kind === 'actor' && item.actorId === p.actorId) return item;
+      const basis = (
+        this.settings.identityBasisTenants ||
+        String(process.env.COVERAGE_IDENTITY_BASIS_TENANTS || '').split(',')
       )
-        return item;
-      return { ...item, actorId: reference(p.tenantId, item.actorId), recentSourceReferences: [] };
+        .map((tenant) => String(tenant).trim())
+        .filter(Boolean);
+      const identified =
+        basis.includes(p.tenantId) &&
+        p.roles.some((role) => ['ROLE_TENANT_ADMIN', 'ROLE_ADMIN'].includes(role));
+      return {
+        tenantId: item.tenantId,
+        functionId: item.functionId,
+        actorId: identified ? item.actorId : reference(p.tenantId, item.actorId),
+        observedActivity: true,
+        origin: item.origin,
+        asOf: item.asOf,
+        recentSourceReferences: [],
+      };
     },
     async read(ctx, kind) {
       const p = principal(ctx, ctx.params);
