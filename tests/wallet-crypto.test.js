@@ -27,6 +27,14 @@ const METADATA = Object.freeze({
   provenanceRefs: ['grid-connection:proof:123'],
 });
 
+// Tampers with one Base64 character in the middle: always a different byte. Replacing the last
+// characters with fixed ones was a no-op when the value already ended that way or the changed
+// bits were Base64 padding, which made the test fail at random.
+function tamper(base64) {
+  const at = Math.floor(base64.length / 2);
+  return `${base64.slice(0, at)}${base64[at] === 'A' ? 'B' : 'A'}${base64.slice(at + 1)}`;
+}
+
 function expectRedactedFailure(fn) {
   expect(fn).toThrow(WalletCryptoError);
   try {
@@ -88,7 +96,7 @@ describe('wallet crypto', () => {
       decryptWalletPayload(
         {
           ...envelope,
-          encryptedPayload: `${envelope.encryptedPayload.slice(0, -2)}AA`,
+          encryptedPayload: tamper(envelope.encryptedPayload),
         },
         'correct horse battery staple'
       )
@@ -97,7 +105,7 @@ describe('wallet crypto', () => {
       decryptWalletPayload(
         {
           ...envelope,
-          cipher: { ...envelope.cipher, authTag: `${envelope.cipher.authTag.slice(0, -2)}AA` },
+          cipher: { ...envelope.cipher, authTag: tamper(envelope.cipher.authTag) },
         },
         'correct horse battery staple'
       )
