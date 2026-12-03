@@ -104,6 +104,10 @@ module.exports = {
         requiredScope: { type: 'string', optional: true, default: 'full-access' },
         dueAt: { type: 'string', optional: true },
         routingContext: { type: 'object', optional: true, default: {} },
+        // A governance decision (gate, approval of a learned check): only the named role
+        // decides, never an admin bypass, and every decision needs a reason (RFP FR-ORG-004,
+        // FR-GAT-003, FR-GAT-004).
+        governance: { type: 'boolean', optional: true, default: false },
       },
       openapi: {
         summary: 'Create HITL item',
@@ -188,6 +192,7 @@ module.exports = {
           routingContext: personaRouting?.routingContext || ctx.params.routingContext || null,
           originService: ctx.params.originService || null,
           originAction: ctx.params.originAction || null,
+          governance: ctx.params.governance === true,
           dueAt,
           createdAt,
           updatedAt: createdAt,
@@ -1104,6 +1109,24 @@ module.exports = {
         ...(Array.isArray(item.requiredResolverRoles) ? item.requiredResolverRoles : []),
         ...(item.responsibleRole ? [item.responsibleRole] : []),
       ];
+      if (item.governance === true) {
+        // Governance decisions: the named role decides; without one nobody does (fail closed),
+        // and full access is no substitute for the professional right.
+        if (!requiredRoles.length)
+          throw new MoleculerClientError(
+            'Governance item names no deciding role',
+            403,
+            'HITL_GOVERNANCE_ROLE_MISSING'
+          );
+        if (!callerHasAnyRole(ctx, requiredRoles))
+          throw new MoleculerClientError(
+            `Governance decision requires one of: ${requiredRoles.join(', ')}`,
+            403,
+            'HITL_RESOLVER_ROLE_REQUIRED',
+            { requiredRoles }
+          );
+        return;
+      }
       if (
         requiredRoles.length > 0 &&
         !hasFullAccessPrincipal(ctx) &&
@@ -1410,6 +1433,15 @@ module.exports = {
       // admin always bypasses, consistent with personal-agent.service.js's
       // hasFullAccessPrincipal bypass convention.
       this.assertResolver(item, ctx);
+      if (
+        item.governance === true &&
+        !String(options.comment || options.feedbackToAgent || '').trim()
+      )
+        throw new MoleculerClientError(
+          'A governance decision needs a reason',
+          422,
+          'HITL_REASON_REQUIRED'
+        );
 
       const resolvedAt = nowIso();
       const comment = options.comment || options.feedbackToAgent || null;

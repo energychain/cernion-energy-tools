@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Governance decisions only by the named role, always with a reason
+
+- A HITL item created with `governance: true` (review gates, approval of learned checks) is
+  decided only by its named role. Full access no longer bypasses that check, and an item without
+  a named role cannot be decided by anyone (RFP FR-ORG-004, FR-GAT-003).
+- Approving or rejecting such an item needs a reason (`comment`); without one the call is refused
+  with 422 (FR-GAT-004). Asking, deferring and redirecting already required one.
+- The approval of a learned project check is a governance item.
+
 ## Unreleased — A withheld draft shows its reason instead of the fallback
 
 - When a draft is requested but mandatory information is missing, the answer model may withhold
@@ -67,6 +76,8 @@
   check as a resolution, and lands in the intervention and workflow audit trails
   (`decision_*`) together with the `hitl.item.decision` event.
 - The resolver-role check now lives in `assertResolver`, shared by resolutions and decisions.
+
+
 
 ## Unreleased — Wallet tamper test no longer fails at random
 
