@@ -571,11 +571,12 @@ function buildOpenAiErrorBody(err, { req, logger } = {}) {
         type: status === 401 ? 'authentication_error' : 'invalid_request_error',
         code: err?.type || err?.code || 'request_failed',
       };
+  // A message that already says what to do keeps its own instruction.
+  const nextStep = /\bBitte\b/u.test(base.message) ? '' : ` ${envelope.safeNextStep}`;
   return {
     error: {
       ...base,
-      // A message that already says what to do keeps its own instruction.
-      message: `${base.message}${/\bBitte\b/u.test(base.message) ? '' : ` ${envelope.safeNextStep}`} (Referenz ${envelope.correlationId})`,
+      message: `${base.message}${nextStep} (Referenz ${envelope.correlationId})`,
       cernion: envelope,
     },
   };
