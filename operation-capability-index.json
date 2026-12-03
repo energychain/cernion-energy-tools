@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "780a34c0cfc51b51c466710694b809cfd71a59ef322ad1a2a9e244096e5119d2",
+  "sourceOpenApiHash": "a4ccf44ff906c7f1190e645caaa80bb72a680eb8354704e7c18db2ef17f547e6",
   "coverage": {
-    "rawOperationCount": 1300,
-    "operationCount": 1044,
-    "agentableCount": 1042,
+    "rawOperationCount": 1307,
+    "operationCount": 1051,
+    "agentableCount": 1049,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 458,
-      "admin": 24,
-      "object_store_write": 279,
+      "data_read": 462,
+      "admin": 25,
+      "object_store_write": 281,
       "process_step": 27,
       "process_start": 54,
       "advisory_plan": 48,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1024,
+    "resolvedActionCount": 1031,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -72720,6 +72720,452 @@
         "synonyms": [
           "agent infrastructure",
           "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "org-model_current",
+      "method": "GET",
+      "path": "/api/org-model",
+      "service": "org-model",
+      "action": "org-model.current",
+      "summary": "Current organisation model of the tenant (export)",
+      "tags": [
+        "Organisation Model"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "org-model.current"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "org-model:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "org",
+          "model",
+          "current",
+          "organisation",
+          "tenant",
+          "(export)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me current organisation model of the tenant (export)"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "org-model_save",
+      "method": "PUT",
+      "path": "/api/org-model",
+      "service": "org-model",
+      "action": "org-model.save",
+      "summary": "Save a new version of the organisation model (import)",
+      "tags": [
+        "Organisation Model"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "org-model.save"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "org-model:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "org-model"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "org",
+          "model",
+          "save",
+          "new",
+          "version",
+          "organisation",
+          "(import)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please save a new version of the organisation model (import)"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "org-model_gaps",
+      "method": "GET",
+      "path": "/api/org-model/gaps",
+      "service": "org-model",
+      "action": "org-model.gaps",
+      "summary": "Aggregated gaps and overload risks of the model",
+      "tags": [
+        "Organisation Model"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "org-model.gaps"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "org-model:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "org",
+          "model",
+          "gaps",
+          "aggregated",
+          "overload",
+          "risks",
+          "organisation"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me aggregated gaps and overload risks of the model"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "org-model_resolve",
+      "method": "POST",
+      "path": "/api/org-model/resolve",
+      "service": "org-model",
+      "action": "org-model.resolve",
+      "summary": "Responsible, acting and deputy functions, escalation and gaps for a case scope",
+      "tags": [
+        "Organisation Model"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "org-model.resolve"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "org-model:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "org-model"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "org",
+          "model",
+          "resolve",
+          "responsible,",
+          "acting",
+          "deputy",
+          "functions,",
+          "escalation",
+          "gaps",
+          "case",
+          "scope",
+          "organisation"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please responsible, acting and deputy functions, escalation and gaps for a case scope"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "org-model_rollback",
+      "method": "POST",
+      "path": "/api/org-model/rollback",
+      "service": "org-model",
+      "action": "org-model.rollback",
+      "summary": "Restore an earlier version as a new version (history stays)",
+      "tags": [
+        "Organisation Model"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "admin",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "org-model.rollback"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "org-model:write",
+        "admin"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "org-model"
+      ],
+      "sideEffects": [
+        "privileged_configuration_change"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "May not be reversible via API - verify with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "org",
+          "model",
+          "rollback",
+          "restore",
+          "an",
+          "earlier",
+          "version",
+          "as",
+          "new",
+          "(history",
+          "stays)",
+          "organisation"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please restore an earlier version as a new version (history stays)"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "org-model_versions",
+      "method": "GET",
+      "path": "/api/org-model/versions",
+      "service": "org-model",
+      "action": "org-model.versions",
+      "summary": "Version history of the organisation model",
+      "tags": [
+        "Organisation Model"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "org-model.versions"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "org-model:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "org",
+          "model",
+          "versions",
+          "version",
+          "history",
+          "organisation"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me version history of the organisation model"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "org-model_version",
+      "method": "GET",
+      "path": "/api/org-model/versions/:version",
+      "service": "org-model",
+      "action": "org-model.version",
+      "summary": "One version of the organisation model",
+      "tags": [
+        "Organisation Model"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "org-model.version"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "org-model:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "org",
+          "model",
+          "version",
+          "one",
+          "organisation"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me one version of the organisation model"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
         ],
         "curated": false
       },
