@@ -68,6 +68,9 @@ broker.localBus.on('$broker.error', (event) => {
 });
 const tenantId = 'e2e-tenant';
 const actor = (id) => (['alice', 'bob'].includes(id) ? `cet-${id}` : id);
+// Coverage shows other people's activity under a tenant pseudonym (RFP FR-AUD-004).
+const seen = (id) =>
+  require(path.join(root, 'src/function-coverage')).reference(tenantId, actor(id));
 const { provisionToken } = require(path.join(root, 'scripts/provision-token'));
 const { rolesFromToken } = require(path.join(root, 'src/auth/token-policy'));
 let admin;
@@ -500,8 +503,8 @@ async function main() {
   );
   await snapshot('1 case_start');
   const matrix = await call('function-coverage.matrix', { tenantId, limit: 100 });
-  assert(matrix.items.some((row) => row.actorId === actor('alice')));
-  assert(!matrix.items.some((row) => row.actorId === 'svc-openwebui'));
+  assert(matrix.items.some((row) => row.actorId === seen('alice')));
+  assert(!matrix.items.some((row) => row.actorId === seen('svc-openwebui')));
   assert.equal(sequence, 1);
   assert.deepEqual(
     model.functions.map((fn) => fn.neighbors),
@@ -529,8 +532,11 @@ async function main() {
   );
   assert(row, 'complementary CET activation retains the actual case');
   const agents = broker.getLocalService('shared-service-agent');
+  // Scores are part of the person's own view only (RFP FR-AUD-004).
+  const ownCoverage = await call('function-coverage.byActor', { tenantId }, auth('alice'));
+  assert(ownCoverage.items.length, 'the creator sees the own coverage');
   assert(
-    matrix.items.every((item) => item.score < agents.settings.coverageThreshold),
+    ownCoverage.items.every((item) => item.score < agents.settings.coverageThreshold),
     'single-turn creator receives the gap below the coverage threshold'
   );
   const agent = (await agents.readDocument(tenantId)).agents.find(
@@ -624,8 +630,8 @@ async function main() {
     'Starte bitte einen Fall: Netzanschlussanfrage für einen 2-MW-Batteriespeicher am Umspannwerk Nord prüfen.'
   );
   const twoPeople = await call('function-coverage.matrix', { tenantId, limit: 100 });
-  assert(twoPeople.items.some((item) => item.actorId === actor('alice')));
-  assert(twoPeople.items.some((item) => item.actorId === actor('bob')));
+  assert(twoPeople.items.some((item) => item.actorId === seen('alice')));
+  assert(twoPeople.items.some((item) => item.actorId === seen('bob')));
   const takeover = await turn('bob', `Ich übernehme ${fn.displayLabel}`);
   assert.equal(takeover.metadata.intentMode, 'correction');
   await turn('bob', 'Ja');
@@ -725,7 +731,7 @@ async function main() {
       actorId: actor(person),
     });
     assert(
-      confirmedCoverage.items.some((record) => record.actorId === actor(person)),
+      confirmedCoverage.items.some((record) => record.actorId === seen(person)),
       'confirmed touch belongs to mapped actor'
     );
     const contexts = (await broker.getLocalService('activation').readDocument(tenantId)).contexts;

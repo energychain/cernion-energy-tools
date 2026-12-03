@@ -107,7 +107,13 @@ module.exports = {
         const p = principal(ctx);
         const file = await this.readFile(ctx, p, ctx.params.fileId);
         const document = await extractOriginal(file);
-        return { ...document, reference: policy.reference(file) };
+        return {
+          ...document,
+          reference: {
+            ...policy.reference(file),
+            processingStatus: policy.processingStatus(document),
+          },
+        };
       }
     ),
     download: fileAction(
@@ -291,6 +297,9 @@ module.exports = {
         version: randomUUID(),
         createdAt: Date.now(),
         expiresAt: Date.now() + policy.fileSetting('RETENTION_DAYS', 30) * 86400000,
+        // Intake record (RFP FR-INT-002): channel of arrival and processing state of the original.
+        channel: policy.intakeChannel(input),
+        processingStatus: 'received',
       };
       // Serialize per-tenant uploads; ordinary Object Store CAS semantics are unchanged.
       await this.object(ctx, 'put', p.tenantId, id, { payload: file });
