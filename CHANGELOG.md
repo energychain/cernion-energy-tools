@@ -9,6 +9,103 @@
   approval, sending or productive change by CET.
 - The answer names readiness and allowed next use in handovers, closings and status questions.
   Readiness is never an approval (RFP FR-EVI-004/005).
+## Unreleased — HITL: ask, defer and redirect with a mandatory reason
+
+- HITL items get three open decisions next to approve, reject and escalate:
+  - `POST /items/:id/request-info` (`hitl.requestInfo`) asks for missing information and records
+    the question.
+  - `POST /items/:id/defer` (`hitl.defer`) sets a review date and moves the due date to it.
+  - `POST /items/:id/redirect` (`hitl.redirect`) hands the item to another responsible role,
+    which then has to resolve it.
+- Each of them requires a reason and keeps the item open. Each passes the same resolver-role
+  check as a resolution, and lands in the intervention and workflow audit trails
+  (`decision_*`) together with the `hitl.item.decision` event.
+- The resolver-role check now lives in `assertResolver`, shared by resolutions and decisions.
+
+## Unreleased — Wallet tamper test no longer fails at random
+
+- The tamper cases of `tests/wallet-crypto.test.js` change one Base64 character in the middle
+  instead of overwriting the last two with "AA", which was a no-op when the value already ended
+  that way or the changed bits were Base64 padding.
+
+## Unreleased — Versioned organisation model per tenant
+
+- New service `org-model` with `docs/ORG_MODEL.md`. It records which function handles which
+  process family, market role, case type and competence. Main responsibility, deputies and
+  additional competence are separate. Each entry carries rights (RACI plus gate, decision and
+  evidence responsibility), escalation path, allowed actions, line or external provider, and a
+  validity period. Absences are periods too (RFP FR-ORG-001/002/003/005/007, FR-ROU-001).
+- Every save is an immutable version with author, time and reason. A rollback is a new version.
+  Export and import use the same JSON (NFR-004).
+- `resolve` names main function, acting function (deputy during an absence), deputies,
+  competences, escalation and gaps, also for a past point in time (FR-ROU-005). `gaps`
+  aggregates owner, deputy and escalation gaps and overload risks (FR-ORG-006). The model holds
+  functions only, no persons.
+## Unreleased — Unreadable inputs take a clarification path
+
+- A damaged, unreadable or only partly read attachment no longer fails the turn (RFP FR-INT-005).
+  The answer names the file, the reason, what is needed (a readable version, or the marked parts)
+  and what the answer does meanwhile.
+- The case keeps the file under `eingangsklaerung` until a readable version of the same file
+  arrives. A parser failure of an original is a content error (422), not a server error. Access
+  and identity errors still fail the turn.
+
+## Unreleased — Each case carries an envelope
+
+- The case view carries `envelope`: object, task, organisation role, process family, case type,
+  urgency, confidence, deadline, open identifiers and missing mandatory information (RFP
+  FR-INT-003).
+- The case update fills these from the conversation and the sources. A value nobody gives stays
+  empty or `offen`, never guessed. Without its own process family the envelope names the method
+  card.
+
+## Unreleased — No personal activity profiles from coverage data
+
+- Reading another person's function coverage no longer returns scores, signal counts or
+  timings. Only function, pseudonymous actor, origin and observed activity are returned, so the
+  data serves routing and never a personal profile or ranking. The own view stays complete.
+- Administrators see real actor IDs only in tenants with a separately recorded legal and
+  governance basis (`COVERAGE_IDENTITY_BASIS_TENANTS`, or `settings.identityBasisTenants`). The
+  internal routing use (`coverageRows`) is unchanged (RFP FR-AUD-004).
+
+## Unreleased — Confirmed case merges can be reversed
+
+- `cases.unmergeConfirmed` reverses a confirmed merge. The source case is again an open,
+  independent case with its retained document and journal; the target keeps what it gained.
+  Without a named case the most recent merge is reversed. The reversal requires explicit
+  confirmation and is audited (`unmerge_confirmed` with the merge entry).
+- In the conversation, the turn-action classifier recognises the request to undo a merge or
+  separate a merged case (`case_unmerge`, optionally with a case reference such as F-12). CET
+  names the restored case so it can be continued (RFP FR-COR-004).
+
+## Unreleased — RFP reference gate
+
+- `scripts/rfp-reference-gate.js` (`npm run rfp:gate`) runs synthetic reference conversations
+  through the real Open WebUI path, attachments included. Each conversation ends with
+  `kein Fall`, so the next run starts clean.
+- Deterministic checks (`scripts/rfp-reference-checks.js`) find the failure patterns from the
+  UATs. They are format checks on the visible output, never routing rules:
+  - internal field names of the case view,
+  - an orphaned review marker,
+  - a block turned into an open question,
+  - the position note without a letter,
+  - a station stepping back.
+- A judge on the central LLM facade scores each RFP criterion of the case, citing turn and
+  quote, and lists hard fails.
+- `--baseline` fails the gate on a hard fail, a new finding, or a criterion that passed before
+  and fails now. The reference cases stay outside the repository; see
+  `docs/rfp-reference-gate.md`.
+
+## Unreleased — Intake record: channel, receipt time, sensitivity, processing status
+
+- Each stored original records its channel of arrival (`open-webui`, `api`, `mcp` or `webhook`;
+  Open WebUI when the upload carries its identity) and the processing status `received`.
+- The file reference names receipt time, channel and sensitivity level.
+- Reading an original reports its processing status: `extracted`, `partially_readable` (scanned
+  pages or images whose content could not be read) or `unreadable` (RFP FR-INT-002).
+
+
+
 ## Unreleased — Learned project checks take effect only after approval
 
 - A learned project check that passes the automatic validation now waits in
