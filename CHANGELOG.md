@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Wallet tamper test no longer fails at random
+
+- The tamper cases of `tests/wallet-crypto.test.js` change one Base64 character in the middle
+  instead of overwriting the last two with "AA", which was a no-op when the value already ended
+  that way or the changed bits were Base64 padding.
+
 ## Unreleased — Versioned organisation model per tenant
 
 - New service `org-model` with `docs/ORG_MODEL.md`. It records which function handles which
