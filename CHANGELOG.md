@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Security events also appear in the operations log
+
+- A recorded security event (refused authentication or authorisation, tenant header naming another
+  tenant) is also logged as "Security event recorded" with kind, code, status, route, tenant and
+  the chain hash; no query, client address, actor or content (RFP SEC-002, SEC-010). Before, it
+  was only in the chained event files, so a check needed access to the data directory.
+
 ## Unreleased — The answer says what the case is ready for and what stays blocked
 
 - Without a named responsibility a case stays in triage; the readiness then names the missing
