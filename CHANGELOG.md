@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Each review decision records role, authority check, scope and follow-up
+
+- Every HITL decision (approve, reject, ask, defer, redirect) now records the caller's roles, the
+  authority check (`governance_role`, `role`, `full_access` or `open`, with required and matched
+  roles), the scope it covers and the follow-up action (`scope`, `followUp`, optional on approve and
+  reject) next to time and reason (RFP FR-GAT-004, FR-ORG-004). The role error lists each required
+  role once. UAT run on b3d23269: the checks held, but the decision record lacked role and authority.
+
 ## Unreleased — The answer says what the case is ready for and what stays blocked
 
 - Without a named responsibility a case stays in triage; the readiness then names the missing

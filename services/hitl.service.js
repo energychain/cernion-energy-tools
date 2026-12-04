@@ -398,6 +398,8 @@ module.exports = {
       params: {
         id: { type: 'string' },
         comment: { type: 'string', optional: true },
+        scope: { type: 'string', optional: true, max: 500 },
+        followUp: { type: 'string', optional: true, max: 500 },
       },
       openapi: {
         summary: 'Approve HITL item',
@@ -434,6 +436,8 @@ module.exports = {
         const item = await this.getItemById(ctx.params.id, tenantId);
         const updated = await this.resolveItem(item, 'approved', ctx, {
           comment: ctx.params.comment || null,
+          scope: ctx.params.scope,
+          followUp: ctx.params.followUp,
         });
         return { success: true, item: this.toPublic(updated) };
       },
@@ -444,6 +448,8 @@ module.exports = {
       params: {
         id: { type: 'string' },
         comment: { type: 'string', optional: true },
+        scope: { type: 'string', optional: true, max: 500 },
+        followUp: { type: 'string', optional: true, max: 500 },
         feedbackToAgent: { type: 'string', optional: true },
       },
       openapi: {
@@ -488,6 +494,8 @@ module.exports = {
         const item = await this.getItemById(ctx.params.id, tenantId);
         const updated = await this.resolveItem(item, 'rejected', ctx, {
           comment: ctx.params.comment || null,
+          scope: ctx.params.scope,
+          followUp: ctx.params.followUp,
           feedbackToAgent: ctx.params.feedbackToAgent || null,
         });
         return { success: true, item: this.toPublic(updated) };
@@ -1104,11 +1112,20 @@ module.exports = {
 
     // Resolver-role enforcement (#288): only when the item declares a requirement; full-access
     // and cross-tenant admins bypass, as in personal-agent.service.js.
+    // Returns the authority check for the decision record (RFP FR-GAT-004, FR-ORG-004).
     assertResolver(item, ctx) {
       const requiredRoles = [
-        ...(Array.isArray(item.requiredResolverRoles) ? item.requiredResolverRoles : []),
-        ...(item.responsibleRole ? [item.responsibleRole] : []),
+        ...new Set([
+          ...(Array.isArray(item.requiredResolverRoles) ? item.requiredResolverRoles : []),
+          ...(item.responsibleRole ? [item.responsibleRole] : []),
+        ]),
       ];
+      const callerRoles = extractCallerRoles(ctx);
+      const authority = (check) => ({
+        check,
+        requiredRoles,
+        matchedRoles: callerRoles.filter((role) => requiredRoles.includes(role)),
+      });
       if (item.governance === true) {
         // Governance decisions: the named role decides; without one nobody does (fail closed),
         // and full access is no substitute for the professional right.
@@ -1125,7 +1142,7 @@ module.exports = {
             'HITL_RESOLVER_ROLE_REQUIRED',
             { requiredRoles }
           );
-        return;
+        return authority('governance_role');
       }
       if (
         requiredRoles.length > 0 &&
@@ -1139,6 +1156,20 @@ module.exports = {
           { requiredRoles }
         );
       }
+      if (!requiredRoles.length) return authority('open');
+      return authority(callerHasAnyRole(ctx, requiredRoles) ? 'role' : 'full_access');
+    },
+
+    // What a decision covers and what follows from it (FR-GAT-004): the item's scope, or its kind.
+    decisionRecord(item, options = {}) {
+      const text = (value) =>
+        String(value || '')
+          .trim()
+          .slice(0, 500);
+      return {
+        scope: text(options.scope) || text(item.payload?.scope) || item.kind,
+        followUp: text(options.followUp) || null,
+      };
     },
 
     // Decisions that keep the item open (RFP FR-GAT-004): ask, defer, redirect. Each needs a reason
@@ -1151,10 +1182,18 @@ module.exports = {
           'HITL_INVALID_STATUS'
         );
       }
-      this.assertResolver(item, ctx);
+      const authority = this.assertResolver(item, ctx);
       const at = nowIso();
       const actor = this.buildInterventionActor(ctx);
-      const intervention = { at, action, ...actor, comment: reason, ...details };
+      const intervention = {
+        at,
+        action,
+        ...actor,
+        comment: reason,
+        authority,
+        ...this.decisionRecord(item, details),
+        ...details,
+      };
       const auditEntry = {
         at,
         action: `decision_${action}`,
@@ -1204,6 +1243,7 @@ module.exports = {
       if (Array.isArray(authUser?.groups)) {
         actor.groups = authUser.groups;
       }
+      actor.roles = extractCallerRoles(ctx);
       if (authUser?.idpClaims && typeof authUser.idpClaims === 'object') {
         actor.idpClaims = authUser.idpClaims;
       }
@@ -1432,7 +1472,7 @@ module.exports = {
       // change for existing items without role metadata). full-access/cross-tenant-
       // admin always bypasses, consistent with personal-agent.service.js's
       // hasFullAccessPrincipal bypass convention.
-      this.assertResolver(item, ctx);
+      const authority = this.assertResolver(item, ctx);
       if (
         item.governance === true &&
         !String(options.comment || options.feedbackToAgent || '').trim()
@@ -1450,6 +1490,8 @@ module.exports = {
         action: status,
         ...this.buildInterventionActor(ctx),
         comment: comment || null,
+        authority,
+        ...this.decisionRecord(item, options),
       };
       if (options.feedbackToAgent) {
         intervention.feedbackToAgent = options.feedbackToAgent;
