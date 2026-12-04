@@ -9,6 +9,12 @@
   outside, the answer ends with a fixed readiness block: ready for, next safe step, blocked actions
   (FR-GAT-005, FR-EVI-005). UAT run on 8365b652: the case state held the readiness, but the answers
   did not say it, and a draft request returned only the draft.
+## Unreleased — A tenant header naming another tenant is recorded
+
+- With a tenant-bound token, an `x-tenant-id` header naming another tenant still has no effect,
+  and the attempt is now recorded as a security event (`TENANT_HEADER_MISMATCH`) with route and
+  authenticated tenant (RFP SEC-002, SEC-010). The response is unchanged, so helper scripts that
+  send the header keep working.
 
 ## Unreleased — Every visible error names a reference and a safe next step
 
