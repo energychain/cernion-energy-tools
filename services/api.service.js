@@ -550,19 +550,52 @@ async function emitRateQuotaEvents(broker, tenantId, events, extra = {}) {
   }
 }
 
-function buildOpenAiErrorBody(err) {
-  const provided = err?.data?.openai?.error;
-  if (provided?.message) {
-    return { error: provided };
-  }
+// Every error body carries a reference, phase, error class, time and a safe next step (RFP
+// NFR-003); the reference is in the visible message and in the log line, never request content.
+function buildOpenAiErrorBody(err, { req, logger } = {}) {
   const status = resolveHttpStatus(err);
+  const envelope = require('../src/user-error-envelope').errorEnvelope(err, status, {
+    requestId: req?.headers?.['x-request-id'],
+  });
+  logger?.warn?.('Request failed', {
+    correlationId: envelope.correlationId,
+    status,
+    errorClass: envelope.errorClass,
+    route: String(req?.originalUrl || req?.url || '').split('?')[0],
+  });
+  const provided = err?.data?.openai?.error;
+  const base = provided?.message
+    ? provided
+    : {
+        message: sanitizeErrorMessage(err?.message || 'Request failed.'),
+        type: status === 401 ? 'authentication_error' : 'invalid_request_error',
+        code: err?.type || err?.code || 'request_failed',
+      };
+  // A message that already says what to do keeps its own instruction.
+  const nextStep = /\bBitte\b/u.test(base.message) ? '' : ` ${envelope.safeNextStep}`;
   return {
     error: {
-      message: sanitizeErrorMessage(err?.message || 'Request failed.'),
-      type: status === 401 ? 'authentication_error' : 'invalid_request_error',
-      code: err?.type || err?.code || 'request_failed',
+      ...base,
+      message: `${base.message}${nextStep} (Referenz ${envelope.correlationId})`,
+      cernion: envelope,
     },
   };
+}
+
+// A tenant header naming another tenant than the authenticated one has no effect; the attempt is
+// recorded as a security event (RFP SEC-002, SEC-010), without breaking the response.
+function recordTenantHeaderMismatch(service, req, meta) {
+  const header = req?.headers?.['x-tenant-id'] || req?.headers?.['X-Tenant-Id'] || null;
+  if (!header || !meta?.tenantId || header === meta.tenantId) return null;
+  return require('../src/security-events').recordSecurityEvent({
+    status: 403,
+    code: 'TENANT_HEADER_MISMATCH',
+    method: req?.method,
+    url: req?.originalUrl || req?.url,
+    meta,
+    remoteAddress: req?.socket?.remoteAddress || req?.connection?.remoteAddress || '',
+    broker: service?.broker,
+  });
 }
 
 function recordRefusal(service, req, err) {
@@ -595,7 +628,7 @@ function handleOpenAiRouteError(req, res, err) {
   }
   res.setHeader(CONTENT_TYPE_HEADER, CONTENT_TYPE_JSON);
   res.writeHead(resolveHttpStatus(err));
-  res.end(JSON.stringify(buildOpenAiErrorBody(err)));
+  res.end(JSON.stringify(buildOpenAiErrorBody(err, { req, logger: this?.logger })));
 }
 
 async function buildOpenAiFacadeMeta(service, req, facadePath = '/v1/chat/completions') {
@@ -735,6 +768,7 @@ async function buildOpenAiFacadeMeta(service, req, facadePath = '/v1/chat/comple
   }
 
   const headerTenantId = req?.headers?.['x-tenant-id'] || req?.headers?.['X-Tenant-Id'] || null;
+  if (meta.tenantId) recordTenantHeaderMismatch(service, req, meta);
   if (!meta.tenantId && headerTenantId) {
     validateTenantId(headerTenantId);
     if (!isTenantAllowed(headerTenantId)) {
@@ -910,7 +944,9 @@ async function runOpenAiFacadeAction(
   } catch (err) {
     if (res.cernionStreamOpen) {
       // The event stream is already open: end it with an OpenAI error frame.
-      res.write(`data: ${JSON.stringify(buildOpenAiErrorBody(err))}\n\n`);
+      res.write(
+        `data: ${JSON.stringify(buildOpenAiErrorBody(err, { req, logger: service?.logger }))}\n\n`
+      );
       closeOpenAiChatCompletionStream(res);
       return null;
     }
@@ -920,7 +956,7 @@ async function runOpenAiFacadeAction(
     }
     res.setHeader(CONTENT_TYPE_HEADER, CONTENT_TYPE_JSON);
     res.writeHead(resolveHttpStatus(err));
-    res.end(JSON.stringify(buildOpenAiErrorBody(err)));
+    res.end(JSON.stringify(buildOpenAiErrorBody(err, { req, logger: service?.logger })));
     return null;
   }
 }
@@ -963,7 +999,7 @@ async function handleOpenAiChatJob(req, res) {
     res.end(JSON.stringify(wantsMessage ? turns.persisted(job) : turns.descriptor(job)));
   } catch (err) {
     res.writeHead(resolveHttpStatus(err));
-    res.end(JSON.stringify(buildOpenAiErrorBody(err)));
+    res.end(JSON.stringify(buildOpenAiErrorBody(err, { req, logger: this?.logger })));
   }
 }
 
@@ -3135,6 +3171,8 @@ module.exports = {
                 );
               }
             }
+          } else {
+            recordTenantHeaderMismatch(this, req, ctx.meta);
           }
 
           const isAgentPersonaRoute =

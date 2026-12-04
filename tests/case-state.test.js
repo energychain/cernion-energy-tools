@@ -1529,8 +1529,25 @@ describe('purpose-bound readiness', () => {
       consequenceOfMisrouting: '',
       ambiguous: false,
       separatingQuestion: '',
+      primaryRoute: 'Fachbereich',
     },
   };
+  test('without a named responsibility the case stays in triage; the note names the safe step', () => {
+    const { readinessNote, readinessOf } = require('../src/case-state');
+    const state = applyCaseUpdate(
+      createCaseState(),
+      { workIntent: { ...intent.workIntent, primaryRoute: '' } },
+      { turn: 1 }
+    );
+    const readiness = readinessOf(state);
+    expect(readiness.level).toBe('triage');
+    expect(readiness.missing[0]).toBe('eine benannte zuständige Stelle');
+    const note = readinessNote(readiness);
+    expect(note).toContain('bereit für Triage');
+    expect(note).toContain('Nächster sicherer Schritt: eine benannte zuständige Stelle klären');
+    expect(note).toContain('Gesperrt bleibt:');
+    expect(readinessNote(null)).toBe('');
+  });
   test('levels follow the case state; readiness is never an approval', () => {
     expect(caseStateView(createCaseState()).readiness).toMatchObject({ level: 'triage' });
     let state = applyCaseUpdate(

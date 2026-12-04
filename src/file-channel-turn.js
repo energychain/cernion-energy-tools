@@ -114,7 +114,22 @@ async function prepareFileTurn(service, ctx, p, envelope, meta) {
       { broker: service.broker, roles: p.roles }
     );
     if (!docs.length) fileError('Keine zugänglichen Fallunterlagen zum Export vorhanden.');
-    const content = docs.map((doc) => `${doc.name}\n\n${doc.text}`).join('\n\n');
+    // Each document carries its intake record in the export as in the API (RFP FR-INT-002).
+    const intakeLines = (doc) => {
+      const ref = doc.original || doc.reference || {};
+      return [
+        ['Eingangskanal', ref.channel],
+        ['Eingangszeit', ref.originalReceivedAt || ref.receivedAt],
+        ['Originalreferenz', ref.sourceRef || ref.fileId],
+        ['Vertraulichkeit', ref.sensitivityLevel],
+        ['Verarbeitungsstatus', ref.processingStatus],
+      ]
+        .filter(([, value]) => value)
+        .map(([label, value]) => `${label}: ${value}`);
+    };
+    const content = docs
+      .map((doc) => [doc.name, ...intakeLines(doc), '', doc.text].join('\n'))
+      .join('\n\n');
     // Preserve all source clearance requirements in the generated file.
     const evidence = await service.store.listEvidence({ tenantId: p.tenantId, caseId });
     const levels = ['public', 'tenant_internal', 'restricted', 'highly_sensitive'];
