@@ -10,4 +10,5 @@ module.exports = {
   withAddendum: (reply, caseState) => ({ reply, caseState }),
   scheduleReflection: () => null,
   reflectionEnabled: () => false,
+  envelopeCommand: async () => null,
 };

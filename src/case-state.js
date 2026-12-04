@@ -149,6 +149,9 @@ function createCaseState() {
     closedTasks: [],
     // Versions in force per turn (RFP FR-ROU-007, AI-002): a new entry when one of them changes.
     versions: [],
+    // Envelope values a person set or corrected (RFP FR-INT-003): value, previous value, who, with
+    // which roles and when. They win over the model's classification, which stays in workIntent.
+    envelopeCorrections: [],
     // Inputs CET could not or only partly read (RFP FR-INT-005), open until a readable version
     // of the same file arrives.
     inputIssues: [],
@@ -2295,21 +2298,47 @@ function versionsAt(state, turn) {
 
 // The case envelope (RFP FR-INT-003): classification, objects, identifiers, deadline, urgency,
 // confidence and missing mandatory information in one place, for answers, API and views.
+const ENVELOPE_FIELDS = [
+  'object',
+  'task',
+  'organisationRole',
+  'processFamily',
+  'caseType',
+  'urgency',
+  'deadline',
+];
 function envelopeOf(state) {
   const intent = state?.workIntent || {};
-  return {
+  const model = {
     object: intent.object || '',
     task: intent.task || '',
     organisationRole: intent.organisationRole || '',
     processFamily: intent.processFamily || state?.method?.card || '',
     caseType: intent.caseType || '',
     urgency: intent.urgency || 'offen',
-    confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
     deadline: intent.deadline || '',
-    identifiers: list(state?.identifiers)
-      .filter((row) => !CLOSED_IDENTIFIERS.has(row.status))
-      .map((row) => ({ value: row.observedValue, kind: row.kind, status: row.status }))
-      .slice(0, 10),
+  };
+  const corrections = list(state?.envelopeCorrections);
+  const latest = new Map(corrections.map((row) => [row.field, row]));
+  const fields = Object.fromEntries(
+    ENVELOPE_FIELDS.map((field) => [field, latest.get(field)?.value ?? model[field]])
+  );
+  const identifiers = list(state?.identifiers)
+    .filter((row) => !CLOSED_IDENTIFIERS.has(row.status))
+    .map((row) => ({ value: row.observedValue, kind: row.kind, status: row.status }));
+  // Two open identifiers of the same kind with different values: shown as a conflict, none of
+  // them preferred.
+  const byKind = new Map();
+  for (const row of identifiers)
+    if (row.kind && row.value)
+      byKind.set(row.kind, new Set([...(byKind.get(row.kind) || []), row.value]));
+  return {
+    ...fields,
+    confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
+    identifiers: identifiers.slice(0, 10),
+    identifierConflicts: [...byKind.entries()]
+      .filter(([, values]) => values.size > 1)
+      .map(([kind, values]) => ({ kind, values: [...values] })),
     missingMandatory: list(intent.missingMandatory),
     // One recommendation object (RFP FR-ROU-002). Without a named route the gap is explicit
     // (FR-ROU-004): CET does not invent a responsibility.
@@ -2319,14 +2348,52 @@ function envelopeOf(state) {
       confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
       triggers: list(intent.routeTriggers),
       uncertainties: list(intent.openUncertainties),
-      ownerGap: Boolean(intent.object || intent.task) && !intent.primaryRoute,
+      ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
     },
+    origin: Object.fromEntries(
+      ENVELOPE_FIELDS.map((field) => [field, latest.has(field) ? 'human' : 'model'])
+    ),
+    corrections: corrections.map(({ field, value, previous, actorId, roles, at }) => ({
+      field,
+      value,
+      previous,
+      actorId,
+      roles,
+      at,
+    })),
+  };
+}
+
+// A person sets or corrects one envelope field; the previous value (model or earlier
+// correction) is kept with the entry.
+function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
+  if (!ENVELOPE_FIELDS.includes(field)) throw new Error(`Unknown envelope field ${field}`);
+  const s = normalizeCaseState(state);
+  const previous = envelopeOf(s)[field];
+  const max = field === 'task' ? 300 : 200;
+  const next = field === 'urgency' ? oneOf(value, URGENCY, 'offen') : text(value, max);
+  return {
+    ...s,
+    envelopeCorrections: [
+      ...s.envelopeCorrections,
+      {
+        field,
+        value: next,
+        previous,
+        origin: 'human',
+        actorId: String(actorId || ''),
+        roles: list(roles).map(String).slice(0, 10),
+        at: at || new Date().toISOString(),
+      },
+    ].slice(-50),
   };
 }
 
 module.exports = {
   readinessOf,
   envelopeOf,
+  correctEnvelope,
+  ENVELOPE_FIELDS,
   groundedRoutes,
   versionStamp,
   versionsAt,
