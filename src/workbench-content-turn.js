@@ -665,6 +665,12 @@ async function runContentTurn(
       retrievalTerms: [],
     };
   }
+  // A case number in the message (F-12) asks for that visible case; it is looked up, not guessed.
+  if (
+    !situation.caseSearch?.requested &&
+    require('./workbench-case-search').namedDisplayRefs(envelope.userRequest).size
+  )
+    situation.caseSearch = { requested: true, query: envelope.userRequest };
   const caseSearchHint = ctx.meta?.[require('./workbench-case-search').SERVER_CASE_HINT];
   if (caseSearchHint) {
     situation.caseSearch = { requested: true, query: envelope.userRequest };

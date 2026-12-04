@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A case named by its number is found in a new conversation
+
+- A message naming a case number (F-12) now searches the visible cases, and the number binds the
+  case directly. Before, the number reached the case search neither as a search request nor as a
+  match: the candidates carried no case number and four-character numbers were no reference
+  tokens, so a person's own case was not found in a new conversation (UAT tenant isolation).
+- A number no visible case carries finds nothing; no other case stands in by content, so a number
+  from another tenant never matches a case of this one (RFP SEC-002).
+
 ## Unreleased — Each review decision records role, authority check, scope and follow-up
 
 - Every HITL decision (approve, reject, ask, defer, redirect) now records the caller's roles, the
