@@ -1674,8 +1674,17 @@ async function runContentTurn(
     });
   }
   const caseStateStarted = performance.now();
+  // A lapsed pending turn keeps its case state in the case (durable per case).
+  const durableCaseId = caseId || conversation?.cetCaseId;
+  const previousCaseState =
+    pending?.caseState ||
+    (durableCaseId && service.store?.getCaseState
+      ? await service.store
+          .getCaseState({ tenantId: p.tenantId, caseId: durableCaseId })
+          .catch(() => null)
+      : null);
   let caseState = await workbenchCaseState.updateTurnCaseState({
-    previous: pending?.caseState,
+    previous: previousCaseState,
     envelope,
     retrieval,
     lastAnswer: pending?.caseAnswer || '',
@@ -2050,6 +2059,11 @@ async function runContentTurn(
     askedQuestions: [...(pending?.askedQuestions || []), ...reply.questions],
     ...(knowledgeAsk ? { lastKnowledgeAskAt: Date.now() } : {}),
   });
+  const savedCaseId = caseId || conversation?.cetCaseId || result?.cetCaseId || durableCaseId;
+  if (caseState && savedCaseId && service.store?.saveCaseState)
+    await service.store
+      .saveCaseState({ tenantId: p.tenantId, caseId: savedCaseId, caseState })
+      .catch((error) => service.logger.warn(`Durable case state not saved: ${error.message}`));
   // Background reflection on the stored state; the turn does not wait for it.
   workbenchCaseState.scheduleReflection(service, p, envelope, {
     caseState,

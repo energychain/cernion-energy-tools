@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — The case state outlives the pending turn
+
+- The case state (envelope, route, organisation-model route, corrections with origin, versions,
+  triage request, readiness inputs) is now also stored per case without expiry. Before, it lived
+  only in the pending turn of a conversation, which lapses after 30 minutes without activity; a
+  person returning later started the case state over (RFP FR-AUD-001, FR-INT-003). A turn without
+  a pending case state continues from the stored one.
+
 ## Unreleased — Every visible error names a reference and a safe next step
 
 - Errors of the OpenAI-compatible API (JSON and the error frame of an open stream) carry
