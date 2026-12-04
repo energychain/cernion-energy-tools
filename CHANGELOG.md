@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — A quoted "Ihr" no longer removes a statement from the answer
+
+- The chat filter for formal address ("Sie", "Ihr…") ignores quotations and phrases taken word for
+  word from the person's message. A statement naming the subject of a forwarded mail ("Klärung Ihrer
+  Abrechnung") was removed as formal address, so the answer lost what the case is about and in one
+  UAT run all but the appended clarification value (RFP AI-008, UAT on 17505b05). Addressing the
+  person formally is still filtered.
+
 ## Unreleased — An open responsibility goes to human triage
 
 - When a case names no responsible function (`route.ownerGap`), CET creates a governance item
