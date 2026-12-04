@@ -1118,33 +1118,38 @@ class WorkbenchStore {
   async saveCaseState({ tenantId, caseId, caseState }) {
     if (!tenantId || !caseId || !caseState) return null;
     const _id = caseStateId(tenantId, caseId);
+    // The first time the case has a route marks its hand-over (pilot metric).
+    const routed = Boolean(require('./case-state').envelopeOf(caseState).route?.primary);
     for (let attempt = 0; attempt < 3; attempt++) {
-      let existing = null;
-      try {
-        existing = await this.turnMemoryDb.get(_id);
-      } catch (e) {
+      const existing = await this.turnMemoryDb.get(_id).catch((e) => {
         if (e.status !== 404) throw e;
-      }
-      try {
-        // The first time the case has a route marks its hand-over (pilot metric).
-        const routed = Boolean(require('./case-state').envelopeOf(caseState).route?.primary);
-        await this.turnMemoryDb.put({
-          ...(existing ? { _rev: existing._rev } : {}),
-          _id,
-          type: 'workbench_case_state',
-          tenantId,
-          caseId,
-          caseState,
-          createdAt: existing?.createdAt || now(),
-          updatedAt: now(),
-          firstRoutedAt: existing?.firstRoutedAt || (routed ? now() : null),
-        });
-        return true;
-      } catch (e) {
-        if (e.status !== 409) throw e;
-      }
+        return null;
+      });
+      const doc = {
+        ...(existing ? { _rev: existing._rev } : {}),
+        _id,
+        type: 'workbench_case_state',
+        tenantId,
+        caseId,
+        caseState,
+        createdAt: existing?.createdAt || now(),
+        updatedAt: now(),
+        firstRoutedAt: existing?.firstRoutedAt || (routed ? now() : null),
+      };
+      if (await this.putUnlessConflict(doc)) return true;
     }
     return false;
+  }
+
+  // A put that reports a concurrent change (409) as false instead of throwing.
+  async putUnlessConflict(doc) {
+    try {
+      await this.turnMemoryDb.put(doc);
+      return true;
+    } catch (e) {
+      if (e.status !== 409) throw e;
+      return false;
+    }
   }
 
   async getCaseState({ tenantId, caseId }) {

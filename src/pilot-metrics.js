@@ -82,7 +82,7 @@ function pilotMetrics(docs, { env = process.env } = {}) {
     minGroupSize: k,
     suppressed: false,
     total: summarize(facts),
-    groups: groups.sort((a, b) => (b.cases || 0) - (a.cases || 0)),
+    groups: groups.toSorted((a, b) => (b.cases || 0) - (a.cases || 0)),
     purpose: 'Prozessqualität im Pilot; keine Auswertung einzelner Personen.',
   };
 }
