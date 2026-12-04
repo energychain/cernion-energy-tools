@@ -43,3 +43,20 @@ Saving and rollback require `ROLE_TENANT_ADMIN`, `ROLE_ADMIN` or `ROLE_UTILITY_H
   responsibility for more scopes than `ORG_MODEL_OVERLOAD_SCOPES` (default 12).
 
 A missing responsibility is always reported as a gap and never filled by CET.
+
+## Review gates
+
+`gates` in the model configures the review gates. Each kind can be switched off
+(`enabled: false`) and carries `responsibleRole`, `requiredEvidence`, `allowedDecisions` (any of
+`approve`, `reject`, `request_info`, `defer`, `redirect`), `deadlineHours` and `escalation`.
+Kinds: `low_confidence` (with `threshold`, default 0.6; an unnamed responsibility triggers it as
+well), `contradictory_evidence`, `sensitive_data`, `productive_change`, `external_communication`,
+`financial`, `legal`, `regulatory`, `contractual`. A kind the model does not name is on, with
+default evidence and deadline.
+
+`POST /api/org-model/gates` with the case scope and `signals` (`confidence`, `ownerGap`,
+`contradictions`, `sensitive`, `productiveChange`, `externalCommunication`, `relevance`) returns
+the gates the case must pass. Each comes with reason, responsible role (the configured one, else
+the function holding the `gate` right in the scope; otherwise `roleGap`), required evidence,
+allowed decisions, due date and escalation. Every gate requires an approval; a high model
+confidence never replaces it.

@@ -140,6 +140,8 @@ Office-Makros, eingebettete Objekte und externe Verknüpfungen werden abgewiesen
 | `CET_FILE_MAX_EXPANDED_BYTES` | 33554432 | Summe aller Office-ZIP-Einträge |
 | `CET_FILE_MAX_SHEET_ROWS` | 50000 | Zeilengrenze je XLSX-Blatt |
 | `CET_FILE_RETENTION_DAYS` | 30 | Aufbewahrung; Abruf verweigert nach Ablauf |
+| `CET_INTAKE_CHANNELS` | leer | JSON `{"<tenant>": ["open-webui","api"]}`: freigegebene Eingangskanäle je Mandant; ohne Eintrag alle. Ein nicht freigegebener Kanal wird mit 403 abgewiesen und mit Inhalts-Hash protokolliert |
+| `CET_INTAKE_STRICT_TENANTS` | leer | Mandanten, bei denen eine fehlende Vertraulichkeitskennzeichnung den Eingang in Klärung stellt |
 | `CET_FILE_SCAN_ACTION` | leer | Moleculer-Action für optionalen Virenscan |
 | `CET_FILE_SCAN_TIMEOUT_MS` | 30000 | Scan-Zeitbudget |
 | `CET_FILE_PUBLIC_BASE_URL` | leer | Optionale öffentliche CET-Origin für Links |
@@ -164,3 +166,12 @@ gehören in die bestehende Backup-/Compaction-Routine, damit entfernte Revisione
 Compaction auch aus den lokalen Datenbankdateien verschwinden. Audit bleibt erhalten.
 Dataset-Zeilen/Katalog werden über den vorhandenen #774-Löschworkflow separat gelöscht.
 Access-Logs an Proxy und Open WebUI dürfen Querystrings (Downloadtickets) nicht enthalten.
+
+## Eingangsdatensatz
+
+Jede Datei trägt Kanal, Eingangszeit, Vertraulichkeit mit Herkunft (`declared` oder `default`),
+optional die Originalreferenz `sourceRef` und die ursprüngliche Eingangszeit `receivedAt` aus dem
+führenden System sowie den Verarbeitungsstatus. Eine leere Originalreferenz, eine Eingangszeit ohne
+Zeitzone oder (bei strengen Mandanten) eine fehlende Vertraulichkeit setzen den Status auf
+`clarification`; `clarification` nennt je Feld den Grund. Ein Eingang in Klärung bleibt beim Lesen
+in Klärung.

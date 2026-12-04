@@ -109,6 +109,8 @@ function normalizeModel(input = {}) {
   const model = {
     assignments: assignments.map((row, index) => normalizeAssignment(row, index)),
     absences: absences.map((row, index) => normalizeAbsence(row, index)),
+    // Review gate catalog (FR-GAT-001/002), versioned with the model.
+    gates: require('./review-gates').normalizeGates(input.gates),
   };
   const ids = model.assignments.map((row) => row.id);
   const twice = ids.find((id, index) => ids.indexOf(id) !== index);

@@ -550,22 +550,52 @@ async function emitRateQuotaEvents(broker, tenantId, events, extra = {}) {
   }
 }
 
-function buildOpenAiErrorBody(err) {
-  const provided = err?.data?.openai?.error;
-  if (provided?.message) {
-    return { error: provided };
-  }
+// Every error body carries a reference, phase, error class, time and a safe next step (RFP
+// NFR-003); the reference is in the visible message and in the log line, never request content.
+function buildOpenAiErrorBody(err, { req, logger } = {}) {
   const status = resolveHttpStatus(err);
+  const envelope = require('../src/user-error-envelope').errorEnvelope(err, status, {
+    requestId: req?.headers?.['x-request-id'],
+  });
+  logger?.warn?.('Request failed', {
+    correlationId: envelope.correlationId,
+    status,
+    errorClass: envelope.errorClass,
+    route: String(req?.originalUrl || req?.url || '').split('?')[0],
+  });
+  const provided = err?.data?.openai?.error;
+  const base = provided?.message
+    ? provided
+    : {
+        message: sanitizeErrorMessage(err?.message || 'Request failed.'),
+        type: status === 401 ? 'authentication_error' : 'invalid_request_error',
+        code: err?.type || err?.code || 'request_failed',
+      };
+  // A message that already says what to do keeps its own instruction.
+  const nextStep = /\bBitte\b/u.test(base.message) ? '' : ` ${envelope.safeNextStep}`;
   return {
     error: {
-      message: sanitizeErrorMessage(err?.message || 'Request failed.'),
-      type: status === 401 ? 'authentication_error' : 'invalid_request_error',
-      code: err?.type || err?.code || 'request_failed',
+      ...base,
+      message: `${base.message}${nextStep} (Referenz ${envelope.correlationId})`,
+      cernion: envelope,
     },
   };
 }
 
+function recordRefusal(service, req, err) {
+  require('../src/security-events').recordSecurityEvent({
+    status: resolveHttpStatus(err),
+    code: err?.type || err?.code,
+    method: req?.method,
+    url: req?.originalUrl || req?.url,
+    meta: req?.$ctx?.meta || {},
+    remoteAddress: req?.socket?.remoteAddress || req?.connection?.remoteAddress || '',
+    broker: service?.broker,
+  });
+}
+
 function handleOpenAiRouteError(req, res, err) {
+  recordRefusal(this, req, err);
   if (res.headersSent) return;
   if (err?.type === 'entity.too.large' || resolveHttpStatus(err) === 413) {
     const sizeBytes = Number(err.length ?? err.received ?? req.headers?.['content-length']);
@@ -582,7 +612,7 @@ function handleOpenAiRouteError(req, res, err) {
   }
   res.setHeader(CONTENT_TYPE_HEADER, CONTENT_TYPE_JSON);
   res.writeHead(resolveHttpStatus(err));
-  res.end(JSON.stringify(buildOpenAiErrorBody(err)));
+  res.end(JSON.stringify(buildOpenAiErrorBody(err, { req, logger: this?.logger })));
 }
 
 async function buildOpenAiFacadeMeta(service, req, facadePath = '/v1/chat/completions') {
@@ -897,7 +927,9 @@ async function runOpenAiFacadeAction(
   } catch (err) {
     if (res.cernionStreamOpen) {
       // The event stream is already open: end it with an OpenAI error frame.
-      res.write(`data: ${JSON.stringify(buildOpenAiErrorBody(err))}\n\n`);
+      res.write(
+        `data: ${JSON.stringify(buildOpenAiErrorBody(err, { req, logger: service?.logger }))}\n\n`
+      );
       closeOpenAiChatCompletionStream(res);
       return null;
     }
@@ -907,7 +939,7 @@ async function runOpenAiFacadeAction(
     }
     res.setHeader(CONTENT_TYPE_HEADER, CONTENT_TYPE_JSON);
     res.writeHead(resolveHttpStatus(err));
-    res.end(JSON.stringify(buildOpenAiErrorBody(err)));
+    res.end(JSON.stringify(buildOpenAiErrorBody(err, { req, logger: service?.logger })));
     return null;
   }
 }
@@ -950,7 +982,7 @@ async function handleOpenAiChatJob(req, res) {
     res.end(JSON.stringify(wantsMessage ? turns.persisted(job) : turns.descriptor(job)));
   } catch (err) {
     res.writeHead(resolveHttpStatus(err));
-    res.end(JSON.stringify(buildOpenAiErrorBody(err)));
+    res.end(JSON.stringify(buildOpenAiErrorBody(err, { req, logger: this?.logger })));
   }
 }
 
@@ -2082,6 +2114,7 @@ module.exports = {
           'POST /org-model/rollback': 'org-model.rollback',
           'POST /org-model/resolve': 'org-model.resolve',
           'GET /org-model/gaps': 'org-model.gaps',
+          'POST /org-model/gates': 'org-model.gates',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',
           'GET /hitl/items': 'hitl.list',
@@ -3296,6 +3329,7 @@ module.exports = {
         },
 
         onError(req, res, err) {
+          recordRefusal(this, req, err);
           if (req?.$ctx?.meta?.$httpSpan) {
             tracing.setError(req.$ctx.meta.$httpSpan, err);
             req.$ctx.meta.$httpSpan.end();
