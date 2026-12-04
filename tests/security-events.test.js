@@ -23,7 +23,11 @@ describe('security event log', () => {
 
   test('401 and 403 are recorded and chained; other statuses are not', () => {
     const emitted = [];
-    const broker = { emit: (name, data) => emitted.push(name, data) };
+    const warned = [];
+    const broker = {
+      emit: (name, data) => emitted.push(name, data),
+      logger: { warn: (message, data) => warned.push(message, data) },
+    };
     expect(events.recordSecurityEvent({ status: 404, url: '/x' })).toBeNull();
     const first = events.recordSecurityEvent({
       status: 401,
@@ -48,6 +52,10 @@ describe('security event log', () => {
       previous: first.hash,
     });
     expect(emitted[0]).toBe('security.event');
+    // The operations log names the event without query, client address or actor.
+    expect(warned[0]).toBe('Security event recorded');
+    expect(warned[1]).toMatchObject({ code: 'AUTH_REQUIRED', route: '/api/x', hash: first.hash });
+    expect(JSON.stringify(warned)).not.toMatch(/secret|10\.1\.2\.3/u);
     const day = first.at.slice(0, 10);
     expect(events.verifyDay(day)).toEqual({ valid: true, events: 2 });
     // Altering a line breaks the chain.
