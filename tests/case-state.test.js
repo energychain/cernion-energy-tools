@@ -1623,3 +1623,34 @@ describe('versions in force per case', () => {
     else process.env.WORKBENCH_LLM_MODEL = before;
   });
 });
+
+describe('empty classification fields are gaps in the envelope (UAT INT-003)', () => {
+  const { envelopeOf } = require('../src/case-state');
+  test('a missing market role is listed, a corrected one is not', () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: {
+        object: 'Zählpunkt ZP-SYN-42',
+        task: 'Messwertabweichung prüfen',
+        processFamily: 'Messwesen',
+        caseType: 'Messwertprüfung',
+        missingMandatory: ['Kundennummer'],
+      },
+    });
+    expect(envelopeOf(state).missingMandatory).toEqual([
+      'Kundennummer',
+      'Rolle des Unternehmens im Vorgang (Marktrolle)',
+    ]);
+    const { correctEnvelope } = require('../src/case-state');
+    const corrected = correctEnvelope(state, {
+      field: 'organisationRole',
+      value: 'Messstellenbetreiber',
+      actorId: 'u1',
+      roles: ['ROLE_USER'],
+    });
+    expect(envelopeOf(corrected).missingMandatory).toEqual(['Kundennummer']);
+  });
+
+  test('without object or task nothing is listed', () => {
+    expect(envelopeOf(createCaseState()).missingMandatory).toEqual([]);
+  });
+});
