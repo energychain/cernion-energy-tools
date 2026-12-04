@@ -1311,6 +1311,19 @@ function draftFromSituation() {
   return '';
 }
 
+function missingForDraft(situation) {
+  const open = (situation?.missingInformation || [])
+    .filter((item) => item && item.answered !== true && String(item.question || '').trim())
+    .slice(0, 3)
+    .map((item) => safeSituationText(item.question, 300));
+  return [
+    open.length ? `Offen für den Entwurf: ${open.join(' ')}` : '',
+    'Fehlende Angaben schätze ich nicht; der Entwurf folgt, sobald sie vorliegen.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 function fallbackAnswer(
   situation,
   evidence = [],
@@ -1348,6 +1361,8 @@ function fallbackAnswer(
       ? 'Das Modell ist gerade nicht verfügbar; eine verlässliche neue Bewertung kann ich deshalb noch nicht formulieren.'
       : 'Eine verlässliche neue Bewertung ist gerade nicht zustande gekommen.',
     draftRequested ? 'Der Entwurf ist gerade nicht sauber zustande gekommen.' : '',
+    // RFP AI-004: a failed draft still names what is missing and never fills it by estimate.
+    draftRequested ? missingForDraft(situation) : '',
     reported ? `Berichtet: „${safeSituationText(reported, 1200)}“` : '',
     reported ? 'Die Einordnung bleibt vorläufig, bis die offenen Angaben geklärt sind.' : '',
     findings.length ? `Gefundene Fundstellen:\n${findings.join('\n')}` : '',
