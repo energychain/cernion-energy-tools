@@ -2267,6 +2267,56 @@ function readinessNote(readiness) {
     .join('\n');
 }
 
+// The evidence situation of the case as a fixed block (RFP FR-EVI-002): what is backed and by which
+// source, what is still missing, what is an assumption and where sources differ, kept apart and
+// derived from the case state, not from the answer (UAT EVI-002 on 17505b05: the answer framed a
+// colleague's estimate and never separated the four).
+const BASIS_LABEL = {
+  user_reported: 'von der Person angegeben',
+  source_observed: 'in einer Quelle gesehen',
+  confirmed: 'bestätigt',
+  derived: 'abgeleitet',
+};
+function evidenceOverview(state) {
+  const view = caseStateView(state);
+  const s = normalizeCaseState(state);
+  const backed = view.claims
+    .filter((claim) => claim.basis !== 'hypothesis')
+    .map(
+      (claim) =>
+        `${claim.statement} (${[BASIS_LABEL[claim.basis] || claim.basis, ...claim.sources].filter(Boolean).join('; ')})`
+    );
+  const assumed = [
+    ...view.claims.filter((claim) => claim.basis === 'hypothesis').map((claim) => claim.statement),
+    ...view.activeHypotheses.map((item) => item.statement),
+  ];
+  const differing = view.sourceComparison.map((row) =>
+    [row.difference, row.sources.length ? `(${row.sources.join(' / ')})` : '']
+      .filter(Boolean)
+      .join(' ')
+  );
+  const open = [
+    ...envelopeOf(s).missingMandatory,
+    ...list(view.eingangsklaerung).map((row) => [row.name, row.reason].filter(Boolean).join(': ')),
+    ...list(view.openQuestions).map((row) => row.question),
+  ].filter(Boolean);
+  return { backed, open, assumed, differing };
+}
+function evidenceNote(state) {
+  const { backed, open, assumed, differing } = evidenceOverview(state);
+  const block = (title, rows) =>
+    [`${title}:`, ...(rows.length ? rows.map((row) => `- ${row}`) : ['- nichts erfasst'])].join(
+      '\n'
+    );
+  return [
+    '### Beleglage',
+    block('Belegt', [...new Set(backed)].slice(0, 8)),
+    block('Noch offen', [...new Set(open)].slice(0, 8)),
+    block('Annahmen', [...new Set(assumed)].slice(0, 8)),
+    block('Widersprüche', [...new Set(differing)].slice(0, 8)),
+  ].join('\n\n');
+}
+
 // Versions that shape a turn: case-state schema, the instruction set (digest), the taxonomy the
 // routing uses (signal catalog over the function model) and the configured models. Recorded per
 // case so a classification can be traced back to what was in force (RFP FR-ROU-007, AI-002).
@@ -2450,6 +2500,8 @@ function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
 module.exports = {
   readinessOf,
   readinessNote,
+  evidenceOverview,
+  evidenceNote,
   envelopeOf,
   correctEnvelope,
   ENVELOPE_FIELDS,

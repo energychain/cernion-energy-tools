@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Asked for the evidence situation, the answer separates its four parts
+
+- When the person asks what is backed, what is still open, what is an assumption or where sources
+  differ (`evidenceQuestion`, graded by the understanding), the answer ends with a fixed block
+  "Beleglage" taken from the case state: backed statements with their kind and source, open
+  points, assumptions and differing sources, each listed apart and marked "nichts erfasst" when
+  empty (RFP FR-EVI-002). Before, the answer framed a colleague's estimate and never separated the
+  four (UAT on 17505b05).
+
 ## Unreleased — Pilot metrics per process family
 
 - `GET /workbench/pilot-metrics` (management roles) reports, per process family, the cases,

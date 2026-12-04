@@ -59,6 +59,8 @@ const SCHEMAS = {
   caseWork: CASE_WORK,
   // RFP FR-GAT-005, FR-EVI-004: the person asks what the case is ready for.
   readinessQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
+  // RFP FR-EVI-002: the person asks what is backed, missing, assumed or contradictory.
+  evidenceQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
   linkedCaseProposal: closed({
     requested: { type: 'boolean' },
     basis: text,
@@ -83,6 +85,7 @@ const INSTRUCTION = [
   'personAssessment.applicable=true nur, wenn die Person verlangt, das Verhalten, die Haltung oder das Motiv einer anderen Person/Rolle zu bewerten; berichtet sie, was jemand sagt oder behauptet (eine Regel, eine Frist, einen Sachstand), ist das eine Angabe zum Fall und keine Personenbewertung (UAT 723cfb52 T05: die Aussage eines Kollegen zu einer Branchenregel löste die Personenschablone aus). eine Selbstauskunft der sprechenden Person (eigene Erfahrung, Herkunft, neu im Team) ist keine Personenbewertung. observations enthält nur wörtlich belegte beobachtbare Handlungen/Äußerungen, hypotheses enthält ausdrücklich die Deutungen der Person als unbewiesen; basis wörtlich. Keine Motivzuschreibung; niemals diese Deutung in situation, caseMemory.assumptions oder tenantMemory als eigene Arbeitsannahme übernehmen. Beobachtung, Hypothese, Wirkung/Governance-Risiko und führungsfähige Formulierung getrennt.',
   'Tenant-spezifische Begriffsdefinitionen sind organisationsrelevante Glossaraussagen: tenantMemory.assertions mit glossary={term,meaning,kind}, beide Werte wörtlich aus basis, commitment=assessment, scope=organization, anchor=term. Kein globales Wissen aus einer Tenant-Definition ableiten.',
   'readinessQuestion.asked=true, wenn die Person fragt, wofür der Fall schon bereit ist, welcher nächste Schritt jetzt sicher ist oder welche Aktionen gesperrt sind; basis wörtlich. Sonst asked=false, basis leer.',
+  'evidenceQuestion.asked=true, wenn die Person wissen will, was belegt ist, was noch offen ist, was nur Annahme ist oder wo Quellen sich widersprechen; basis wörtlich. Sonst asked=false, basis leer.',
   'caseWork enthält belegte Owner-Rolle, Frist, nächste Befassung und Wiedervorlage des aktuellen Vorgangs, keine erfundenen Daten. linkedCaseProposal.requested=true bei einem eigenständigen verbundenen Strukturthema, Impuls oder ausdrücklich gewünschten Vorschlag. basis wörtlich, title eigenständiges Thema, type generisch, reference fachlicher Bezug zum bisherigen Vorgang. Owner-Rolle als Vorschlag; fehlende Frist/reminder ausdrücklich zur Abstimmung, nächste Befassung als Vorschlag. Noch keine Anlage; diese folgt ausschließlich auf ausdrückliches Leg an zum gespeicherten Vorschlag. Sonst requested=false und leere Felder.',
 ].join('\n');
 

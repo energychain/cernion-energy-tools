@@ -1623,3 +1623,49 @@ describe('versions in force per case', () => {
     else process.env.WORKBENCH_LLM_MODEL = before;
   });
 });
+
+describe('evidence situation block (UAT EVI-002)', () => {
+  const { evidenceNote, evidenceOverview } = require('../src/case-state');
+  const state = () =>
+    applyCaseUpdate(createCaseState(), {
+      workIntent: { object: 'Vorgang mit Frist', task: 'Einordnen' },
+      evidence: [
+        observed('m', 'MAIL-A', 'Frist Tag 10'),
+        observed('s', 'SYS-A', 'Frist Tag 12'),
+        report('k', 'Die Kollegin meint, es sei vermutlich dringend.'),
+      ],
+      claims: [
+        { statement: 'MAIL-A nennt Tag 10.', basis: 'source_observed', evidenceRefs: ['m'] },
+        { statement: 'SYS-A nennt Tag 12.', basis: 'source_observed', evidenceRefs: ['s'] },
+        { statement: 'Der Fall ist dringend.', basis: 'hypothesis', evidenceRefs: ['k'] },
+      ],
+      crossEvidence: [
+        {
+          leftRef: 'm',
+          rightRef: 's',
+          relation: 'conflict',
+          difference: 'Frist Tag 10 gegenüber Tag 12',
+        },
+      ],
+      openQuestions: [{ question: 'Pflichtdokument DOC-B liegt nicht vor.' }],
+    });
+
+  test('backed, open, assumed and differing stay apart', () => {
+    const view = evidenceOverview(state());
+    expect(view.backed).toEqual([
+      'MAIL-A nennt Tag 10. (in einer Quelle gesehen; MAIL-A)',
+      'SYS-A nennt Tag 12. (in einer Quelle gesehen; SYS-A)',
+    ]);
+    expect(view.assumed).toEqual(['Der Fall ist dringend.']);
+    expect(view.differing[0]).toContain('Frist Tag 10 gegenüber Tag 12');
+    expect(view.open).toContain('Pflichtdokument DOC-B liegt nicht vor.');
+    expect(view.open.join(' ')).not.toContain('Tag 10.');
+  });
+
+  test('the block names each part, also when empty', () => {
+    const note = evidenceNote(state());
+    for (const title of ['### Beleglage', 'Belegt:', 'Noch offen:', 'Annahmen:', 'Widersprüche:'])
+      expect(note).toContain(title);
+    expect(evidenceNote(createCaseState())).toContain('- nichts erfasst');
+  });
+});
