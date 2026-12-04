@@ -857,7 +857,9 @@ async function runContentTurn(
   }
   const selfKnowledgeJob = caseSearchHint
     ? Promise.resolve(caseSearchHint)
-    : situation.selfKnowledge?.requested
+    : // A requested case search runs the search too, also without a question about CET's knowledge
+      // (a named case number set only caseSearch and nothing was searched; UAT SEC-002 on 17505b05).
+      situation.selfKnowledge?.requested || situation.caseSearch?.requested
       ? require('./workbench-self-knowledge').searchKnowledge(service, memoryCtx, p, situation, {
           conversationId: envelope.conversationId,
           caseId: envelope.cetCaseId || conversation?.cetCaseId,
