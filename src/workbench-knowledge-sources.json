@@ -41,7 +41,7 @@
       "functions": ["*"],
       "scoreScale": "unit",
       "collector": "collectCopilotKnowledgeEvidence",
-      "timeoutMs": 4000
+      "timeoutMs": 7000
     },
     {
       "id": "knowledge-gateway",

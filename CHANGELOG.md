@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — The knowledge base answers within the turn again
+
+- The time budget of the knowledge base source rises from 4 to 7 seconds. Its prefetch searches
+  with the whole message (up to 600 characters); measured directly such a search took 2.9–3.4
+  seconds, and next to the turn's other model calls the 4-second budget ran out in 10 of 14 turns
+  on 2026-12-04, so the knowledge base contributed nothing. The prefetch runs alongside the other
+  steps of the turn, so the answer takes at most a little longer.
+
 ## Unreleased — Routing through the tenant's organisation model
 
 - The case update receives the process families of the tenant's organisation model and names the
