@@ -2288,6 +2288,11 @@ function versionStamp(env = process.env) {
     instructions: instructionDigest,
     taxonomy: catalogVersion,
     provider: (env.LLM_PROVIDER || 'gemini').trim(),
+    // How the provider's exclusion from training is ensured (RFP SEC-006).
+    trainingExclusion: require('./llm-training-guard').trainingExclusion(
+      (env.LLM_PROVIDER || 'gemini').trim().toLowerCase(),
+      env
+    ).mode,
     model: (env.WORKBENCH_LLM_MODEL || env.LLM_MODEL || env.GEMINI_MODEL || '').trim(),
     phaseModels: (env.LLM_PHASE_MODELS || '').trim(),
     release: releaseFingerprint(),

@@ -332,6 +332,12 @@ async function observeLlmCall(adapter, operation, options, usageInput, task) {
           );
         }
 
+        // RFP SEC-006: no call that allows training on the data; the exclusion mode is recorded.
+        const exclusion = require('./llm-training-guard').assertNoTraining(provider, {
+          ...options,
+          broker: resolveQuotaBroker(options),
+        });
+        span?.setAttribute?.('cernion.training_exclusion', exclusion.mode);
         await enforceLlmQuota(options, usageInput);
         const result = await task();
         const elapsedMs = Date.now() - startedAt;
