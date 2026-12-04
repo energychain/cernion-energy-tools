@@ -48,6 +48,62 @@ describe('case envelope (FR-INT-003)', () => {
   });
 });
 
+describe('envelope corrections by a person (FR-INT-003)', () => {
+  const { correctEnvelope } = require('../src/case-state');
+
+  it('marks a person-set value as human with roles and time and keeps the model value', () => {
+    let state = applyCaseUpdate(createCaseState(), {
+      workIntent: {
+        object: 'Zählpunkt ZP-SYN-42',
+        task: 'Messwert klären',
+        processFamily: 'Messwesen',
+      },
+    });
+    expect(envelopeOf(state).organisationRole).toBe('');
+    expect(envelopeOf(state).origin.organisationRole).toBe('model');
+    state = correctEnvelope(state, {
+      field: 'organisationRole',
+      value: 'Messstellenbetreiber',
+      actorId: 'triage-1',
+      roles: ['ROLE_TRIAGE'],
+      at: '2026-12-03T06:00:00.000Z',
+    });
+    const envelope = envelopeOf(state);
+    expect(envelope.organisationRole).toBe('Messstellenbetreiber');
+    expect(envelope.origin).toMatchObject({ organisationRole: 'human', processFamily: 'model' });
+    expect(envelope.corrections).toEqual([
+      {
+        field: 'organisationRole',
+        value: 'Messstellenbetreiber',
+        previous: '',
+        actorId: 'triage-1',
+        roles: ['ROLE_TRIAGE'],
+        at: '2026-12-03T06:00:00.000Z',
+      },
+    ]);
+    // A later model update does not overwrite the person's value.
+    state = applyCaseUpdate(state, {
+      workIntent: { object: 'x', task: 'y', organisationRole: 'Lieferant' },
+    });
+    expect(envelopeOf(state).organisationRole).toBe('Messstellenbetreiber');
+    expect(state.workIntent.organisationRole).toBe('Lieferant');
+    expect(() => correctEnvelope(state, { field: 'secret', value: 'x' })).toThrow();
+  });
+
+  it('shows two values of the same identifier kind as a conflict without preferring one', () => {
+    const state = {
+      ...createCaseState(),
+      identifiers: [
+        { observedValue: 'ZP-SYN-42', kind: 'zaehlpunkt', status: 'confirmed' },
+        { observedValue: 'ZP-SYN-43', kind: 'zaehlpunkt', status: 'reported' },
+      ],
+    };
+    expect(envelopeOf(state).identifierConflicts).toEqual([
+      { kind: 'zaehlpunkt', values: ['ZP-SYN-42', 'ZP-SYN-43'] },
+    ]);
+  });
+});
+
 describe('route recommendation (FR-ROU-002)', () => {
   it('carries primary and alternative routes, confidence, triggers and uncertainties', () => {
     const state = applyCaseUpdate(createCaseState(), {

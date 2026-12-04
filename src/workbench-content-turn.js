@@ -665,6 +665,12 @@ async function runContentTurn(
       retrievalTerms: [],
     };
   }
+  // A case number in the message (F-12) asks for that visible case; it is looked up, not guessed.
+  if (
+    !situation.caseSearch?.requested &&
+    require('./workbench-case-search').namedDisplayRefs(envelope.userRequest).size
+  )
+    situation.caseSearch = { requested: true, query: envelope.userRequest };
   const caseSearchHint = ctx.meta?.[require('./workbench-case-search').SERVER_CASE_HINT];
   if (caseSearchHint) {
     situation.caseSearch = { requested: true, query: envelope.userRequest };
@@ -1691,6 +1697,13 @@ async function runContentTurn(
     tenantId: p.tenantId,
     logger: service.logger,
   });
+  // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004).
+  const triage = await require('./routing-triage').requestTriage(ctx, meta, {
+    caseId: caseId || conversation?.cetCaseId,
+    caseState,
+    logger: service.logger,
+  });
+  caseState = triage.caseState;
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const answerStarted = performance.now();
   let loopAdmission = null;
@@ -1840,9 +1853,22 @@ async function runContentTurn(
       message: envelope.userRequest,
     });
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
+    if (triage.note && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
+    // The readiness follows the answer when the person asks for it or asks for an action with
+    // effect outside (FR-GAT-005): the safe next step and the blocked actions, never silently.
+    if (
+      caseState &&
+      reply?.responseText &&
+      (situation.readinessQuestion?.asked || situation.requestedAction?.externalEffect)
+    ) {
+      const caseModule = require('./case-state');
+      const note = caseModule.readinessNote(caseModule.readinessOf(caseState));
+      if (note) reply = { ...reply, responseText: `${reply.responseText}\n\n${note}` };
+    }
     if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
       reply = {
         ...reply,

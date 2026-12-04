@@ -289,6 +289,12 @@ test('intake record: released channels, zoned receipt time, original reference, 
     ]);
     const read = await app.broker.call('files.read', { fileId: unclear.fileId }, { meta });
     expect(read.reference.processingStatus).toBe('clarification');
+    // A declared channel CET does not know is not replaced by another one silently.
+    const { intakeRecord } = require('../src/file-intake-record');
+    expect(intakeRecord('tenant-x', { channel: 'telefax' }, {}).clarification).toEqual([
+      { field: 'channel', reason: 'Eingangskanal ist nicht bekannt.' },
+    ]);
+    expect(intakeRecord('tenant-x', { channel: 'email' }, {}).clarification).toEqual([]);
   } finally {
     process.env = env;
     await app.cleanup();

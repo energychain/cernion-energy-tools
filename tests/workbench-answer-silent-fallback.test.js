@@ -276,3 +276,30 @@ test('a draft withheld for missing mandatory information shows the reason, not t
     true
   );
 });
+
+test('a failed draft names the open information and never estimates it (AI-004)', async () => {
+  llm.generateText.mockResolvedValue(response([invalid]));
+  const result = await answer({
+    situation: {
+      ...situation,
+      missingInformation: [
+        {
+          key: 'consumption',
+          question: 'Wie hoch ist der gemessene Jahresverbrauch?',
+          answered: false,
+          decisive: false,
+          blocking: false,
+        },
+      ],
+    },
+    retrieval: { evidence: [] },
+    message: 'Mach mir die Antwort fertig',
+    followup: true,
+    logger: logger(),
+  });
+  expect(result.responseText).toContain('Entwurf ist gerade nicht sauber');
+  expect(result.responseText).toContain(
+    'Offen für den Entwurf: Wie hoch ist der gemessene Jahresverbrauch?'
+  );
+  expect(result.responseText).toContain('Fehlende Angaben schätze ich nicht');
+});

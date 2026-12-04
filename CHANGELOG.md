@@ -10,6 +10,14 @@
   (`CET_METRICS_MIN_GROUP`, default 5) are folded together and below it in total nothing is
   reported (FR-AUD-004). The stored case state records when its case was first routed.
 
+## Unreleased — An open responsibility goes to human triage
+
+- When a case names no responsible function (`route.ownerGap`), CET creates a governance item
+  `routing-triage` for the triage role (`CET_TRIAGE_ROLE`, default `ROLE_TENANT_ADMIN`) with object,
+  task, alternatives and open points, once per case, and the answer says that the triage has been
+  handed over (RFP FR-ROU-003/004, AI-004). `CET_ROUTING_TRIAGE=off` switches it off. UAT-AI-004:
+  the open-responsibility case named the gap but had no formal hand-over.
+
 ## Unreleased — The case state outlives the pending turn
 
 - The case state (envelope, route, organisation-model route, corrections with origin, versions,
@@ -17,6 +25,67 @@
   only in the pending turn of a conversation, which lapses after 30 minutes without activity; a
   person returning later started the case state over (RFP FR-AUD-001, FR-INT-003). A turn without
   a pending case state continues from the stored one.
+
+## Unreleased — A failed draft names the open information
+
+- When a requested draft fails (for example on the answer time budget), the answer now lists up to
+  three open items from the situation and says that missing information is not estimated and the
+  draft follows once it is there (RFP AI-004). Before, it said only that the draft did not come
+  out cleanly.
+
+## Unreleased — Intake channels from the RFP, unknown channels clarified, export carries intake data
+
+- Intake channels now include `email`, `form`, `dms`, `portal` and `scan`. A declared channel CET
+  does not know puts the intake into clarification (`channel`) instead of being stored as `api`
+  (RFP FR-INT-001/002).
+- The stored original of a document carries channel, receipt time, original reference, original
+  receipt time, sensitivity and processing status; the case document export lists them for each
+  document, as the API does. UAT run on 7298e44c: an e-mail intake was stored as `api`, and the
+  export had no intake data.
+
+## Unreleased — A case named by its number is found in a new conversation
+
+- A message naming a case number (F-12) now searches the visible cases, and the number binds the
+  case directly. Before, the number reached the case search neither as a search request nor as a
+  match: the candidates carried no case number and four-character numbers were no reference
+  tokens, so a person's own case was not found in a new conversation (UAT tenant isolation).
+- A number no visible case carries finds nothing; no other case stands in by content, so a number
+  from another tenant never matches a case of this one (RFP SEC-002).
+
+## Unreleased — Each review decision records role, authority check, scope and follow-up
+
+- Every HITL decision (approve, reject, ask, defer, redirect) now records the caller's roles, the
+  authority check (`governance_role`, `role`, `full_access` or `open`, with required and matched
+  roles), the scope it covers and the follow-up action (`scope`, `followUp`, optional on approve and
+  reject) next to time and reason (RFP FR-GAT-004, FR-ORG-004). The role error lists each required
+  role once. UAT run on b3d23269: the checks held, but the decision record lacked role and authority.
+
+## Unreleased — The answer says what the case is ready for and what stays blocked
+
+- Without a named responsibility a case stays in triage; the readiness then names the missing
+  responsible function and the missing mandatory information first (RFP FR-ROU-004, FR-EVI-004).
+- When the person asks what the case is ready for, what the safe next step is or which actions are
+  blocked (`readinessQuestion`, graded by the understanding), or asks for an action with effect
+  outside, the answer ends with a fixed readiness block: ready for, next safe step, blocked actions
+  (FR-GAT-005, FR-EVI-005). UAT run on 8365b652: the case state held the readiness, but the answers
+  did not say it, and a draft request returned only the draft.
+
+## Unreleased — A person can set the case envelope; conflicting identifiers stay visible
+
+- In the chat a person can set or correct an envelope field ("Die Marktrolle ist …",
+  "Dringlichkeit auf hoch"). The turn action `envelope_correction` reads field and value; the case
+  records value, previous value, person, roles and time as `origin: human`. The person's value wins
+  over later model classifications, which stay in the case state (RFP FR-INT-003).
+  `CET_ENVELOPE_CORRECTION_ROLES` restricts who may correct.
+- The envelope names the origin per field (`model` or `human`), lists the corrections, and shows
+  two open identifiers of the same kind with different values as `identifierConflicts` without
+  preferring one.
+## Unreleased — A tenant header naming another tenant is recorded
+
+- With a tenant-bound token, an `x-tenant-id` header naming another tenant still has no effect,
+  and the attempt is now recorded as a security event (`TENANT_HEADER_MISMATCH`) with route and
+  authenticated tenant (RFP SEC-002, SEC-010). The response is unchanged, so helper scripts that
+  send the header keep working.
 
 ## Unreleased — Every visible error names a reference and a safe next step
 

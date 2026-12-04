@@ -582,6 +582,22 @@ function buildOpenAiErrorBody(err, { req, logger } = {}) {
   };
 }
 
+// A tenant header naming another tenant than the authenticated one has no effect; the attempt is
+// recorded as a security event (RFP SEC-002, SEC-010), without breaking the response.
+function recordTenantHeaderMismatch(service, req, meta) {
+  const header = req?.headers?.['x-tenant-id'] || req?.headers?.['X-Tenant-Id'] || null;
+  if (!header || !meta?.tenantId || header === meta.tenantId) return null;
+  return require('../src/security-events').recordSecurityEvent({
+    status: 403,
+    code: 'TENANT_HEADER_MISMATCH',
+    method: req?.method,
+    url: req?.originalUrl || req?.url,
+    meta,
+    remoteAddress: req?.socket?.remoteAddress || req?.connection?.remoteAddress || '',
+    broker: service?.broker,
+  });
+}
+
 function recordRefusal(service, req, err) {
   require('../src/security-events').recordSecurityEvent({
     status: resolveHttpStatus(err),
@@ -752,6 +768,7 @@ async function buildOpenAiFacadeMeta(service, req, facadePath = '/v1/chat/comple
   }
 
   const headerTenantId = req?.headers?.['x-tenant-id'] || req?.headers?.['X-Tenant-Id'] || null;
+  if (meta.tenantId) recordTenantHeaderMismatch(service, req, meta);
   if (!meta.tenantId && headerTenantId) {
     validateTenantId(headerTenantId);
     if (!isTenantAllowed(headerTenantId)) {
@@ -3154,6 +3171,8 @@ module.exports = {
                 );
               }
             }
+          } else {
+            recordTenantHeaderMismatch(this, req, ctx.meta);
           }
 
           const isAgentPersonaRoute =
