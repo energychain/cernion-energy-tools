@@ -2370,10 +2370,8 @@ function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
   if (!ENVELOPE_FIELDS.includes(field)) throw new Error(`Unknown envelope field ${field}`);
   const s = normalizeCaseState(state);
   const previous = envelopeOf(s)[field];
-  const next =
-    field === 'urgency'
-      ? oneOf(value, URGENCY, 'offen')
-      : text(value, field === 'task' ? 300 : 200);
+  const max = field === 'task' ? 300 : 200;
+  const next = field === 'urgency' ? oneOf(value, URGENCY, 'offen') : text(value, max);
   return {
     ...s,
     envelopeCorrections: [
