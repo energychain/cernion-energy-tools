@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A failed draft names the open information
+
+- When a requested draft fails (for example on the answer time budget), the answer now lists up to
+  three open items from the situation and says that missing information is not estimated and the
+  draft follows once it is there (RFP AI-004). Before, it said only that the draft did not come
+  out cleanly.
+
 ## Unreleased — Intake channels from the RFP, unknown channels clarified, export carries intake data
 
 - Intake channels now include `email`, `form`, `dms`, `portal` and `scan`. A declared channel CET
