@@ -55,6 +55,8 @@ function intakeRecord(tenantId, input = {}, env = process.env) {
         reason: 'Eingangszeit fehlt oder hat keine Zeitzone.',
       });
   }
+  if (field('channel') && !require('./file-channel-policy').knownChannel(input.channel))
+    clarification.push({ field: 'channel', reason: 'Eingangskanal ist nicht bekannt.' });
   const declared = Boolean(input.sensitivityLevel);
   if (!declared && strictTenants(env).has(tenantId))
     clarification.push({

@@ -10,8 +10,23 @@ const {
   restoreContext,
 } = require('./workbench-identifier-context');
 
+// Case numbers as CET shows them (F-12); a format of CET's own references.
+const DISPLAY_REF = /\bF-\d+\b/giu;
+function namedDisplayRefs(text) {
+  return new Set((String(text || '').match(DISPLAY_REF) || []).map((ref) => ref.toUpperCase()));
+}
+
 async function selectSemanticCases(query, candidates, tenantId) {
   if (!candidates.length) return [];
+  // A case named by its number is bound directly. A number no visible case carries finds nothing:
+  // no other case stands in for it (a number from another tenant must not match by content).
+  const named = namedDisplayRefs(query);
+  if (named.size) {
+    const byRef = candidates.filter((item) =>
+      named.has(String(item.displayRef || '').toUpperCase())
+    );
+    return byRef.slice(0, 5);
+  }
   const schema = {
     type: 'object',
     additionalProperties: false,
@@ -193,6 +208,7 @@ function renderCaseMemory(candidate, displayRef, part, preferences = {}) {
 
 module.exports = {
   SERVER_CASE_HINT,
+  namedDisplayRefs,
   selectSemanticCases,
   renderCaseMemory,
   canRenderCaseRequest,

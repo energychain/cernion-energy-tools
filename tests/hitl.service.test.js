@@ -323,10 +323,27 @@ describe('hitl service', () => {
       });
       const approved = await broker.call(
         'hitl.approve',
-        { id: gate.item.id, comment: 'Belege geprüft, Entwurf freigegeben' },
+        {
+          id: gate.item.id,
+          comment: 'Belege geprüft, Entwurf freigegeben',
+          followUp: 'Versand durch die Fachrolle',
+        },
         planner
       );
       expect(approved.item.status).toBe('approved');
+      // RFP FR-GAT-004, FR-ORG-004: role, authority check, scope and follow-up are recorded.
+      expect(approved.item.agent_interventions.at(-1)).toMatchObject({
+        action: 'approved',
+        comment: 'Belege geprüft, Entwurf freigegeben',
+        roles: ['ROLE_NETZPLANUNG'],
+        authority: {
+          check: 'governance_role',
+          requiredRoles: ['ROLE_NETZPLANUNG'],
+          matchedRoles: ['ROLE_NETZPLANUNG'],
+        },
+        scope: 'review-gate',
+        followUp: 'Versand durch die Fachrolle',
+      });
       const orphan = await create({});
       await expect(
         broker.call(
