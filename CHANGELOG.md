@@ -9,6 +9,53 @@
   was rewritten into "steht zur offenen Befassung" and the primary route disappeared (UAT on
   17505b05).
 
+## Unreleased — Security events also appear in the operations log
+
+- A recorded security event (refused authentication or authorisation, tenant header naming another
+  tenant) is also logged as "Security event recorded" with kind, code, status, route, tenant and
+  the chain hash; no query, client address, actor or content (RFP SEC-002, SEC-010). Before, it
+  was only in the chained event files, so a check needed access to the data directory.
+
+## Unreleased — Knowledge in force: released documents are evidence, drafts and expired ones are named
+
+- Knowledge documents can carry release status (`released`, `draft`, `expired`), validity
+  (`validFrom`, `validTo`) and the responsible knowledge function (`ownerFunction`); search results
+  return them (RFP FR-EVI-006).
+- The workbench uses only released, valid knowledge as evidence and references it with version and
+  validity. A draft, an expired document or one outside its validity is not used; the answer lists
+  it under "Wissensstand" with reason and the function to ask for the current released version
+  (FR-EVI-007). `CET_KNOWLEDGE_REQUIRE_RELEASE` makes tenants treat documents without status or
+  owner as unresolved. Documents without metadata stay usable elsewhere, as before.
+
+## Unreleased — Pilot metrics per process family
+
+- `GET /workbench/pilot-metrics` (management roles) reports, per process family, the cases,
+  routing coverage and routes taken from the organisation model, open responsibilities, triage
+  hand-overs, cases with envelope corrections by field, median time to the first routed
+  hand-over, readiness levels and prevented inadmissible actions (RFP FR-UI-005/006, NFR-002).
+  Only process families appear, never persons; families below the minimum group size
+  (`CET_METRICS_MIN_GROUP`, default 5) are folded together and below it in total nothing is
+  reported (FR-AUD-004). The stored case state records when its case was first routed.
+
+## Unreleased — Routing through the tenant's organisation model
+
+- The case update receives the process families of the tenant's organisation model and names the
+  case's family from that list; without a fitting one it describes the process in its own words
+  (RFP FR-ROU-001).
+- After the update CET resolves the case in the organisation model: responsible function, the
+  function acting now (the deputy during an absence), deputies, competences and escalation, with
+  the model version (`orgRoute`). Without a route named by the person or a source, the acting
+  function becomes the primary route, deputies and competences the alternatives, and the source is
+  named ("Organisationsmodell vN"); the case then has no owner gap (FR-ROU-005, FR-ORG-001/005).
+  A model without a matching entry keeps the owner gap, which goes to triage.
+## Unreleased — An open responsibility goes to human triage
+
+- When a case names no responsible function (`route.ownerGap`), CET creates a governance item
+  `routing-triage` for the triage role (`CET_TRIAGE_ROLE`, default `ROLE_TENANT_ADMIN`) with object,
+  task, alternatives and open points, once per case, and the answer says that the triage has been
+  handed over (RFP FR-ROU-003/004, AI-004). `CET_ROUTING_TRIAGE=off` switches it off. UAT-AI-004:
+  the open-responsibility case named the gap but had no formal hand-over.
+
 ## Unreleased — The case state outlives the pending turn
 
 - The case state (envelope, route, organisation-model route, corrections with origin, versions,

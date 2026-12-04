@@ -171,6 +171,26 @@ module.exports = {
     require('../src/workbench-project-skills').mixin,
   ],
   actions: {
+    // Pilot metrics per process family (RFP FR-UI-005/006, NFR-002); no persons, minimum group size.
+    pilotMetrics: action(
+      'GET /pilot-metrics',
+      'Pilot metrics per process family: routing coverage, open responsibilities, triage, corrections, hand-over time',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        if (
+          !p.roles.some((r) =>
+            ['ROLE_TENANT_ADMIN', 'ROLE_PROCESS_OWNER', 'ROLE_ADMIN', 'ROLE_UTILITY_HQ'].includes(r)
+          )
+        )
+          throw new Errors.MoleculerClientError(
+            'Pilot metrics require a management role',
+            403,
+            'WORKBENCH_FORBIDDEN'
+          );
+        const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+        return require('../src/pilot-metrics').pilotMetrics(docs);
+      }
+    ),
     'activities.list': action(
       'GET /activities',
       'Return the Workbench Activity Taxonomy for energy utility chat routing',

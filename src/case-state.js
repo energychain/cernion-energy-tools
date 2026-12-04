@@ -149,6 +149,11 @@ function createCaseState() {
     closedTasks: [],
     // Versions in force per turn (RFP FR-ROU-007, AI-002): a new entry when one of them changes.
     versions: [],
+    // Routing resolved in the tenant's organisation model (RFP FR-ROU-005): version, responsible
+    // and acting function, deputies, competences, escalation, gaps.
+    orgRoute: null,
+    // Human triage requested for an open responsibility (RFP FR-ROU-003): item, role, turn.
+    triageRequest: null,
     // Envelope values a person set or corrected (RFP FR-INT-003): value, previous value, who, with
     // which roles and when. They win over the model's classification, which stays in workIntent.
     envelopeCorrections: [],
@@ -1459,7 +1464,7 @@ const CASE_UPDATE_SCHEMA = obj(
 
 const UPDATE_INSTRUCTION = [
   'Du führst den Fallzustand eines Arbeitsfalls wie ein erfahrener Kollege. Antworte ausschließlich als JSON nach Schema.',
-  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). Was weder Person noch Quelle tragen, bleibt leer oder offen.',
+  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit, wörtlich die passende Familie daraus; sonst die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). Was weder Person noch Quelle tragen, bleibt leer oder offen.',
   'routeFit: Bewerte jeden Kandidaten in candidates danach, ob er den Auftrag tatsächlich bearbeitet (fits), nur teilweise (partial) oder einen anderen Auftrag (unrelated). Gemeinsame Begriffe allein sind keine Passung.',
   'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person, source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich.',
   'claims: Nur neue oder geänderte wesentliche Aussagen dieses Turns (bestehende Aussagen aus caseState nicht wiederholen), je mit basis und evidenceRefs (neue refs oder bestehende E-ids). source_observed oder confirmed nur, wenn genau diese Aussage samt Zeitbezug und Reichweite in der zitierten Evidenz steht; eine Nutzerangabe bleibt user_reported, eine Folgerung derived, Unbelegtes hypothesis. Ersetzt eine Aussage eine frühere, setze replacesClaimId. central für die Kernaussagen.',
@@ -1583,6 +1588,15 @@ async function updateCaseState(previous, input = {}, options = {}) {
         kind: oneOf(item.kind, EVIDENCE_KINDS, 'source_observed'),
         content: text(item.content, 12000),
       })),
+      // The tenant's process families from its organisation model (RFP FR-ROU-001), so the case
+      // names one the routing can resolve.
+      ...(list(input.processFamilies).length
+        ? {
+            processFamilies: list(input.processFamilies)
+              .slice(0, 60)
+              .map((row) => text(row, 200)),
+          }
+        : {}),
       candidates: list(input.candidates)
         .slice(0, 8)
         .map((item) => ({ candidateId: text(item.id, 120), description: text(item.description) })),
@@ -2344,6 +2358,25 @@ function versionsAt(state, turn) {
   return list(state?.versions).findLast((row) => row.since <= turn) || null;
 }
 
+// A route named by the person or a source stays first. Without one, the organisation model's
+// acting function (the deputy during an absence) is the primary route, with deputies and
+// competences as alternatives; the source and escalation are named (RFP FR-ROU-004/005).
+function routeWithOrgModel(route, orgRoute) {
+  if (route.primary || !orgRoute?.acting?.function) return route;
+  const others = [...list(orgRoute.deputies), ...list(orgRoute.competences)]
+    .map((row) => row.function)
+    .filter((fn) => fn && fn !== orgRoute.acting.function);
+  return {
+    ...route,
+    primary: orgRoute.acting.function,
+    alternatives: [...new Set([...route.alternatives, ...others])].slice(0, 4),
+    basis: `Organisationsmodell v${orgRoute.version}`,
+    actingAs: orgRoute.acting.as,
+    escalation: orgRoute.escalation || '',
+    ownerGap: false,
+  };
+}
+
 // The case envelope (RFP FR-INT-003): classification, objects, identifiers, deadline, urgency,
 // confidence and missing mandatory information in one place, for answers, API and views.
 const ENVELOPE_FIELDS = [
@@ -2390,14 +2423,17 @@ function envelopeOf(state) {
     missingMandatory: list(intent.missingMandatory),
     // One recommendation object (RFP FR-ROU-002). Without a named route the gap is explicit
     // (FR-ROU-004): CET does not invent a responsibility.
-    route: {
-      primary: intent.primaryRoute || '',
-      alternatives: list(intent.alternativeRoutes),
-      confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
-      triggers: list(intent.routeTriggers),
-      uncertainties: list(intent.openUncertainties),
-      ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
-    },
+    route: routeWithOrgModel(
+      {
+        primary: intent.primaryRoute || '',
+        alternatives: list(intent.alternativeRoutes),
+        confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
+        triggers: list(intent.routeTriggers),
+        uncertainties: list(intent.openUncertainties),
+        ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
+      },
+      state?.orgRoute
+    ),
     origin: Object.fromEntries(
       ENVELOPE_FIELDS.map((field) => [field, latest.has(field) ? 'human' : 'model'])
     ),

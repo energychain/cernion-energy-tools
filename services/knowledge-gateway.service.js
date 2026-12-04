@@ -285,6 +285,10 @@ module.exports = {
                       properties: {
                         externalId: { type: 'string' },
                         version: { type: 'string' },
+                        status: { type: 'string', enum: ['released', 'draft', 'expired'] },
+                        validFrom: { type: 'string', format: 'date' },
+                        validTo: { type: 'string', format: 'date' },
+                        ownerFunction: { type: 'string' },
                       },
                     },
                   },
@@ -524,6 +528,26 @@ module.exports = {
       return { file, text: extracted.text, sourceType };
     },
 
+    releaseMetadata(source = {}) {
+      const { STATUSES } = require('../src/knowledge-suitability');
+      const date = (value, field) => {
+        if (value == null || value === '') return null;
+        if (!Number.isFinite(Date.parse(value)))
+          policy.invalid(`${field} ist kein gültiges Datum.`, 422, 'KNOWLEDGE_INVALID');
+        return String(value).slice(0, 30);
+      };
+      if (source.status != null && !STATUSES.includes(source.status))
+        policy.invalid('source.status ist ungültig.', 422, 'KNOWLEDGE_INVALID');
+      return {
+        status: source.status || null,
+        validFrom: date(source.validFrom, 'source.validFrom'),
+        validTo: date(source.validTo, 'source.validTo'),
+        ownerFunction:
+          policy.cleanText(source.ownerFunction, { max: 200, field: 'source.ownerFunction' }) ||
+          null,
+      };
+    },
+
     async addDocument(ctx, p, kb, input) {
       const { file, text, sourceType } = await this.resolveFile(ctx, p, input);
       const externalId =
@@ -565,7 +589,13 @@ module.exports = {
         fileId: file.fileId,
         sensitivityLevel: file.sensitivityLevel,
         requiredClearance: file.requiredClearance || [],
-        source: { type: sourceType, externalId, version },
+        source: {
+          type: sourceType,
+          externalId,
+          version,
+          // Release state, validity and responsible knowledge function (RFP FR-EVI-006/007).
+          ...this.releaseMetadata(input.source),
+        },
         sha256: file.hash,
         status: 'queued',
         ingestedBy: p.actorId,
