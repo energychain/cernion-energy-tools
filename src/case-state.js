@@ -152,6 +152,8 @@ function createCaseState() {
     // Routing resolved in the tenant's organisation model (RFP FR-ROU-005): version, responsible
     // and acting function, deputies, competences, escalation, gaps.
     orgRoute: null,
+    // Human triage requested for an open responsibility (RFP FR-ROU-003): item, role, turn.
+    triageRequest: null,
     // Envelope values a person set or corrected (RFP FR-INT-003): value, previous value, who, with
     // which roles and when. They win over the model's classification, which stays in workIntent.
     envelopeCorrections: [],
