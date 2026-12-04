@@ -1697,6 +1697,13 @@ async function runContentTurn(
     tenantId: p.tenantId,
     logger: service.logger,
   });
+  // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004).
+  const triage = await require('./routing-triage').requestTriage(ctx, meta, {
+    caseId: caseId || conversation?.cetCaseId,
+    caseState,
+    logger: service.logger,
+  });
+  caseState = triage.caseState;
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const answerStarted = performance.now();
   let loopAdmission = null;
@@ -1846,6 +1853,8 @@ async function runContentTurn(
       message: envelope.userRequest,
     });
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
+    if (triage.note && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };

@@ -149,6 +149,8 @@ function createCaseState() {
     closedTasks: [],
     // Versions in force per turn (RFP FR-ROU-007, AI-002): a new entry when one of them changes.
     versions: [],
+    // Human triage requested for an open responsibility (RFP FR-ROU-003): item, role, turn.
+    triageRequest: null,
     // Envelope values a person set or corrected (RFP FR-INT-003): value, previous value, who, with
     // which roles and when. They win over the model's classification, which stays in workIntent.
     envelopeCorrections: [],

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — An open responsibility goes to human triage
+
+- When a case names no responsible function (`route.ownerGap`), CET creates a governance item
+  `routing-triage` for the triage role (`CET_TRIAGE_ROLE`, default `ROLE_TENANT_ADMIN`) with object,
+  task, alternatives and open points, once per case, and the answer says that the triage has been
+  handed over (RFP FR-ROU-003/004, AI-004). `CET_ROUTING_TRIAGE=off` switches it off. UAT-AI-004:
+  the open-responsibility case named the gap but had no formal hand-over.
+
 ## Unreleased — The case state outlives the pending turn
 
 - The case state (envelope, route, organisation-model route, corrections with origin, versions,
