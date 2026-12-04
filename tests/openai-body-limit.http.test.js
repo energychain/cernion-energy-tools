@@ -80,7 +80,14 @@ describe('OpenAI body limit through the real HTTP gateway', () => {
       message: expect.stringMatching(/zu groß.*2MB.*teile die Datei auf/),
       type: 'invalid_request_error',
       code: 'request_body_too_large',
+      // RFP NFR-003: reference, phase, class, time and next step; no request content.
+      cernion: expect.objectContaining({
+        correlationId: expect.any(String),
+        errorClass: 'request_body_too_large',
+        status: 413,
+      }),
     });
+    expect(result.body.error.message).not.toMatch(/Ausschnitt senden\..*Ausschnitt senden/u);
     expect(JSON.stringify(result.body)).not.toContain('SYNTHETIC_PRIVATE_MARKER');
     expect(app.receive).not.toHaveBeenCalled();
     expect(app.api.logger.warn).toHaveBeenCalledWith(expect.any(String), {
