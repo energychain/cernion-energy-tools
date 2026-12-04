@@ -1680,6 +1680,7 @@ async function runContentTurn(
     });
   }
   const caseStateStarted = performance.now();
+  const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
   const durableCaseId = caseId || conversation?.cetCaseId;
   const previousCaseState =
@@ -1696,7 +1697,10 @@ async function runContentTurn(
     lastAnswer: pending?.caseAnswer || '',
     tenantId: p.tenantId,
     logger: service.logger,
+    processFamilies: await orgRouting.processFamilies(ctx, meta),
   });
+  // The tenant's organisation model names the responsible function (RFP FR-ROU-005).
+  caseState = await orgRouting.applyOrgRoute(ctx, meta, caseState, service.logger);
   // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004).
   const triage = await require('./routing-triage').requestTriage(ctx, meta, {
     caseId: caseId || conversation?.cetCaseId,
