@@ -40,14 +40,13 @@ function knowledgeNote(warnings = []) {
   if (!rows.length) return '';
   return [
     'Wissensstand:',
-    ...rows.map(
-      (row) =>
-        `- „${row.title}“${row.version ? ` (Version ${row.version})` : ''}: ${row.reason}; nicht als Beleg verwendet. ${
-          row.owner
-            ? `Klärung: aktuelle freigegebene Fassung bei ${row.owner} anfragen.`
-            : 'Zuständige Wissensrolle fehlt; Klärung über die Wissensredaktion.'
-        }`
-    ),
+    ...rows.map((row) => {
+      const version = row.version ? ' (Version ' + row.version + ')' : '';
+      const clarify = row.owner
+        ? 'Klärung: aktuelle freigegebene Fassung bei ' + row.owner + ' anfragen.'
+        : 'Zuständige Wissensrolle fehlt; Klärung über die Wissensredaktion.';
+      return `- „${row.title}“${version}: ${row.reason}; nicht als Beleg verwendet. ${clarify}`;
+    }),
   ].join('\n');
 }
 
