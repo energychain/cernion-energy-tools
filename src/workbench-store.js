@@ -1116,6 +1116,8 @@ class WorkbenchStore {
         if (e.status !== 404) throw e;
       }
       try {
+        // The first time the case has a route marks its hand-over (pilot metric).
+        const routed = Boolean(require('./case-state').envelopeOf(caseState).route?.primary);
         await this.turnMemoryDb.put({
           ...(existing ? { _rev: existing._rev } : {}),
           _id,
@@ -1125,6 +1127,7 @@ class WorkbenchStore {
           caseState,
           createdAt: existing?.createdAt || now(),
           updatedAt: now(),
+          firstRoutedAt: existing?.firstRoutedAt || (routed ? now() : null),
         });
         return true;
       } catch (e) {
