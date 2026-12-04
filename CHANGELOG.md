@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — The case state outlives the pending turn
+
+- The case state (envelope, route, organisation-model route, corrections with origin, versions,
+  triage request, readiness inputs) is now also stored per case without expiry. Before, it lived
+  only in the pending turn of a conversation, which lapses after 30 minutes without activity; a
+  person returning later started the case state over (RFP FR-AUD-001, FR-INT-003). A turn without
+  a pending case state continues from the stored one.
+
 ## Unreleased — A failed draft names the open information
 
 - When a requested draft fails (for example on the answer time budget), the answer now lists up to

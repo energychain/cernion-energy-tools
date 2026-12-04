@@ -36,6 +36,9 @@ function evidenceId(tenantId, caseId, id) {
 function turnMemoryId(tenantId, caseId) {
   return key('turn-memory', tenantId, caseId);
 }
+function caseStateId(tenantId, caseId) {
+  return key('case-state', tenantId, caseId);
+}
 // Across conversations only person attributes carry over: the goal, the verbatim excerpt
 // (basis) and the stated content belong to the conversation they were said in (CTX-01: an
 // earlier message's object reappeared in a new case as "nach deiner Angabe").
@@ -1107,6 +1110,59 @@ class WorkbenchStore {
     });
     const saved = await this.turnMemoryDb.put(doc);
     return { ...doc, _rev: saved.rev };
+  }
+
+  // The case state per case, without expiry (RFP FR-AUD-001, FR-INT-003): the pending turn of a
+  // conversation lapses after 30 minutes, the case's envelope, route, corrections and versions
+  // must not lapse with it.
+  async saveCaseState({ tenantId, caseId, caseState }) {
+    if (!tenantId || !caseId || !caseState) return null;
+    const _id = caseStateId(tenantId, caseId);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let existing = null;
+      try {
+        existing = await this.turnMemoryDb.get(_id);
+      } catch (e) {
+        if (e.status !== 404) throw e;
+      }
+      try {
+        await this.turnMemoryDb.put({
+          ...(existing ? { _rev: existing._rev } : {}),
+          _id,
+          type: 'workbench_case_state',
+          tenantId,
+          caseId,
+          caseState,
+          createdAt: existing?.createdAt || now(),
+          updatedAt: now(),
+        });
+        return true;
+      } catch (e) {
+        if (e.status !== 409) throw e;
+      }
+    }
+    return false;
+  }
+
+  async getCaseState({ tenantId, caseId }) {
+    if (!tenantId || !caseId) return null;
+    try {
+      return (await this.turnMemoryDb.get(caseStateId(tenantId, caseId))).caseState || null;
+    } catch (e) {
+      if (e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  async listCaseStates({ tenantId, limit = 5000 }) {
+    const prefix = `${caseStateId(tenantId, '')}`;
+    const { rows } = await this.turnMemoryDb.allDocs({
+      startkey: prefix,
+      endkey: `${prefix}\uffff`,
+      include_docs: true,
+      limit,
+    });
+    return rows.map((row) => row.doc).filter((doc) => doc?.type === 'workbench_case_state');
   }
 
   async getTurnMemory(input, { optional = true } = {}) {
