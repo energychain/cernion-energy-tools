@@ -225,11 +225,18 @@ async function mergeCommand(service, ctx, p, envelope, meta, command) {
       mode: 'correction',
       responseText: 'In diesem Gespräch liegt kein Zusammenführungsvorschlag zur Bestätigung vor.',
     };
-  const result = await ctx.call(
-    'domain-router.cases.mergeConfirmed',
-    { ...proposal, confirmed: true },
-    { meta }
-  );
+  let result;
+  try {
+    result = await ctx.call(
+      'domain-router.cases.mergeConfirmed',
+      { ...proposal, confirmed: true },
+      { meta }
+    );
+  } catch (error) {
+    // A refused merge says why (RFP FR-COR-003); the cases stay as they are.
+    if (!Object.hasOwn(require('./case-continuation').MERGE_REFUSALS, error?.type)) throw error;
+    return { mode: 'correction', responseText: error.message };
+  }
   // Bind existing chats using the same store validation and conflict handling.
   const { rows } = await service.conversationsDb.allDocs({ include_docs: true });
   for (const { doc } of rows) {

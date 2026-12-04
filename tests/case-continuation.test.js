@@ -138,6 +138,36 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     ).rejects.toMatchObject({ code: 403 });
   });
 
+  // RFP FR-COR-003: a refused merge names its reason and is audited; nothing is merged.
+  test('refused merges name conflict, missing proof and closed cases, and are audited', async () => {
+    const target = await app.create(ids);
+    const conflict = await app.create([ids[0], { kind: 'reference-b', value: 'ANON-LOC-999' }]);
+    const partial = await app.create([ids[0]]);
+    const merge = (source) =>
+      app.call('domain-router.cases.mergeConfirmed', {
+        cetCaseId: target.cetCaseId,
+        sourceCaseIds: [source],
+        confirmed: true,
+      });
+    await expect(merge(conflict.cetCaseId)).rejects.toMatchObject({
+      code: 403,
+      type: 'IDENTIFIER_CONFLICT',
+    });
+    await expect(merge(partial.cetCaseId)).rejects.toMatchObject({
+      type: 'IDENTIFIER_INSUFFICIENT',
+    });
+    await expect(merge(target.cetCaseId)).rejects.toMatchObject({ type: 'SAME_CASE' });
+    const p = principal({ meta: auth() });
+    expect((await app.router.loadCase(p, conflict.cetCaseId)).mergedInto).toBeUndefined();
+    const refused = (await app.router.eventsDb.allDocs({ include_docs: true })).rows
+      .map(({ doc }) => doc.correction)
+      .filter((row) => row?.decision === 'merge_refused')
+      .map((row) => row.reason);
+    expect(refused).toEqual(
+      expect.arrayContaining(['IDENTIFIER_CONFLICT', 'IDENTIFIER_INSUFFICIENT', 'SAME_CASE'])
+    );
+  });
+
   // RFP FR-COR-004: a confirmed merge is reversible; the separation is audited.
   test('a confirmed merge can be reversed: the source case is open and independent again', async () => {
     const first = await app.create(ids);

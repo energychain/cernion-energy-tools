@@ -293,6 +293,53 @@ describe('hitl service', () => {
       expect(approved.item.status).toBe('approved');
     });
 
+    test('governance items: no full-access bypass, reason required, no role means nobody', async () => {
+      const create = (params) =>
+        broker.call(
+          'hitl.create',
+          {
+            kind: 'review-gate',
+            payload: { gate: 'external_communication' },
+            governance: true,
+            ...params,
+          },
+          { meta: { tenantId: 'tenant-a' } }
+        );
+      const gate = await create({ responsibleRole: 'ROLE_NETZPLANUNG' });
+      expect(gate.item.governance).toBe(true);
+      await expect(
+        broker.call(
+          'hitl.approve',
+          { id: gate.item.id, comment: 'passt' },
+          { meta: { tenantId: 'tenant-a', apiToken: { scope: 'full-access' } } }
+        )
+      ).rejects.toMatchObject({ code: 403 });
+      const planner = { meta: { tenantId: 'tenant-a', authUser: { roles: ['ROLE_NETZPLANUNG'] } } };
+      await expect(
+        broker.call('hitl.approve', { id: gate.item.id }, planner)
+      ).rejects.toMatchObject({
+        code: 422,
+        type: 'HITL_REASON_REQUIRED',
+      });
+      const approved = await broker.call(
+        'hitl.approve',
+        { id: gate.item.id, comment: 'Belege geprüft, Entwurf freigegeben' },
+        planner
+      );
+      expect(approved.item.status).toBe('approved');
+      const orphan = await create({});
+      await expect(
+        broker.call(
+          'hitl.reject',
+          { id: orphan.item.id, comment: 'nein' },
+          { meta: { tenantId: 'tenant-a', apiToken: { scope: 'full-access' } } }
+        )
+      ).rejects.toMatchObject({ code: 403, type: 'HITL_GOVERNANCE_ROLE_MISSING' });
+      await expect(
+        broker.call('hitl.requestInfo', { id: orphan.item.id, reason: 'Beleg fehlt' }, planner)
+      ).rejects.toMatchObject({ code: 403 });
+    });
+
     test('responsibleRole alone (no requiredResolverRoles array) is also enforced', async () => {
       const created = await broker.call(
         'hitl.create',

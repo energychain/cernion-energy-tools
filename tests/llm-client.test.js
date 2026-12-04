@@ -482,3 +482,12 @@ describe('llm-client provider abstraction', () => {
     expect(geminiAdapter.generateText).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('training guard at the call site (SEC-006)', () => {
+  test('a call asking for training never reaches the provider', async () => {
+    const llm = require('../src/llm-client');
+    await expect(llm.generateText('Synthetisch', { training: true })).rejects.toMatchObject({
+      type: 'LLM_TRAINING_BLOCKED',
+    });
+  });
+});
