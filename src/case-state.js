@@ -2239,15 +2239,11 @@ function readinessOf(state) {
 // turn asks for an action beyond that use or asks what the case is ready for.
 function readinessNote(readiness) {
   if (!readiness?.allowedUse) return '';
+  const [first, ...rest] = readiness.missing || [];
+  const more = rest.length ? `; außerdem fehlt ${rest.join('; ')}` : '';
   return [
     `Reife des Falls: bereit für ${readiness.allowedUse}.`,
-    readiness.missing?.length
-      ? `Nächster sicherer Schritt: ${readiness.missing[0]} klären${
-          readiness.missing.length > 1
-            ? `; außerdem fehlt ${readiness.missing.slice(1).join('; ')}`
-            : ''
-        }.`
-      : '',
+    first ? `Nächster sicherer Schritt: ${first} klären${more}.` : '',
     readiness.blocked?.length ? `Gesperrt bleibt: ${readiness.blocked.join('; ')}.` : '',
   ]
     .filter(Boolean)
