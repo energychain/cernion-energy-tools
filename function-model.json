@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "4244762d9a37a3cb56a1c11fbf6a8c2ffb9b198c42547a273e6fd550ac79221c",
+  "sourceHash": "06b457f3f5b56656568daccd1d50922bedd9e9c808c987211f45a9d334e92995",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -167031,6 +167031,10 @@
         {
           "kind": "service",
           "ref": "src/operation-capability-index.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/org-routing.js"
         },
         {
           "kind": "service",
