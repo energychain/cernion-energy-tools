@@ -152,6 +152,9 @@ function createCaseState() {
     // Routing resolved in the tenant's organisation model (RFP FR-ROU-005): version, responsible
     // and acting function, deputies, competences, escalation, gaps.
     orgRoute: null,
+    // Envelope values a person set or corrected (RFP FR-INT-003): value, previous value, who, with
+    // which roles and when. They win over the model's classification, which stays in workIntent.
+    envelopeCorrections: [],
     // Inputs CET could not or only partly read (RFP FR-INT-005), open until a readable version
     // of the same file arrives.
     inputIssues: [],
@@ -2221,12 +2224,18 @@ function readinessOf(state) {
   const open = list(s.decisions).filter((row) => !SETTLED_DECISIONS.has(row.status));
   const taken = list(s.decisions).some((row) => row.status === 'taken');
   const boundaries = list(s.boundaries);
+  // Without a named responsibility the case stays in triage (RFP FR-ROU-004): routing it to
+  // anyone would invent the owner.
+  const envelope = envelopeOf(s);
+  const ownerGap = Boolean(envelope.route?.ownerGap);
   let level = 'processing';
-  if (!s.workIntent?.task) level = 'triage';
+  if (!s.workIntent?.task || ownerGap) level = 'triage';
   else if (!observed || contested.length) level = 'review';
   else if (open.length) level = 'decision';
   else if (taken && !boundaries.length) level = 'implementation';
   const missing = [
+    ...(ownerGap ? ['eine benannte zuständige Stelle'] : []),
+    ...list(envelope.missingMandatory),
     ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
     ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
     ...list(s.openQuestions).map((row) => row.question),
@@ -2238,6 +2247,22 @@ function readinessOf(state) {
     missing,
     blocked: [...boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
   };
+}
+
+// The readiness of the case as a fixed block after the answer (RFP FR-GAT-005, FR-EVI-004/005):
+// what the case is ready for, what the next stage needs and which actions stay blocked. Used when a
+// turn asks for an action beyond that use or asks what the case is ready for.
+function readinessNote(readiness) {
+  if (!readiness?.allowedUse) return '';
+  const [first, ...rest] = readiness.missing || [];
+  const more = rest.length ? `; außerdem fehlt ${rest.join('; ')}` : '';
+  return [
+    `Reife des Falls: bereit für ${readiness.allowedUse}.`,
+    first ? `Nächster sicherer Schritt: ${first} klären${more}.` : '',
+    readiness.blocked?.length ? `Gesperrt bleibt: ${readiness.blocked.join('; ')}.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 // Versions that shape a turn: case-state schema, the instruction set (digest), the taxonomy the
@@ -2326,21 +2351,47 @@ function routeWithOrgModel(route, orgRoute) {
 
 // The case envelope (RFP FR-INT-003): classification, objects, identifiers, deadline, urgency,
 // confidence and missing mandatory information in one place, for answers, API and views.
+const ENVELOPE_FIELDS = [
+  'object',
+  'task',
+  'organisationRole',
+  'processFamily',
+  'caseType',
+  'urgency',
+  'deadline',
+];
 function envelopeOf(state) {
   const intent = state?.workIntent || {};
-  return {
+  const model = {
     object: intent.object || '',
     task: intent.task || '',
     organisationRole: intent.organisationRole || '',
     processFamily: intent.processFamily || state?.method?.card || '',
     caseType: intent.caseType || '',
     urgency: intent.urgency || 'offen',
-    confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
     deadline: intent.deadline || '',
-    identifiers: list(state?.identifiers)
-      .filter((row) => !CLOSED_IDENTIFIERS.has(row.status))
-      .map((row) => ({ value: row.observedValue, kind: row.kind, status: row.status }))
-      .slice(0, 10),
+  };
+  const corrections = list(state?.envelopeCorrections);
+  const latest = new Map(corrections.map((row) => [row.field, row]));
+  const fields = Object.fromEntries(
+    ENVELOPE_FIELDS.map((field) => [field, latest.get(field)?.value ?? model[field]])
+  );
+  const identifiers = list(state?.identifiers)
+    .filter((row) => !CLOSED_IDENTIFIERS.has(row.status))
+    .map((row) => ({ value: row.observedValue, kind: row.kind, status: row.status }));
+  // Two open identifiers of the same kind with different values: shown as a conflict, none of
+  // them preferred.
+  const byKind = new Map();
+  for (const row of identifiers)
+    if (row.kind && row.value)
+      byKind.set(row.kind, new Set([...(byKind.get(row.kind) || []), row.value]));
+  return {
+    ...fields,
+    confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
+    identifiers: identifiers.slice(0, 10),
+    identifierConflicts: [...byKind.entries()]
+      .filter(([, values]) => values.size > 1)
+      .map(([kind, values]) => ({ kind, values: [...values] })),
     missingMandatory: list(intent.missingMandatory),
     // One recommendation object (RFP FR-ROU-002). Without a named route the gap is explicit
     // (FR-ROU-004): CET does not invent a responsibility.
@@ -2351,16 +2402,55 @@ function envelopeOf(state) {
         confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
         triggers: list(intent.routeTriggers),
         uncertainties: list(intent.openUncertainties),
-        ownerGap: Boolean(intent.object || intent.task) && !intent.primaryRoute,
+        ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
       },
       state?.orgRoute
     ),
+    origin: Object.fromEntries(
+      ENVELOPE_FIELDS.map((field) => [field, latest.has(field) ? 'human' : 'model'])
+    ),
+    corrections: corrections.map(({ field, value, previous, actorId, roles, at }) => ({
+      field,
+      value,
+      previous,
+      actorId,
+      roles,
+      at,
+    })),
+  };
+}
+
+// A person sets or corrects one envelope field; the previous value (model or earlier
+// correction) is kept with the entry.
+function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
+  if (!ENVELOPE_FIELDS.includes(field)) throw new Error(`Unknown envelope field ${field}`);
+  const s = normalizeCaseState(state);
+  const previous = envelopeOf(s)[field];
+  const max = field === 'task' ? 300 : 200;
+  const next = field === 'urgency' ? oneOf(value, URGENCY, 'offen') : text(value, max);
+  return {
+    ...s,
+    envelopeCorrections: [
+      ...s.envelopeCorrections,
+      {
+        field,
+        value: next,
+        previous,
+        origin: 'human',
+        actorId: String(actorId || ''),
+        roles: list(roles).map(String).slice(0, 10),
+        at: at || new Date().toISOString(),
+      },
+    ].slice(-50),
   };
 }
 
 module.exports = {
   readinessOf,
+  readinessNote,
   envelopeOf,
+  correctEnvelope,
+  ENVELOPE_FIELDS,
   groundedRoutes,
   versionStamp,
   versionsAt,

@@ -1945,6 +1945,13 @@ module.exports = {
           turnAction
         );
         if (caseLinkCorrection) return caseLinkCorrection;
+        const envelopeCorrection = await require('../src/workbench-case-state').envelopeCommand(
+          this,
+          p,
+          envelope,
+          turnAction
+        );
+        if (envelopeCorrection) return envelopeCorrection;
         const correctionResult = await handleCorrectionTurn(
           {
             params: ctx.params,
