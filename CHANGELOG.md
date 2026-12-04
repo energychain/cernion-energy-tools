@@ -8,6 +8,78 @@
   reject) next to time and reason (RFP FR-GAT-004, FR-ORG-004). The role error lists each required
   role once. UAT run on b3d23269: the checks held, but the decision record lacked role and authority.
 
+## Unreleased — The answer says what the case is ready for and what stays blocked
+
+- Without a named responsibility a case stays in triage; the readiness then names the missing
+  responsible function and the missing mandatory information first (RFP FR-ROU-004, FR-EVI-004).
+- When the person asks what the case is ready for, what the safe next step is or which actions are
+  blocked (`readinessQuestion`, graded by the understanding), or asks for an action with effect
+  outside, the answer ends with a fixed readiness block: ready for, next safe step, blocked actions
+  (FR-GAT-005, FR-EVI-005). UAT run on 8365b652: the case state held the readiness, but the answers
+  did not say it, and a draft request returned only the draft.
+
+## Unreleased — A person can set the case envelope; conflicting identifiers stay visible
+
+- In the chat a person can set or correct an envelope field ("Die Marktrolle ist …",
+  "Dringlichkeit auf hoch"). The turn action `envelope_correction` reads field and value; the case
+  records value, previous value, person, roles and time as `origin: human`. The person's value wins
+  over later model classifications, which stay in the case state (RFP FR-INT-003).
+  `CET_ENVELOPE_CORRECTION_ROLES` restricts who may correct.
+- The envelope names the origin per field (`model` or `human`), lists the corrections, and shows
+  two open identifiers of the same kind with different values as `identifierConflicts` without
+  preferring one.
+## Unreleased — A tenant header naming another tenant is recorded
+
+- With a tenant-bound token, an `x-tenant-id` header naming another tenant still has no effect,
+  and the attempt is now recorded as a security event (`TENANT_HEADER_MISMATCH`) with route and
+  authenticated tenant (RFP SEC-002, SEC-010). The response is unchanged, so helper scripts that
+  send the header keep working.
+
+## Unreleased — Every visible error names a reference and a safe next step
+
+- Errors of the OpenAI-compatible API (JSON and the error frame of an open stream) carry
+  `error.cernion` with reference (`correlationId`, taken from `x-request-id` when valid), phase,
+  error class, status, time and a safe next step. The message ends with the next step and
+  "(Referenz …)"; the same reference is logged with status, class and route, never with request
+  content (RFP NFR-003). A message that already says what to do keeps its own instruction.
+
+## Unreleased — No rankings or performance profiles of individual persons in the chat
+
+- The understanding marks a request for scores, rankings, profiles or performance comparisons of
+  individual persons or user IDs from work, time, routing or correction data
+  (`performanceProfiling`); an aggregation by function, team or process family is not such a
+  request. Such a turn is refused before any lookup, and the aggregation by function or process
+  family is offered (RFP FR-AUD-004). Before, CET answered "no data available" and laid out the
+  ranking table, so it would have filled it once data existed (UAT run on 11a256dd).
+
+## Unreleased — A refused case merge says why
+
+- A confirmed merge that may not happen is refused with a specific reason: `IDENTIFIER_CONFLICT`
+  (same identifier kind, different value), `IDENTIFIER_INSUFFICIENT` (no identical strong
+  identifiers), `CASE_NOT_OPEN` or `SAME_CASE`. Each refusal is audited with its reason; nothing
+  is merged (RFP FR-COR-003). In the chat, the person reads the reason instead of an error.
+
+## Unreleased — Every model call excludes training on the data
+
+- Each model call records how its exclusion from provider training is ensured: locally (Ollama),
+  by `store: false` on every OpenAI-compatible chat request, or by a recorded contract
+  (`LLM_TRAINING_EXCLUSION=contract`, `LLM_TRAINING_EXCLUSION_REF`). The mode is on the call's
+  trace and in each case's version stamp (RFP SEC-006).
+- A call asking for training (`training: true`, `allowTraining`) is refused before anything is
+  sent and reported as `governance.event`. With `LLM_NO_TRAINING_STRICT=true` a provider without
+  verified exclusion is refused as well.
+## Unreleased — Intake record with released channels and clarification
+
+- Released intake channels per tenant (`CET_INTAKE_CHANNELS`). An upload over a channel that is
+  not released is refused with 403; the audit keeps the content hash, so no receipt is lost
+  silently (RFP FR-INT-001).
+- An upload may carry the original reference (`sourceRef`) and receipt time (`receivedAt`) from
+  the leading system. An empty reference or a time without time zone puts the intake into
+  `clarification` with a reason per field; the file reference shows the fields, and reading keeps
+  the status (FR-INT-002).
+- The origin of the sensitivity is recorded (`declared` or `default`). Tenants in
+  `CET_INTAKE_STRICT_TENANTS` get a missing label as clarification (FR-INT-007).
+
 ## Unreleased — Governance decisions only by the named role, always with a reason
 
 - A HITL item created with `governance: true` (review gates, approval of learned checks) is

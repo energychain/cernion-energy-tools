@@ -71,3 +71,83 @@ describe('security event log', () => {
     expect(fs.existsSync(path.join(dir, '2000-01-01.jsonl'))).toBe(false);
   });
 });
+
+describe('tenant header naming another tenant (SEC-002)', () => {
+  test('has no effect on the tenant and is recorded as a security event', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sec-events-tenant-'));
+    process.env.SECURITY_EVENTS_PATH = dir;
+    const events = require('../src/security-events');
+    events.resetForTests();
+    const ApiService = require('../services/api.service');
+    const v1Route = ApiService.settings.routes.find((r) => r.path === '/v1');
+    const chunks = [];
+    const brokerCall = jest.fn(async (action, _params, opts) => {
+      if (action === 'token-manager.verify')
+        return {
+          valid: true,
+          tokenId: 'token-a',
+          scope: 'full-access',
+          scopes: ['full-access'],
+          tenantId: 'tenant-a',
+          userId: 'user-a',
+        };
+      if (action === 'openai-compatible.chatCompletions') {
+        expect(opts.meta.tenantId).toBe('tenant-a');
+        return {
+          id: 'chatcmpl_test',
+          object: 'chat.completion',
+          created: 1,
+          model: 'cernion-agent-mvp',
+          choices: [{ index: 0, message: { role: 'assistant', content: 'OK' } }],
+        };
+      }
+      throw new Error(`Unexpected action ${action}`);
+    });
+    const res = {
+      statusCode: null,
+      headers: {},
+      setHeader(name, value) {
+        this.headers[name] = value;
+      },
+      writeHead(status) {
+        this.statusCode = status;
+      },
+      end(payload) {
+        chunks.push(payload);
+      },
+    };
+    try {
+      await v1Route.aliases['POST /chat/completions'].call(
+        {
+          broker: { call: brokerCall, emit: jest.fn() },
+          logger: { debug: jest.fn(), warn: jest.fn() },
+        },
+        {
+          headers: { authorization: 'Bearer ck_tenant_a', 'x-tenant-id': 'tenant-b' },
+          method: 'POST',
+          url: '/v1/chat/completions',
+          body: { model: 'cernion-agent-mvp', messages: [{ role: 'user', content: 'Hallo' }] },
+        },
+        res
+      );
+      expect(res.statusCode).toBe(200);
+      const day = new Date().toISOString().slice(0, 10);
+      const lines = fs
+        .readFileSync(path.join(dir, `${day}.jsonl`), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      expect(lines).toEqual([
+        expect.objectContaining({
+          code: 'TENANT_HEADER_MISMATCH',
+          tenantId: 'tenant-a',
+          status: 403,
+        }),
+      ]);
+      expect(JSON.stringify(lines)).not.toContain('tenant-b');
+    } finally {
+      delete process.env.SECURITY_EVENTS_PATH;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
