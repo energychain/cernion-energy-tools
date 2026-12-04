@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Intake channels from the RFP, unknown channels clarified, export carries intake data
+
+- Intake channels now include `email`, `form`, `dms`, `portal` and `scan`. A declared channel CET
+  does not know puts the intake into clarification (`channel`) instead of being stored as `api`
+  (RFP FR-INT-001/002).
+- The stored original of a document carries channel, receipt time, original reference, original
+  receipt time, sensitivity and processing status; the case document export lists them for each
+  document, as the API does. UAT run on 7298e44c: an e-mail intake was stored as `api`, and the
+  export had no intake data.
+
 ## Unreleased — A case named by its number is found in a new conversation
 
 - A message naming a case number (F-12) now searches the visible cases, and the number binds the
