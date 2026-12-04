@@ -16,6 +16,9 @@ const facade = require('./helpers/workbench-llm-stub');
 const llm = require('../src/llm-client');
 let h, dir, env, mode, phases, sourceKind;
 
+// Each turn has its own support reference (RFP NFR-003); the answers are compared without it.
+const sameTurn = (text) => String(text || '').replace(/\(Referenz [^)]+\)/gu, '(Referenz)');
+
 beforeEach(async () => {
   env = { ...process.env };
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cet-routing-887-'));
@@ -275,7 +278,7 @@ test('unrelated and empty-tenant questions retain the same classification and an
   expect(unrelated.evidence || []).not.toEqual(
     expect.arrayContaining([expect.objectContaining({ source: 'dataset.query' })])
   );
-  expect(unrelated.responseText).toBe(empty.responseText);
+  expect(sameTurn(unrelated.responseText)).toBe(sameTurn(empty.responseText));
   expect(empty.metadata.projectRouting.reason).toBe('no_candidates');
   expect(unrelated.metadata.projectRouting.reason).toBe('no_subject');
 });
@@ -424,7 +427,7 @@ test('forwarded document without projects preserves source citations and the ori
     lookup.mockRestore();
   }
   expect(actual.caseDisplayRef).toBe(baseline.caseDisplayRef);
-  expect(actual.responseText).toBe(baseline.responseText);
+  expect(sameTurn(actual.responseText)).toBe(sameTurn(baseline.responseText));
   const sourceDetails = (sources) => sources.map(({ ms: _ms, ...source }) => source);
   expect(sourceDetails(actual.sources)).toEqual(sourceDetails(baseline.sources));
   expect(new Set(collected.map(({ meta: metadata }) => metadata.apiToken.tenantId))).toEqual(
