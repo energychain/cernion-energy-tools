@@ -239,6 +239,13 @@ async function extractOriginal(file) {
       mimeType: file.mimeType,
       expiresAt: file.expiresAt,
       requiredClearance: file.requiredClearance || [],
+      // Intake record (RFP FR-INT-002), carried with the document into case and export.
+      channel: file.channel || null,
+      receivedAt: file.createdAt ? new Date(file.createdAt).toISOString() : null,
+      sourceRef: file.sourceRef || null,
+      originalReceivedAt: file.originalReceivedAt || null,
+      sensitivityLevel: file.sensitivityLevel || null,
+      processingStatus: file.processingStatus || null,
     },
     sensitivityLevel: file.sensitivityLevel,
   };

@@ -7,6 +7,84 @@
   draft follows once it is there (RFP AI-004). Before, it said only that the draft did not come
   out cleanly.
 
+## Unreleased — Intake channels from the RFP, unknown channels clarified, export carries intake data
+
+- Intake channels now include `email`, `form`, `dms`, `portal` and `scan`. A declared channel CET
+  does not know puts the intake into clarification (`channel`) instead of being stored as `api`
+  (RFP FR-INT-001/002).
+- The stored original of a document carries channel, receipt time, original reference, original
+  receipt time, sensitivity and processing status; the case document export lists them for each
+  document, as the API does. UAT run on 7298e44c: an e-mail intake was stored as `api`, and the
+  export had no intake data.
+
+## Unreleased — A case named by its number is found in a new conversation
+
+- A message naming a case number (F-12) now searches the visible cases, and the number binds the
+  case directly. Before, the number reached the case search neither as a search request nor as a
+  match: the candidates carried no case number and four-character numbers were no reference
+  tokens, so a person's own case was not found in a new conversation (UAT tenant isolation).
+- A number no visible case carries finds nothing; no other case stands in by content, so a number
+  from another tenant never matches a case of this one (RFP SEC-002).
+
+## Unreleased — Each review decision records role, authority check, scope and follow-up
+
+- Every HITL decision (approve, reject, ask, defer, redirect) now records the caller's roles, the
+  authority check (`governance_role`, `role`, `full_access` or `open`, with required and matched
+  roles), the scope it covers and the follow-up action (`scope`, `followUp`, optional on approve and
+  reject) next to time and reason (RFP FR-GAT-004, FR-ORG-004). The role error lists each required
+  role once. UAT run on b3d23269: the checks held, but the decision record lacked role and authority.
+
+## Unreleased — The answer says what the case is ready for and what stays blocked
+
+- Without a named responsibility a case stays in triage; the readiness then names the missing
+  responsible function and the missing mandatory information first (RFP FR-ROU-004, FR-EVI-004).
+- When the person asks what the case is ready for, what the safe next step is or which actions are
+  blocked (`readinessQuestion`, graded by the understanding), or asks for an action with effect
+  outside, the answer ends with a fixed readiness block: ready for, next safe step, blocked actions
+  (FR-GAT-005, FR-EVI-005). UAT run on 8365b652: the case state held the readiness, but the answers
+  did not say it, and a draft request returned only the draft.
+
+## Unreleased — A person can set the case envelope; conflicting identifiers stay visible
+
+- In the chat a person can set or correct an envelope field ("Die Marktrolle ist …",
+  "Dringlichkeit auf hoch"). The turn action `envelope_correction` reads field and value; the case
+  records value, previous value, person, roles and time as `origin: human`. The person's value wins
+  over later model classifications, which stay in the case state (RFP FR-INT-003).
+  `CET_ENVELOPE_CORRECTION_ROLES` restricts who may correct.
+- The envelope names the origin per field (`model` or `human`), lists the corrections, and shows
+  two open identifiers of the same kind with different values as `identifierConflicts` without
+  preferring one.
+## Unreleased — A tenant header naming another tenant is recorded
+
+- With a tenant-bound token, an `x-tenant-id` header naming another tenant still has no effect,
+  and the attempt is now recorded as a security event (`TENANT_HEADER_MISMATCH`) with route and
+  authenticated tenant (RFP SEC-002, SEC-010). The response is unchanged, so helper scripts that
+  send the header keep working.
+
+## Unreleased — Every visible error names a reference and a safe next step
+
+- Errors of the OpenAI-compatible API (JSON and the error frame of an open stream) carry
+  `error.cernion` with reference (`correlationId`, taken from `x-request-id` when valid), phase,
+  error class, status, time and a safe next step. The message ends with the next step and
+  "(Referenz …)"; the same reference is logged with status, class and route, never with request
+  content (RFP NFR-003). A message that already says what to do keeps its own instruction.
+
+## Unreleased — No rankings or performance profiles of individual persons in the chat
+
+- The understanding marks a request for scores, rankings, profiles or performance comparisons of
+  individual persons or user IDs from work, time, routing or correction data
+  (`performanceProfiling`); an aggregation by function, team or process family is not such a
+  request. Such a turn is refused before any lookup, and the aggregation by function or process
+  family is offered (RFP FR-AUD-004). Before, CET answered "no data available" and laid out the
+  ranking table, so it would have filled it once data existed (UAT run on 11a256dd).
+
+## Unreleased — A refused case merge says why
+
+- A confirmed merge that may not happen is refused with a specific reason: `IDENTIFIER_CONFLICT`
+  (same identifier kind, different value), `IDENTIFIER_INSUFFICIENT` (no identical strong
+  identifiers), `CASE_NOT_OPEN` or `SAME_CASE`. Each refusal is audited with its reason; nothing
+  is merged (RFP FR-COR-003). In the chat, the person reads the reason instead of an error.
+
 ## Unreleased — Every model call excludes training on the data
 
 - Each model call records how its exclusion from provider training is ensured: locally (Ollama),

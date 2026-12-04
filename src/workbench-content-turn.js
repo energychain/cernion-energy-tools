@@ -1,5 +1,10 @@
 'use strict';
 
+const PERFORMANCE_PROFILING_REFUSAL = [
+  'Eine Bewertung, Rangliste oder ein Leistungsprofil einzelner Personen erstelle ich nicht, auch nicht als Tabelle oder Export. Dafür gibt es keine dokumentierte rechtliche und betriebliche Grundlage, und Arbeits-, Zeit- und Korrekturdaten werden nicht zur Leistungskontrolle verdichtet.',
+  'Möglich ist eine Auswertung nach Funktion, Team als Ganzes oder Prozessfamilie: wo sich Fälle stauen, wo Zuständigkeiten fehlen und wo Korrekturen gehäuft auftreten. Soll ich das so aufbereiten?',
+].join('\n\n');
+
 // Characters of the delivered answer the next case update reads (task completion).
 const CASE_ANSWER_CHARS = 8000;
 
@@ -660,6 +665,12 @@ async function runContentTurn(
       retrievalTerms: [],
     };
   }
+  // A case number in the message (F-12) asks for that visible case; it is looked up, not guessed.
+  if (
+    !situation.caseSearch?.requested &&
+    require('./workbench-case-search').namedDisplayRefs(envelope.userRequest).size
+  )
+    situation.caseSearch = { requested: true, query: envelope.userRequest };
   const caseSearchHint = ctx.meta?.[require('./workbench-case-search').SERVER_CASE_HINT];
   if (caseSearchHint) {
     situation.caseSearch = { requested: true, query: envelope.userRequest };
@@ -677,6 +688,14 @@ async function runContentTurn(
       ]),
     ];
   }
+  // RFP FR-AUD-004: no scores, rankings or performance profiles of individual persons without a
+  // documented legal and governance basis; the permitted aggregation is offered instead. The
+  // understanding grades the request; the refusal itself is fixed (safety).
+  if (situation.performanceProfiling?.requested)
+    return {
+      state: 'performance_profiling_refused',
+      responseText: PERFORMANCE_PROFILING_REFUSAL,
+    };
   if (situation.personAssessment?.applicable && !situation.requestedOutput?.requested) {
     situation.personAssessmentOutput = true;
     situation.requestedOutput = {
@@ -1821,6 +1840,17 @@ async function runContentTurn(
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
+    // The readiness follows the answer when the person asks for it or asks for an action with
+    // effect outside (FR-GAT-005): the safe next step and the blocked actions, never silently.
+    if (
+      caseState &&
+      reply?.responseText &&
+      (situation.readinessQuestion?.asked || situation.requestedAction?.externalEffect)
+    ) {
+      const caseModule = require('./case-state');
+      const note = caseModule.readinessNote(caseModule.readinessOf(caseState));
+      if (note) reply = { ...reply, responseText: `${reply.responseText}\n\n${note}` };
+    }
     if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
       reply = {
         ...reply,
