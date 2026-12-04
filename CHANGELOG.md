@@ -10,6 +10,12 @@
 - The envelope names the origin per field (`model` or `human`), lists the corrections, and shows
   two open identifiers of the same kind with different values as `identifierConflicts` without
   preferring one.
+## Unreleased — A tenant header naming another tenant is recorded
+
+- With a tenant-bound token, an `x-tenant-id` header naming another tenant still has no effect,
+  and the attempt is now recorded as a security event (`TENANT_HEADER_MISMATCH`) with route and
+  authenticated tenant (RFP SEC-002, SEC-010). The response is unchanged, so helper scripts that
+  send the header keep working.
 
 ## Unreleased — Every visible error names a reference and a safe next step
 
