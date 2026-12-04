@@ -1857,6 +1857,12 @@ async function runContentTurn(
       message: envelope.userRequest,
     });
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
+    // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
+    const knowledgeNote = require('./knowledge-suitability').knowledgeNote(
+      retrieval?.knowledgeWarnings
+    );
+    if (knowledgeNote && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${knowledgeNote}` };
     if (triage.note && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);

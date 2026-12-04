@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "7f4aa8e1abbfd8cdd63a00686c96d1ae356bd4e86541c0272a9407d4853db1ee",
+  "sourceHash": "cdcfbae7e4f9299485a3c64ccf112adbe977b7f80a81a8d738c43de57db9d23a",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -9567,6 +9567,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -13502,6 +13506,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -22129,6 +22137,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -33086,6 +33098,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -37327,6 +37343,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -57679,6 +57699,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -68281,6 +68305,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -74216,6 +74244,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -79960,6 +79992,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -86283,6 +86319,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -89533,6 +89573,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -92497,6 +92541,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -101613,6 +101661,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -115648,6 +115700,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -128619,6 +128675,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/l2-blueprint-interpreter.js"
         },
         {
@@ -132009,6 +132069,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -137445,6 +137509,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -142239,6 +142307,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -147144,6 +147216,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -152108,6 +152184,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -166878,6 +166958,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -177013,6 +177097,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/knowledge-suitability.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/llm-client.js"
         },
         {
@@ -184485,6 +184573,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",
@@ -207141,6 +207233,10 @@
         {
           "kind": "service",
           "ref": "src/knowledge-rag-chunker.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/knowledge-suitability.js"
         },
         {
           "kind": "service",

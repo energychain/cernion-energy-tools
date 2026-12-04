@@ -194,6 +194,10 @@ function resultView({ citation, kb, doc, chunk, score }) {
       version: doc.active.version,
       sha256: `sha256:${doc.active.sha256}`,
       ingestedAt: doc.active.ingestedAt,
+      status: doc.source.status || null,
+      validFrom: doc.source.validFrom || null,
+      validTo: doc.source.validTo || null,
+      ownerFunction: doc.source.ownerFunction || null,
     },
   };
 }
