@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `fe15b51cacc4e9dba5268b53ff23dfb6b2c4369ee0dbd8f7a75a28a243a7f33a`
+Source SHA-256: `2ba939ca9e4c60dbe3d298d48dd9cb95419ea4efb8e752ea78b8b74cc0e3027a`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
