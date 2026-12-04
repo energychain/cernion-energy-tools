@@ -10,6 +10,22 @@
   it under "Wissensstand" with reason and the function to ask for the current released version
   (FR-EVI-007). `CET_KNOWLEDGE_REQUIRE_RELEASE` makes tenants treat documents without status or
   owner as unresolved. Documents without metadata stay usable elsewhere, as before.
+## Unreleased — An open responsibility goes to human triage
+
+- When a case names no responsible function (`route.ownerGap`), CET creates a governance item
+  `routing-triage` for the triage role (`CET_TRIAGE_ROLE`, default `ROLE_TENANT_ADMIN`) with object,
+  task, alternatives and open points, once per case, and the answer says that the triage has been
+  handed over (RFP FR-ROU-003/004, AI-004). `CET_ROUTING_TRIAGE=off` switches it off. UAT-AI-004:
+  the open-responsibility case named the gap but had no formal hand-over.
+
+## Unreleased — The case state outlives the pending turn
+
+- The case state (envelope, route, organisation-model route, corrections with origin, versions,
+  triage request, readiness inputs) is now also stored per case without expiry. Before, it lived
+  only in the pending turn of a conversation, which lapses after 30 minutes without activity; a
+  person returning later started the case state over (RFP FR-AUD-001, FR-INT-003). A turn without
+  a pending case state continues from the stored one.
+
 ## Unreleased — A failed draft names the open information
 
 - When a requested draft fails (for example on the answer time budget), the answer now lists up to
