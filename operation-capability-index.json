@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "b1f241f214e28df5e9499810b91f8d62b261fbb1e467ffcc9a49c0717e5a1687",
+  "sourceOpenApiHash": "1c958cfde9f88834cbc5125d33aac5a304321fda8f69b3eee7e7bfe75b5c4c19",
   "coverage": {
-    "rawOperationCount": 1311,
-    "operationCount": 1055,
-    "agentableCount": 1053,
+    "rawOperationCount": 1312,
+    "operationCount": 1056,
+    "agentableCount": 1054,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 462,
+      "data_read": 463,
       "admin": 25,
       "object_store_write": 285,
       "process_step": 27,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1035,
+    "resolvedActionCount": 1036,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -95511,6 +95511,74 @@
         "negativeCues": [],
         "examples": [
           "Please disable a tenant-bound workbench mail account"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_pilotMetrics",
+      "method": "GET",
+      "path": "/api/workbench/pilot-metrics",
+      "service": "workbench",
+      "action": "workbench.pilotMetrics",
+      "summary": "Pilot metrics per process family: routing coverage, open responsibilities, triage, corrections, hand-over time",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.pilot_metrics"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "pilot",
+          "metrics",
+          "per",
+          "process",
+          "family",
+          "routing",
+          "coverage,",
+          "open",
+          "responsibilities,",
+          "triage,",
+          "corrections,",
+          "hand",
+          "over",
+          "time"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me pilot metrics per process family: routing coverage, open responsibilities, triage, corrections, hand-over time"
         ],
         "synonyms": [
           "agent infrastructure",

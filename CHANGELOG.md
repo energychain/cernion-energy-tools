@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Pilot metrics per process family
+
+- `GET /workbench/pilot-metrics` (management roles) reports, per process family, the cases,
+  routing coverage and routes taken from the organisation model, open responsibilities, triage
+  hand-overs, cases with envelope corrections by field, median time to the first routed
+  hand-over, readiness levels and prevented inadmissible actions (RFP FR-UI-005/006, NFR-002).
+  Only process families appear, never persons; families below the minimum group size
+  (`CET_METRICS_MIN_GROUP`, default 5) are folded together and below it in total nothing is
+  reported (FR-AUD-004). The stored case state records when its case was first routed.
+
 ## Unreleased — Routing through the tenant's organisation model
 
 - The case update receives the process families of the tenant's organisation model and names the
