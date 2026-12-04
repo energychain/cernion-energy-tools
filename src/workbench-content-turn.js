@@ -1834,6 +1834,17 @@ async function runContentTurn(
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
+    // The readiness follows the answer when the person asks for it or asks for an action with
+    // effect outside (FR-GAT-005): the safe next step and the blocked actions, never silently.
+    if (
+      caseState &&
+      reply?.responseText &&
+      (situation.readinessQuestion?.asked || situation.requestedAction?.externalEffect)
+    ) {
+      const caseModule = require('./case-state');
+      const note = caseModule.readinessNote(caseModule.readinessOf(caseState));
+      if (note) reply = { ...reply, responseText: `${reply.responseText}\n\n${note}` };
+    }
     if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
       reply = {
         ...reply,

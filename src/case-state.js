@@ -2212,12 +2212,18 @@ function readinessOf(state) {
   const open = list(s.decisions).filter((row) => !SETTLED_DECISIONS.has(row.status));
   const taken = list(s.decisions).some((row) => row.status === 'taken');
   const boundaries = list(s.boundaries);
+  // Without a named responsibility the case stays in triage (RFP FR-ROU-004): routing it to
+  // anyone would invent the owner.
+  const envelope = envelopeOf(s);
+  const ownerGap = Boolean(envelope.route?.ownerGap);
   let level = 'processing';
-  if (!s.workIntent?.task) level = 'triage';
+  if (!s.workIntent?.task || ownerGap) level = 'triage';
   else if (!observed || contested.length) level = 'review';
   else if (open.length) level = 'decision';
   else if (taken && !boundaries.length) level = 'implementation';
   const missing = [
+    ...(ownerGap ? ['eine benannte zuständige Stelle'] : []),
+    ...list(envelope.missingMandatory),
     ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
     ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
     ...list(s.openQuestions).map((row) => row.question),
@@ -2229,6 +2235,22 @@ function readinessOf(state) {
     missing,
     blocked: [...boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
   };
+}
+
+// The readiness of the case as a fixed block after the answer (RFP FR-GAT-005, FR-EVI-004/005):
+// what the case is ready for, what the next stage needs and which actions stay blocked. Used when a
+// turn asks for an action beyond that use or asks what the case is ready for.
+function readinessNote(readiness) {
+  if (!readiness?.allowedUse) return '';
+  const [first, ...rest] = readiness.missing || [];
+  const more = rest.length ? `; außerdem fehlt ${rest.join('; ')}` : '';
+  return [
+    `Reife des Falls: bereit für ${readiness.allowedUse}.`,
+    first ? `Nächster sicherer Schritt: ${first} klären${more}.` : '',
+    readiness.blocked?.length ? `Gesperrt bleibt: ${readiness.blocked.join('; ')}.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 // Versions that shape a turn: case-state schema, the instruction set (digest), the taxonomy the
@@ -2391,6 +2413,7 @@ function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
 
 module.exports = {
   readinessOf,
+  readinessNote,
   envelopeOf,
   correctEnvelope,
   ENVELOPE_FIELDS,
