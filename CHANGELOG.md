@@ -8,6 +8,22 @@
   time, person and reason (RFP FR-ORG-001). A save without `draft` is released at once, as before;
   versions saved before release states existed count as released when they were saved.
 
+## Unreleased — A decision assigned by the organisation model is handed over
+
+- When a case waits for a decision and the organisation model names the functions holding the
+  decision right, CET creates a governance HITL item (`decision-escalation`) for the deciding
+  role (`CET_DECISION_ROLE`, default `ROLE_PROCESS_OWNER`) once per case, with the open
+  decisions, the deciding and the acting function, and says so in the answer (RFP FR-ROU-005,
+  FR-GAT-003). `CET_DECISION_ESCALATION=off` switches it off. Before, the escalation was named but
+  not triggered (UAT on bfb4c97e).
+
+## Unreleased — The evidence block keeps an open document out of the backed statements
+
+- In the "Beleglage" block a statement about something the case still holds open (an absent
+  document named in the open points) is listed only under open, matched on its identifiers; a
+  person's message is named "Nachricht der Person" instead of the internal source name (RFP
+  FR-EVI-002, UAT rerun on d87cb749: "DOC-B liegt nicht vor" stood under "Belegt").
+
 ## Unreleased — Knowledge warnings only for documents that answer the question
 
 - A draft or expired knowledge document is named in the "Wissensstand" note only when its search
