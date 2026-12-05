@@ -37,13 +37,13 @@ describe('knowledge gateway as a workbench source (AP4)', () => {
 
   // RFP FR-EVI-006/007: only released, valid knowledge is evidence; the rest is named.
   test('drafts and expired documents are no evidence and are named with reason and owner', async () => {
-    const doc = (id, source) => ({
+    const doc = (id, source, score = 0.8) => ({
       citationId: `cit_${id}`,
       knowledgeBaseId: 'kb_1',
       documentId: id,
       content: `Arbeitsanweisung ${id}`,
       title: `Arbeitsanweisung ${id}`,
-      score: 0.7,
+      score,
       location: { chunkIndex: 0 },
       source: { name: `${id}.md`, sha256: 'sha256:x', ...source },
     });
@@ -58,11 +58,21 @@ describe('knowledge gateway as a workbench source (AP4)', () => {
         doc('KB-OLD', { version: '1.4', status: 'expired', ownerFunction: 'Wissensredaktion' }),
         doc('KB-DRAFT', { version: '2.0', status: 'draft', ownerFunction: 'Wissensredaktion' }),
         doc('KB-PAST', { version: '1.0', status: 'released', validTo: '2020-01-01' }),
+        doc('GEN-1', { version: '1' }, 0.63),
+        doc('GEN-2', { version: '1' }, 0.62),
+        doc('GEN-3', { version: '1' }, 0.61),
+        doc('GEN-4', { version: '1' }, 0.6),
       ],
     });
     const ctx = { broker: { getLocalService: () => ({}) }, call, meta: { tenantId: 't' } };
     const result = await collectGatewayKnowledge(ctx, { question: 'Anweisung?' });
-    expect(result.hits.map((hit) => hit.metadata.sourceId)).toEqual(['KB-REF-1']);
+    expect(result.hits.map((hit) => hit.metadata.sourceId)).toEqual([
+      'KB-REF-1',
+      'GEN-1',
+      'GEN-2',
+      'GEN-3',
+      'GEN-4',
+    ]);
     expect(result.hits[0].metadata).toMatchObject({
       version: '2.3',
       validFrom: '2026-10-01',
@@ -117,5 +127,33 @@ describe('knowledge gateway as a workbench source (AP4)', () => {
       hits: [],
     });
     expect(ctx.call).not.toHaveBeenCalled();
+  });
+
+  test('an unsuitable document that does not stand out from the results is not named', async () => {
+    const hit = (id, score, status) => ({
+      documentId: id,
+      title: id,
+      content: id,
+      score,
+      location: { chunkIndex: 0 },
+      source: { name: id, version: '1', ...(status ? { status } : {}) },
+    });
+    const call = jest.fn().mockResolvedValue({
+      results: [
+        hit('Methode', 0.667),
+        hit('Entwurf Abschlag', 0.666, 'draft'),
+        hit('Alt Abschlag', 0.662, 'expired'),
+        hit('Kompendium 1', 0.655),
+        hit('Kompendium 2', 0.652),
+      ],
+    });
+    const ctx = { broker: { getLocalService: () => ({}) }, call, meta: { tenantId: 't' } };
+    const result = await collectGatewayKnowledge(ctx, { question: 'Messwertprüfung?' });
+    expect(result.knowledgeWarnings).toEqual([]);
+    expect(result.hits.map((row) => row.metadata.sourceId)).toEqual([
+      'Methode',
+      'Kompendium 1',
+      'Kompendium 2',
+    ]);
   });
 });

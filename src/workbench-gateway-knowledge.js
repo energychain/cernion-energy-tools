@@ -20,11 +20,19 @@ async function collectGatewayKnowledge(ctx, { question, maxEvidence = 5, timeout
     item,
     fit: suitability(item.source || {}, { tenantId }),
   }));
-  // Unsuitable knowledge (draft, expired, unreleased) is no evidence; it is named with its reason.
+  // Unsuitable knowledge (draft, expired, unreleased) is no evidence; it is named with its reason,
+  // but only when it stands out from the other results: in a search where every hit scores about
+  // the same, an unsuitable document is no answer to the question and warning about it is noise
+  // (UAT 674dc266: payment instructions were named in metering and credit-note cases).
+  const scores = checked.map(({ item }) => Number(item.score)).filter(Number.isFinite);
+  const mean = scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : 0;
+  const margin = Number(process.env.KNOWLEDGE_WARNING_MARGIN || 0.05);
+  const relevant = ({ item }) =>
+    scores.length < 3 || !Number.isFinite(Number(item.score)) || item.score - mean >= margin;
   const knowledgeWarnings = [
     ...new Map(
       checked
-        .filter((row) => !row.fit.usable)
+        .filter((row) => !row.fit.usable && relevant(row))
         .map(({ item, fit }) => [
           item.documentId,
           {
