@@ -1,0 +1,38 @@
+'use strict';
+
+const { sourceFaults, sourceFaultNote } = require('../src/turn-source-faults');
+
+describe('turn source faults', () => {
+  const sources = [
+    { name: 'knowledge-rag', status: 'available', hitCount: 3 },
+    { name: 'willi-mako', status: 'timeout', hitCount: 0 },
+    { name: 'datapoint', status: 'skipped', hitCount: 0 },
+    { name: 'knowledge-gateway', status: 'unavailable', hitCount: 0 },
+    { name: 'knowledge-gateway', status: 'unavailable', hitCount: 0 },
+  ];
+
+  it('lists only failed sources, once each', () => {
+    expect(sourceFaults(sources)).toEqual([
+      { name: 'willi-mako', status: 'timeout' },
+      { name: 'knowledge-gateway', status: 'unavailable' },
+    ]);
+  });
+
+  it('names the failed sources and a reference, without content', () => {
+    const note = sourceFaultNote(sources, { requestId: 'req-12345678' });
+    expect(note.correlationId).toBe('req-12345678');
+    expect(note.text).toContain('Marktkommunikationswissen (Zeitbudget überschritten)');
+    expect(note.text).toContain('Unternehmenswissen (nicht erreichbar)');
+    expect(note.text).toContain('Referenz req-12345678');
+  });
+
+  it('creates a reference when the request id is unusable', () => {
+    const note = sourceFaultNote(sources, { requestId: 'bad id' });
+    expect(note.correlationId).toMatch(/^[0-9a-f-]{36}$/u);
+  });
+
+  it('stays silent when every source answered or was skipped', () => {
+    expect(sourceFaultNote(sources.slice(0, 1).concat(sources[2]))).toBeNull();
+    expect(sourceFaultNote(undefined)).toBeNull();
+  });
+});

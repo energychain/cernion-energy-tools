@@ -35,20 +35,22 @@ const REASONS = {
 // address: the claim naming the subject was dropped and the answer lost its opening (UAT AI-008).
 const SIE_FORMS = /\b(?:Sie|Ihnen|Ihr(?:e|en|em|er|es)?)\b/gu;
 const QUOTED = /[„"“‚'«»][^„"“”‚‘'’«»\n]{1,200}[“"”‘'’«»]/gu;
+function trimTrailing(value, characters) {
+  let end = value.length;
+  while (end > 0 && characters.includes(value[end - 1])) end -= 1;
+  return value.slice(0, end);
+}
 function sieAddress(text, message = '') {
   const unquoted = String(text || '').replace(QUOTED, ' ');
   const source = String(message || '');
   for (const match of unquoted.matchAll(SIE_FORMS)) {
-    const before = unquoted.slice(0, match.index).trim().split(/\s+/u).slice(-1)[0] || '';
+    const before = unquoted.slice(0, match.index).trim().split(/\s+/u).at(-1) || '';
     const after =
       unquoted
         .slice(match.index + match[0].length)
         .trim()
         .split(/\s+/u)[0] || '';
-    const phrase = [before, match[0], after]
-      .join(' ')
-      .replace(/[.,;:!?)]+$/u, '')
-      .trim();
+    const phrase = trimTrailing([before, match[0], after].join(' '), '.,;:!?)').trim();
     if (!source.includes(phrase)) return true;
   }
   return false;
