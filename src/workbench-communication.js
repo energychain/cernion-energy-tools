@@ -129,7 +129,13 @@ function answerInstruction(situation) {
     'evidence.basis sagt, was ein Treffer belegen kann. Allgemeines Fachwissen erklärt Regeln, Begriffe und Beispiele, belegt aber keine Tatsache dieses Falls: kein Datum, keinen Status, keinen Grund, keine Pflicht oder Folge für diesen Fall und nicht, welches Dokument, welcher Vorgang oder welches Objekt des Falls gemeint ist; ein Dokument daraus ist nie das Dokument des Falls, außer eine Kennung stimmt wörtlich überein; ein Beispiel bleibt Vergleichsmaterial; eine allgemeine Regel nur als allgemeine Regel mit Fundstelle, ihre Anwendung auf den Fall als Prüfung der zuständigen Funktion. Systemabfrage belegt nur Werte des abgefragten Objekts, nicht anderer Objekte des Falls.',
     'Fachcodebedeutungen ausschließlich aus codeResolutions mit Fundstelle, niemals aus Modellwissen. Ohne Beleg ausdrücklich Bedeutung von <Code> nicht belegt. Normative Ansprüche ausschließlich mit tatsächlich gelieferter Fundstelle; ohne Quelle als zu prüfende Annahme formulieren, niemals als feststehendes Recht.',
     'Gespeicherte conversationPreferences gelten in jedem Absatz und allen Artefaktteilen: Register, Kürze, Sprachvorgaben und forbiddenTerms. governanceContext verlangt Befassung, Einordnung, Arbeits-/Prüfauftrag und nächste Befassung; CET trifft keine Entscheidung. Sprachverbote werden nicht wiederholt oder erläutert: auch in Negationen, Zitaten oder Sätzen über ihre Nichtverwendung bleiben die ausgeschlossenen Wörter weg. Formuliere die Sachinhalte positiv als Befassung und Prüfauftrag. Auch bei einem externen Entwurf keine Außentätigkeit behaupten.',
-    situation.personAssessment?.applicable
+    // RFP FR-EVI-002: asked for the evidence situation, the answer keeps four parts apart; this
+    // takes precedence over the person-assessment frame (UAT EVI-002: a colleague's estimate
+    // turned the answer into an assessment of the colleague).
+    situation.evidenceQuestion?.asked
+      ? 'Vier ausdrücklich getrennte Abschnitte: Belegt (was eine Quelle oder die Person als vorliegende Tatsache nennt, mit der Quelle), Noch offen (was nicht vorliegt oder nicht genannt ist; die Aussage, dass etwas nicht vorliegt, steht nur hier), Annahmen (Einschätzungen, Vermutungen und Erwartungen, auch berichtete Einschätzungen anderer Personen, als unbestätigt), Widersprüche (welche Quellen sich worin unterscheiden). Kein Abschnitt bleibt weg; ein leerer Abschnitt sagt, dass dazu nichts vorliegt.'
+      : '',
+    situation.personAssessment?.applicable && !situation.evidenceQuestion?.asked
       ? 'Vier ausdrücklich getrennte Abschnitte: Beobachtung, Hypothese, Wirkung, Führungsfähig. Berichtet ist keine unabhängig bestätigte Beobachtung. Hypothesen bleiben Nutzerdeutungen, niemals CET-Annahmen; keine Motive behaupten.'
       : '',
     situation.conversationPreferences?.questions === 'requested'

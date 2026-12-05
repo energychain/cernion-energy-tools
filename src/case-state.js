@@ -2350,6 +2350,9 @@ function evidenceOverview(state) {
 }
 function evidenceNote(state) {
   const { backed, open, assumed, differing } = evidenceOverview(state);
+  // Without recorded evidence, assumptions or differences the block would contradict the answer
+  // with "nichts erfasst" (UAT EVI-002 rerun on 05b89484); the readiness already names what is open.
+  if (!backed.length && !assumed.length && !differing.length) return '';
   const block = (title, rows) =>
     [`${title}:`, ...(rows.length ? rows.map((row) => `- ${row}`) : ['- nichts erfasst'])].join(
       '\n'
