@@ -27,13 +27,23 @@ function reasonOf(params) {
   return reason.slice(0, 500);
 }
 
-const summary = ({ version, changedAt, changedBy, reason, basedOn, counts }) => ({
-  version,
-  changedAt,
-  changedBy,
-  reason,
-  basedOn,
-  counts,
+// Release state of a version (RFP FR-ORG-001): routing uses released versions only. A version
+// saved before release states existed counts as released when it was saved.
+const releaseOf = (doc) =>
+  doc.release || {
+    status: 'released',
+    releasedAt: doc.changedAt,
+    releasedBy: doc.changedBy,
+    reason: doc.reason,
+  };
+const summary = (doc) => ({
+  version: doc.version,
+  changedAt: doc.changedAt,
+  changedBy: doc.changedBy,
+  reason: doc.reason,
+  basedOn: doc.basedOn,
+  counts: doc.counts,
+  release: releaseOf(doc),
 });
 
 module.exports = {
@@ -46,10 +56,14 @@ module.exports = {
   ],
   actions: {
     current: {
-      openapi: { summary: 'Current organisation model of the tenant (export)', tags: [TAG] },
+      openapi: {
+        summary: 'Organisation model in force for the tenant: the last released version (export)',
+        tags: [TAG],
+      },
       async handler(ctx) {
         const p = principal(ctx, ctx.params);
-        return (await this.latest(p.tenantId)) || { version: 0, model: orgModel.normalizeModel() };
+        const doc = await this.inForce(p.tenantId, new Date().toISOString());
+        return doc ? this.view(doc) : { version: 0, model: orgModel.normalizeModel() };
       },
     },
     versions: {
@@ -71,16 +85,53 @@ module.exports = {
       },
     },
     save: {
-      params: { model: 'object', reason: 'string' },
+      params: {
+        model: 'object',
+        reason: 'string',
+        draft: { type: 'boolean', optional: true, default: false },
+      },
       openapi: {
-        summary: 'Save a new version of the organisation model (import)',
+        summary:
+          'Save a new version of the organisation model (import); draft=true keeps it out of routing until released',
         tags: [TAG],
       },
       async handler(ctx) {
         const p = principal(ctx, ctx.params);
         manager(p);
         const model = orgModel.normalizeModel(ctx.params.model);
-        return this.append(p, model, reasonOf(ctx.params), null);
+        return this.append(p, model, reasonOf(ctx.params), null, { draft: ctx.params.draft });
+      },
+    },
+    release: {
+      params: {
+        version: { type: 'number', integer: true, positive: true, convert: true },
+        reason: 'string',
+      },
+      openapi: {
+        summary: 'Release a draft version of the organisation model for routing',
+        tags: [TAG],
+      },
+      async handler(ctx) {
+        const p = principal(ctx, ctx.params);
+        manager(p);
+        const reason = reasonOf(ctx.params);
+        const doc = await this.db.get(docId(p.tenantId, ctx.params.version)).catch(() => null);
+        if (!doc)
+          throw new Errors.MoleculerClientError('Version nicht gefunden.', 404, 'NOT_FOUND');
+        if (releaseOf(doc).status === 'released')
+          throw new Errors.MoleculerClientError(
+            'Version ist bereits freigegeben.',
+            409,
+            'ORG_MODEL_RELEASED'
+          );
+        doc.release = {
+          status: 'released',
+          releasedAt: new Date().toISOString(),
+          releasedBy: p.actorId,
+          reason,
+        };
+        await this.db.put(doc);
+        return summary(doc);
       },
     },
     rollback: {
@@ -187,16 +238,22 @@ module.exports = {
       const doc = result.rows[0]?.doc;
       return doc ? this.view(doc) : null;
     },
-    // The version in force at a point in time: the last one saved before it.
+    // The version in force at a point in time: the last one released before it. A draft is never
+    // in force (FR-ORG-001: routing uses released relations only).
     async inForce(tenantId, at) {
       const time = Date.parse(at);
       if (!Number.isFinite(time))
         throw new Errors.MoleculerClientError('at ist kein Datum.', 422, 'ORG_MODEL_INVALID');
       const iso = new Date(time).toISOString();
-      // Before the first save there is no model: every scope is then an owner gap.
-      return (await this.all(tenantId)).findLast((doc) => doc.changedAt <= iso) || null;
+      // Before the first release there is no model: every scope is then an owner gap.
+      return (
+        (await this.all(tenantId)).findLast((doc) => {
+          const release = releaseOf(doc);
+          return release.status === 'released' && release.releasedAt <= iso;
+        }) || null
+      );
     },
-    async append(p, model, reason, basedOn) {
+    async append(p, model, reason, basedOn, { draft = false } = {}) {
       const previous = await this.latest(p.tenantId);
       const version = (previous?.version || 0) + 1;
       const doc = {
@@ -211,6 +268,10 @@ module.exports = {
         counts: { assignments: model.assignments.length, absences: model.absences.length },
         model,
       };
+      const at = doc.changedAt;
+      doc.release = draft
+        ? { status: 'draft', releasedAt: null, releasedBy: null, reason: '' }
+        : { status: 'released', releasedAt: at, releasedBy: p.actorId, reason };
       try {
         await this.db.put(doc);
       } catch (error) {

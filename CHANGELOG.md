@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Organisation model versions are released before they route
+
+- A version of the organisation model can be saved as a draft (`draft: true`) and released by a
+  tenant manager with a reason (`POST /api/org-model/versions/:version/release`). Routing, gates,
+  gaps and the current model use only released versions; every version lists its release state,
+  time, person and reason (RFP FR-ORG-001). A save without `draft` is released at once, as before;
+  versions saved before release states existed count as released when they were saved.
+
 ## Unreleased — A decision assigned by the organisation model is handed over
 
 - When a case waits for a decision and the organisation model names the functions holding the

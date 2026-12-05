@@ -84978,7 +84978,7 @@
     "/api/org-model": {
       "get": {
         "operationId": "org-model_current",
-        "summary": "Current organisation model of the tenant (export)",
+        "summary": "Organisation model in force for the tenant: the last released version (export)",
         "tags": [
           "Organisation Model"
         ],
@@ -84997,7 +84997,7 @@
       },
       "put": {
         "operationId": "org-model_save",
-        "summary": "Save a new version of the organisation model (import)",
+        "summary": "Save a new version of the organisation model (import); draft=true keeps it out of routing until released",
         "tags": [
           "Organisation Model"
         ],
@@ -85061,6 +85061,27 @@
       "post": {
         "operationId": "org-model_rollback",
         "summary": "Restore an earlier version as a new version (history stays)",
+        "tags": [
+          "Organisation Model"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/org-model/versions/:version/release": {
+      "post": {
+        "operationId": "org-model_release",
+        "summary": "Release a draft version of the organisation model for routing",
         "tags": [
           "Organisation Model"
         ],
