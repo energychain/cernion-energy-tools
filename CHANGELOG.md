@@ -7,6 +7,13 @@
   said no data existed (UAT SEC-002 on 17505b05). A requested case search now runs the search on
   its own (RFP SEC-002).
 
+## Unreleased — A quoted "Ihr" no longer removes a statement from the answer
+
+- The chat filter for formal address ("Sie", "Ihr…") ignores quotations and phrases taken word for
+  word from the person's message. A statement naming the subject of a forwarded mail ("Klärung Ihrer
+  Abrechnung") was removed as formal address, so the answer lost what the case is about and in one
+  UAT run all but the appended clarification value (RFP AI-008, UAT on 17505b05). Addressing the
+  person formally is still filtered.
 ## Unreleased — A source that fails during an answer is named with a reference
 
 - When a knowledge or data source times out or is unreachable during a chat turn, the answer
