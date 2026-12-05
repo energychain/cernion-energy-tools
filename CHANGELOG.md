@@ -7,6 +7,15 @@
   person's message is named "Nachricht der Person" instead of the internal source name (RFP
   FR-EVI-002, UAT rerun on d87cb749: "DOC-B liegt nicht vor" stood under "Belegt").
 
+## Unreleased — Knowledge warnings only for documents that answer the question
+
+- A draft or expired knowledge document is named in the "Wissensstand" note only when its search
+  score stands out from the other results (at least `KNOWLEDGE_WARNING_MARGIN`, default 0.05, above
+  their mean). In a search where every hit scores about the same, the document is no answer to the
+  question; warning about it was noise (UAT on 674dc266: payment instructions were named in
+  metering and credit-note cases). Measured: the matching instructions scored 0.79–0.80 against a
+  mean of 0.67; in unrelated questions they scored within 0.01 of the mean.
+
 ## Unreleased — The organisation model leads the route in the answer
 
 - When the tenant's organisation model resolves the case, its acting function is the primary
