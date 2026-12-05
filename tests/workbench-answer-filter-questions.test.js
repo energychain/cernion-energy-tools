@@ -56,3 +56,55 @@ test('a step list naming unreadable identifiers is no second question in the ans
   expect(responseText).toContain('Welche Lokation ist gemeint?');
   expect(responseText).not.toContain('Und noch eine Frage');
 });
+
+describe('formal address in chat claims (UAT AI-008)', () => {
+  const run = (text, message) => {
+    const parsed = {
+      interpretation: [
+        {
+          text,
+          origin: 'model',
+          supported: 'model',
+          evidenceIds: [],
+          completedAction: false,
+          specific: false,
+        },
+      ],
+      expectation: [],
+      nextSteps: [],
+      assumptions: [],
+      draft: [],
+    };
+    const counts = new Map();
+    filterAnswer(parsed, {
+      evidence: [],
+      answerEvidence: [],
+      unresolved: [],
+      message,
+      normalizeCondition: (value) => value,
+      counts,
+    });
+    return { kept: parsed.interpretation.length === 1, counts };
+  };
+  const message =
+    "Betreff einer Eingangsmail: 'Klärung Ihrer Abrechnung'. Im Text steht, dass eine Nachricht im Datenaustausch abgelehnt wurde.";
+
+  test('a quoted subject or a phrase from the message is no address', () => {
+    expect(
+      run(
+        "Trotz des Betreffs 'Klärung Ihrer Abrechnung' geht es um einen hängenden Lieferantenwechsel.",
+        message
+      ).kept
+    ).toBe(true);
+    expect(
+      run('Hinter „Klärung Ihrer Abrechnung“ steckt eine abgelehnte Nachricht.', message).kept
+    ).toBe(true);
+    expect(run('Der Betreff Klärung Ihrer Abrechnung führt in die Irre.', message).kept).toBe(true);
+  });
+
+  test('addressing the person formally is still filtered', () => {
+    const result = run('Bitte prüfen Sie die Vorgangsreferenz.', message);
+    expect(result.kept).toBe(false);
+    expect(result.counts.has('interpretation:chat_address')).toBe(true);
+  });
+});
