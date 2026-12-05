@@ -29,3 +29,36 @@ test('a number no visible case carries finds nothing; no other case stands in', 
   expect(selected).toEqual([]);
   expect(llm.generateStructured).not.toHaveBeenCalled();
 });
+
+test('a case search alone, without a question about CET knowledge, finds the named case (SEC-002)', async () => {
+  const { searchKnowledge } = require('../src/workbench-self-knowledge');
+  const states = [
+    {
+      cetCaseId: 'c1',
+      tenantId: 't',
+      knownContext: { situation: { concern: 'Messwertabweichung' } },
+    },
+    { cetCaseId: 'c2', tenantId: 't', knownContext: { situation: { concern: 'Abschlagsfrage' } } },
+  ];
+  const router = {
+    visibleStates: async () => states,
+    readCaseSummary: async (_p, state) => ({ summary: state.knownContext.situation.concern }),
+  };
+  const service = {
+    store: {
+      existingDisplayRef: async ({ caseId }) => ({ c1: 'F-92', c2: 'F-93' })[caseId],
+      caseDisplayRef: async ({ caseId }) => ({ c1: 'F-92', c2: 'F-93' })[caseId],
+    },
+  };
+  const ctx = {
+    broker: { getLocalService: (name) => (name === 'domain-router' ? router : null) },
+    call: jest.fn().mockRejectedValue(new Error('unavailable')),
+  };
+  const situation = {
+    caseSearch: { requested: true, query: 'Zeig mir den Stand von Fall F-92.' },
+    retrievalTerms: [],
+  };
+  const found = await searchKnowledge(service, ctx, { tenantId: 't', roles: [] }, situation);
+  const cases = found.evidence.filter((hit) => hit.source === 'cases');
+  expect(cases.map((hit) => hit.metadata.displayRef)).toEqual(['F-92']);
+});

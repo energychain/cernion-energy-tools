@@ -855,16 +855,24 @@ async function runContentTurn(
     );
     if (correction && !situation.tenantMemory?.assertions?.length) return correction;
   }
-  const selfKnowledgeJob = caseSearchHint
-    ? Promise.resolve(caseSearchHint)
-    : situation.selfKnowledge?.requested
-      ? require('./workbench-self-knowledge').searchKnowledge(service, memoryCtx, p, situation, {
-          conversationId: envelope.conversationId,
-          caseId: envelope.cetCaseId || conversation?.cetCaseId,
-          previousReads: pending?.retrieval?.evidence || [],
-          newDatasetIds: envelope.datasetIds || [],
-        })
-      : null;
+  // A requested case search runs the search too, also without a question about CET's knowledge
+  // (a named case number set only caseSearch and nothing was searched; UAT SEC-002 on 17505b05).
+  const searchRequested = situation.selfKnowledge?.requested || situation.caseSearch?.requested;
+  let selfKnowledgeJob = null;
+  if (caseSearchHint) selfKnowledgeJob = Promise.resolve(caseSearchHint);
+  else if (searchRequested)
+    selfKnowledgeJob = require('./workbench-self-knowledge').searchKnowledge(
+      service,
+      memoryCtx,
+      p,
+      situation,
+      {
+        conversationId: envelope.conversationId,
+        caseId: envelope.cetCaseId || conversation?.cetCaseId,
+        previousReads: pending?.retrieval?.evidence || [],
+        newDatasetIds: envelope.datasetIds || [],
+      }
+    );
   // Attached files dominate the understanding of their turn, and a first-person role statement can
   // be taken for the role context alone or cut to its first sentence; such a statement is read once
   // more from the message alone, and the reading that covers more of the message is kept.

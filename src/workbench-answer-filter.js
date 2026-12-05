@@ -29,6 +29,33 @@ const REASONS = {
   temporal_inference:
     'Ein unveränderter Zustand seit einem Datum belegt keinen früheren Start. Nur ausdrücklich belegte Zeitverhältnisse als Tatsache nennen; sonst bedingt formulieren.',
 };
+
+// "Sie"-address towards the person ("Sie", "Ihr") in a chat claim. A quotation and a phrase taken
+// word for word from the person's message (a quoted mail subject with "Ihrer") are not an
+// address: the claim naming the subject was dropped and the answer lost its opening (UAT AI-008).
+const SIE_FORMS = /\b(?:Sie|Ihnen|Ihr(?:e|en|em|er|es)?)\b/gu;
+const QUOTED = /[„"“‚'«»][^„"“”‚‘'’«»\n]{1,200}[“"”‘'’«»]/gu;
+function trimTrailing(value, characters) {
+  let end = value.length;
+  while (end > 0 && characters.includes(value[end - 1])) end -= 1;
+  return value.slice(0, end);
+}
+function sieAddress(text, message = '') {
+  const unquoted = String(text || '').replace(QUOTED, ' ');
+  const source = String(message || '');
+  for (const match of unquoted.matchAll(SIE_FORMS)) {
+    const before = unquoted.slice(0, match.index).trim().split(/\s+/u).at(-1) || '';
+    const after =
+      unquoted
+        .slice(match.index + match[0].length)
+        .trim()
+        .split(/\s+/u)[0] || '';
+    const phrase = trimTrailing([before, match[0], after].join(' '), '.,;:!?)').trim();
+    if (!source.includes(phrase)) return true;
+  }
+  return false;
+}
+
 function unsupportedEarlierDate(value, facts = []) {
   const source = facts.join('\n');
   const date = '(?:\\d{1,2}\\.\\d{1,2}\\.\\d{4}|\\d{4}-\\d{2}-\\d{2})';
@@ -202,11 +229,7 @@ function filterAnswer(
         require('./workbench-conversation-shape').imperativeQuestion(claim.text)
       )
         rules.push('imperative_question');
-      if (
-        field !== 'draft' &&
-        register !== 'Sie' &&
-        /\b(?:Sie|Ihnen|Ihr(?:e|en|em|er|es)?)\b/u.test(claim.text)
-      )
+      if (field !== 'draft' && register !== 'Sie' && sieAddress(claim.text, message))
         rules.push('chat_address');
       if (!artifact && require('./workbench-tool-answer').internalToolText(claim.text, evidence))
         rules.push('raw_tool_output');
