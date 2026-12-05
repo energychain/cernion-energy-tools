@@ -8,6 +8,43 @@
   on 2026-12-04, so the knowledge base contributed nothing. The prefetch runs alongside the other
   steps of the turn, so the answer takes at most a little longer.
 
+## Unreleased — A recommended route stays in the answer
+
+- The authority check of an answer now receives the case's own route recommendation (primary
+  route, alternatives, basis, features) as `case-route`. A recommendation that appears as such is
+  backed by it and stays as written; presented as an assignment it is still rewritten (RFP
+  FR-ROU-002, FR-UI-003). Before, "Primärroute Funktion A" named by the person via a routing rule
+  was rewritten into "steht zur offenen Befassung" and the primary route disappeared (UAT on
+  17505b05).
+
+## Unreleased — Security events also appear in the operations log
+
+- A recorded security event (refused authentication or authorisation, tenant header naming another
+  tenant) is also logged as "Security event recorded" with kind, code, status, route, tenant and
+  the chain hash; no query, client address, actor or content (RFP SEC-002, SEC-010). Before, it
+  was only in the chained event files, so a check needed access to the data directory.
+
+## Unreleased — Knowledge in force: released documents are evidence, drafts and expired ones are named
+
+- Knowledge documents can carry release status (`released`, `draft`, `expired`), validity
+  (`validFrom`, `validTo`) and the responsible knowledge function (`ownerFunction`); search results
+  return them (RFP FR-EVI-006).
+- The workbench uses only released, valid knowledge as evidence and references it with version and
+  validity. A draft, an expired document or one outside its validity is not used; the answer lists
+  it under "Wissensstand" with reason and the function to ask for the current released version
+  (FR-EVI-007). `CET_KNOWLEDGE_REQUIRE_RELEASE` makes tenants treat documents without status or
+  owner as unresolved. Documents without metadata stay usable elsewhere, as before.
+
+## Unreleased — Pilot metrics per process family
+
+- `GET /workbench/pilot-metrics` (management roles) reports, per process family, the cases,
+  routing coverage and routes taken from the organisation model, open responsibilities, triage
+  hand-overs, cases with envelope corrections by field, median time to the first routed
+  hand-over, readiness levels and prevented inadmissible actions (RFP FR-UI-005/006, NFR-002).
+  Only process families appear, never persons; families below the minimum group size
+  (`CET_METRICS_MIN_GROUP`, default 5) are folded together and below it in total nothing is
+  reported (FR-AUD-004). The stored case state records when its case was first routed.
+
 ## Unreleased — Routing through the tenant's organisation model
 
 - The case update receives the process families of the tenant's organisation model and names the
