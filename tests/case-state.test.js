@@ -1662,6 +1662,24 @@ describe('evidence situation block (UAT EVI-002)', () => {
     expect(view.open.join(' ')).not.toContain('Tag 10.');
   });
 
+  test('a statement about an open document stays under open; a message is named as such', () => {
+    const view = evidenceOverview(
+      applyCaseUpdate(createCaseState(), {
+        workIntent: { object: 'Vorgang', task: 'Einordnen', missingMandatory: ['DOC-B'] },
+        evidence: [report('d', 'Das Pflichtdokument DOC-B liegt nicht vor.')],
+        claims: [
+          {
+            statement: 'Das Pflichtdokument DOC-B liegt nicht vor.',
+            basis: 'user_reported',
+            evidenceRefs: ['d'],
+          },
+        ],
+      })
+    );
+    expect(view.backed).toEqual([]);
+    expect(view.open).toContain('DOC-B');
+  });
+
   test('the block names each part, also when empty', () => {
     const note = evidenceNote(state());
     for (const title of ['### Beleglage', 'Belegt:', 'Noch offen:', 'Annahmen:', 'Widersprüche:'])

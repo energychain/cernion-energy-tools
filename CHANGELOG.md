@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The evidence block keeps an open document out of the backed statements
+
+- In the "Beleglage" block a statement about something the case still holds open (an absent
+  document named in the open points) is listed only under open, matched on its identifiers; a
+  person's message is named "Nachricht der Person" instead of the internal source name (RFP
+  FR-EVI-002, UAT rerun on d87cb749: "DOC-B liegt nicht vor" stood under "Belegt").
+
 ## Unreleased — Knowledge warnings only for documents that answer the question
 
 - A draft or expired knowledge document is named in the "Wissensstand" note only when its search
