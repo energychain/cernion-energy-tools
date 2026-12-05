@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A recommended route stays in the answer
+
+- The authority check of an answer now receives the case's own route recommendation (primary
+  route, alternatives, basis, features) as `case-route`. A recommendation that appears as such is
+  backed by it and stays as written; presented as an assignment it is still rewritten (RFP
+  FR-ROU-002, FR-UI-003). Before, "Primärroute Funktion A" named by the person via a routing rule
+  was rewritten into "steht zur offenen Befassung" and the primary route disappeared (UAT on
+  17505b05).
+
 ## Unreleased — Security events also appear in the operations log
 
 - A recorded security event (refused authentication or authorisation, tenant header naming another
