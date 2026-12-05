@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The answer opens with the responsible function from the organisation model
+
+- With a route from the organisation model, the answer rules ask for the responsible or acting
+  function and, when set, the function holding the decision right in the first sentence (RFP
+  FR-ROU-005). In one UAT run the answer opened with a general question and named only the
+  deciding function at the end (UAT on 066a60e0).
+
 ## Unreleased — Organisation model versions are released before they route
 
 - A version of the organisation model can be saved as a draft (`draft: true`) and released by a
