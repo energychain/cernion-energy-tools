@@ -53679,6 +53679,25 @@
                       },
                       "version": {
                         "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "released",
+                          "draft",
+                          "expired"
+                        ]
+                      },
+                      "validFrom": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "validTo": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "ownerFunction": {
+                        "type": "string"
                       }
                     }
                   }
@@ -73077,6 +73096,42 @@
             }
           }
         }
+      }
+    },
+    "/api/workbench/pilot-metrics": {
+      "get": {
+        "operationId": "workbench_pilotMetrics",
+        "summary": "Pilot metrics per process family: routing coverage, open responsibilities, triage, corrections, hand-over time",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": []
       }
     },
     "/api/workbench/activities": {

@@ -665,6 +665,12 @@ async function runContentTurn(
       retrievalTerms: [],
     };
   }
+  // A case number in the message (F-12) asks for that visible case; it is looked up, not guessed.
+  if (
+    !situation.caseSearch?.requested &&
+    require('./workbench-case-search').namedDisplayRefs(envelope.userRequest).size
+  )
+    situation.caseSearch = { requested: true, query: envelope.userRequest };
   const caseSearchHint = ctx.meta?.[require('./workbench-case-search').SERVER_CASE_HINT];
   if (caseSearchHint) {
     situation.caseSearch = { requested: true, query: envelope.userRequest };
@@ -1674,14 +1680,34 @@ async function runContentTurn(
     });
   }
   const caseStateStarted = performance.now();
+  const orgRouting = require('./org-routing');
+  // A lapsed pending turn keeps its case state in the case (durable per case).
+  const durableCaseId = caseId || conversation?.cetCaseId;
+  const previousCaseState =
+    pending?.caseState ||
+    (durableCaseId && service.store?.getCaseState
+      ? await service.store
+          .getCaseState({ tenantId: p.tenantId, caseId: durableCaseId })
+          .catch(() => null)
+      : null);
   let caseState = await workbenchCaseState.updateTurnCaseState({
-    previous: pending?.caseState,
+    previous: previousCaseState,
     envelope,
     retrieval,
     lastAnswer: pending?.caseAnswer || '',
     tenantId: p.tenantId,
     logger: service.logger,
+    processFamilies: await orgRouting.processFamilies(ctx, meta),
   });
+  // The tenant's organisation model names the responsible function (RFP FR-ROU-005).
+  caseState = await orgRouting.applyOrgRoute(ctx, meta, caseState, service.logger);
+  // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004).
+  const triage = await require('./routing-triage').requestTriage(ctx, meta, {
+    caseId: caseId || conversation?.cetCaseId,
+    caseState,
+    logger: service.logger,
+  });
+  caseState = triage.caseState;
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const answerStarted = performance.now();
   let loopAdmission = null;
@@ -1831,6 +1857,14 @@ async function runContentTurn(
       message: envelope.userRequest,
     });
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
+    // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
+    const knowledgeNote = require('./knowledge-suitability').knowledgeNote(
+      retrieval?.knowledgeWarnings
+    );
+    if (knowledgeNote && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${knowledgeNote}` };
+    if (triage.note && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
@@ -2073,6 +2107,11 @@ async function runContentTurn(
     askedQuestions: [...(pending?.askedQuestions || []), ...reply.questions],
     ...(knowledgeAsk ? { lastKnowledgeAskAt: Date.now() } : {}),
   });
+  const savedCaseId = caseId || conversation?.cetCaseId || result?.cetCaseId || durableCaseId;
+  if (caseState && savedCaseId && service.store?.saveCaseState)
+    await service.store
+      .saveCaseState({ tenantId: p.tenantId, caseId: savedCaseId, caseState })
+      .catch((error) => service.logger.warn(`Durable case state not saved: ${error.message}`));
   // Background reflection on the stored state; the turn does not wait for it.
   workbenchCaseState.scheduleReflection(service, p, envelope, {
     caseState,

@@ -233,6 +233,9 @@ describe('authenticated original-file channel HTTP', () => {
     const downloaded = await request(url, 'GET', null, gateway.token, 'person-b');
     expect(downloaded.status).toBe(200);
     expect(downloaded.bytes.toString()).toContain('Sheet: Second');
+    // RFP FR-INT-002: the export carries the intake record of each document, as the API does.
+    expect(downloaded.bytes.toString()).toMatch(/Eingangskanal: \w+/u);
+    expect(downloaded.bytes.toString()).toMatch(/Eingangszeit: \d{4}-\d{2}-\d{2}T/u);
     expect((await request(url, 'GET', null, foreign.token)).status).toBeGreaterThanOrEqual(400);
     const id = url.match(/files\/([a-f0-9]+)/)[1];
     const file = (

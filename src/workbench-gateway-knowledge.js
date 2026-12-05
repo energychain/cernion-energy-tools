@@ -14,25 +14,59 @@ async function collectGatewayKnowledge(ctx, { question, maxEvidence = 5, timeout
     { question: String(question || '').slice(0, 600), topK: Math.min(8, maxEvidence + 3) },
     { meta: ctx.meta, ...(timeoutMs ? { timeout: timeoutMs } : {}) }
   );
-  const hits = (result?.results || []).map((item) => ({
-    source: String(item.title || item.source?.name || 'Wissensbasis').slice(0, 160),
-    value: String(item.content || '').slice(0, MAX_CONTENT),
-    metadata: {
-      sourceId: item.documentId,
-      sectionId: item.location?.section || `chunk-${item.location?.chunkIndex ?? 0}`,
-      documentTitle: item.title || null,
-      sectionTitle: item.location?.section || null,
-      citationId: item.citationId,
-      knowledgeBaseId: item.knowledgeBaseId,
-      score: item.score,
-      sha256: item.source?.sha256,
-    },
+  const { suitability } = require('./knowledge-suitability');
+  const tenantId = ctx.meta?.tenantId || ctx.meta?.apiToken?.tenantId;
+  const checked = (result?.results || []).map((item) => ({
+    item,
+    fit: suitability(item.source || {}, { tenantId }),
   }));
+  // Unsuitable knowledge (draft, expired, unreleased) is no evidence; it is named with its reason.
+  const knowledgeWarnings = [
+    ...new Map(
+      checked
+        .filter((row) => !row.fit.usable)
+        .map(({ item, fit }) => [
+          item.documentId,
+          {
+            title: String(item.title || 'Wissensdokument').slice(0, 160),
+            version: item.source?.version || '',
+            reason: fit.reason,
+            owner: fit.owner,
+          },
+        ])
+    ).values(),
+  ];
+  const hits = checked
+    .filter((row) => row.fit.usable)
+    .map(({ item }) => ({
+      source: String(item.title || item.source?.name || 'Wissensbasis').slice(0, 160),
+      value: String(item.content || '').slice(0, MAX_CONTENT),
+      metadata: {
+        sourceId: item.documentId,
+        sectionId: item.location?.section || `chunk-${item.location?.chunkIndex ?? 0}`,
+        documentTitle: item.title || null,
+        sectionTitle: item.location?.section || null,
+        citationId: item.citationId,
+        knowledgeBaseId: item.knowledgeBaseId,
+        score: item.score,
+        sha256: item.source?.sha256,
+        version: item.source?.version || null,
+        validFrom: item.source?.validFrom || null,
+        validTo: item.source?.validTo || null,
+        releaseStatus: item.source?.status || null,
+        ownerFunction: item.source?.ownerFunction || null,
+      },
+    }));
   return {
     source: 'knowledge-gateway',
     status: hits.length ? 'available' : 'missing',
     hits,
-    trace: { queryId: result?.queryId, hitCount: hits.length },
+    knowledgeWarnings,
+    trace: {
+      queryId: result?.queryId,
+      hitCount: hits.length,
+      unsuitable: knowledgeWarnings.length,
+    },
   };
 }
 

@@ -8,12 +8,111 @@
   and the failed sources are in the log and in `metadata.sourceFaults` / `metadata.correlationId`
   (RFP NFR-003). Before, the failure was only visible in the source trace.
 
+## Unreleased — The knowledge base answers within the turn again
+
+- The time budget of the knowledge base source rises from 4 to 7 seconds. Its prefetch searches
+  with the whole message (up to 600 characters); measured directly such a search took 2.9–3.4
+  seconds, and next to the turn's other model calls the 4-second budget ran out in 10 of 14 turns
+  on 2026-12-04, so the knowledge base contributed nothing. The prefetch runs alongside the other
+  steps of the turn, so the answer takes at most a little longer.
+
+## Unreleased — A recommended route stays in the answer
+
+- The authority check of an answer now receives the case's own route recommendation (primary
+  route, alternatives, basis, features) as `case-route`. A recommendation that appears as such is
+  backed by it and stays as written; presented as an assignment it is still rewritten (RFP
+  FR-ROU-002, FR-UI-003). Before, "Primärroute Funktion A" named by the person via a routing rule
+  was rewritten into "steht zur offenen Befassung" and the primary route disappeared (UAT on
+  17505b05).
+
 ## Unreleased — Security events also appear in the operations log
 
 - A recorded security event (refused authentication or authorisation, tenant header naming another
   tenant) is also logged as "Security event recorded" with kind, code, status, route, tenant and
   the chain hash; no query, client address, actor or content (RFP SEC-002, SEC-010). Before, it
   was only in the chained event files, so a check needed access to the data directory.
+
+## Unreleased — Knowledge in force: released documents are evidence, drafts and expired ones are named
+
+- Knowledge documents can carry release status (`released`, `draft`, `expired`), validity
+  (`validFrom`, `validTo`) and the responsible knowledge function (`ownerFunction`); search results
+  return them (RFP FR-EVI-006).
+- The workbench uses only released, valid knowledge as evidence and references it with version and
+  validity. A draft, an expired document or one outside its validity is not used; the answer lists
+  it under "Wissensstand" with reason and the function to ask for the current released version
+  (FR-EVI-007). `CET_KNOWLEDGE_REQUIRE_RELEASE` makes tenants treat documents without status or
+  owner as unresolved. Documents without metadata stay usable elsewhere, as before.
+
+## Unreleased — Pilot metrics per process family
+
+- `GET /workbench/pilot-metrics` (management roles) reports, per process family, the cases,
+  routing coverage and routes taken from the organisation model, open responsibilities, triage
+  hand-overs, cases with envelope corrections by field, median time to the first routed
+  hand-over, readiness levels and prevented inadmissible actions (RFP FR-UI-005/006, NFR-002).
+  Only process families appear, never persons; families below the minimum group size
+  (`CET_METRICS_MIN_GROUP`, default 5) are folded together and below it in total nothing is
+  reported (FR-AUD-004). The stored case state records when its case was first routed.
+
+## Unreleased — Routing through the tenant's organisation model
+
+- The case update receives the process families of the tenant's organisation model and names the
+  case's family from that list; without a fitting one it describes the process in its own words
+  (RFP FR-ROU-001).
+- After the update CET resolves the case in the organisation model: responsible function, the
+  function acting now (the deputy during an absence), deputies, competences and escalation, with
+  the model version (`orgRoute`). Without a route named by the person or a source, the acting
+  function becomes the primary route, deputies and competences the alternatives, and the source is
+  named ("Organisationsmodell vN"); the case then has no owner gap (FR-ROU-005, FR-ORG-001/005).
+  A model without a matching entry keeps the owner gap, which goes to triage.
+## Unreleased — An open responsibility goes to human triage
+
+- When a case names no responsible function (`route.ownerGap`), CET creates a governance item
+  `routing-triage` for the triage role (`CET_TRIAGE_ROLE`, default `ROLE_TENANT_ADMIN`) with object,
+  task, alternatives and open points, once per case, and the answer says that the triage has been
+  handed over (RFP FR-ROU-003/004, AI-004). `CET_ROUTING_TRIAGE=off` switches it off. UAT-AI-004:
+  the open-responsibility case named the gap but had no formal hand-over.
+
+## Unreleased — The case state outlives the pending turn
+
+- The case state (envelope, route, organisation-model route, corrections with origin, versions,
+  triage request, readiness inputs) is now also stored per case without expiry. Before, it lived
+  only in the pending turn of a conversation, which lapses after 30 minutes without activity; a
+  person returning later started the case state over (RFP FR-AUD-001, FR-INT-003). A turn without
+  a pending case state continues from the stored one.
+
+## Unreleased — A failed draft names the open information
+
+- When a requested draft fails (for example on the answer time budget), the answer now lists up to
+  three open items from the situation and says that missing information is not estimated and the
+  draft follows once it is there (RFP AI-004). Before, it said only that the draft did not come
+  out cleanly.
+
+## Unreleased — Intake channels from the RFP, unknown channels clarified, export carries intake data
+
+- Intake channels now include `email`, `form`, `dms`, `portal` and `scan`. A declared channel CET
+  does not know puts the intake into clarification (`channel`) instead of being stored as `api`
+  (RFP FR-INT-001/002).
+- The stored original of a document carries channel, receipt time, original reference, original
+  receipt time, sensitivity and processing status; the case document export lists them for each
+  document, as the API does. UAT run on 7298e44c: an e-mail intake was stored as `api`, and the
+  export had no intake data.
+
+## Unreleased — A case named by its number is found in a new conversation
+
+- A message naming a case number (F-12) now searches the visible cases, and the number binds the
+  case directly. Before, the number reached the case search neither as a search request nor as a
+  match: the candidates carried no case number and four-character numbers were no reference
+  tokens, so a person's own case was not found in a new conversation (UAT tenant isolation).
+- A number no visible case carries finds nothing; no other case stands in by content, so a number
+  from another tenant never matches a case of this one (RFP SEC-002).
+
+## Unreleased — Each review decision records role, authority check, scope and follow-up
+
+- Every HITL decision (approve, reject, ask, defer, redirect) now records the caller's roles, the
+  authority check (`governance_role`, `role`, `full_access` or `open`, with required and matched
+  roles), the scope it covers and the follow-up action (`scope`, `followUp`, optional on approve and
+  reject) next to time and reason (RFP FR-GAT-004, FR-ORG-004). The role error lists each required
+  role once. UAT run on b3d23269: the checks held, but the decision record lacked role and authority.
 
 ## Unreleased — The answer says what the case is ready for and what stays blocked
 
