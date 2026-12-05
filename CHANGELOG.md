@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A case the organisation model does not cover stays open for triage
+
+- When an organisation model is in force and names no responsible function for the case, the
+  responsibility stays open (owner gap) even if the classification found a route elsewhere; that
+  route is kept as an alternative, and the case goes to triage (RFP FR-ROU-004, AI-004). Before, a
+  guessed route kept such a case out of triage (UAT on 674dc266).
+
 ## Unreleased — Organisation model versions are released before they route
 
 - A version of the organisation model can be saved as a draft (`draft: true`) and released by a
