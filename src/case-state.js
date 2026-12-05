@@ -1172,6 +1172,7 @@ function caseStateView(state) {
 // How an answer uses the case-state view; shared by every answer path that receives the view.
 const CASE_VIEW_RULES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
+  'Trägt envelope.route eine basis Organisationsmodell, nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
   'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.',
   'Mögliche Ursachen nur aus activeHypotheses; Einträge aus noLongerValid nie wieder als aktive Ursache oder gleichwertige Möglichkeit nennen, höchstens als überholt mit Grund.',
   'Kennzeichne die Herkunft wesentlicher Aussagen nach claims.basis: user_reported als Angabe der Person, source_observed als in der genannten Quelle gesehen, derived als Ableitung, hypothesis als Annahme. Nichts als gesichert oder geprüft darstellen, was nicht source_observed oder confirmed ist.',
@@ -1889,6 +1890,9 @@ function routeEvidence(state) {
     `Primärroute ${route.primary}`,
     route.alternatives.length ? `Alternativen ${route.alternatives.join(', ')}` : '',
     route.basis ? `Grundlage ${route.basis}` : '',
+    route.absentFunction ? `${route.absentFunction} abwesend, Vertretung handelt` : '',
+    list(route.decisionBy).length ? `Entscheidungsrecht ${route.decisionBy.join(', ')}` : '',
+    route.escalation ? `Eskalation ${route.escalation}` : '',
     route.triggers.length ? `Merkmale ${route.triggers.join(', ')}` : '',
   ].filter(Boolean);
   return [
@@ -2424,20 +2428,32 @@ function versionsAt(state, turn) {
   return list(state?.versions).findLast((row) => row.since <= turn) || null;
 }
 
-// A route named by the person or a source stays first. Without one, the organisation model's
-// acting function (the deputy during an absence) is the primary route, with deputies and
-// competences as alternatives; the source and escalation are named (RFP FR-ROU-004/005).
+// The tenant's organisation model leads the route when it resolves the case (RFP FR-ROU-005,
+// FR-ORG-001): its acting function (the deputy during an absence) is the primary route, the
+// classification's own route and the model's deputies and competences are alternatives, and the
+// functions holding the decision right and the escalation are named. Before, any route the
+// classification took from a general method source pushed the model aside (UAT ROU-005/ORG-001
+// on 674dc266: answers named method role families instead of the tenant's functions).
 function routeWithOrgModel(route, orgRoute) {
-  if (route.primary || !orgRoute?.acting?.function) return route;
-  const others = [...list(orgRoute.deputies), ...list(orgRoute.competences)]
-    .map((row) => row.function)
-    .filter((fn) => fn && fn !== orgRoute.acting.function);
+  if (!orgRoute?.acting?.function) return route;
+  const acting = orgRoute.acting.function;
+  const others = [route.primary, ...list(orgRoute.deputies), ...list(orgRoute.competences)]
+    .map((row) => (typeof row === 'string' ? row : row?.function))
+    .filter((fn) => fn && fn !== acting);
+  const holders = [orgRoute.acting, orgRoute.primary, ...list(orgRoute.competences)];
+  const decisionBy = [
+    ...new Set(
+      holders.filter((row) => list(row?.rights).includes('decide')).map((row) => row.function)
+    ),
+  ];
   return {
     ...route,
-    primary: orgRoute.acting.function,
-    alternatives: [...new Set([...route.alternatives, ...others])].slice(0, 4),
+    primary: acting,
+    alternatives: [...new Set([...others, ...route.alternatives])].slice(0, 4),
     basis: `Organisationsmodell v${orgRoute.version}`,
     actingAs: orgRoute.acting.as,
+    absentFunction: orgRoute.primary?.absent ? orgRoute.primary.function : '',
+    decisionBy,
     escalation: orgRoute.escalation || '',
     ownerGap: false,
   };

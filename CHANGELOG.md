@@ -7,6 +7,15 @@
   person's message is named "Nachricht der Person" instead of the internal source name (RFP
   FR-EVI-002, UAT rerun on d87cb749: "DOC-B liegt nicht vor" stood under "Belegt").
 
+## Unreleased — The organisation model leads the route in the answer
+
+- When the tenant's organisation model resolves the case, its acting function is the primary
+  route; a route the classification took elsewhere (for example a role family of a general method)
+  stays as an alternative. The route also names an absent responsible function, the functions
+  holding the decision right and the escalation, and the answer rules name them with the model
+  version (RFP FR-ROU-005, FR-ORG-001). Before, any other route pushed the model aside and answers
+  named method role families instead of the tenant's functions (UAT on 674dc266).
+
 ## Unreleased — Asked for the evidence situation, the answer separates its four parts
 
 - When the person asks what is backed, what is still open, what is an assumption or where sources

@@ -50,12 +50,15 @@ test('the organisation model names the responsible function and the alternatives
   expect(readinessOf(state).missing).not.toContain('eine benannte zuständige Stelle');
 });
 
-test('a route named by the person stays first; no model or no entry keeps the gap', async () => {
+test('the model leads, an otherwise named route stays as alternative; no model keeps the gap', async () => {
   const named = applyCaseUpdate(createCaseState(), {
     workIntent: { object: 'x', task: 'y', processFamily: 'Abrechnung', primaryRoute: 'Team Nord' },
   });
   const state = await applyOrgRoute({ call: async () => resolved }, {}, named);
-  expect(envelopeOf(state).route.primary).toBe('Team Nord');
+  const route = envelopeOf(state).route;
+  expect(route.primary).toBe(resolved.acting.function);
+  expect(route.alternatives).toContain('Team Nord');
+  expect(route.basis).toMatch(/^Organisationsmodell v/u);
   const empty = await applyOrgRoute({ call: async () => ({ version: 0 }) }, {}, billingCase());
   expect(envelopeOf(empty).route.ownerGap).toBe(true);
   const failing = await applyOrgRoute(
@@ -78,4 +81,20 @@ test('a route named by the person stays first; no model or no entry keeps the ga
       {}
     )
   ).toEqual([]);
+});
+
+test('the route names the absent function and who holds the decision right (UAT ROU-005)', async () => {
+  const withDecision = {
+    ...resolved,
+    competences: [{ function: 'Teamleitung Abrechnung', rights: ['decide', 'gate'] }],
+  };
+  const state = await applyOrgRoute({ call: async () => withDecision }, {}, billingCase());
+  expect(envelopeOf(state).route).toMatchObject({
+    primary: 'Kundenservice Backoffice',
+    actingAs: 'deputy',
+    absentFunction: 'Abrechnung',
+    decisionBy: ['Teamleitung Abrechnung'],
+    escalation: 'Leitung Kundenservice',
+    ownerGap: false,
+  });
 });
