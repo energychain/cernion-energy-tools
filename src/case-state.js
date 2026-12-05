@@ -154,6 +154,8 @@ function createCaseState() {
     orgRoute: null,
     // Human triage requested for an open responsibility (RFP FR-ROU-003): item, role, turn.
     triageRequest: null,
+    // Decision handed to the deciding function of the organisation model (FR-ROU-005).
+    decisionRequest: null,
     // Envelope values a person set or corrected (RFP FR-INT-003): value, previous value, who, with
     // which roles and when. They win over the model's classification, which stays in workIntent.
     envelopeCorrections: [],

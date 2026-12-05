@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A decision assigned by the organisation model is handed over
+
+- When a case waits for a decision and the organisation model names the functions holding the
+  decision right, CET creates a governance HITL item (`decision-escalation`) for the deciding
+  role (`CET_DECISION_ROLE`, default `ROLE_PROCESS_OWNER`) once per case, with the open
+  decisions, the deciding and the acting function, and says so in the answer (RFP FR-ROU-005,
+  FR-GAT-003). `CET_DECISION_ESCALATION=off` switches it off. Before, the escalation was named but
+  not triggered (UAT on bfb4c97e).
+
 ## Unreleased — The evidence block keeps an open document out of the backed statements
 
 - In the "Beleglage" block a statement about something the case still holds open (an absent
