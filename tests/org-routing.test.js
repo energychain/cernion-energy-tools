@@ -98,3 +98,29 @@ test('the route names the absent function and who holds the decision right (UAT 
     ownerGap: false,
   });
 });
+
+test('a model in force without a responsible function leaves the case open (UAT AI-004)', async () => {
+  const unresolved = {
+    version: 2,
+    primary: null,
+    acting: null,
+    deputies: [],
+    competences: [],
+    escalation: '',
+    gaps: ['owner_gap'],
+  };
+  const guessed = applyCaseUpdate(createCaseState(), {
+    workIntent: {
+      object: 'Baulärm',
+      task: 'weiterleiten',
+      processFamily: 'Netzbetrieb',
+      primaryRoute: 'Netzbetrieb',
+    },
+  });
+  const state = await applyOrgRoute({ call: async () => unresolved }, {}, guessed);
+  expect(envelopeOf(state).route).toMatchObject({
+    primary: '',
+    ownerGap: true,
+    alternatives: ['Netzbetrieb'],
+  });
+});
