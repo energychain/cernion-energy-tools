@@ -2310,7 +2310,7 @@ const BASIS_LABEL = {
   derived: 'abgeleitet',
 };
 // Identifiers in a text: CET's own format check for tokens like DOC-B or ZP-SYN-42.
-const IDENTIFIER_TOKEN = /\b[A-ZÄÖÜ]{2,}(?:-[A-Z0-9ÄÖÜ]+)+\b/gu;
+const IDENTIFIER_TOKEN = /\b[A-Z]{2,}(?:-[A-Z0-9]+)+\b/gu;
 const identifiersIn = (value) => new Set(String(value || '').match(IDENTIFIER_TOKEN) || []);
 const SOURCE_LABEL = { message: 'Nachricht der Person' };
 function evidenceOverview(state) {
