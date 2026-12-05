@@ -52,4 +52,67 @@ async function requestTriage(ctx, meta, { caseId, caseState, logger } = {}) {
   }
 }
 
-module.exports = { requestTriage, triageRole };
+// A decision the organisation model assigns (RFP FR-ROU-005, FR-GAT-003): when the case waits
+// for a decision and the model names the functions holding the decision right, CET hands the
+// decision to them as a governance item, once per case, and says so (UAT ROU-005 on bfb4c97e: the
+// escalation was named but not triggered).
+function decisionRole(env = process.env) {
+  return String(env.CET_DECISION_ROLE || 'ROLE_PROCESS_OWNER').trim();
+}
+
+async function requestDecision(ctx, meta, { caseId, caseState, logger } = {}) {
+  if (String(process.env.CET_DECISION_ESCALATION || '').trim() === 'off')
+    return { caseState, note: '' };
+  if (!caseId || !caseState || caseState.decisionRequest) return { caseState, note: '' };
+  const { envelopeOf, readinessOf } = require('./case-state');
+  const route = envelopeOf(caseState).route || {};
+  const deciding = Array.isArray(route.decisionBy) ? route.decisionBy : [];
+  if (!deciding.length || readinessOf(caseState).level !== 'decision')
+    return { caseState, note: '' };
+  const open = (caseState.decisions || [])
+    .filter((row) => !['taken', 'rejected', 'withdrawn'].includes(row.status))
+    .map((row) => row.statement)
+    .filter(Boolean);
+  const role = decisionRole();
+  try {
+    const created = await ctx.call(
+      'hitl.create',
+      {
+        kind: 'decision-escalation',
+        governance: true,
+        responsibleRole: role,
+        severity: 'warning',
+        originService: 'workbench',
+        originAction: 'decision-escalation',
+        payload: {
+          caseId,
+          scope: open[0] || 'Entscheidung im Fall',
+          decisions: open.slice(0, 5),
+          decidingFunctions: deciding,
+          actingFunction: route.primary,
+          escalation: route.escalation || '',
+          basis: route.basis || '',
+          reason: 'Entscheidung liegt laut Organisationsmodell bei der genannten Funktion',
+        },
+      },
+      { meta }
+    );
+    return {
+      caseState: {
+        ...caseState,
+        decisionRequest: {
+          itemId: created?.item?.id || null,
+          role,
+          functions: deciding,
+          atTurn: caseState.turn,
+        },
+      },
+      note: `Die Entscheidung liegt laut ${route.basis || 'Organisationsmodell'} bei ${deciding.join(', ')}; ich habe sie als Prüfpunkt an ${role} übergeben.`,
+    };
+  } catch (error) {
+    logger?.warn?.(`Decision escalation request failed: ${error.message}`);
+    return { caseState, note: '' };
+  }
+}
+
+module.exports = { requestTriage, triageRole, requestDecision, decisionRole };
