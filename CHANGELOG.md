@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The evidence block keeps an open document out of the backed statements
+
+- In the "Beleglage" block a statement about something the case still holds open (an absent
+  document named in the open points) is listed only under open, matched on its identifiers; a
+  person's message is named "Nachricht der Person" instead of the internal source name (RFP
+  FR-EVI-002, UAT rerun on d87cb749: "DOC-B liegt nicht vor" stood under "Belegt").
+
 ## Unreleased — Asked for the evidence situation, the answer separates its four parts
 
 - When the person asks what is backed, what is still open, what is an assumption or where sources
