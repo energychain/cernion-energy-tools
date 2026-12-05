@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A named case number actually starts the case search
+
+- A message naming a case number (F-12) marked the case search as requested, but the search only
+  ran together with a question about CET's own knowledge, so nothing was searched and the answer
+  said no data existed (UAT SEC-002 on 17505b05). A requested case search now runs the search on
+  its own (RFP SEC-002).
+
 ## Unreleased — A quoted "Ihr" no longer removes a statement from the answer
 
 - The chat filter for formal address ("Sie", "Ihr…") ignores quotations and phrases taken word for

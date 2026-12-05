@@ -11,9 +11,10 @@ function matches(value, terms) {
 }
 async function searchKnowledge(service, ctx, p, situation, scope = {}) {
   const semanticRequested = situation.caseSearch?.requested === true;
-  const terms = [situation.selfKnowledge.query, ...(situation.retrievalTerms || [])].filter(
-    Boolean
-  );
+  const terms = [
+    situation.selfKnowledge?.query || situation.caseSearch?.query,
+    ...(situation.retrievalTerms || []),
+  ].filter(Boolean);
   const evidence = [],
     trace = [];
   const read = async (source, task) => {
@@ -102,7 +103,7 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
     }
     if (semanticRequested) {
       const selected = await require('./workbench-case-search').selectSemanticCases(
-        situation.caseSearch.query || situation.selfKnowledge.query,
+        situation.caseSearch.query || situation.selfKnowledge?.query,
         candidates,
         p.tenantId
       );
@@ -264,7 +265,7 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
       const scoped = situation.dataQuestion
         ? require('./workbench-data-scope').scopedDatasets(
             records,
-            situation.selfKnowledge.query,
+            situation.selfKnowledge?.query || situation.caseSearch?.query,
             scope
           )
         : records;
