@@ -1857,6 +1857,12 @@ async function runContentTurn(
       message: envelope.userRequest,
     });
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
+    // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
+    const knowledgeNote = require('./knowledge-suitability').knowledgeNote(
+      retrieval?.knowledgeWarnings
+    );
+    if (knowledgeNote && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${knowledgeNote}` };
     if (triage.note && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
@@ -1994,6 +2000,18 @@ async function runContentTurn(
   if (knowledgeAsk) {
     result.responseText = `${result.responseText}\n\n${knowledgeAsk.text}`;
     reply.questions = [...reply.questions, knowledgeAsk.question];
+  }
+  // A source that failed in this turn is named with a reference (RFP NFR-003).
+  const sourceFault = require('./turn-source-faults').sourceFaultNote(sources, {
+    requestId: ctx.requestID,
+  });
+  if (sourceFault) {
+    result.responseText = `${result.responseText}\n\n${sourceFault.text}`;
+    service.logger.warn('Workbench turn source fault', {
+      correlationId: sourceFault.correlationId,
+      faults: sourceFault.faults,
+      tenantId: p.tenantId,
+    });
   }
   result.requiredClarifications = reply.questions.map((item) => item.question);
   result.noCallGuards = [
@@ -2154,6 +2172,9 @@ async function runContentTurn(
     ...(knowledgeAsk ? { contextQuestion: true } : {}),
     metadata: {
       ...reply.metadata,
+      ...(sourceFault
+        ? { sourceFaults: sourceFault.faults, correlationId: sourceFault.correlationId }
+        : {}),
       ...(understandingFailed || understandingRecoveryReason
         ? {
             degraded: true,

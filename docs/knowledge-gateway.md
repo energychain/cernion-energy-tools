@@ -44,6 +44,12 @@ collection names or CET service tokens; it calls the gateway as the OpenAPI tool
     version with other content is a `409`. A new version replaces the document, and the previous
     chunks stay searchable until the new generation is ready.
   - Deleting acts on search at once and then removes every chunk, paginated.
+  - Release metadata (RFP FR-EVI-006/007): `source.status` (`released`, `draft`, `expired`),
+    `source.validFrom`, `source.validTo` and `source.ownerFunction` (the responsible knowledge
+    function). Search results carry them in `source`. The workbench uses a document as evidence only
+    when it is not a draft, not expired and within its validity; otherwise the answer names it under
+    "Wissensstand" with reason and the knowledge function to ask. Tenants in
+    `CET_KNOWLEDGE_REQUIRE_RELEASE` also treat documents without status or owner as unresolved.
 - **Search:**
   - Without `knowledgeBaseIds`, only bases marked `defaultForChat` that you may read are
     searched.

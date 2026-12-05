@@ -344,6 +344,7 @@ async function collectEvidence(
       .flatMap((result) => result.hits.map((hit) => ({ ...hit, retrievalSource: result.source })))
       .slice(0, 15),
     noCallBoundaries: [...new Set(results.flatMap((result) => result.noCallBoundaries || []))],
+    knowledgeWarnings: results.flatMap((result) => result.knowledgeWarnings || []),
     trace: catalog.sources.map(({ id }) => {
       const result = results.find((entry) => entry.source === id);
       return result
