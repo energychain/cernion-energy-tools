@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "219ea3eab67b9ae5243fd38d4a066b0dc1b2549ac6ea6ca35e14e228337d2f1b",
+  "sourceHash": "322a7c732cdef5312872b1bc4b6225c0446c77a62577b8ecb4128efaa0189e49",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -167275,6 +167275,10 @@
         {
           "kind": "service",
           "ref": "src/tracing.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/turn-source-faults.js"
         },
         {
           "kind": "service",
