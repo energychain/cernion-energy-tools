@@ -53679,6 +53679,25 @@
                       },
                       "version": {
                         "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "released",
+                          "draft",
+                          "expired"
+                        ]
+                      },
+                      "validFrom": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "validTo": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "ownerFunction": {
+                        "type": "string"
                       }
                     }
                   }

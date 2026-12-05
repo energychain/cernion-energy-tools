@@ -35,6 +35,81 @@ describe('knowledge gateway as a workbench source (AP4)', () => {
     });
   });
 
+  // RFP FR-EVI-006/007: only released, valid knowledge is evidence; the rest is named.
+  test('drafts and expired documents are no evidence and are named with reason and owner', async () => {
+    const doc = (id, source) => ({
+      citationId: `cit_${id}`,
+      knowledgeBaseId: 'kb_1',
+      documentId: id,
+      content: `Arbeitsanweisung ${id}`,
+      title: `Arbeitsanweisung ${id}`,
+      score: 0.7,
+      location: { chunkIndex: 0 },
+      source: { name: `${id}.md`, sha256: 'sha256:x', ...source },
+    });
+    const call = jest.fn().mockResolvedValue({
+      results: [
+        doc('KB-REF-1', {
+          version: '2.3',
+          status: 'released',
+          validFrom: '2026-10-01',
+          ownerFunction: 'Wissensredaktion',
+        }),
+        doc('KB-OLD', { version: '1.4', status: 'expired', ownerFunction: 'Wissensredaktion' }),
+        doc('KB-DRAFT', { version: '2.0', status: 'draft', ownerFunction: 'Wissensredaktion' }),
+        doc('KB-PAST', { version: '1.0', status: 'released', validTo: '2020-01-01' }),
+      ],
+    });
+    const ctx = { broker: { getLocalService: () => ({}) }, call, meta: { tenantId: 't' } };
+    const result = await collectGatewayKnowledge(ctx, { question: 'Anweisung?' });
+    expect(result.hits.map((hit) => hit.metadata.sourceId)).toEqual(['KB-REF-1']);
+    expect(result.hits[0].metadata).toMatchObject({
+      version: '2.3',
+      validFrom: '2026-10-01',
+      releaseStatus: 'released',
+      ownerFunction: 'Wissensredaktion',
+    });
+    expect(result.knowledgeWarnings).toEqual([
+      {
+        title: 'Arbeitsanweisung KB-OLD',
+        version: '1.4',
+        reason: 'Gültigkeit abgelaufen',
+        owner: 'Wissensredaktion',
+      },
+      {
+        title: 'Arbeitsanweisung KB-DRAFT',
+        version: '2.0',
+        reason: 'Entwurf, nicht freigegeben',
+        owner: 'Wissensredaktion',
+      },
+      {
+        title: 'Arbeitsanweisung KB-PAST',
+        version: '1.0',
+        reason: 'Gültigkeit abgelaufen',
+        owner: '',
+      },
+    ]);
+    const note = require('../src/knowledge-suitability').knowledgeNote(result.knowledgeWarnings);
+    expect(note).toContain(
+      '„Arbeitsanweisung KB-DRAFT“ (Version 2.0): Entwurf, nicht freigegeben; nicht als Beleg verwendet.'
+    );
+    expect(note).toContain('bei Wissensredaktion anfragen');
+    expect(note).toContain('Zuständige Wissensrolle fehlt');
+  });
+
+  test('a tenant that requires release treats documents without status or owner as unresolved', () => {
+    const { suitability } = require('../src/knowledge-suitability');
+    const env = { CET_KNOWLEDGE_REQUIRE_RELEASE: 'strict-tenant' };
+    expect(suitability({}, { tenantId: 'strict-tenant', env })).toMatchObject({
+      usable: false,
+      reason: 'Freigabestatus nicht hinterlegt',
+    });
+    expect(suitability({ status: 'released' }, { tenantId: 'strict-tenant', env }).reason).toBe(
+      'keine zuständige Wissensrolle'
+    );
+    expect(suitability({}, { tenantId: 'other', env }).usable).toBe(true);
+  });
+
   test('without the gateway service the source is skipped', async () => {
     const ctx = { broker: { getLocalService: () => null }, call: jest.fn(), meta: {} };
     await expect(collectGatewayKnowledge(ctx, { question: 'x' })).resolves.toMatchObject({

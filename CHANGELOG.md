@@ -8,6 +8,48 @@
   points, assumptions and differing sources, each listed apart and marked "nichts erfasst" when
   empty (RFP FR-EVI-002). Before, the answer framed a colleague's estimate and never separated the
   four (UAT on 17505b05).
+## Unreleased — A source that fails during an answer is named with a reference
+
+- When a knowledge or data source times out or is unreachable during a chat turn, the answer
+  ends with a note naming that source and the kind of failure, says the answer rests on the
+  other sources and that case and inputs are kept, and gives a reference. The same reference
+  and the failed sources are in the log and in `metadata.sourceFaults` / `metadata.correlationId`
+  (RFP NFR-003). Before, the failure was only visible in the source trace.
+
+## Unreleased — The knowledge base answers within the turn again
+
+- The time budget of the knowledge base source rises from 4 to 7 seconds. Its prefetch searches
+  with the whole message (up to 600 characters); measured directly such a search took 2.9–3.4
+  seconds, and next to the turn's other model calls the 4-second budget ran out in 10 of 14 turns
+  on 2026-12-04, so the knowledge base contributed nothing. The prefetch runs alongside the other
+  steps of the turn, so the answer takes at most a little longer.
+
+## Unreleased — A recommended route stays in the answer
+
+- The authority check of an answer now receives the case's own route recommendation (primary
+  route, alternatives, basis, features) as `case-route`. A recommendation that appears as such is
+  backed by it and stays as written; presented as an assignment it is still rewritten (RFP
+  FR-ROU-002, FR-UI-003). Before, "Primärroute Funktion A" named by the person via a routing rule
+  was rewritten into "steht zur offenen Befassung" and the primary route disappeared (UAT on
+  17505b05).
+
+## Unreleased — Security events also appear in the operations log
+
+- A recorded security event (refused authentication or authorisation, tenant header naming another
+  tenant) is also logged as "Security event recorded" with kind, code, status, route, tenant and
+  the chain hash; no query, client address, actor or content (RFP SEC-002, SEC-010). Before, it
+  was only in the chained event files, so a check needed access to the data directory.
+
+## Unreleased — Knowledge in force: released documents are evidence, drafts and expired ones are named
+
+- Knowledge documents can carry release status (`released`, `draft`, `expired`), validity
+  (`validFrom`, `validTo`) and the responsible knowledge function (`ownerFunction`); search results
+  return them (RFP FR-EVI-006).
+- The workbench uses only released, valid knowledge as evidence and references it with version and
+  validity. A draft, an expired document or one outside its validity is not used; the answer lists
+  it under "Wissensstand" with reason and the function to ask for the current released version
+  (FR-EVI-007). `CET_KNOWLEDGE_REQUIRE_RELEASE` makes tenants treat documents without status or
+  owner as unresolved. Documents without metadata stay usable elsewhere, as before.
 
 ## Unreleased — Pilot metrics per process family
 
