@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — An empty classification field is a named gap in the case envelope
+
+- When a case has an object or task, an empty company role in the process (market role), process
+  family or case type is listed with the missing mandatory information; a value a person set
+  removes it. In the readiness these gaps follow the evidence the next stage needs (RFP
+  FR-INT-003). Before, a missing market role was not named and the envelope read "keine" (UAT on
+  17505b05).
+
 ## Unreleased — A named case number actually starts the case search
 
 - A message naming a case number (F-12) marked the case search as requested, but the search only

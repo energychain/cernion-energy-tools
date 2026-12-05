@@ -2263,9 +2263,11 @@ function readinessOf(state) {
   else if (taken && !boundaries.length) level = 'implementation';
   const missing = [
     ...(ownerGap ? ['eine benannte zuständige Stelle'] : []),
-    ...list(envelope.missingMandatory),
+    ...list(envelope.missingMandatory).filter((row) => !CLASSIFICATION_GAPS.has(row)),
     ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
     ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
+    // An empty classification field follows the evidence the next stage needs.
+    ...list(envelope.missingMandatory).filter((row) => CLASSIFICATION_GAPS.has(row)),
     ...list(s.openQuestions).map((row) => row.question),
     ...open.map((row) => `Entscheidung: ${row.statement}`),
   ].slice(0, 6);
@@ -2388,6 +2390,24 @@ const ENVELOPE_FIELDS = [
   'urgency',
   'deadline',
 ];
+// Classification fields of the envelope a case needs (RFP FR-INT-003): when one is empty, it is a
+// gap listed with the missing mandatory information, not left out (UAT INT-003 on 17505b05: a
+// missing market role was not named and the list read "keine").
+const REQUIRED_CLASSIFICATION = {
+  organisationRole: 'Rolle des Unternehmens im Vorgang (Marktrolle)',
+  processFamily: 'Prozessfamilie',
+  caseType: 'Falltyp',
+};
+const CLASSIFICATION_GAPS = new Set(Object.values(REQUIRED_CLASSIFICATION));
+function missingClassification(fields, named) {
+  const listed = list(named);
+  if (!fields.object && !fields.task) return listed;
+  const known = listed.join(' ').toLocaleLowerCase('de');
+  const gaps = Object.entries(REQUIRED_CLASSIFICATION)
+    .filter(([field, label]) => !fields[field] && !known.includes(label.toLocaleLowerCase('de')))
+    .map(([, label]) => label);
+  return [...listed, ...gaps];
+}
 function envelopeOf(state) {
   const intent = state?.workIntent || {};
   const model = {
@@ -2420,7 +2440,7 @@ function envelopeOf(state) {
     identifierConflicts: [...byKind.entries()]
       .filter(([, values]) => values.size > 1)
       .map(([kind, values]) => ({ kind, values: [...values] })),
-    missingMandatory: list(intent.missingMandatory),
+    missingMandatory: missingClassification(fields, intent.missingMandatory),
     // One recommendation object (RFP FR-ROU-002). Without a named route the gap is explicit
     // (FR-ROU-004): CET does not invent a responsibility.
     route: routeWithOrgModel(
