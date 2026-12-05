@@ -2311,29 +2311,43 @@ const BASIS_LABEL = {
   confirmed: 'bestätigt',
   derived: 'abgeleitet',
 };
+// Identifiers in a text: CET's own format check for tokens like DOC-B or ZP-SYN-42.
+const IDENTIFIER_TOKEN = /\b[A-Z]{2,}(?:-[A-Z0-9]+)+\b/gu;
+const identifiersIn = (value) => new Set(String(value || '').match(IDENTIFIER_TOKEN) || []);
+const SOURCE_LABEL = { message: 'Nachricht der Person' };
 function evidenceOverview(state) {
   const view = caseStateView(state);
   const s = normalizeCaseState(state);
-  const backed = view.claims
-    .filter((claim) => claim.basis !== 'hypothesis')
-    .map(
-      (claim) =>
-        `${claim.statement} (${[BASIS_LABEL[claim.basis] || claim.basis, ...claim.sources].filter(Boolean).join('; ')})`
-    );
-  const assumed = [
-    ...view.claims.filter((claim) => claim.basis === 'hypothesis').map((claim) => claim.statement),
-    ...view.activeHypotheses.map((item) => item.statement),
-  ];
-  const differing = view.sourceComparison.map((row) =>
-    [row.difference, row.sources.length ? `(${row.sources.join(' / ')})` : '']
-      .filter(Boolean)
-      .join(' ')
-  );
   const open = [
     ...envelopeOf(s).missingMandatory,
     ...list(view.eingangsklaerung).map((row) => [row.name, row.reason].filter(Boolean).join(': ')),
     ...list(view.openQuestions).map((row) => row.question),
   ].filter(Boolean);
+  // A statement about something the case still holds open (an absent document) is no backed
+  // evidence: it stays under open only (UAT EVI-002 on d87cb749: "DOC-B liegt nicht vor" was
+  // listed as backed). Matched on identifiers, not on wording.
+  const openIds = new Set(open.flatMap((row) => [...identifiersIn(row)]));
+  const aboutOpen = (statement) => {
+    const ids = [...identifiersIn(statement)];
+    return ids.length > 0 && ids.every((id) => openIds.has(id));
+  };
+  const backed = view.claims
+    .filter((claim) => claim.basis !== 'hypothesis' && !aboutOpen(claim.statement))
+    .map((claim) => {
+      const sources = claim.sources.map((source) => SOURCE_LABEL[source] || source);
+      const label = [BASIS_LABEL[claim.basis] || claim.basis, ...new Set(sources)];
+      return `${claim.statement} (${label.filter(Boolean).join('; ')})`;
+    });
+  const assumed = [
+    ...view.claims.filter((claim) => claim.basis === 'hypothesis').map((claim) => claim.statement),
+    ...view.activeHypotheses.map((item) => item.statement),
+  ];
+  const differing = view.sourceComparison.map((row) => {
+    const sources = [...new Set(row.sources.map((source) => SOURCE_LABEL[source] || source))];
+    return [row.difference, sources.length ? `(${sources.join(' / ')})` : '']
+      .filter(Boolean)
+      .join(' ');
+  });
   return { backed, open, assumed, differing };
 }
 function evidenceNote(state) {
