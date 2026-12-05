@@ -80,6 +80,16 @@ function recordSecurityEvent({ status, code, method, url, meta = {}, remoteAddre
     fs.appendFileSync(file, `${JSON.stringify(event)}\n`);
     state.lastHash = event.hash;
     broker?.emit?.('security.event', event);
+    // The operations log carries the same reference without content, so a support or audit
+    // check finds the event without access to the data directory (RFP SEC-010).
+    broker?.logger?.warn?.('Security event recorded', {
+      kind: event.kind,
+      code: event.code,
+      status: event.status,
+      route: event.route,
+      tenantId: event.tenantId,
+      hash: event.hash,
+    });
     return event;
   } catch {
     return null;

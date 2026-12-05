@@ -1682,6 +1682,7 @@ async function runContentTurn(
     });
   }
   const caseStateStarted = performance.now();
+  const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
   const durableCaseId = caseId || conversation?.cetCaseId;
   const previousCaseState =
@@ -1698,7 +1699,17 @@ async function runContentTurn(
     lastAnswer: pending?.caseAnswer || '',
     tenantId: p.tenantId,
     logger: service.logger,
+    processFamilies: await orgRouting.processFamilies(ctx, meta),
   });
+  // The tenant's organisation model names the responsible function (RFP FR-ROU-005).
+  caseState = await orgRouting.applyOrgRoute(ctx, meta, caseState, service.logger);
+  // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004).
+  const triage = await require('./routing-triage').requestTriage(ctx, meta, {
+    caseId: caseId || conversation?.cetCaseId,
+    caseState,
+    logger: service.logger,
+  });
+  caseState = triage.caseState;
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const answerStarted = performance.now();
   let loopAdmission = null;
@@ -1848,6 +1859,14 @@ async function runContentTurn(
       message: envelope.userRequest,
     });
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
+    // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
+    const knowledgeNote = require('./knowledge-suitability').knowledgeNote(
+      retrieval?.knowledgeWarnings
+    );
+    if (knowledgeNote && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${knowledgeNote}` };
+    if (triage.note && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };

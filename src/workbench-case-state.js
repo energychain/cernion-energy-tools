@@ -112,6 +112,7 @@ async function updateTurnCaseState({
   tenantId,
   logger,
   lastAnswer = '',
+  processFamilies = [],
 }) {
   // Unreadable or partly read files of the turn stay open in the case (RFP FR-INT-005).
   const withInputs = (state) =>
@@ -127,6 +128,7 @@ async function updateTurnCaseState({
           message: envelope?.userRequest || '',
           newEvidence: turnEvidence(envelope, retrieval),
           lastAnswer,
+          processFamilies,
         },
         { tenantId }
       )

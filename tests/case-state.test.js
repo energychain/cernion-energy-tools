@@ -1623,3 +1623,48 @@ describe('versions in force per case', () => {
     else process.env.WORKBENCH_LLM_MODEL = before;
   });
 });
+
+describe("the case's route recommendation backs the answer's recommendation (UI-003)", () => {
+  const { authorityGate } = require('../src/case-state');
+  const routed = () =>
+    applyCaseUpdate(createCaseState(), {
+      workIntent: {
+        object: 'Signal mit Merkmal X',
+        task: 'Routing begründen',
+        primaryRoute: 'Funktion A',
+        alternativeRoutes: ['Funktion B'],
+        routeTriggers: ['Routingregel ROUTE-2.1'],
+      },
+    });
+
+  test('a recommended primary route backed by case-route stays as written', async () => {
+    const draft =
+      'Empfohlene Primärroute: Funktion A (Routingregel ROUTE-2.1); Alternative: Funktion B.';
+    const client = {
+      generateStructured: jest.fn().mockResolvedValueOnce({
+        statements: [
+          {
+            excerpt: draft,
+            subject: 'responsibility',
+            presentedAs: 'binding',
+            backing: 'case-route',
+          },
+        ],
+      }),
+    };
+    const result = await authorityGate(draft, routed(), { llm: client });
+    expect(result).toMatchObject({ revised: false, reply: draft });
+    const input = JSON.parse(client.generateStructured.mock.calls[0][1]);
+    expect(input.evidence.find((row) => row.id === 'case-route').content).toContain(
+      'Primärroute Funktion A; Alternativen Funktion B'
+    );
+    expect(client.generateStructured).toHaveBeenCalledTimes(1);
+  });
+
+  test('without a route in the case there is no case-route evidence', async () => {
+    const client = { generateStructured: jest.fn().mockResolvedValueOnce({ statements: [] }) };
+    await authorityGate('Funktion A ist zuständig.', createCaseState(), { llm: client });
+    const input = JSON.parse(client.generateStructured.mock.calls[0][1]);
+    expect(input.evidence.some((row) => row.id === 'case-route')).toBe(false);
+  });
+});
