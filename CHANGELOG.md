@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Organisation model assignments stay as stated in the answer
+
+- When the case route comes from the organisation model, its responsibility, deputy, absence,
+  decision right and escalation back the answer's statements about exactly these functions also
+  as existing assignments; the authority check no longer softens them into "mag zu prüfen sein"
+  (RFP FR-ROU-005, UAT rerun on 0a5bdf1d). Routes from other sources still back recommendations
+  only.
+
 ## Unreleased — The classification does not force a case into a model family
 
 - The case update takes a process family from the organisation model only when one fits the case;
