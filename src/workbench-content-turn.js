@@ -1900,13 +1900,10 @@ async function runContentTurn(
       const note = caseModule.readinessNote(caseModule.readinessOf(caseState));
       if (note) reply = { ...reply, responseText: `${reply.responseText}\n\n${note}` };
     }
-    // The evidence situation follows when the person asks for it (FR-EVI-002), four parts apart.
-    const evidenceBlock =
-      caseState && reply?.responseText && situation.evidenceQuestion?.asked
-        ? require('./case-state').evidenceNote(caseState)
-        : '';
-    if (evidenceBlock)
-      reply = { ...reply, responseText: `${reply.responseText}\n\n${evidenceBlock}` };
+    // The evidence situation is given by the answer's four parts (answer rule, FR-EVI-002). The
+    // case-state block is not appended: the case state does not reliably tell a reported estimate
+    // from a reported fact, and the block contradicted the answer in UAT reruns (EVI-002 on
+    // 94fd1d16); evidenceOverview stays available for views and the API.
     if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
       reply = {
         ...reply,

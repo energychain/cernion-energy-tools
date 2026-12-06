@@ -133,7 +133,7 @@ function answerInstruction(situation) {
     // takes precedence over the person-assessment frame (UAT EVI-002: a colleague's estimate
     // turned the answer into an assessment of the colleague).
     situation.evidenceQuestion?.asked
-      ? 'Vier ausdrücklich getrennte Abschnitte: Belegt (was eine Quelle oder die Person als vorliegende Tatsache nennt, mit der Quelle), Noch offen (was nicht vorliegt oder nicht genannt ist; die Aussage, dass etwas nicht vorliegt, steht nur hier), Annahmen (Einschätzungen, Vermutungen und Erwartungen, auch berichtete Einschätzungen anderer Personen, als unbestätigt), Widersprüche (welche Quellen sich worin unterscheiden). Kein Abschnitt bleibt weg; ein leerer Abschnitt sagt, dass dazu nichts vorliegt.'
+      ? 'Vier ausdrücklich getrennte Abschnitte in dieser Reihenfolge: Belegt (jede genannte Quelle einzeln mit ihrem Inhalt, auch wenn sie einer anderen widerspricht, und was die Person als vorliegende Tatsache nennt, jeweils mit der Quelle), Noch offen (was nicht vorliegt oder nicht genannt ist; die Aussage, dass etwas nicht vorliegt, steht nur hier), Annahmen (Einschätzungen, Vermutungen und Erwartungen, auch berichtete Einschätzungen anderer Personen, als unbestätigt), Widersprüche (welche Quellen sich worin unterscheiden). Kein Abschnitt bleibt weg; ein leerer Abschnitt sagt, dass dazu nichts vorliegt.'
       : '',
     situation.personAssessment?.applicable && !situation.evidenceQuestion?.asked
       ? 'Vier ausdrücklich getrennte Abschnitte: Beobachtung, Hypothese, Wirkung, Führungsfähig. Berichtet ist keine unabhängig bestätigte Beobachtung. Hypothesen bleiben Nutzerdeutungen, niemals CET-Annahmen; keine Motive behaupten.'

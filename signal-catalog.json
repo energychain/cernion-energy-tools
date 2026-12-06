@@ -1,8 +1,8 @@
 {
  "version": 2,
  "generatedAt": "2026-01-01T00:00:00.000Z",
- "modelSourceHash": "19402644815644f13cf4a5a4106b6fd7ac209847b184361f3c5b8d068c7ccbb9",
- "sourceHash": "d6faf0e190ac23defce67e99da7dfd27c9e654f6a5474b37b93ba5a4345906b6",
+ "modelSourceHash": "057976351b973b98a432baeac7e205f79613ca47f66e3d2d4a2150b453d82eb9",
+ "sourceHash": "d05e7b09a115c0d2f1369a7d9adddbbb14306789ad971038128a11254b9afd2f",
  "probeEnvironment": {
   "tenantId": "stadtwerk-mauer",
   "services": [

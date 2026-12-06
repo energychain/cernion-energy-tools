@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Each named source stands under "Belegt"; no case-state evidence block in answers
+
+- Asked for the evidence situation, the answer rule lists the four parts in order and each named
+  source on its own under "Belegt", also when it contradicts another one (RFP FR-EVI-002). The
+  case-state "Beleglage" block is no longer appended to answers: the case state does not reliably
+  tell a reported estimate from a reported fact, and the block contradicted the answer (UAT rerun
+  on 94fd1d16 listed a colleague's guess as backed). The overview stays available for views.
+
 ## Unreleased — The evidence question also switches off the person-assessment output
 
 - When the understanding grades both an evidence question and a person assessment, the turn drops
