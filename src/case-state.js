@@ -2352,6 +2352,9 @@ function evidenceOverview(state) {
 }
 function evidenceNote(state) {
   const { backed, open, assumed, differing } = evidenceOverview(state);
+  // Without recorded evidence, assumptions or differences the block would contradict the answer
+  // with "nichts erfasst" (UAT EVI-002 rerun on 05b89484); the readiness already names what is open.
+  if (!backed.length && !assumed.length && !differing.length) return '';
   const block = (title, rows) =>
     [`${title}:`, ...(rows.length ? rows.map((row) => `- ${row}`) : ['- nichts erfasst'])].join(
       '\n'
@@ -2437,6 +2440,20 @@ function versionsAt(state, turn) {
 // classification took from a general method source pushed the model aside (UAT ROU-005/ORG-001
 // on 674dc266: answers named method role families instead of the tenant's functions).
 function routeWithOrgModel(route, orgRoute) {
+  // A model in force that names no responsible function for the case leaves the responsibility
+  // open, whatever route the classification found elsewhere: CET does not invent one (FR-ROU-004,
+  // UAT AI-004 on 674dc266: a guessed route kept the case out of triage).
+  if (orgRoute?.version && !orgRoute.acting?.function && list(orgRoute.gaps).includes('owner_gap'))
+    return {
+      ...route,
+      primary: '',
+      alternatives: [...new Set([route.primary, ...route.alternatives].filter(Boolean))].slice(
+        0,
+        4
+      ),
+      basis: `Organisationsmodell v${orgRoute.version}: keine zuständige Funktion hinterlegt`,
+      ownerGap: true,
+    };
   if (!orgRoute?.acting?.function) return route;
   const acting = orgRoute.acting.function;
   const others = [route.primary, ...list(orgRoute.deputies), ...list(orgRoute.competences)]
