@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — The classification does not force a case into a model family
+
+- The case update takes a process family from the organisation model only when one fits the case;
+  otherwise it names the process family in its own words, so the model leaves the responsibility
+  open and the case goes to triage (RFP FR-ROU-004, AI-004). Before, "take the matching family
+  from the list" made it pick the nearest one: a noise complaint at a substation was classified as
+  metering and routed to the meter department (UAT on e5a606c9).
+
 ## Unreleased — A case the organisation model does not cover stays open for triage
 
 - When an organisation model is in force and names no responsible function for the case, the
