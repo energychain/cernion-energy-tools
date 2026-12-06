@@ -8,6 +8,22 @@
   tell a reported estimate from a reported fact, and the block contradicted the answer (UAT rerun
   on 94fd1d16 listed a colleague's guess as backed). The overview stays available for views.
 
+## Unreleased — Organisation model assignments stay as stated in the answer
+
+- When the case route comes from the organisation model, its responsibility, deputy, absence,
+  decision right and escalation back the answer's statements about exactly these functions also
+  as existing assignments; the authority check no longer softens them into "mag zu prüfen sein"
+  (RFP FR-ROU-005, UAT rerun on 0a5bdf1d). Routes from other sources still back recommendations
+  only.
+
+## Unreleased — The classification does not force a case into a model family
+
+- The case update takes a process family from the organisation model only when one fits the case;
+  otherwise it names the process family in its own words, so the model leaves the responsibility
+  open and the case goes to triage (RFP FR-ROU-004, AI-004). Before, "take the matching family
+  from the list" made it pick the nearest one: a noise complaint at a substation was classified as
+  metering and routed to the meter department (UAT on e5a606c9).
+
 ## Unreleased — The evidence question also switches off the person-assessment output
 
 - When the understanding grades both an evidence question and a person assessment, the turn drops
