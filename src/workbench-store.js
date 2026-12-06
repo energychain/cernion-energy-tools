@@ -173,6 +173,20 @@ class WorkbenchStore {
     }
   }
 
+  // The case ids carrying a visible case number (diagnosis of the case search by number).
+  async caseIdsForDisplayRef({ tenantId, ref }) {
+    const prefix = `${key('case-display', tenantId)}:`;
+    const { rows } = await this.conversationsDb.allDocs({
+      startkey: prefix,
+      endkey: `${prefix}\uffff`,
+      include_docs: true,
+    });
+    return rows
+      .map((row) => row.doc)
+      .filter((doc) => doc?.ref === ref)
+      .map((doc) => doc.caseId);
+  }
+
   async caseDisplayRef({ tenantId, caseId }) {
     const _id = key('case-display', tenantId, caseId);
     try {
