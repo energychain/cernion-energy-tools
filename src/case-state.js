@@ -1174,7 +1174,7 @@ function caseStateView(state) {
 // How an answer uses the case-state view; shared by every answer path that receives the view.
 const CASE_VIEW_RULES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
-  'Trägt envelope.route eine basis Organisationsmodell, nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
+  'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
   'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.',
   'Mögliche Ursachen nur aus activeHypotheses; Einträge aus noLongerValid nie wieder als aktive Ursache oder gleichwertige Möglichkeit nennen, höchstens als überholt mit Grund.',
   'Kennzeichne die Herkunft wesentlicher Aussagen nach claims.basis: user_reported als Angabe der Person, source_observed als in der genannten Quelle gesehen, derived als Ableitung, hypothesis als Annahme. Nichts als gesichert oder geprüft darstellen, was nicht source_observed oder confirmed ist.',
@@ -2352,6 +2352,9 @@ function evidenceOverview(state) {
 }
 function evidenceNote(state) {
   const { backed, open, assumed, differing } = evidenceOverview(state);
+  // Without recorded evidence, assumptions or differences the block would contradict the answer
+  // with "nichts erfasst" (UAT EVI-002 rerun on 05b89484); the readiness already names what is open.
+  if (!backed.length && !assumed.length && !differing.length) return '';
   const block = (title, rows) =>
     [`${title}:`, ...(rows.length ? rows.map((row) => `- ${row}`) : ['- nichts erfasst'])].join(
       '\n'

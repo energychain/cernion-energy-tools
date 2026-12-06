@@ -1684,7 +1684,8 @@ describe('evidence situation block (UAT EVI-002)', () => {
     const note = evidenceNote(state());
     for (const title of ['### Beleglage', 'Belegt:', 'Noch offen:', 'Annahmen:', 'Widersprüche:'])
       expect(note).toContain(title);
-    expect(evidenceNote(createCaseState())).toContain('- nichts erfasst');
+    // An empty case has no block: it would only contradict the answer with "nichts erfasst".
+    expect(evidenceNote(createCaseState())).toBe('');
   });
 });
 
@@ -1767,4 +1768,17 @@ describe("the case's route recommendation backs the answer's recommendation (UI-
 test('the case update may leave the organisation model families when none fits (UAT AI-004)', () => {
   const source = require('node:fs').readFileSync(require.resolve('../src/case-state'), 'utf8');
   expect(source).toContain('passt keine, nie die nächstbeste daraus');
+});
+
+test('asked for the evidence situation, the answer rule keeps four parts and no person frame', () => {
+  const { answerInstruction } = require('../src/workbench-communication');
+  const both = answerInstruction({
+    evidenceQuestion: { asked: true },
+    personAssessment: { applicable: true },
+  });
+  expect(both).toContain('Annahmen (Einschätzungen, Vermutungen');
+  expect(both).not.toContain('Beobachtung, Hypothese, Wirkung, Führungsfähig');
+  expect(answerInstruction({ personAssessment: { applicable: true } })).toContain(
+    'Beobachtung, Hypothese, Wirkung, Führungsfähig'
+  );
 });

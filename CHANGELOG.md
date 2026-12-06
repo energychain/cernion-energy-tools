@@ -7,6 +7,28 @@
   open and the case goes to triage (RFP FR-ROU-004, AI-004). Before, "take the matching family
   from the list" made it pick the nearest one: a noise complaint at a substation was classified as
   metering and routed to the meter department (UAT on e5a606c9).
+## Unreleased — The answer opens with the responsible function from the organisation model
+
+- With a route from the organisation model, the answer rules ask for the responsible or acting
+  function and, when set, the function holding the decision right in the first sentence (RFP
+  FR-ROU-005). In one UAT run the answer opened with a general question and named only the
+  deciding function at the end (UAT on 066a60e0).
+
+## Unreleased — The case search by number logs where a number is lost
+
+- A case search for a named case number logs the named numbers, how many cases are visible, how
+  many are candidates, how many carry a number and which matched; counts and numbers only, no
+  content (diagnosis of UAT SEC-002: the person's own case was not found by its number).
+
+## Unreleased — Asked for the evidence situation, the answer keeps four parts apart
+
+- When the person asks what is backed, open, assumed or contradictory, the answer rule asks for
+  four separate parts: backed (with source), open (a statement that something is missing stands
+  only here), assumptions (estimates and expectations, also reported estimates of other people)
+  and differences between sources; this takes precedence over the person-assessment frame. The
+  "Beleglage" block is left out when the case state holds no backed statement, assumption or
+  difference, so it never contradicts the answer with "nichts erfasst" (RFP FR-EVI-002, UAT rerun
+  on 05b89484).
 
 ## Unreleased — A case the organisation model does not cover stays open for triage
 
