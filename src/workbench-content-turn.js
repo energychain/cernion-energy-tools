@@ -700,6 +700,27 @@ async function runContentTurn(
   // the message is an assumption there, not a reason for the person frame (UAT EVI-002 on 7f14f85f).
   if (situation.evidenceQuestion?.asked && situation.personAssessment?.applicable)
     situation.personAssessment = { ...situation.personAssessment, applicable: false };
+  // The four evidence parts as the requested output, like the person frame: the answer rule alone
+  // left a part out or mixed two (UAT EVI-002 reruns on 94fd1d16 and effe79cb).
+  if (situation.evidenceQuestion?.asked && !situation.requestedOutput?.requested)
+    situation.requestedOutput = {
+      requested: true,
+      basis: envelope.userRequest,
+      kind: 'internal',
+      parts: [
+        {
+          title: '',
+          sections: ['Belegt', 'Noch offen', 'Annahmen', 'Widersprüche'],
+          columns: [],
+          layout: 'sections',
+        },
+      ],
+      constraints: [
+        'Belegt: jede genannte Quelle einzeln mit ihrem Inhalt; was nicht vorliegt, steht nur unter Noch offen; Einschätzungen und Vermutungen, auch berichtete, nur unter Annahmen; sich unterscheidende Quellen unter Widersprüche.',
+      ],
+      forbiddenTerms: situation.conversationPreferences?.forbiddenTerms || [],
+      subjects: [],
+    };
   if (situation.personAssessment?.applicable && !situation.requestedOutput?.requested) {
     situation.personAssessmentOutput = true;
     situation.requestedOutput = {
