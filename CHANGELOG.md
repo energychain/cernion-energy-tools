@@ -7,6 +7,15 @@
   open and the case goes to triage (RFP FR-ROU-004, AI-004). Before, "take the matching family
   from the list" made it pick the nearest one: a noise complaint at a substation was classified as
   metering and routed to the meter department (UAT on e5a606c9).
+
+## Unreleased — The evidence question also switches off the person-assessment output
+
+- When the understanding grades both an evidence question and a person assessment, the turn drops
+  the person assessment before it forces the "Beobachtung, Hypothese, Wirkung" output; a
+  colleague's estimate in the message is then an assumption in the four evidence parts (RFP
+  FR-EVI-002). #112 only switched off the answer rule, while the forced output template still
+  applied (UAT rerun on 7f14f85f).
+
 ## Unreleased — The answer opens with the responsible function from the organisation model
 
 - With a route from the organisation model, the answer rules ask for the responsible or acting
