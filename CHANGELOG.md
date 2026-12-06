@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The evidence question gets four fixed sections
+
+- Asked for the evidence situation, the turn requests the output with the fixed sections "Belegt",
+  "Noch offen", "Annahmen" and "Widersprüche" and their placement rules, the same way the person
+  frame requested its sections (RFP FR-EVI-002). The answer rule alone left out the contradictions
+  part and listed a missing document under "Belegt" (UAT reruns on 94fd1d16 and effe79cb).
+
 ## Unreleased — Each named source stands under "Belegt"; no case-state evidence block in answers
 
 - Asked for the evidence situation, the answer rule lists the four parts in order and each named
