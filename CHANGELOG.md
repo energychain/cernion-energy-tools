@@ -8,6 +8,19 @@
   FR-EVI-002). #112 only switched off the answer rule, while the forced output template still
   applied (UAT rerun on 7f14f85f).
 
+## Unreleased — The answer opens with the responsible function from the organisation model
+
+- With a route from the organisation model, the answer rules ask for the responsible or acting
+  function and, when set, the function holding the decision right in the first sentence (RFP
+  FR-ROU-005). In one UAT run the answer opened with a general question and named only the
+  deciding function at the end (UAT on 066a60e0).
+
+## Unreleased — The case search by number logs where a number is lost
+
+- A case search for a named case number logs the named numbers, how many cases are visible, how
+  many are candidates, how many carry a number and which matched; counts and numbers only, no
+  content (diagnosis of UAT SEC-002: the person's own case was not found by its number).
+
 ## Unreleased — Asked for the evidence situation, the answer keeps four parts apart
 
 - When the person asks what is backed, open, assumed or contradictory, the answer rule asks for

@@ -102,11 +102,23 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
       }
     }
     if (semanticRequested) {
-      const selected = await require('./workbench-case-search').selectSemanticCases(
-        situation.caseSearch.query || situation.selfKnowledge?.query,
-        candidates,
-        p.tenantId
-      );
+      const caseSearch = require('./workbench-case-search');
+      const query = situation.caseSearch.query || situation.selfKnowledge?.query;
+      const named = caseSearch.namedDisplayRefs(query);
+      // Where a named case number is lost (UAT SEC-002): counts and numbers only, no content.
+      if (named.size)
+        service.logger?.info?.('Workbench case search by number', {
+          named: [...named],
+          visible: states.length,
+          candidates: candidates.length,
+          withNumber: candidates.filter((item) => item.displayRef).length,
+          matched: candidates
+            .filter((item) => named.has(String(item.displayRef || '').toUpperCase()))
+            .map((item) => item.displayRef),
+          visibleWithNumber: displayRefs.filter((ref) => named.has(String(ref || '').toUpperCase()))
+            .length,
+        });
+      const selected = await caseSearch.selectSemanticCases(query, candidates, p.tenantId);
       for (const item of selected) {
         if (router.loadCase) {
           try {
