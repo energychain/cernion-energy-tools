@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The answer opens with the responsible function from the organisation model
+
+- With a route from the organisation model, the answer rules ask for the responsible or acting
+  function and, when set, the function holding the decision right in the first sentence (RFP
+  FR-ROU-005). In one UAT run the answer opened with a general question and named only the
+  deciding function at the end (UAT on 066a60e0).
+
 ## Unreleased — The case search by number logs where a number is lost
 
 - A case search for a named case number logs the named numbers, how many cases are visible, how
