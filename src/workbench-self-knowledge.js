@@ -106,8 +106,25 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
       const query = situation.caseSearch.query || situation.selfKnowledge?.query;
       const named = caseSearch.namedDisplayRefs(query);
       // Where a named case number is lost (UAT SEC-002): counts and numbers only, no content.
+      // Store-side counts: all case documents, those of this tenant and how they are filtered.
+      const stored = named.size
+        ? await router.db
+            ?.allDocs({ include_docs: true })
+            .then(({ rows }) => {
+              const own = rows.map((row) => row.doc).filter((doc) => doc?.tenantId === p.tenantId);
+              return {
+                total: rows.length,
+                tenant: own.length,
+                discarded: own.filter((doc) => doc.disposition === 'discarded').length,
+                withFlags: own.filter((doc) => (doc.sensitivityFlags || []).length).length,
+                withoutCaseId: own.filter((doc) => !doc.cetCaseId).length,
+              };
+            })
+            .catch(() => null)
+        : null;
       if (named.size)
         service.logger?.info?.('Workbench case search by number', {
+          stored,
           named: [...named],
           visible: states.length,
           candidates: candidates.length,
