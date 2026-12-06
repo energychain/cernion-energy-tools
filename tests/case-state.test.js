@@ -1765,6 +1765,11 @@ describe("the case's route recommendation backs the answer's recommendation (UI-
   });
 });
 
+test('the case update may leave the organisation model families when none fits (UAT AI-004)', () => {
+  const source = require('node:fs').readFileSync(require.resolve('../src/case-state'), 'utf8');
+  expect(source).toContain('passt keine, nie die nächstbeste daraus');
+});
+
 test('asked for the evidence situation, the answer rule keeps four parts and no person frame', () => {
   const { answerInstruction } = require('../src/workbench-communication');
   const both = answerInstruction({
