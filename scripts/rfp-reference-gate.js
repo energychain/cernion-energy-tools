@@ -235,8 +235,9 @@ async function runCase(testCase, { accounts, base, opts }) {
     console.log(`== ${testCase.id} ${id} ${answer.ms} ms ${answer.content.length} chars`);
     return { id, user: spec.text, ...answer };
   });
-  // The case of this conversation is discarded, so the next run starts clean.
-  await chat.turn(state, 'kein Fall');
+  // The case of this conversation is discarded, so the next run starts clean; a case that a later
+  // case refers to (keepCase, e.g. recall by its number) is kept.
+  if (!testCase.keepCase && !opts['keep-cases']) await chat.turn(state, 'kein Fall');
   const findings = checkConversation(turns);
   const verdict = opts['no-judge'] ? { criteria: {}, hardFails: [] } : await judge(testCase, turns);
   return { chatId: state.chatId, findings, ...verdict, turns };
