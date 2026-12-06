@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — The case search by number logs where a number is lost
+
+- A case search for a named case number logs the named numbers, how many cases are visible, how
+  many are candidates, how many carry a number and which matched; counts and numbers only, no
+  content (diagnosis of UAT SEC-002: the person's own case was not found by its number).
+
 ## Unreleased — Asked for the evidence situation, the answer keeps four parts apart
 
 - When the person asks what is backed, open, assumed or contradictory, the answer rule asks for
