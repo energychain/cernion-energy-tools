@@ -696,6 +696,10 @@ async function runContentTurn(
       state: 'performance_profiling_refused',
       responseText: PERFORMANCE_PROFILING_REFUSAL,
     };
+  // Asked for the evidence situation, the answer keeps its four parts; a colleague's estimate in
+  // the message is an assumption there, not a reason for the person frame (UAT EVI-002 on 7f14f85f).
+  if (situation.evidenceQuestion?.asked && situation.personAssessment?.applicable)
+    situation.personAssessment = { ...situation.personAssessment, applicable: false };
   if (situation.personAssessment?.applicable && !situation.requestedOutput?.requested) {
     situation.personAssessmentOutput = true;
     situation.requestedOutput = {
