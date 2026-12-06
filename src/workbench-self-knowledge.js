@@ -123,23 +123,30 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
             .catch(() => null)
         : null;
       // Where the named number points: its case id and that case's document in the case store.
-      const pointers = [];
-      for (const ref of named.size && service.store?.caseIdsForDisplayRef ? [...named] : [])
-        for (const caseId of await service.store
-          .caseIdsForDisplayRef({ tenantId: p.tenantId, ref })
-          .catch(() => [])) {
+      const lookups = named.size && service.store?.caseIdsForDisplayRef ? [...named] : [];
+      const idsByRef = await Promise.all(
+        lookups.map((ref) =>
+          service.store
+            .caseIdsForDisplayRef({ tenantId: p.tenantId, ref })
+            .then((ids) => ids.map((caseId) => ({ ref, caseId })))
+            .catch(() => [])
+        )
+      );
+      const pointers = await Promise.all(
+        idsByRef.flat().map(async ({ ref, caseId }) => {
           const doc = await router.db
             ?.get(`${encodeURIComponent(p.tenantId)}:${encodeURIComponent(caseId)}`)
             .catch((error) => ({ missing: error.status || true }));
-          pointers.push({
+          return {
             ref,
             inStore: Boolean(doc && !doc.missing),
             disposition: doc?.disposition || null,
             tenantMatches: doc?.tenantId === p.tenantId,
             hasCaseId: Boolean(doc?.cetCaseId),
             visibleState: states.some((state) => state.cetCaseId === caseId),
-          });
-        }
+          };
+        })
+      );
       if (named.size)
         service.logger?.info?.('Workbench case search by number', {
           pointers,
