@@ -10,6 +10,30 @@
   difference, so it never contradicts the answer with "nichts erfasst" (RFP FR-EVI-002, UAT rerun
   on 05b89484).
 
+## Unreleased — A case the organisation model does not cover stays open for triage
+
+- When an organisation model is in force and names no responsible function for the case, the
+  responsibility stays open (owner gap) even if the classification found a route elsewhere; that
+  route is kept as an alternative, and the case goes to triage (RFP FR-ROU-004, AI-004). Before, a
+  guessed route kept such a case out of triage (UAT on 674dc266).
+
+## Unreleased — Organisation model versions are released before they route
+
+- A version of the organisation model can be saved as a draft (`draft: true`) and released by a
+  tenant manager with a reason (`POST /api/org-model/versions/:version/release`). Routing, gates,
+  gaps and the current model use only released versions; every version lists its release state,
+  time, person and reason (RFP FR-ORG-001). A save without `draft` is released at once, as before;
+  versions saved before release states existed count as released when they were saved.
+
+## Unreleased — A decision assigned by the organisation model is handed over
+
+- When a case waits for a decision and the organisation model names the functions holding the
+  decision right, CET creates a governance HITL item (`decision-escalation`) for the deciding
+  role (`CET_DECISION_ROLE`, default `ROLE_PROCESS_OWNER`) once per case, with the open
+  decisions, the deciding and the acting function, and says so in the answer (RFP FR-ROU-005,
+  FR-GAT-003). `CET_DECISION_ESCALATION=off` switches it off. Before, the escalation was named but
+  not triggered (UAT on bfb4c97e).
+
 ## Unreleased — The evidence block keeps an open document out of the backed statements
 
 - In the "Beleglage" block a statement about something the case still holds open (an absent

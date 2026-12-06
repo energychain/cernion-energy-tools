@@ -2129,6 +2129,7 @@ module.exports = {
           'GET /org-model/versions': 'org-model.versions',
           'GET /org-model/versions/:version': 'org-model.version',
           'POST /org-model/rollback': 'org-model.rollback',
+          'POST /org-model/versions/:version/release': 'org-model.release',
           'POST /org-model/resolve': 'org-model.resolve',
           'GET /org-model/gaps': 'org-model.gaps',
           'POST /org-model/gates': 'org-model.gates',

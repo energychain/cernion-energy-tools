@@ -1716,6 +1716,13 @@ async function runContentTurn(
     logger: service.logger,
   });
   caseState = triage.caseState;
+  // A decision the organisation model assigns goes to its deciding function once (FR-ROU-005).
+  const decision = await require('./routing-triage').requestDecision(ctx, meta, {
+    caseId: caseId || conversation?.cetCaseId,
+    caseState,
+    logger: service.logger,
+  });
+  caseState = decision.caseState;
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const answerStarted = performance.now();
   let loopAdmission = null;
@@ -1873,6 +1880,8 @@ async function runContentTurn(
       reply = { ...reply, responseText: `${reply.responseText}\n\n${knowledgeNote}` };
     if (triage.note && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
+    if (decision.note && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${decision.note}` };
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };

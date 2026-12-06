@@ -154,6 +154,8 @@ function createCaseState() {
     orgRoute: null,
     // Human triage requested for an open responsibility (RFP FR-ROU-003): item, role, turn.
     triageRequest: null,
+    // Decision handed to the deciding function of the organisation model (FR-ROU-005).
+    decisionRequest: null,
     // Envelope values a person set or corrected (RFP FR-INT-003): value, previous value, who, with
     // which roles and when. They win over the model's classification, which stays in workIntent.
     envelopeCorrections: [],
@@ -2438,6 +2440,20 @@ function versionsAt(state, turn) {
 // classification took from a general method source pushed the model aside (UAT ROU-005/ORG-001
 // on 674dc266: answers named method role families instead of the tenant's functions).
 function routeWithOrgModel(route, orgRoute) {
+  // A model in force that names no responsible function for the case leaves the responsibility
+  // open, whatever route the classification found elsewhere: CET does not invent one (FR-ROU-004,
+  // UAT AI-004 on 674dc266: a guessed route kept the case out of triage).
+  if (orgRoute?.version && !orgRoute.acting?.function && list(orgRoute.gaps).includes('owner_gap'))
+    return {
+      ...route,
+      primary: '',
+      alternatives: [...new Set([route.primary, ...route.alternatives].filter(Boolean))].slice(
+        0,
+        4
+      ),
+      basis: `Organisationsmodell v${orgRoute.version}: keine zuständige Funktion hinterlegt`,
+      ownerGap: true,
+    };
   if (!orgRoute?.acting?.function) return route;
   const acting = orgRoute.acting.function;
   const others = [route.primary, ...list(orgRoute.deputies), ...list(orgRoute.competences)]
