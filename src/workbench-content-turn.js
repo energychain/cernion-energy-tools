@@ -1897,11 +1897,12 @@ async function runContentTurn(
       if (note) reply = { ...reply, responseText: `${reply.responseText}\n\n${note}` };
     }
     // The evidence situation follows when the person asks for it (FR-EVI-002), four parts apart.
-    if (caseState && reply?.responseText && situation.evidenceQuestion?.asked)
-      reply = {
-        ...reply,
-        responseText: `${reply.responseText}\n\n${require('./case-state').evidenceNote(caseState)}`,
-      };
+    const evidenceBlock =
+      caseState && reply?.responseText && situation.evidenceQuestion?.asked
+        ? require('./case-state').evidenceNote(caseState)
+        : '';
+    if (evidenceBlock)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${evidenceBlock}` };
     if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
       reply = {
         ...reply,

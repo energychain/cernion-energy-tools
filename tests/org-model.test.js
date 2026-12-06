@@ -176,4 +176,34 @@ describe('org-model service', () => {
     ]);
     await expect(call('save', { model: MODEL, reason: ' ' })).rejects.toMatchObject({ code: 422 });
   });
+
+  it('a draft version stays out of routing until a manager releases it (FR-ORG-001)', async () => {
+    const m = meta(['ROLE_TENANT_ADMIN'], 'tenant-c');
+    const call = (action, params, mm = m) =>
+      broker.call(`org-model.${action}`, params, { meta: mm });
+    const released = await call('save', { model: MODEL, reason: 'Modell v1' });
+    expect(released.release).toMatchObject({ status: 'released', releasedBy: 'actor-a' });
+    const draft = await call('save', {
+      model: { assignments: [] },
+      reason: 'Entwurf Reorganisation',
+      draft: true,
+    });
+    expect(draft.release.status).toBe('draft');
+    // The draft is not in force: routing and the current model still use v1.
+    expect((await call('current', {})).version).toBe(1);
+    expect((await call('resolve', { processFamily: 'Messwertprüfung' })).version).toBe(1);
+    await expect(
+      call('release', { version: 2, reason: 'ok' }, meta(['ROLE_USER'], 'tenant-c'))
+    ).rejects.toMatchObject({ code: 403 });
+    const done = await call('release', { version: 2, reason: 'Fachlich abgenommen' });
+    expect(done.release).toMatchObject({ status: 'released', reason: 'Fachlich abgenommen' });
+    expect((await call('current', {})).version).toBe(2);
+    await expect(call('release', { version: 2, reason: 'nochmal' })).rejects.toMatchObject({
+      code: 409,
+    });
+    expect((await call('versions', {})).versions.map((row) => row.release.status)).toEqual([
+      'released',
+      'released',
+    ]);
+  });
 });

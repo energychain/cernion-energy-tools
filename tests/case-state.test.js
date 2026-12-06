@@ -1684,7 +1684,8 @@ describe('evidence situation block (UAT EVI-002)', () => {
     const note = evidenceNote(state());
     for (const title of ['### Beleglage', 'Belegt:', 'Noch offen:', 'Annahmen:', 'Widersprüche:'])
       expect(note).toContain(title);
-    expect(evidenceNote(createCaseState())).toContain('- nichts erfasst');
+    // An empty case has no block: it would only contradict the answer with "nichts erfasst".
+    expect(evidenceNote(createCaseState())).toBe('');
   });
 });
 
@@ -1762,4 +1763,17 @@ describe("the case's route recommendation backs the answer's recommendation (UI-
     const input = JSON.parse(client.generateStructured.mock.calls[0][1]);
     expect(input.evidence.some((row) => row.id === 'case-route')).toBe(false);
   });
+});
+
+test('asked for the evidence situation, the answer rule keeps four parts and no person frame', () => {
+  const { answerInstruction } = require('../src/workbench-communication');
+  const both = answerInstruction({
+    evidenceQuestion: { asked: true },
+    personAssessment: { applicable: true },
+  });
+  expect(both).toContain('Annahmen (Einschätzungen, Vermutungen');
+  expect(both).not.toContain('Beobachtung, Hypothese, Wirkung, Führungsfähig');
+  expect(answerInstruction({ personAssessment: { applicable: true } })).toContain(
+    'Beobachtung, Hypothese, Wirkung, Führungsfähig'
+  );
 });

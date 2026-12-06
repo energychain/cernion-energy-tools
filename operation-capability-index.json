@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "d6553af06d18e2deb8d57b83d0755b4015045bdc85d0c47b1e2fabe44cdf58c2",
+  "sourceOpenApiHash": "16af91a824661b7c2915d82779de1a064954c482ce7bfd1f6541ac516eb21ab6",
   "coverage": {
-    "rawOperationCount": 1312,
-    "operationCount": 1056,
-    "agentableCount": 1054,
+    "rawOperationCount": 1313,
+    "operationCount": 1057,
+    "agentableCount": 1055,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 463,
       "admin": 25,
-      "object_store_write": 285,
+      "object_store_write": 284,
       "process_step": 27,
       "process_start": 54,
       "advisory_plan": 48,
-      "draft_write": 18,
+      "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1036,
+    "resolvedActionCount": 1037,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -73007,7 +73007,7 @@
       "path": "/api/org-model",
       "service": "org-model",
       "action": "org-model.current",
-      "summary": "Current organisation model of the tenant (export)",
+      "summary": "Organisation model in force for the tenant: the last released version (export)",
       "tags": [
         "Organisation Model"
       ],
@@ -73044,12 +73044,17 @@
           "model",
           "current",
           "organisation",
+          "in",
+          "force",
           "tenant",
+          "last",
+          "released",
+          "version",
           "(export)"
         ],
         "negativeCues": [],
         "examples": [
-          "Show me current organisation model of the tenant (export)"
+          "Show me organisation model in force for the tenant: the last released version (export)"
         ],
         "synonyms": [
           "VDMI",
@@ -73067,14 +73072,14 @@
       "path": "/api/org-model",
       "service": "org-model",
       "action": "org-model.save",
-      "summary": "Save a new version of the organisation model (import)",
+      "summary": "Save a new version of the organisation model (import); draft=true keeps it out of routing until released",
       "tags": [
         "Organisation Model"
       ],
       "uiPage": null,
       "oeoClass": null,
-      "operationKind": "object_store_write",
-      "consequenceLevel": "medium",
+      "operationKind": "draft_write",
+      "consequenceLevel": "low",
       "recommendedExecutionMode": "prepare",
       "agentable": true,
       "nonAgentableReason": null,
@@ -73094,10 +73099,10 @@
         "org-model"
       ],
       "sideEffects": [
-        "creates_or_modifies_stored_object"
+        "creates_draft_or_intent"
       ],
       "idempotency": "idempotent",
-      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "rollbackHint": "Discard the created draft/intent - no persisted business state changes until a subsequent confirm/promote step.",
       "parameters": {
         "required": [],
         "optional": []
@@ -73110,11 +73115,18 @@
           "new",
           "version",
           "organisation",
-          "(import)"
+          "(import);",
+          "draft=true",
+          "keeps",
+          "it",
+          "out",
+          "routing",
+          "until",
+          "released"
         ],
         "negativeCues": [],
         "examples": [
-          "Please save a new version of the organisation model (import)"
+          "Please save a new version of the organisation model (import); draft=true keeps it out of routing until released"
         ],
         "synonyms": [
           "VDMI",
@@ -73507,6 +73519,71 @@
         "negativeCues": [],
         "examples": [
           "Show me one version of the organisation model"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "org-model_release",
+      "method": "POST",
+      "path": "/api/org-model/versions/:version/release",
+      "service": "org-model",
+      "action": "org-model.release",
+      "summary": "Release a draft version of the organisation model for routing",
+      "tags": [
+        "Organisation Model"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "draft_write",
+      "consequenceLevel": "low",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "org-model.release"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "org-model:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "org-model"
+      ],
+      "sideEffects": [
+        "creates_draft_or_intent"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Discard the created draft/intent - no persisted business state changes until a subsequent confirm/promote step.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "org",
+          "model",
+          "release",
+          "draft",
+          "version",
+          "organisation",
+          "routing"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please release a draft version of the organisation model for routing"
         ],
         "synonyms": [
           "VDMI",

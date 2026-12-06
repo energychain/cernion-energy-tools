@@ -6,6 +6,31 @@
   many are candidates, how many carry a number and which matched; counts and numbers only, no
   content (diagnosis of UAT SEC-002: the person's own case was not found by its number).
 
+## Unreleased — Asked for the evidence situation, the answer keeps four parts apart
+
+- When the person asks what is backed, open, assumed or contradictory, the answer rule asks for
+  four separate parts: backed (with source), open (a statement that something is missing stands
+  only here), assumptions (estimates and expectations, also reported estimates of other people)
+  and differences between sources; this takes precedence over the person-assessment frame. The
+  "Beleglage" block is left out when the case state holds no backed statement, assumption or
+  difference, so it never contradicts the answer with "nichts erfasst" (RFP FR-EVI-002, UAT rerun
+  on 05b89484).
+
+## Unreleased — A case the organisation model does not cover stays open for triage
+
+- When an organisation model is in force and names no responsible function for the case, the
+  responsibility stays open (owner gap) even if the classification found a route elsewhere; that
+  route is kept as an alternative, and the case goes to triage (RFP FR-ROU-004, AI-004). Before, a
+  guessed route kept such a case out of triage (UAT on 674dc266).
+
+## Unreleased — Organisation model versions are released before they route
+
+- A version of the organisation model can be saved as a draft (`draft: true`) and released by a
+  tenant manager with a reason (`POST /api/org-model/versions/:version/release`). Routing, gates,
+  gaps and the current model use only released versions; every version lists its release state,
+  time, person and reason (RFP FR-ORG-001). A save without `draft` is released at once, as before;
+  versions saved before release states existed count as released when they were saved.
+
 ## Unreleased — A decision assigned by the organisation model is handed over
 
 - When a case waits for a decision and the organisation model names the functions holding the
