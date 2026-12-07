@@ -1720,6 +1720,30 @@ describe('empty classification fields are gaps in the envelope (UAT INT-003)', (
   });
 });
 
+describe('alternative readings of the case (AI-008)', () => {
+  const { envelopeOf } = require('../src/case-state');
+  test('readings with observed features reach the envelope in their order', () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: {
+        object: 'Eingangsmail',
+        task: 'einordnen',
+        caseType: 'Klärung A',
+        alternativeReadings: [
+          { reading: 'Klärung B', signals: ['Text nennt abgelehnte Nachricht'] },
+          { reading: 'Klärung C', signals: [] },
+        ],
+      },
+    });
+    expect(envelopeOf(state).alternativeReadings).toEqual([
+      { reading: 'Klärung B', signals: ['Text nennt abgelehnte Nachricht'] },
+    ]);
+  });
+
+  test('without readings the envelope lists none', () => {
+    expect(envelopeOf(createCaseState()).alternativeReadings).toEqual([]);
+  });
+});
+
 describe("the case's route recommendation backs the answer's recommendation (UI-003)", () => {
   const { authorityGate } = require('../src/case-state');
   const routed = () =>
@@ -1781,4 +1805,34 @@ test('asked for the evidence situation, the answer rule keeps four parts and no 
   expect(answerInstruction({ personAssessment: { applicable: true } })).toContain(
     'Beobachtung, Hypothese, Wirkung, Führungsfähig'
   );
+});
+
+describe('a revision keeps every table (INT-003)', () => {
+  const { usableRevision } = require('../src/case-state');
+  const draft = [
+    'Hier ist der Fallumschlag:',
+    '',
+    '| Feld | Wert |',
+    '| :--- | :--- |',
+    '| Falltyp | Prüfung |',
+    '',
+    '### Nächster Schritt',
+    'Prüfung durchführen.',
+  ].join('\n');
+
+  test('a revision that keeps the table is usable', () => {
+    expect(usableRevision(draft, draft.replace('durchführen', 'vorschlagen'))).toBe(true);
+  });
+
+  test('a revision that drops the table is not', () => {
+    const revision = [
+      'Hier ist der Fallumschlag:',
+      '',
+      'Dieser Schritt dient der Klärung des Falls und seiner Angaben.',
+      '',
+      '### Nächster Schritt',
+      'Prüfung durchführen.',
+    ].join('\n');
+    expect(usableRevision(draft, revision)).toBe(false);
+  });
 });

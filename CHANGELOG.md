@@ -6,6 +6,19 @@
   "Widersprüche" also stands with its own content under "Belegt" (RFP FR-EVI-002). The rerun named
   one of two contradicting sources only in the contradiction (UAT rerun on d3a53c27).
 
+## Unreleased — A review rewrite may not drop a table
+
+- A rewrite by the answer review or the authority gate is only used when it keeps every Markdown
+  table of the draft, as it already had to keep every heading (RFP FR-INT-003). The requested case
+  envelope table had no heading of its own and was gone after the review, while the introduction
+  announcing it stayed (UAT INT-003 T1).
+## Unreleased — The case envelope carries prioritized alternative readings
+
+- The classification names up to three other plausible readings of the case, most plausible
+  first, each with the observed features that carry it; readings without features are dropped.
+  The envelope carries them, and the answer names the main reading and then each alternative in
+  order with its features and the open detail that separates them (RFP FR-AI-008). The UAT rerun
+  stated uncertainty and missing context but not the alternative reading.
 ## Unreleased — The chat answers process-quality questions from the pilot metrics
 
 - Asked how the work spreads over functions and process families, the turn adds the tenant's pilot
