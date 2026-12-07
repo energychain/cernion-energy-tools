@@ -87,4 +87,42 @@ function pilotMetrics(docs, { env = process.env } = {}) {
   };
 }
 
-module.exports = { caseFacts, pilotMetrics };
+// Roles that see the pilot metrics, in the API and in the chat.
+const METRICS_ROLES = ['ROLE_TENANT_ADMIN', 'ROLE_PROCESS_OWNER', 'ROLE_ADMIN', 'ROLE_UTILITY_HQ'];
+const mayReadMetrics = (roles = []) => roles.some((role) => METRICS_ROLES.includes(role));
+
+const LIMITS =
+  'Grenzen: nur Prozessfamilien und Funktionen, nie einzelne Personen; Gruppen unter der Mindestgröße werden zusammengefasst oder nicht ausgewiesen.';
+
+function groupLine(group) {
+  if (group.cases == null) return `- ${group.processFamily}`;
+  const parts = [
+    `${group.cases} Fälle`,
+    `zugeordnet ${group.routed} (davon nach Organisationsmodell ${group.routedByOrganisationModel})`,
+    `offene Zuständigkeit ${group.openResponsibility}`,
+    `an Triage ${group.handedToTriage}`,
+    `mit Korrektur ${group.casesWithCorrection}`,
+  ];
+  if (group.medianHandoverMinutes != null)
+    parts.push(`Median bis Übergabe ${group.medianHandoverMinutes} min`);
+  return `- ${group.processFamily}: ${parts.join(', ')}`;
+}
+
+// The metrics as one evidence item for a chat answer (UAT AUD-004: the chat found no figures
+// although the API held them). Without a management role only purpose and limits are given.
+function metricsEvidence(docs, roles, { env = process.env } = {}) {
+  const k = minGroup(env);
+  const head = `Pilot-Kennzahlen des Mandanten (Zweck: Prozessqualität im Pilot; Mindestgruppengröße ${k}).`;
+  if (!mayReadMetrics(roles))
+    return `${head} Die Zahlen sehen Rollen mit Prozess- oder Mandantenverantwortung. ${LIMITS}`;
+  const result = pilotMetrics(docs, { env });
+  if (result.suppressed) return `${head} Nicht ausgewiesen: ${result.reason}. ${LIMITS}`;
+  return [
+    head,
+    groupLine({ processFamily: 'gesamt', ...result.total }),
+    ...result.groups.map(groupLine),
+    LIMITS,
+  ].join('\n');
+}
+
+module.exports = { caseFacts, pilotMetrics, mayReadMetrics, metricsEvidence };
