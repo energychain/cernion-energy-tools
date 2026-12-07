@@ -88,8 +88,13 @@ function pilotMetrics(docs, { env = process.env } = {}) {
 }
 
 // Roles that see the pilot metrics, in the API and in the chat.
-const METRICS_ROLES = ['ROLE_TENANT_ADMIN', 'ROLE_PROCESS_OWNER', 'ROLE_ADMIN', 'ROLE_UTILITY_HQ'];
-const mayReadMetrics = (roles = []) => roles.some((role) => METRICS_ROLES.includes(role));
+const METRICS_ROLES = new Set([
+  'ROLE_TENANT_ADMIN',
+  'ROLE_PROCESS_OWNER',
+  'ROLE_ADMIN',
+  'ROLE_UTILITY_HQ',
+]);
+const mayReadMetrics = (roles = []) => roles.some((role) => METRICS_ROLES.has(role));
 
 const LIMITS =
   'Grenzen: nur Prozessfamilien und Funktionen, nie einzelne Personen; Gruppen unter der Mindestgröße werden zusammengefasst oder nicht ausgewiesen.';
