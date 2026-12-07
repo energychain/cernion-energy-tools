@@ -7,6 +7,14 @@
   limits for everyone, never persons (RFP FR-AUD-004). The chat had answered that no figures exist
   although the pilot-metrics API held them (UAT AUD-004 rerun). API and chat share one role check.
 
+## Unreleased — A failed asynchronous chat turn resumes with the same key
+
+- A retry with the same Idempotency-Key after a server-side failure runs the turn again on the same
+  job, with the same request id and the attempts on record, instead of a terminal HTTP 500
+  (RFP NFR-003). A rejected request (4xx) fails again with its own status and error class inside
+  the usual error envelope with reference and safe next step; before, the retry answered HTTP 500
+  with the bare message (NFR-003 probe: 422 first, 500 on the retry).
+
 ## Unreleased — The evidence question gets four fixed sections
 
 - Asked for the evidence situation, the turn requests the output with the fixed sections "Belegt",
