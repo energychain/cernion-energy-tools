@@ -716,7 +716,7 @@ async function runContentTurn(
         },
       ],
       constraints: [
-        'Belegt: jede genannte Quelle einzeln mit ihrem Inhalt; was nicht vorliegt, steht nur unter Noch offen; Einschätzungen und Vermutungen, auch berichtete, nur unter Annahmen; sich unterscheidende Quellen unter Widersprüche.',
+        'Belegt: jede genannte Quelle einzeln mit ihrem Inhalt, auch jede, die einer anderen widerspricht; jede Quelle aus Widersprüche steht mit ihrem eigenen Inhalt auch unter Belegt; was nicht vorliegt, steht nur unter Noch offen; Einschätzungen und Vermutungen, auch berichtete, nur unter Annahmen; sich unterscheidende Quellen unter Widersprüche.',
       ],
       forbiddenTerms: situation.conversationPreferences?.forbiddenTerms || [],
       subjects: [],
