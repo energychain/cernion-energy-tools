@@ -1,0 +1,105 @@
+'use strict';
+
+// Model activation (RFP AI-006): a change of the model configuration (provider, model, phase
+// models) must not change the routing behaviour unnoticed. Each configuration is identified by a
+// fingerprint; it counts as activated only after an approval that cites a passed reference gate
+// run against the released reference cases (scripts/rfp-reference-gate.js with --baseline). The
+// case version stamp records whether a case ran on an approved configuration, and with
+// CET_MODEL_ACTIVATION_STRICT=true a configuration without approval makes no model call at all.
+// The last approved configuration stays named as the baseline to return to.
+
+const crypto = require('node:crypto');
+const { MoleculerError } = require('moleculer').Errors;
+
+function modelConfig(env = process.env) {
+  return {
+    provider: (env.LLM_PROVIDER || 'gemini').trim().toLowerCase(),
+    model: (env.WORKBENCH_LLM_MODEL || env.LLM_MODEL || env.GEMINI_MODEL || '').trim(),
+    phaseModels: (env.LLM_PHASE_MODELS || '').trim(),
+  };
+}
+
+function fingerprint(config) {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify([config.provider, config.model, config.phaseModels]))
+    .digest('hex')
+    .slice(0, 16);
+}
+
+// The approvals known to this process; null until the activation service has loaded them.
+let approvals = null;
+
+function setApprovals(list) {
+  approvals = Array.isArray(list)
+    ? list.toSorted((a, b) => String(a.approvedAt).localeCompare(String(b.approvedAt)))
+    : null;
+}
+
+function status(env = process.env) {
+  const config = modelConfig(env);
+  const current = fingerprint(config);
+  const approval = approvals?.findLast((row) => row.fingerprint === current) || null;
+  return {
+    fingerprint: current,
+    config,
+    loaded: approvals !== null,
+    approved: Boolean(approval),
+    approval,
+    // The configuration to return to when a new one fails its gate run.
+    baseline: approvals?.findLast((row) => row.fingerprint !== current) || approval || null,
+  };
+}
+
+// The stamp value for a case: approved, unapproved, or unknown before the approvals are loaded.
+function activationState(env = process.env) {
+  const current = status(env);
+  if (!current.loaded) return 'unknown';
+  return current.approved ? 'approved' : 'unapproved';
+}
+
+const minCases = (env = process.env) =>
+  Math.max(1, Number(env.CET_MODEL_ACTIVATION_MIN_CASES) || 5);
+
+// Why an approval request is not acceptable; empty when it is.
+function approvalProblems({ fingerprint: requested, gate, reason }, env = process.env) {
+  const problems = [];
+  const current = status(env).fingerprint;
+  if (requested !== current)
+    problems.push(
+      `Fingerabdruck ${requested || '(leer)'} ist nicht die aktive Konfiguration ${current}.`
+    );
+  if (gate?.pass !== true) problems.push('Der Referenzlauf ist nicht bestanden.');
+  if (gate?.baselineCompared !== true)
+    problems.push('Der Referenzlauf wurde nicht mit einer Baseline verglichen.');
+  if (!(Number(gate?.cases) >= minCases(env)))
+    problems.push(`Der Referenzlauf umfasst weniger als ${minCases(env)} Referenzfälle.`);
+  if (String(reason || '').trim().length < 10) problems.push('Die Begründung fehlt.');
+  return problems;
+}
+
+const truthy = (value) => ['1', 'true', 'on', 'yes'].includes(String(value || '').toLowerCase());
+
+// Strict mode: no model call with a configuration that has no approval. Before the approvals are
+// loaded (start-up, tests) nothing is refused.
+function assertActivated(env = process.env) {
+  if (!truthy(env.CET_MODEL_ACTIVATION_STRICT)) return;
+  const current = status(env);
+  if (!current.loaded || current.approved) return;
+  throw new MoleculerError(
+    'The model configuration has no approval from a passed reference gate run.',
+    403,
+    'MODEL_NOT_APPROVED',
+    { fingerprint: current.fingerprint, baseline: current.baseline?.config || null }
+  );
+}
+
+module.exports = {
+  activationState,
+  approvalProblems,
+  assertActivated,
+  fingerprint,
+  modelConfig,
+  setApprovals,
+  status,
+};

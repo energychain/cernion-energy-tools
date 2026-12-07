@@ -238,6 +238,8 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   HITL: 'platform',
   // Tenant organisation model: responsibilities, deputies, escalation (RFP FR-ORG)
   'Organisation Model': 'governance',
+  // model configuration approval after a reference gate run (RFP AI-006)
+  'Model Activation': 'governance',
   Analytics: 'platform',
   'Interface Placeholder': 'platform',
   'Investment Planning': 'grid-planning',

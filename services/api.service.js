@@ -2133,6 +2133,8 @@ module.exports = {
           'POST /org-model/resolve': 'org-model.resolve',
           'GET /org-model/gaps': 'org-model.gaps',
           'POST /org-model/gates': 'org-model.gates',
+          'GET /model-activation': 'model-activation.status',
+          'POST /model-activation/approve': 'model-activation.approve',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',
           'GET /hitl/items': 'hitl.list',

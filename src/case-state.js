@@ -2430,6 +2430,8 @@ function versionStamp(env = process.env) {
     ).mode,
     model: (env.WORKBENCH_LLM_MODEL || env.LLM_MODEL || env.GEMINI_MODEL || '').trim(),
     phaseModels: (env.LLM_PHASE_MODELS || '').trim(),
+    // Whether the model configuration had a reference gate approval (RFP AI-006).
+    modelActivation: require('./model-activation').activationState(env),
     release: releaseFingerprint(),
   };
 }
