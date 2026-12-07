@@ -485,6 +485,15 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
       alternativeRoutes: shortList(intent.alternativeRoutes, 4),
       routeTriggers: shortList(intent.routeTriggers, 6),
       openUncertainties: shortList(intent.openUncertainties, 6),
+      // Other plausible readings of the case (RFP FR-AI-008), most plausible first, each with
+      // the observed features that carry it.
+      alternativeReadings: (Array.isArray(intent.alternativeReadings)
+        ? intent.alternativeReadings
+        : []
+      )
+        .map((row) => ({ reading: text(row?.reading, 200), signals: shortList(row?.signals, 4) }))
+        .filter((row) => row.reading && row.signals.length)
+        .slice(0, 3),
       revisedAtTurn: now,
     };
   }
@@ -1176,6 +1185,7 @@ const CASE_VIEW_RULES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
   'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
   'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.',
+  'Nennt envelope.alternativeReadings weitere Deutungen, nenne die Hauptdeutung aus caseType und processFamily mit ihren Merkmalen und danach jede Deutung aus alternativeReadings in dieser Reihenfolge ausdrücklich als nachrangige Alternative mit ihren signals; ergänze keine Tatsachen, die dort nicht stehen, und nenne, welche offene Angabe die Deutungen trennt.',
   'Mögliche Ursachen nur aus activeHypotheses; Einträge aus noLongerValid nie wieder als aktive Ursache oder gleichwertige Möglichkeit nennen, höchstens als überholt mit Grund.',
   'Kennzeichne die Herkunft wesentlicher Aussagen nach claims.basis: user_reported als Angabe der Person, source_observed als in der genannten Quelle gesehen, derived als Ableitung, hypothesis als Annahme. Nichts als gesichert oder geprüft darstellen, was nicht source_observed oder confirmed ist.',
   'Nenne entscheidungsrelevante Unterschiede aus sourceComparison ausdrücklich mit Auswirkung und nötiger Klärung, außer eine Korrektur aus corrections hat den Unterschied entschieden.',
@@ -1240,6 +1250,7 @@ const CASE_UPDATE_SCHEMA = obj(
       alternativeRoutes: arr(str(200), 4),
       routeTriggers: arr(str(200), 6),
       openUncertainties: arr(str(200), 6),
+      alternativeReadings: arr(obj({ reading: str(200), signals: arr(str(200), 4) }), 3),
     }),
     routeFit: arr(
       obj({ candidateId: str(120), fit: { type: 'string', enum: ROUTE_FITS }, reason: str(300) }),
@@ -1467,7 +1478,7 @@ const CASE_UPDATE_SCHEMA = obj(
 
 const UPDATE_INSTRUCTION = [
   'Du führst den Fallzustand eines Arbeitsfalls wie ein erfahrener Kollege. Antworte ausschließlich als JSON nach Schema.',
-  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit und passt eine Familie daraus fachlich zum Gegenstand des Falls, wörtlich diese; passt keine, nie die nächstbeste daraus, sondern die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). Was weder Person noch Quelle tragen, bleibt leer oder offen.',
+  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit und passt eine Familie daraus fachlich zum Gegenstand des Falls, wörtlich diese; passt keine, nie die nächstbeste daraus, sondern die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). alternativeReadings: weitere plausible Deutungen des Falls neben caseType und processFamily, wenn Merkmale aus Nachricht oder Quellen in verschiedene Richtungen weisen, die plausibelste zuerst; reading die Deutung, signals die beobachteten Merkmale, die sie stützen; ohne solche Merkmale leer. Was weder Person noch Quelle tragen, bleibt leer oder offen.',
   'routeFit: Bewerte jeden Kandidaten in candidates danach, ob er den Auftrag tatsächlich bearbeitet (fits), nur teilweise (partial) oder einen anderen Auftrag (unrelated). Gemeinsame Begriffe allein sind keine Passung.',
   'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person, source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich.',
   'claims: Nur neue oder geänderte wesentliche Aussagen dieses Turns (bestehende Aussagen aus caseState nicht wiederholen), je mit basis und evidenceRefs (neue refs oder bestehende E-ids). source_observed oder confirmed nur, wenn genau diese Aussage samt Zeitbezug und Reichweite in der zitierten Evidenz steht; eine Nutzerangabe bleibt user_reported, eine Folgerung derived, Unbelegtes hypothesis. Ersetzt eine Aussage eine frühere, setze replacesClaimId. central für die Kernaussagen.',
@@ -2550,6 +2561,7 @@ function envelopeOf(state) {
       .filter(([, values]) => values.size > 1)
       .map(([kind, values]) => ({ kind, values: [...values] })),
     missingMandatory: missingClassification(fields, intent.missingMandatory),
+    alternativeReadings: list(intent.alternativeReadings),
     // One recommendation object (RFP FR-ROU-002). Without a named route the gap is explicit
     // (FR-ROU-004): CET does not invent a responsibility.
     route: routeWithOrgModel(

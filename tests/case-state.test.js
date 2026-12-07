@@ -1720,6 +1720,30 @@ describe('empty classification fields are gaps in the envelope (UAT INT-003)', (
   });
 });
 
+describe('alternative readings of the case (AI-008)', () => {
+  const { envelopeOf } = require('../src/case-state');
+  test('readings with observed features reach the envelope in their order', () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: {
+        object: 'Eingangsmail',
+        task: 'einordnen',
+        caseType: 'Klärung A',
+        alternativeReadings: [
+          { reading: 'Klärung B', signals: ['Text nennt abgelehnte Nachricht'] },
+          { reading: 'Klärung C', signals: [] },
+        ],
+      },
+    });
+    expect(envelopeOf(state).alternativeReadings).toEqual([
+      { reading: 'Klärung B', signals: ['Text nennt abgelehnte Nachricht'] },
+    ]);
+  });
+
+  test('without readings the envelope lists none', () => {
+    expect(envelopeOf(createCaseState()).alternativeReadings).toEqual([]);
+  });
+});
+
 describe("the case's route recommendation backs the answer's recommendation (UI-003)", () => {
   const { authorityGate } = require('../src/case-state');
   const routed = () =>
