@@ -9,6 +9,18 @@
   route of the case with free capacity is suggested. Cases and functions only, never persons
   (RFP FR-ROU-006, FR-AUD-004).
 
+## Unreleased — A contradicting source stands under "Belegt" too
+
+- Asked for the evidence situation, the section rules say that each source named under
+  "Widersprüche" also stands with its own content under "Belegt" (RFP FR-EVI-002). The rerun named
+  one of two contradicting sources only in the contradiction (UAT rerun on d3a53c27).
+
+## Unreleased — A review rewrite may not drop a table
+
+- A rewrite by the answer review or the authority gate is only used when it keeps every Markdown
+  table of the draft, as it already had to keep every heading (RFP FR-INT-003). The requested case
+  envelope table had no heading of its own and was gone after the review, while the introduction
+  announcing it stayed (UAT INT-003 T1).
 ## Unreleased — The case envelope carries prioritized alternative readings
 
 - The classification names up to three other plausible readings of the case, most plausible
