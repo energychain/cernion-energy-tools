@@ -7,6 +7,13 @@
   is handed as a governance item to exactly their roles. Only those roles can resolve it; full
   access is no substitute. Without a role in the model, `CET_DECISION_ROLE` decides as before
   (RFP FR-GAT-003: the gate right from the model was not enforced).
+## Unreleased — Merge and separation of cases state their reason
+
+- `domain-router.cases.mergeConfirmed` and `.unmergeConfirmed` require a `reason`. The audit entry
+  and the merge entry of the case keep it (RFP FR-COR-004).
+- In the chat, the person's stated reason is taken from the turn. A confirmed merge without one
+  records the proposal's own basis. A separation without a reason asks for it and separates
+  nothing until it is given.
 
 ## Unreleased — Prioritised routing against deadline, urgency, impact and capacity
 

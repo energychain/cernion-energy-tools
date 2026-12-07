@@ -126,7 +126,14 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     );
     expect(events).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: 'corrected', correction: { decision: 'merge_confirmed' } }),
+        expect.objectContaining({
+          kind: 'corrected',
+          correction: {
+            decision: 'merge_confirmed',
+            reason:
+              'Vorschlag wegen gleicher starker Kennungen, von der Person ausdrücklich bestätigt',
+          },
+        }),
       ])
     );
     await expect(
@@ -134,6 +141,7 @@ describe('Case continuation #764 with persisted router and workbench', () => {
         cetCaseId: second.cetCaseId,
         sourceCaseIds: [first.cetCaseId],
         confirmed: false,
+        reason: 'Synthetischer Testgrund',
       })
     ).rejects.toMatchObject({ code: 403 });
   });
@@ -148,6 +156,7 @@ describe('Case continuation #764 with persisted router and workbench', () => {
         cetCaseId: target.cetCaseId,
         sourceCaseIds: [source],
         confirmed: true,
+        reason: 'Synthetischer Testgrund',
       });
     await expect(merge(conflict.cetCaseId)).rejects.toMatchObject({
       code: 403,
@@ -168,6 +177,46 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     );
   });
 
+  // RFP FR-COR-004: merge and separation need a reason, which the audit and the case keep.
+  test('merge and separation need a reason, kept in the audit and the merge entry', async () => {
+    const first = await app.create(ids);
+    const second = await app.create(ids);
+    const p = principal({ meta: auth() });
+    const params = {
+      cetCaseId: second.cetCaseId,
+      sourceCaseIds: [first.cetCaseId],
+      confirmed: true,
+    };
+    await expect(app.call('domain-router.cases.mergeConfirmed', params)).rejects.toMatchObject({
+      name: 'ValidationError',
+    });
+    expect((await app.router.loadCase(p, first.cetCaseId)).mergedInto).toBeUndefined();
+    await app.call('domain-router.cases.mergeConfirmed', { ...params, reason: 'Gleiche Anfrage' });
+    const merged = (await app.router.loadCase(p, second.cetCaseId)).mergedCases[0];
+    expect(merged).toMatchObject({ cetCaseId: first.cetCaseId, reason: 'Gleiche Anfrage' });
+    await expect(
+      app.call('domain-router.cases.unmergeConfirmed', {
+        cetCaseId: second.cetCaseId,
+        confirmed: true,
+      })
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+    await app.call('domain-router.cases.unmergeConfirmed', {
+      cetCaseId: second.cetCaseId,
+      confirmed: true,
+      reason: 'Verschiedene Lieferstellen',
+    });
+    const reasons = (await app.router.eventsDb.allDocs({ include_docs: true })).rows
+      .map(({ doc }) => doc.correction)
+      .filter(Boolean)
+      .map((row) => [row.decision, row.reason]);
+    expect(reasons).toEqual(
+      expect.arrayContaining([
+        ['merge_confirmed', 'Gleiche Anfrage'],
+        ['unmerge_confirmed', 'Verschiedene Lieferstellen'],
+      ])
+    );
+  });
+
   // RFP FR-COR-004: a confirmed merge is reversible; the separation is audited.
   test('a confirmed merge can be reversed: the source case is open and independent again', async () => {
     const first = await app.create(ids);
@@ -177,17 +226,20 @@ describe('Case continuation #764 with persisted router and workbench', () => {
       cetCaseId: second.cetCaseId,
       sourceCaseIds: [first.cetCaseId],
       confirmed: true,
+      reason: 'Synthetischer Testgrund',
     });
     expect((await candidates()).items).toHaveLength(1);
     await expect(
       app.call('domain-router.cases.unmergeConfirmed', {
         cetCaseId: second.cetCaseId,
         confirmed: false,
+        reason: 'Synthetischer Testgrund',
       })
     ).rejects.toMatchObject({ code: 403 });
     const result = await app.call('domain-router.cases.unmergeConfirmed', {
       cetCaseId: second.cetCaseId,
       confirmed: true,
+      reason: 'Synthetischer Testgrund',
     });
     expect(result.restored).toBe(first.cetCaseId);
     expect((await app.router.loadCase(p, first.cetCaseId)).mergedInto).toBeUndefined();
@@ -209,6 +261,7 @@ describe('Case continuation #764 with persisted router and workbench', () => {
       app.call('domain-router.cases.unmergeConfirmed', {
         cetCaseId: second.cetCaseId,
         confirmed: true,
+        reason: 'Synthetischer Testgrund',
       })
     ).rejects.toMatchObject({ code: 403 });
   });
@@ -606,6 +659,7 @@ describe('Case continuation #764 with persisted router and workbench', () => {
         cetCaseId: first.cetCaseId,
         sourceCaseIds: [second.cetCaseId],
         confirmed: true,
+        reason: 'Synthetischer Testgrund',
       })
     ).rejects.toThrow('Synthetic audit unavailable');
     audit.mockRestore();
@@ -638,7 +692,12 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     const second = await app.create(ids, auth('actor-b', ['ROLE_OTHER']));
     const result = await app.call(
       'domain-router.cases.mergeConfirmed',
-      { cetCaseId: first.cetCaseId, sourceCaseIds: [second.cetCaseId], confirmed: true },
+      {
+        cetCaseId: first.cetCaseId,
+        sourceCaseIds: [second.cetCaseId],
+        confirmed: true,
+        reason: 'Synthetischer Testgrund',
+      },
       auth('actor-c', ['ROLE_ANOTHER'])
     );
     expect(result.merged).toEqual([second.cetCaseId]);
