@@ -2471,11 +2471,10 @@ function routeWithOrgModel(route, orgRoute) {
     .map((row) => (typeof row === 'string' ? row : row?.function))
     .filter((fn) => fn && fn !== acting);
   const holders = [orgRoute.acting, orgRoute.primary, ...list(orgRoute.competences)];
-  const decisionBy = [
-    ...new Set(
-      holders.filter((row) => list(row?.rights).includes('decide')).map((row) => row.function)
-    ),
-  ];
+  const deciders = holders.filter((row) => list(row?.rights).includes('decide'));
+  const decisionBy = [...new Set(deciders.map((row) => row.function))];
+  // The access roles holding those functions enforce the decision right (FR-GAT-003).
+  const decisionRoles = [...new Set(deciders.map((row) => row.accessRole).filter(Boolean))];
   return {
     ...route,
     primary: acting,
@@ -2484,6 +2483,7 @@ function routeWithOrgModel(route, orgRoute) {
     actingAs: orgRoute.acting.as,
     absentFunction: orgRoute.primary?.absent ? orgRoute.primary.function : '',
     decisionBy,
+    decisionRoles,
     escalation: orgRoute.escalation || '',
     ownerGap: false,
   };

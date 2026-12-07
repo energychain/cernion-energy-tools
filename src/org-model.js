@@ -75,6 +75,11 @@ function normalizeAssignment(row, index) {
   if (!PROVIDERS.includes(provider))
     invalid(`${label}.provider muss eines von ${PROVIDERS.join(', ')} sein.`);
   const [validFrom, validTo] = period(row, 'validFrom', 'validTo', label);
+  // The access role that holds the function (FR-GAT-003): decisions the model assigns to the
+  // function go to this role; optional. A format check on the role name.
+  const accessRole = text(row.accessRole);
+  if (accessRole && !/^ROLE_[A-Z0-9_]{2,80}$/u.test(accessRole))
+    invalid(`${label}.accessRole muss die Form ROLE_NAME haben.`);
   return {
     id: text(row.id) || `a${index + 1}`,
     processFamily,
@@ -87,6 +92,7 @@ function normalizeAssignment(row, index) {
     provider,
     validFrom,
     validTo,
+    accessRole,
   };
 }
 
@@ -139,9 +145,10 @@ function mostSpecific(rows) {
   return rows.filter((row) => row.score === top);
 }
 
-const brief = ({ id, function: fn, rights, provider, escalation, allowedActions }) => ({
+const brief = ({ id, function: fn, rights, provider, escalation, allowedActions, accessRole }) => ({
   id,
   function: fn,
+  accessRole: accessRole || '',
   rights,
   provider,
   escalation,

@@ -101,6 +101,32 @@ describe('a decision assigned by the organisation model (UAT ROU-005)', () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 
+  test('the access role of the deciding function decides, not the configured one (FR-GAT-003)', async () => {
+    process.env.CET_DECISION_ROLE = 'ROLE_PROCESS_OWNER';
+    const withRoles = {
+      ...resolved,
+      competences: [
+        {
+          function: 'Teamleitung Abrechnung',
+          rights: ['decide', 'gate'],
+          accessRole: 'ROLE_TEAMLEITUNG_ABRECHNUNG',
+        },
+      ],
+    };
+    const routed = await applyOrgRoute({ call: async () => withRoles }, {}, waitingForDecision());
+    const call = jest.fn(async () => ({ item: { id: 'd-2' } }));
+    const result = await requestDecision({ call }, {}, { caseId: 'c9', caseState: routed });
+    expect(call).toHaveBeenCalledWith(
+      'hitl.create',
+      expect.objectContaining({
+        governance: true,
+        responsibleRole: 'ROLE_TEAMLEITUNG_ABRECHNUNG',
+      }),
+      { meta: {} }
+    );
+    expect(result.caseState.decisionRequest.roles).toEqual(['ROLE_TEAMLEITUNG_ABRECHNUNG']);
+  });
+
   test('no escalation without a deciding function in the model', async () => {
     const call = jest.fn();
     const result = await requestDecision(

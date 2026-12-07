@@ -99,6 +99,18 @@ describe('organisation model logic', () => {
     expect(report.totals).toMatchObject({ scopes: 1, ownerGaps: 1 });
   });
 
+  it('keeps the access role of a function and rejects a malformed one (FR-GAT-003)', () => {
+    const model = normalizeModel({
+      assignments: [
+        { processFamily: 'P', function: 'F', kind: 'main', accessRole: 'ROLE_FACHFREIGABE' },
+      ],
+    });
+    expect(resolve(model, { processFamily: 'P' }).primary.accessRole).toBe('ROLE_FACHFREIGABE');
+    expect(() =>
+      normalizeModel({ assignments: [{ processFamily: 'P', function: 'F', accessRole: 'admin' }] })
+    ).toThrow(/accessRole/);
+  });
+
   it('rejects invalid models', () => {
     expect(() => normalizeModel({ assignments: [{ processFamily: 'X' }] })).toThrow(
       'function fehlt'
