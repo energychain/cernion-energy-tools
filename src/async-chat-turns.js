@@ -141,23 +141,32 @@ async function runChatTurn({
 }) {
   const scoped = scopedKey(tenantId, key);
   const existing = jobStore.findJobByIdempotencyKey(SERVICE, ACTION, scoped);
-  if (existing?.tenantId === String(tenantId)) return replay(existing);
+  const own = existing?.tenantId === String(tenantId) ? existing : null;
   if (running.has(scoped)) return replay(jobStore.getJob(running.get(scoped)));
+  // A server-side failure is resumable: the retry with the same key runs the turn again on the
+  // same job, with the attempts on record (RFP NFR-003). Everything else replays.
+  if (own && !resumable(own)) return replay(own);
 
   const t0 = Date.now();
   // The store returns the id of the new job.
   const job = {
-    jobId: jobStore.createJob({
-      service: SERVICE,
-      action: ACTION,
-      idempotencyKey: scoped,
-      tenantId,
-    }),
+    jobId:
+      own?.jobId ||
+      jobStore.createJob({
+        service: SERVICE,
+        action: ACTION,
+        idempotencyKey: scoped,
+        tenantId,
+      }),
   };
   running.set(scoped, job.jobId);
+  const attempts = [...(own?.attempts || []), { at: new Date().toISOString() }];
   jobStore.updateJob(job.jobId, {
+    attempts,
+    error: null,
+    failure: null,
     turn: {
-      requestId: crypto.randomUUID(),
+      requestId: own?.turn?.requestId || crypto.randomUUID(),
       idempotencyKey: key,
       parent,
       assistant: { done: false, content: '' },
@@ -182,6 +191,7 @@ async function runChatTurn({
       jobStore.updateJob(job.jobId, {
         status: jobStore.JOB_STATUS.ERROR,
         error: String(error?.message || 'failed').slice(0, 300),
+        failure: failureOf(error),
       });
       throw error;
     } finally {
@@ -203,12 +213,30 @@ async function runChatTurn({
     : { httpStatus: 202, body: descriptor(jobStore.getJob(job.jobId)) };
 }
 
+// The failure as the caller saw it: status and error class, so a retry answers the same.
+function failureOf(error) {
+  const code = Number(error?.code);
+  return {
+    code: Number.isInteger(code) && code >= 400 && code < 600 ? code : 500,
+    type: String(error?.type || '').slice(0, 100) || null,
+  };
+}
+
+const resumable = (job) =>
+  job.status === jobStore.JOB_STATUS.ERROR && (job.failure?.code ?? 500) >= 500;
+
 // A retry: the stored completion with the job fields once completed, the running descriptor
-// while it runs, a terminal error once failed; never a second turn.
+// while it runs; a rejected request fails again with its own status and error class (the API
+// wraps it into the usual error envelope with reference and safe next step). Never a second turn.
 function replay(job) {
   if (job.status === jobStore.JOB_STATUS.COMPLETED)
     return { httpStatus: 200, body: { ...jobStore.getResult(job.jobId), ...descriptor(job) } };
-  if (job.status === jobStore.JOB_STATUS.ERROR) return { httpStatus: 500, body: descriptor(job) };
+  if (job.status === jobStore.JOB_STATUS.ERROR) {
+    const error = new Error(job.error || 'failed');
+    error.code = job.failure?.code || 500;
+    error.type = job.failure?.type || 'CHAT_TURN_FAILED';
+    throw error;
+  }
   return { httpStatus: 202, body: descriptor(job) };
 }
 
