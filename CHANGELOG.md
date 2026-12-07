@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A review rewrite may not drop a table
+
+- A rewrite by the answer review or the authority gate is only used when it keeps every Markdown
+  table of the draft, as it already had to keep every heading (RFP FR-INT-003). The requested case
+  envelope table had no heading of its own and was gone after the review, while the introduction
+  announcing it stayed (UAT INT-003 T1).
+
 ## Unreleased — A failed asynchronous chat turn resumes with the same key
 
 - A retry with the same Idempotency-Key after a server-side failure runs the turn again on the same

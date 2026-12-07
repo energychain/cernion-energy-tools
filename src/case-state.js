@@ -1728,10 +1728,20 @@ function sectionCount(value) {
     .filter((line) => /^#{1,6}\s+\S/u.test(line.trim())).length;
 }
 
+// Markdown table header separators (| --- | --- |): one per table.
+function tableCount(value) {
+  return String(value || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^\|[\s:|-]+\|$/u.test(line) && line.includes('---')).length;
+}
+
 function usableRevision(draft, revision) {
   if (revision.length < draft.trim().length * MIN_REVISION_SHARE) return false;
-  // A heading may be renamed (an internal label), but no section may disappear.
-  return sectionCount(revision) >= sectionCount(draft);
+  // A heading may be renamed (an internal label), but no section may disappear; nor may a table,
+  // which often has no heading of its own (UAT INT-003 T1: the requested case envelope table was
+  // gone after the review, the intro announcing it stayed).
+  return sectionCount(revision) >= sectionCount(draft) && tableCount(revision) >= tableCount(draft);
 }
 
 const REVIEW_SCHEMA = obj({
@@ -2593,6 +2603,7 @@ function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
 }
 
 module.exports = {
+  usableRevision,
   readinessOf,
   readinessNote,
   evidenceOverview,
