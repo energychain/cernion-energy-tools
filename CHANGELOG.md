@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Merge and separation of cases state their reason
+
+- `domain-router.cases.mergeConfirmed` and `.unmergeConfirmed` require a `reason`. The audit entry
+  and the merge entry of the case keep it (RFP FR-COR-004).
+- In the chat, the person's stated reason is taken from the turn. A confirmed merge without one
+  records the proposal's own basis. A separation without a reason asks for it and separates
+  nothing until it is given.
+
 ## Unreleased — The case envelope carries prioritized alternative readings
 
 - The classification names up to three other plausible readings of the case, most plausible
