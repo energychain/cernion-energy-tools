@@ -1622,6 +1622,30 @@ describe('versions in force per case', () => {
     if (before === undefined) delete process.env.WORKBENCH_LLM_MODEL;
     else process.env.WORKBENCH_LLM_MODEL = before;
   });
+
+  test('the rule version is recorded or marked as not used (AI-002)', () => {
+    const { keepVersions } = require('../src/case-state');
+    const state = applyCaseUpdate(createCaseState(), {}, { turn: 1 });
+    expect(state.versions.at(-1).orgModel).toBe('nicht verwendet');
+    const routed = { ...state, orgRoute: { version: 4 } };
+    keepVersions(routed, 2);
+    expect(routed.versions.map((row) => [row.since, row.orgModel])).toEqual([
+      [1, 'nicht verwendet'],
+      [2, 'v4'],
+    ]);
+  });
+
+  test('a long history keeps its first entry (AI-002)', () => {
+    const { keepVersions } = require('../src/case-state');
+    const state = { versions: [] };
+    for (let turn = 1; turn <= 60; turn++) {
+      state.orgRoute = { version: turn };
+      keepVersions(state, turn);
+    }
+    expect(state.versions).toHaveLength(50);
+    expect(state.versions[0]).toMatchObject({ since: 1, orgModel: 'v1', omittedAfter: 10 });
+    expect(state.versions.at(-1)).toMatchObject({ since: 60, orgModel: 'v60' });
+  });
 });
 
 describe('evidence situation block (UAT EVI-002)', () => {
