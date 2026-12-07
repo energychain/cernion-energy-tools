@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — A contradicting source stands under "Belegt" too
+
+- Asked for the evidence situation, the section rules say that each source named under
+  "Widersprüche" also stands with its own content under "Belegt" (RFP FR-EVI-002). The rerun named
+  one of two contradicting sources only in the contradiction (UAT rerun on d3a53c27).
+
 ## Unreleased — A review rewrite may not drop a table
 
 - A rewrite by the answer review or the authority gate is only used when it keeps every Markdown
