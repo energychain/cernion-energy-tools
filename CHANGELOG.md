@@ -6,6 +6,12 @@
   table of the draft, as it already had to keep every heading (RFP FR-INT-003). The requested case
   envelope table had no heading of its own and was gone after the review, while the introduction
   announcing it stayed (UAT INT-003 T1).
+## Unreleased — The chat answers process-quality questions from the pilot metrics
+
+- Asked how the work spreads over functions and process families, the turn adds the tenant's pilot
+  metrics as evidence: per process family for management roles, purpose, minimum group size and
+  limits for everyone, never persons (RFP FR-AUD-004). The chat had answered that no figures exist
+  although the pilot-metrics API held them (UAT AUD-004 rerun). API and chat share one role check.
 
 ## Unreleased — A failed asynchronous chat turn resumes with the same key
 
