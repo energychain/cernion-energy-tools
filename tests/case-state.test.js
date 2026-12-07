@@ -1806,3 +1806,33 @@ test('asked for the evidence situation, the answer rule keeps four parts and no 
     'Beobachtung, Hypothese, Wirkung, Führungsfähig'
   );
 });
+
+describe('a revision keeps every table (INT-003)', () => {
+  const { usableRevision } = require('../src/case-state');
+  const draft = [
+    'Hier ist der Fallumschlag:',
+    '',
+    '| Feld | Wert |',
+    '| :--- | :--- |',
+    '| Falltyp | Prüfung |',
+    '',
+    '### Nächster Schritt',
+    'Prüfung durchführen.',
+  ].join('\n');
+
+  test('a revision that keeps the table is usable', () => {
+    expect(usableRevision(draft, draft.replace('durchführen', 'vorschlagen'))).toBe(true);
+  });
+
+  test('a revision that drops the table is not', () => {
+    const revision = [
+      'Hier ist der Fallumschlag:',
+      '',
+      'Dieser Schritt dient der Klärung des Falls und seiner Angaben.',
+      '',
+      '### Nächster Schritt',
+      'Prüfung durchführen.',
+    ].join('\n');
+    expect(usableRevision(draft, revision)).toBe(false);
+  });
+});

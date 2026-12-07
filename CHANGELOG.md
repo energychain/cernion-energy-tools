@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — A review rewrite may not drop a table
+
+- A rewrite by the answer review or the authority gate is only used when it keeps every Markdown
+  table of the draft, as it already had to keep every heading (RFP FR-INT-003). The requested case
+  envelope table had no heading of its own and was gone after the review, while the introduction
+  announcing it stayed (UAT INT-003 T1).
 ## Unreleased — The case envelope carries prioritized alternative readings
 
 - The classification names up to three other plausible readings of the case, most plausible
