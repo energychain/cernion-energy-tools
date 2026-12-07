@@ -64,6 +64,21 @@ describe('prioritised routing (FR-ROU-006)', () => {
     expect(JSON.stringify(out)).not.toMatch(/actorId|userId/);
   });
 
+  test('each case shows its route, confidence, uncertainty, owner gap and HITL status', () => {
+    const open = doc('g', { route: '' });
+    open.caseState.workIntent.confidence = 0.4;
+    open.caseState.workIntent.openUncertainties = ['Marktrolle offen'];
+    open.caseState.triageRequest = { itemId: 'h-1', role: 'ROLE_TENANT_ADMIN', atTurn: 1 };
+    const [row] = priorities([open], { now: NOW }).cases;
+    expect(row).toMatchObject({
+      function: '',
+      confidence: 0.4,
+      uncertainties: ['Marktrolle offen'],
+      ownerGap: true,
+      hitl: [{ kind: 'routing-triage', itemId: 'h-1', role: 'ROLE_TENANT_ADMIN' }],
+    });
+  });
+
   test('reads only calendar dates as deadlines', () => {
     expect(deadlineDate('bis 2026-12-09')).toBe(Date.UTC(2026, 11, 9));
     expect(deadlineDate('am 9.12.2026')).toBe(Date.UTC(2026, 11, 9));
