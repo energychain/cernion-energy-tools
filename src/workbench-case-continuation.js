@@ -180,12 +180,20 @@ async function unmergeCommand(service, ctx, p, envelope, meta, command) {
         ? `Zusammengeführt sind: ${refs.map((item) => item.displayRef).join(', ')}. Welchen Fall soll ich wieder abtrennen?`
         : 'In diesen Fall wurde kein anderer Fall zusammengeführt.',
     };
+  // A separation states its reason (RFP FR-COR-004); without one CET asks and separates nothing.
+  const reason = String(command.reason || '').trim();
+  if (reason.length < 3)
+    return {
+      mode: 'correction',
+      responseText: `Aus welchem Grund soll ich ${named?.displayRef || refs.at(-1).displayRef} wieder abtrennen? Der Grund wird mit der Trennung auditiert; bis dahin bleibt die Zusammenführung bestehen.`,
+    };
   const result = await ctx.call(
     'domain-router.cases.unmergeConfirmed',
     {
       cetCaseId: target.cetCaseId,
       ...(named ? { sourceCaseId: named.cetCaseId } : {}),
       confirmed: true,
+      reason,
     },
     { meta }
   );
@@ -227,9 +235,13 @@ async function mergeCommand(service, ctx, p, envelope, meta, command) {
     };
   let result;
   try {
+    // The person's reason, else the proposal's own basis that the person confirmed (FR-COR-004).
+    const reason =
+      String(command?.reason || '').trim() ||
+      'Vorschlag wegen gleicher starker Kennungen, von der Person ausdrücklich bestätigt';
     result = await ctx.call(
       'domain-router.cases.mergeConfirmed',
-      { ...proposal, confirmed: true },
+      { ...proposal, confirmed: true, reason },
       { meta }
     );
   } catch (error) {

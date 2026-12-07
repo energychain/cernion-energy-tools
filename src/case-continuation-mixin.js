@@ -47,6 +47,8 @@ module.exports = {
         cetCaseId: 'string',
         sourceCaseIds: { type: 'array', min: 1, max: 20, items: 'string' },
         confirmed: { type: 'boolean' },
+        // Every merge and separation states its reason (RFP FR-COR-004).
+        reason: { type: 'string', trim: true, min: 3, max: 500 },
       },
       async handler(ctx) {
         const p = principal(ctx, ctx.params);
@@ -85,10 +87,17 @@ module.exports = {
           const entryId = randomUUID();
           await this.auditCaseAccess(p, target, 'corrected', entryId, source.cetCaseId, {
             decision: 'merge_confirmed',
+            reason: ctx.params.reason,
           });
           target.mergedCases = [
             ...(target.mergedCases || []).filter((item) => item.cetCaseId !== source.cetCaseId),
-            { cetCaseId: source.cetCaseId, snapshot: source, entryId },
+            {
+              cetCaseId: source.cetCaseId,
+              snapshot: source,
+              entryId,
+              reason: ctx.params.reason,
+              mergedAt: new Date().toISOString(),
+            },
           ];
           target.sensitivityFlags = [
             ...new Set([...target.sensitivityFlags, ...source.sensitivityFlags]),
@@ -115,6 +124,7 @@ module.exports = {
         cetCaseId: 'string',
         sourceCaseId: { type: 'string', optional: true },
         confirmed: { type: 'boolean' },
+        reason: { type: 'string', trim: true, min: 3, max: 500 },
       },
       async handler(ctx) {
         const p = principal(ctx, ctx.params);
@@ -130,6 +140,7 @@ module.exports = {
         await this.auditCaseAccess(p, target, 'corrected', randomUUID(), source.cetCaseId, {
           decision: 'unmerge_confirmed',
           mergeEntryId: entry.entryId,
+          reason: ctx.params.reason,
         });
         target.mergedCases = merged.filter((item) => item.cetCaseId !== source.cetCaseId);
         target.caseStateVersion++;
