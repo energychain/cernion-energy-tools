@@ -73134,6 +73134,42 @@
         "parameters": []
       }
     },
+    "/api/workbench/priorities": {
+      "get": {
+        "operationId": "workbench_casePriorities",
+        "summary": "Cases in priority order with reasons; open cases per function against its capacity",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": []
+      }
+    },
     "/api/workbench/activities": {
       "get": {
         "operationId": "workbench_activities_list",
