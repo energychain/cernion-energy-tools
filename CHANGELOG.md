@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The case envelope carries prioritized alternative readings
+
+- The classification names up to three other plausible readings of the case, most plausible
+  first, each with the observed features that carry it; readings without features are dropped.
+  The envelope carries them, and the answer names the main reading and then each alternative in
+  order with its features and the open detail that separates them (RFP FR-AI-008). The UAT rerun
+  stated uncertainty and missing context but not the alternative reading.
 ## Unreleased — The chat answers process-quality questions from the pilot metrics
 
 - Asked how the work spreads over functions and process families, the turn adds the tenant's pilot
