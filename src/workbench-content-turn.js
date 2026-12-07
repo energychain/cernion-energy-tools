@@ -1550,6 +1550,14 @@ async function runContentTurn(
     retrieval.trace.push(...searched.trace);
     retrieval.knowledgeSearch = searched.trace;
   }
+  // Aggregated process quality over the tenant's cases (FR-AUD-004): figures per process family
+  // for management roles, purpose and limits for everyone; never persons.
+  if (situation.processQualityQuestion?.asked && service.caseMetricsEvidence)
+    retrieval.evidence.push({
+      source: 'case-metrics',
+      value: await service.caseMetricsEvidence(p),
+      metadata: { requestedSearch: true },
+    });
   // Revalidate managed evidence, including cached reads and draft follow-ups.
   retrieval.evidence = await documentKnowledge.currentEvidence(memoryCtx, retrieval.evidence);
   // Conversation scope (TWL CTX-01): other conversations and cases only when asked for or named.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The chat answers process-quality questions from the pilot metrics
+
+- Asked how the work spreads over functions and process families, the turn adds the tenant's pilot
+  metrics as evidence: per process family for management roles, purpose, minimum group size and
+  limits for everyone, never persons (RFP FR-AUD-004). The chat had answered that no figures exist
+  although the pilot-metrics API held them (UAT AUD-004 rerun). API and chat share one role check.
+
 ## Unreleased — A failed asynchronous chat turn resumes with the same key
 
 - A retry with the same Idempotency-Key after a server-side failure runs the turn again on the same
