@@ -75,6 +75,10 @@ function normalizeAssignment(row, index) {
   if (!PROVIDERS.includes(provider))
     invalid(`${label}.provider muss eines von ${PROVIDERS.join(', ')} sein.`);
   const [validFrom, validTo] = period(row, 'validFrom', 'validTo', label);
+  // Open cases the function can hold at once (FR-ROU-006); optional.
+  const capacity = row.capacity ?? null;
+  if (capacity !== null && !(Number.isInteger(capacity) && capacity > 0 && capacity <= 100000))
+    invalid(`${label}.capacity muss eine positive ganze Zahl sein.`);
   return {
     id: text(row.id) || `a${index + 1}`,
     processFamily,
@@ -87,6 +91,7 @@ function normalizeAssignment(row, index) {
     provider,
     validFrom,
     validTo,
+    capacity,
   };
 }
 

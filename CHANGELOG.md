@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Prioritised routing against deadline, urgency, impact and capacity
+
+- `GET /api/workbench/priorities` (management roles) orders the tenant's cases by urgency, a
+  deadline given as a calendar date, open responsibility and prevented rule violations, each with
+  its reasons. Open cases per function are set against the function's capacity, a new optional
+  `capacity` per assignment in the organisation model. For an overloaded function, an alternative
+  route of the case with free capacity is suggested. Cases and functions only, never persons
+  (RFP FR-ROU-006, FR-AUD-004).
+
 ## Unreleased — The case envelope carries prioritized alternative readings
 
 - The classification names up to three other plausible readings of the case, most plausible
