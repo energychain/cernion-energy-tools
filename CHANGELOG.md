@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — The training exclusion of every model call is counted in the usage record
+
+- The tenant's usage record counts model calls per training-exclusion mode per day and month
+  (`byTrainingExclusion`), and the last call's meta carries its mode. Before, the mode was only on
+  the trace, so a call without verified exclusion left no lasting record (RFP SEC-006).
+
 ## Unreleased — A review rewrite may not drop a table
 
 - A rewrite by the answer review or the authority gate is only used when it keeps every Markdown

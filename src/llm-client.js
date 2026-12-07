@@ -272,6 +272,7 @@ async function recordLlmUsageSafely({
   prompt,
   completion,
   usage,
+  trainingExclusion,
 }) {
   const tenantId = resolveQuotaTenantId(options);
   if (!tenantId) return;
@@ -285,6 +286,7 @@ async function recordLlmUsageSafely({
       prompt,
       completion,
       usage,
+      trainingExclusion,
     });
     await emitQuotaEvents(snapshot.newEvents || [], options, { source: 'llm-postcall', operation });
   } catch (error) {
@@ -375,6 +377,7 @@ async function observeLlmCall(adapter, operation, options, usageInput, task) {
           prompt: usageInput,
           completion: result,
           usage: options?.usage,
+          trainingExclusion: exclusion.mode,
         });
         return result;
       } catch (error) {
