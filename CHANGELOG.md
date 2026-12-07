@@ -7,6 +7,12 @@
   The envelope carries them, and the answer names the main reading and then each alternative in
   order with its features and the open detail that separates them (RFP FR-AI-008). The UAT rerun
   stated uncertainty and missing context but not the alternative reading.
+## Unreleased — The chat answers process-quality questions from the pilot metrics
+
+- Asked how the work spreads over functions and process families, the turn adds the tenant's pilot
+  metrics as evidence: per process family for management roles, purpose, minimum group size and
+  limits for everyone, never persons (RFP FR-AUD-004). The chat had answered that no figures exist
+  although the pilot-metrics API held them (UAT AUD-004 rerun). API and chat share one role check.
 
 ## Unreleased — A failed asynchronous chat turn resumes with the same key
 

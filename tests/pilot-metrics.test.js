@@ -1,6 +1,11 @@
 'use strict';
 
-const { pilotMetrics, caseFacts } = require('../src/pilot-metrics');
+const {
+  pilotMetrics,
+  caseFacts,
+  metricsEvidence,
+  mayReadMetrics,
+} = require('../src/pilot-metrics');
 
 const env = { CET_METRICS_MIN_GROUP: '3' };
 const doc = ({
@@ -65,5 +70,17 @@ describe('pilot metrics', () => {
       ownerGap: false,
       handoverMs: 120000,
     });
+  });
+
+  it('gives the chat figures per family for management roles only', () => {
+    const docs = [1, 2, 3].map(() => doc({ route: 'Abrechnung', minutes: 4 }));
+    const text = metricsEvidence(docs, ['ROLE_PROCESS_OWNER'], { env });
+    expect(text).toContain('Abrechnung: 3 Fälle');
+    expect(text).toContain('nie einzelne Personen');
+    const limited = metricsEvidence(docs, ['ROLE_USER'], { env });
+    expect(limited).not.toContain('3 Fälle');
+    expect(limited).toContain('Mindestgruppengröße 3');
+    expect(mayReadMetrics(['ROLE_TENANT_ADMIN'])).toBe(true);
+    expect(mayReadMetrics(['ROLE_USER'])).toBe(false);
   });
 });

@@ -177,11 +177,7 @@ module.exports = {
       'Pilot metrics per process family: routing coverage, open responsibilities, triage, corrections, hand-over time',
       async function (ctx) {
         const p = principal(ctx, ctx.params);
-        if (
-          !p.roles.some((r) =>
-            ['ROLE_TENANT_ADMIN', 'ROLE_PROCESS_OWNER', 'ROLE_ADMIN', 'ROLE_UTILITY_HQ'].includes(r)
-          )
-        )
+        if (!require('../src/pilot-metrics').mayReadMetrics(p.roles))
           throw new Errors.MoleculerClientError(
             'Pilot metrics require a management role',
             403,
@@ -2182,6 +2178,11 @@ module.exports = {
     });
   },
   methods: {
+    // Pilot metrics as chat evidence (FR-AUD-004); figures for management roles only.
+    async caseMetricsEvidence(p) {
+      const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+      return require('../src/pilot-metrics').metricsEvidence(docs, p.roles || []);
+    },
     safeUserContext(profile) {
       if (!profile) return null;
       return {
