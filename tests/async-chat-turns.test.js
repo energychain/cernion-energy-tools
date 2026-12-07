@@ -110,8 +110,14 @@ describe('asynchronous chat turns (DEV-UAT-006, TECH-ASYNC-01)', () => {
     expect(turns.ownJob(first.body.jobId, 'other-tenant')).toBeNull();
   });
 
-  test('a failed turn ends in a terminal error, also for a retry', async () => {
-    const run = () => later(40).then(() => Promise.reject(new Error('Modell nicht erreichbar')));
+  test('a server-side failure resumes on the same job with the same key', async () => {
+    let runs = 0;
+    const run = () => {
+      runs += 1;
+      return runs === 1
+        ? later(40).then(() => Promise.reject(new Error('Modell nicht erreichbar')))
+        : later(5, completion('Wiederaufgenommen'));
+    };
     const first = await turns.runChatTurn({
       tenantId: 't3',
       key: 'key-fail-0001',
@@ -121,17 +127,41 @@ describe('asynchronous chat turns (DEV-UAT-006, TECH-ASYNC-01)', () => {
     });
     expect(first.httpStatus).toBe(202);
     await later(80);
+    expect(turns.ownJob(first.body.jobId, 't3')).toMatchObject({
+      status: 'error',
+      failure: { code: 500 },
+    });
     const retry = await turns.runChatTurn({
       tenantId: 't3',
       key: 'key-fail-0001',
       parent: 'm',
       run,
-      syncWindowMs: 10,
+      syncWindowMs: 200,
     });
-    expect(retry).toMatchObject({
-      httpStatus: 500,
-      body: { status: 'error', jobId: first.body.jobId },
+    expect(retry).toMatchObject({ httpStatus: 200, body: { id: 'chatcmpl-1' } });
+    const job = turns.ownJob(first.body.jobId, 't3');
+    expect(job.status).toBe('completed');
+    expect(job.attempts).toHaveLength(2);
+    expect(job.turn.requestId).toBe(first.body.requestId);
+    expect(runs).toBe(2);
+  });
+
+  test('a rejected request fails again with its own status, never as 500', async () => {
+    let runs = 0;
+    const run = () => {
+      runs += 1;
+      const error = new Error('conversationId required');
+      error.code = 422;
+      error.type = 'WORKBENCH_CONTRACT_INVALID';
+      return Promise.reject(error);
+    };
+    const args = { tenantId: 't3', key: 'key-reject-0001', parent: 'm', run, syncWindowMs: 50 };
+    await expect(turns.runChatTurn(args)).rejects.toMatchObject({ code: 422 });
+    await expect(turns.runChatTurn(args)).rejects.toMatchObject({
+      code: 422,
+      type: 'WORKBENCH_CONTRACT_INVALID',
     });
+    expect(runs).toBe(1);
   });
 
   test('switches, keys, parent and the test delay are guarded', () => {
