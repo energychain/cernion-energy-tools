@@ -6,6 +6,30 @@
   exist but are reserved to roles with process or tenant responsibility, and whom to ask
   (RFP FR-AUD-004). The UAT rerun on fc95d285 answered that no figures were documented.
 
+## Unreleased — Asked what a matter is about and how certain, the answer gives ranked readings
+
+- The understanding marks a question about what a matter is about or how certain its reading is.
+  The turn then requests fixed sections, like the evidence question:
+  - "Einordnung": the main reading with its features;
+  - "Alternativen": ranked, marked as lower-ranked, each with its features;
+  - "Wie sicher": the uncertainty in words, with its reason;
+  - "Fehlender Kontext": the detail that separates the readings;
+  - "Sicherer Schritt": a step that holds under every reading.
+- RFP AI-008. The UAT rerun on b0866cdb named alternative routes but no ranked alternative reading,
+  and gave no uncertainty in words.
+
+## Unreleased — A model change needs a passed reference gate run before it counts as activated
+
+- The model configuration (provider, model, phase models) gets a fingerprint. A platform
+  administrator approves it via `POST /api/model-activation/approve`, which is accepted only for a
+  passed reference gate run compared to a baseline with enough cases, and with a reason.
+- An unapproved configuration is logged and reported as a governance event on start.
+- Every case's version stamp records whether its configuration was approved.
+- With `CET_MODEL_ACTIVATION_STRICT=true`, model calls on an unapproved configuration are
+  refused.
+- `GET /api/model-activation` names the baseline to return to.
+- The reference gate's result carries the summary the approval cites (RFP AI-006; the gate existed
+  but was not coupled to activation).
 ## Unreleased — A process-quality question reads no other tool
 
 - A question about the aggregated process quality is answered from the tenant's case metrics. The
