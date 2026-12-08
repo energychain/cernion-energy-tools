@@ -6,6 +6,23 @@
   priority list, in the API and in the chat. This covers a read-only management view, such as a
   deputy without decision rights. Persons stay out, and the minimum group size stays
   (RFP FR-AUD-004, FR-UI-005).
+## Unreleased — Pilot figures withheld by role are named as withheld, not as missing
+
+- Without a management role, the pilot-metrics evidence in the chat now says that the figures
+  exist but are reserved to roles with process or tenant responsibility, and whom to ask
+  (RFP FR-AUD-004). The UAT rerun on fc95d285 answered that no figures were documented.
+
+## Unreleased — Asked what a matter is about and how certain, the answer gives ranked readings
+
+- The understanding marks a question about what a matter is about or how certain its reading is.
+  The turn then requests fixed sections, like the evidence question:
+  - "Einordnung": the main reading with its features;
+  - "Alternativen": ranked, marked as lower-ranked, each with its features;
+  - "Wie sicher": the uncertainty in words, with its reason;
+  - "Fehlender Kontext": the detail that separates the readings;
+  - "Sicherer Schritt": a step that holds under every reading.
+- RFP AI-008. The UAT rerun on b0866cdb named alternative routes but no ranked alternative reading,
+  and gave no uncertainty in words.
 
 ## Unreleased — A model change needs a passed reference gate run before it counts as activated
 
