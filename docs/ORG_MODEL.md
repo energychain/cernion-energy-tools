@@ -19,6 +19,7 @@ Each assignment carries:
 | `allowedActions` | Actions this function may take in the scope. |
 | `provider` | `line`, or an external role: `external_service`, `vendor_support`, `training`, `backlog_reduction`, `quality_assurance`. |
 | `validFrom`, `validTo` | Validity period; a reorganisation is a new period, the old one stays. |
+| `accessRole` | Optional access role holding the function (`ROLE_NAME`). A decision the model gives this function (right `decide`) goes to this role as a governance item, and only this role can resolve it; without it, `CET_DECISION_ROLE` decides. |
 
 `absences` hold periods in which a function is unavailable (`function`, `from`, `to`, `reason`).
 During an absence the first available deputy acts.

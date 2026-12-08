@@ -59,6 +59,19 @@ function period(row, from, to, label) {
   return [start, end];
 }
 
+// Optional assignment fields: the access role holding the function (FR-GAT-003; decisions the
+// model gives the function go to it, a format check on the role name) and the open cases the
+// function can hold at once (FR-ROU-006).
+function optionalFields(row, label) {
+  const accessRole = text(row.accessRole);
+  if (accessRole && !/^ROLE_[A-Z0-9_]{2,80}$/u.test(accessRole))
+    invalid(`${label}.accessRole muss die Form ROLE_NAME haben.`);
+  const capacity = row.capacity ?? null;
+  if (capacity !== null && !(Number.isInteger(capacity) && capacity > 0 && capacity <= 100000))
+    invalid(`${label}.capacity muss eine positive ganze Zahl sein.`);
+  return { accessRole, capacity };
+}
+
 function normalizeAssignment(row, index) {
   const label = `assignments[${index}]`;
   if (!row || typeof row !== 'object') invalid(`${label} fehlt.`);
@@ -75,10 +88,6 @@ function normalizeAssignment(row, index) {
   if (!PROVIDERS.includes(provider))
     invalid(`${label}.provider muss eines von ${PROVIDERS.join(', ')} sein.`);
   const [validFrom, validTo] = period(row, 'validFrom', 'validTo', label);
-  // Open cases the function can hold at once (FR-ROU-006); optional.
-  const capacity = row.capacity ?? null;
-  if (capacity !== null && !(Number.isInteger(capacity) && capacity > 0 && capacity <= 100000))
-    invalid(`${label}.capacity muss eine positive ganze Zahl sein.`);
   return {
     id: text(row.id) || `a${index + 1}`,
     processFamily,
@@ -91,7 +100,7 @@ function normalizeAssignment(row, index) {
     provider,
     validFrom,
     validTo,
-    capacity,
+    ...optionalFields(row, label),
   };
 }
 
@@ -144,9 +153,10 @@ function mostSpecific(rows) {
   return rows.filter((row) => row.score === top);
 }
 
-const brief = ({ id, function: fn, rights, provider, escalation, allowedActions }) => ({
+const brief = ({ id, function: fn, rights, provider, escalation, allowedActions, accessRole }) => ({
   id,
   function: fn,
+  accessRole: accessRole || '',
   rights,
   provider,
   escalation,

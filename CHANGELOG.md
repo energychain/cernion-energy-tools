@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The model's decision right goes to the role holding the function
+
+- An assignment in the organisation model can name the access role holding the function
+  (`accessRole`, form `ROLE_NAME`). A decision the model gives to functions with the decision right
+  is handed as a governance item to exactly their roles. Only those roles can resolve it; full
+  access is no substitute. Without a role in the model, `CET_DECISION_ROLE` decides as before
+  (RFP FR-GAT-003: the gate right from the model was not enforced).
 ## Unreleased — Merge and separation of cases state their reason
 
 - `domain-router.cases.mergeConfirmed` and `.unmergeConfirmed` require a `reason`. The audit entry
