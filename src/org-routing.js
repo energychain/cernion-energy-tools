@@ -33,7 +33,7 @@ async function applyOrgRoute(ctx, meta, caseState, logger) {
       { meta }
     );
     if (!found?.version) return { ...caseState, orgRoute: null };
-    return {
+    const routed = {
       ...caseState,
       orgRoute: {
         version: found.version,
@@ -47,6 +47,9 @@ async function applyOrgRoute(ctx, meta, caseState, logger) {
         at: found.at,
       },
     };
+    // The model version that routed the case enters its version history at this turn (AI-002).
+    require('./case-state').keepVersions(routed, routed.turn || 0);
+    return routed;
   } catch (error) {
     logger?.warn?.(`Organisation model routing failed: ${error.message}`);
     return caseState;

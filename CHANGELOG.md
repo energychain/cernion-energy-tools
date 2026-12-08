@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The case keeps its rule version and its first version entry
+
+- The version history of a case records the organisation model version that routed it, or
+  `nicht verwendet`. The entry is added at the turn the model routes the case.
+- Beyond 50 entries, the first entry now stays and only the middle is shortened, with the count
+  left out. Before, the oldest entries were dropped (RFP AI-002).
+- `docs/CASE_VERSIONS.md` describes the fields and the reconstruction path.
 ## Unreleased — The training exclusion of every model call is counted in the usage record
 
 - The tenant's usage record counts model calls per training-exclusion mode per day and month

@@ -2442,11 +2442,29 @@ function releaseFingerprint() {
   }
 }
 
+// The rule version a case used: the organisation model version that routed it, or explicitly
+// none (RFP AI-002: a version is present or marked as not used).
+const RULES_NOT_USED = 'nicht verwendet';
+
 function keepVersions(state, turn) {
-  const stamp = versionStamp();
-  const last = state.versions.at(-1);
+  const stamp = {
+    ...versionStamp(),
+    orgModel: state.orgRoute?.version ? `v${state.orgRoute.version}` : RULES_NOT_USED,
+  };
+  const versions = list(state.versions);
+  const last = versions.at(-1);
   const same = last && Object.keys(stamp).every((key) => last[key] === stamp[key]);
-  if (!same) state.versions = [...state.versions, { since: turn, ...stamp }].slice(-VERSION_LIMIT);
+  if (same) return;
+  const next = [...versions, { since: turn, ...stamp }];
+  // Later changes never replace the history: past the limit the first entry stays and only the
+  // middle is shortened, with the count of left-out entries recorded.
+  state.versions =
+    next.length > VERSION_LIMIT
+      ? [
+          { ...next[0], omittedAfter: (next[0].omittedAfter || 0) + 1 },
+          ...next.slice(-(VERSION_LIMIT - 1)),
+        ]
+      : next;
 }
 
 // The versions in force at a turn of the case.
@@ -2626,6 +2644,7 @@ module.exports = {
   groundedRoutes,
   versionStamp,
   versionsAt,
+  keepVersions,
   withPositionNote,
   appendCaseSections,
   artifactSection,
