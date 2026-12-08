@@ -721,6 +721,34 @@ async function runContentTurn(
       forbiddenTerms: situation.conversationPreferences?.forbiddenTerms || [],
       subjects: [],
     };
+  // Asked what a matter is about and how certain that is, the answer gives the main reading, the
+  // ranked alternatives with their features, the uncertainty in words, the separating context and
+  // the next safe step (RFP AI-008; the UAT rerun on b0866cdb named routes, not readings).
+  if (situation.interpretationQuestion?.asked && !situation.requestedOutput?.requested)
+    situation.requestedOutput = {
+      requested: true,
+      basis: envelope.userRequest,
+      kind: 'internal',
+      parts: [
+        {
+          title: '',
+          sections: [
+            'Einordnung',
+            'Alternativen',
+            'Wie sicher',
+            'Fehlender Kontext',
+            'Sicherer Schritt',
+          ],
+          columns: [],
+          layout: 'sections',
+        },
+      ],
+      constraints: [
+        'Einordnung: die Hauptdeutung mit den beobachteten Merkmalen, die sie tragen. Alternativen: jede weitere plausible Deutung, nach Plausibilität geordnet und als nachrangig gekennzeichnet, je mit den beobachteten Merkmalen, die für sie sprechen; keine Tatsache, die weder Nachricht noch Quelle zeigt. Wie sicher: die Unsicherheit in Worten mit Grund, eine Zahl höchstens ergänzend. Fehlender Kontext: die Angabe, die die Deutungen trennt. Sicherer Schritt: der Schritt, der unter jeder Deutung richtig bleibt.',
+      ],
+      forbiddenTerms: situation.conversationPreferences?.forbiddenTerms || [],
+      subjects: [],
+    };
   if (situation.personAssessment?.applicable && !situation.requestedOutput?.requested) {
     situation.personAssessmentOutput = true;
     situation.requestedOutput = {
