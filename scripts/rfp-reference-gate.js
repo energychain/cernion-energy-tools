@@ -262,8 +262,14 @@ async function main() {
     }
   );
   result.finishedAt = new Date().toISOString();
+  // The gate summary a model activation cites (RFP AI-006, POST /api/model-activation/approve).
   if (opts.baseline)
-    result.gate = compareToBaseline(result, JSON.parse(fs.readFileSync(opts.baseline, 'utf8')));
+    result.gate = {
+      ...compareToBaseline(result, JSON.parse(fs.readFileSync(opts.baseline, 'utf8'))),
+      baselineCompared: true,
+      cases: Object.keys(result.cases).length,
+      runId: path.basename(path.resolve(opts.out)),
+    };
   fs.writeFileSync(resultFile, JSON.stringify(result, null, 2));
   const summary = Object.entries(result.cases).map(([id, row]) => ({
     id,

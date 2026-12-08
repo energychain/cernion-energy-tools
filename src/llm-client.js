@@ -340,6 +340,8 @@ async function observeLlmCall(adapter, operation, options, usageInput, task) {
           broker: resolveQuotaBroker(options),
         });
         span?.setAttribute?.('cernion.training_exclusion', exclusion.mode);
+        // RFP AI-006: in strict mode no call with a model configuration lacking a gate approval.
+        require('./model-activation').assertActivated();
         await enforceLlmQuota(options, usageInput);
         const result = await task();
         const elapsedMs = Date.now() - startedAt;
