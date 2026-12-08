@@ -72,7 +72,9 @@ Ein Aufruf mit `training: true` oder `allowTraining` wird vor dem Versand abgewi
 (`LLM_TRAINING_BLOCKED`) und als `governance.event` gemeldet. Mit `LLM_NO_TRAINING_STRICT=true`
 wird auch ein Anbieter ohne belegten Ausschluss (`unverified`) abgewiesen; für den Betrieb mit
 Produktivdaten ist das die vorgesehene Einstellung. Der Modus steht am Trace jedes Aufrufs
-(`cernion.training_exclusion`) und im Versionsstempel jedes Falls.
+(`cernion.training_exclusion`) und im Versionsstempel jedes Falls. Das Nutzungsprotokoll des
+Mandanten zählt die Aufrufe je Ausschlussmodus pro Tag und Monat (`byTrainingExclusion` in
+`llm_tokens_per_day` und `llm_tokens_per_month`); ein Aufruf mit `unverified` ist dort sichtbar.
 
 ## Betreiberangaben
 
