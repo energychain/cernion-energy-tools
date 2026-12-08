@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — The ordered envelope stays in the answer; the market role is never guessed
+
+- An ordered output (the case envelope as a table, fixed sections) is no longer filtered as a
+  copy of the evidence. Restating the case facts is what was ordered.
+- The company's market role enters the case only as the person or a source names it, and stays
+  once named. Otherwise it stays empty and appears as a missing mandatory item.
+- The envelope answer uses German labels, never internal field names.
+- RFP FR-INT-003. The UAT rerun on 7f9d966c guessed "Messstellenbetreiber oder
+  Verteilnetzbetreiber" in T1 and filtered the table out of T2.
+
 ## Unreleased — A supplied envelope value is recorded as a person's correction, and the envelope lists its gaps
 
 - A person who supplies a missing envelope value ("die Marktrolle ist X") sets it as a correction

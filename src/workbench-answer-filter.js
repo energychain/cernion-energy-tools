@@ -165,6 +165,8 @@ function filterAnswer(
     internalContext = [],
     requireCompleteDraft = false,
     artifact = false,
+    // The person ordered this output (a table, sections): reproducing case facts is its purpose.
+    requestedOutput = false,
     // A lenient internal deliverable: a rejected paragraph removes only itself.
     partialContent = false,
     register = 'du',
@@ -258,7 +260,7 @@ function filterAnswer(
         rules.push('binding_draft');
       if (/Quellen:|https?:\/\//iu.test(claim.text)) rules.push('source_in_text');
       const identity = `${field === 'draft' ? 'draft:' + conditionOf(claim, normalizeCondition) : ''}:${normalizePhrase(claim.text)}`;
-      if (copiesEvidence(claim.text, evidence)) rules.push('copies_evidence');
+      if (!requestedOutput && copiesEvidence(claim.text, evidence)) rules.push('copies_evidence');
       if (seenClaims.has(identity)) rules.push('duplicate');
       if (!claim.text.trim()) rules.push('empty_text');
       if (field !== 'draft' && unsupportedEarlierDate(claim.text, [message, ...userFacts]))

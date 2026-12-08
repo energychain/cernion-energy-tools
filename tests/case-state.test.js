@@ -1860,3 +1860,42 @@ describe('a revision keeps every table (INT-003)', () => {
     expect(usableRevision(draft, revision)).toBe(false);
   });
 });
+
+describe('the market role only as named (UAT INT-003)', () => {
+  const { updateCaseState, envelopeOf } = require('../src/case-state');
+  const llmWith = (role) => ({
+    generateStructured: jest.fn(async () => ({
+      workIntent: {
+        object: 'Zählpunkt ZP-SYN-42',
+        task: 'Messwerte prüfen',
+        processFamily: 'Messwesen',
+        organisationRole: role,
+      },
+    })),
+  });
+
+  test('a guessed market role is dropped and stays a gap', async () => {
+    const state = await updateCaseState(
+      createCaseState(),
+      { message: 'Für ZP-SYN-42 weicht die Messwertreihe ab.' },
+      { llm: llmWith('Messstellenbetreiber oder Verteilnetzbetreiber') }
+    );
+    expect(state.workIntent.organisationRole).toBe('');
+    expect(envelopeOf(state).missingMandatory.join(' ')).toMatch(/Marktrolle|Rolle/u);
+  });
+
+  test('a named market role stays, also in a later turn', async () => {
+    const first = await updateCaseState(
+      createCaseState(),
+      { message: 'Die Marktrolle ist Messstellenbetreiber.' },
+      { llm: llmWith('Messstellenbetreiber') }
+    );
+    expect(first.workIntent.organisationRole).toBe('Messstellenbetreiber');
+    const later = await updateCaseState(
+      first,
+      { message: 'Wie geht es weiter?' },
+      { llm: llmWith('Messstellenbetreiber') }
+    );
+    expect(later.workIntent.organisationRole).toBe('Messstellenbetreiber');
+  });
+});

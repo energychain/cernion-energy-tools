@@ -108,3 +108,40 @@ describe('formal address in chat claims (UAT AI-008)', () => {
     expect(result.counts.has('interpretation:chat_address')).toBe(true);
   });
 });
+
+// UAT INT-003: the ordered case envelope restates case facts on purpose and stays.
+test('an ordered output may restate the evidence; otherwise a long copy is filtered', () => {
+  const row =
+    'Fallumschlag: Prozessfamilie Messwesen, Falltyp Messwertprüfung, Objekt Zählpunkt ZP-SYN-42, Frist in fünf Tagen, Dringlichkeit normal, Marktrolle Messstellenbetreiber als Angabe der Person.';
+  const make = () => ({
+    interpretation: [
+      {
+        text: row,
+        origin: 'evidence',
+        supported: 'evidence',
+        evidenceIds: ['E1'],
+        completedAction: false,
+        specific: false,
+      },
+    ],
+    expectation: [],
+    nextSteps: [],
+    assumptions: [],
+    draft: [],
+  });
+  const options = (requestedOutput) => ({
+    evidence: [{ evidenceId: 'E1', value: `Fallstand. ${row}` }],
+    answerEvidence: [{ evidenceId: 'E1' }],
+    unresolved: [],
+    message: 'Zeig mir den Fallumschlag.',
+    normalizeCondition: (value) => value,
+    counts: new Map(),
+    requestedOutput,
+  });
+  const plain = make();
+  filterAnswer(plain, options(false));
+  expect(plain.interpretation).toHaveLength(0);
+  const ordered = make();
+  filterAnswer(ordered, options(true));
+  expect(ordered.interpretation).toHaveLength(1);
+});
