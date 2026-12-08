@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Asked what a matter is about and how certain, the answer gives ranked readings
+
+- The understanding marks a question about what a matter is about or how certain its reading is.
+  The turn then requests fixed sections, like the evidence question:
+  - "Einordnung": the main reading with its features;
+  - "Alternativen": ranked, marked as lower-ranked, each with its features;
+  - "Wie sicher": the uncertainty in words, with its reason;
+  - "Fehlender Kontext": the detail that separates the readings;
+  - "Sicherer Schritt": a step that holds under every reading.
+- RFP AI-008. The UAT rerun on b0866cdb named alternative routes but no ranked alternative reading,
+  and gave no uncertainty in words.
+
 ## Unreleased — A model change needs a passed reference gate run before it counts as activated
 
 - The model configuration (provider, model, phase models) gets a fingerprint. A platform
