@@ -73,7 +73,9 @@ async function requestDecision(ctx, meta, { caseId, caseState, logger } = {}) {
     .filter((row) => !['taken', 'rejected', 'withdrawn'].includes(row.status))
     .map((row) => row.statement)
     .filter(Boolean);
-  const role = decisionRole();
+  // The roles the model gives the deciding functions decide; only without them the configured role.
+  const modelRoles = Array.isArray(route.decisionRoles) ? route.decisionRoles : [];
+  const role = modelRoles[0] || decisionRole();
   try {
     const created = await ctx.call(
       'hitl.create',
@@ -81,6 +83,7 @@ async function requestDecision(ctx, meta, { caseId, caseState, logger } = {}) {
         kind: 'decision-escalation',
         governance: true,
         responsibleRole: role,
+        ...(modelRoles.length > 1 ? { requiredResolverRoles: modelRoles } : {}),
         severity: 'warning',
         originService: 'workbench',
         originAction: 'decision-escalation',
@@ -103,6 +106,7 @@ async function requestDecision(ctx, meta, { caseId, caseState, logger } = {}) {
         decisionRequest: {
           itemId: created?.item?.id || null,
           role,
+          roles: modelRoles.length ? modelRoles : [role],
           functions: deciding,
           atTurn: caseState.turn,
         },

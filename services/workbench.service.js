@@ -187,6 +187,26 @@ module.exports = {
         return require('../src/pilot-metrics').pilotMetrics(docs);
       }
     ),
+    // Prioritised routing (RFP FR-ROU-006): cases by urgency, deadline and impact, functions against
+    // their capacity in the organisation model; no persons.
+    casePriorities: action(
+      'GET /priorities',
+      'Cases in priority order with reasons; open cases per function against its capacity',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        if (!require('../src/pilot-metrics').mayReadMetrics(p.roles))
+          throw new Errors.MoleculerClientError(
+            'Priorities require a management role',
+            403,
+            'WORKBENCH_FORBIDDEN'
+          );
+        const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+        const current = await ctx
+          .call('org-model.current', {}, { meta: ctx.meta })
+          .catch(() => null);
+        return require('../src/case-priorities').priorities(docs, { model: current?.model });
+      }
+    ),
     'activities.list': action(
       'GET /activities',
       'Return the Workbench Activity Taxonomy for energy utility chat routing',

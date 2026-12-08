@@ -12,6 +12,47 @@
 - `GET /api/model-activation` names the baseline to return to.
 - The reference gate's result carries the summary the approval cites (RFP AI-006; the gate existed
   but was not coupled to activation).
+## Unreleased — The priority list shows route, confidence, uncertainty and HITL status per case
+
+- Each case in `GET /api/workbench/priorities` now shows its alternative routes, confidence, open
+  uncertainties, open responsibility, and the human review it waits for: routing triage or a
+  decision the organisation model assigns, each with item and role (RFP FR-ROU-006; UAT probe on
+  b0866cdb).
+## Unreleased — The case keeps its rule version and its first version entry
+
+- The version history of a case records the organisation model version that routed it, or
+  `nicht verwendet`. The entry is added at the turn the model routes the case.
+- Beyond 50 entries, the first entry now stays and only the middle is shortened, with the count
+  left out. Before, the oldest entries were dropped (RFP AI-002).
+- `docs/CASE_VERSIONS.md` describes the fields and the reconstruction path.
+## Unreleased — The training exclusion of every model call is counted in the usage record
+
+- The tenant's usage record counts model calls per training-exclusion mode per day and month
+  (`byTrainingExclusion`), and the last call's meta carries its mode. Before, the mode was only on
+  the trace, so a call without verified exclusion left no lasting record (RFP SEC-006).
+## Unreleased — The model's decision right goes to the role holding the function
+
+- An assignment in the organisation model can name the access role holding the function
+  (`accessRole`, form `ROLE_NAME`). A decision the model gives to functions with the decision right
+  is handed as a governance item to exactly their roles. Only those roles can resolve it; full
+  access is no substitute. Without a role in the model, `CET_DECISION_ROLE` decides as before
+  (RFP FR-GAT-003: the gate right from the model was not enforced).
+## Unreleased — Merge and separation of cases state their reason
+
+- `domain-router.cases.mergeConfirmed` and `.unmergeConfirmed` require a `reason`. The audit entry
+  and the merge entry of the case keep it (RFP FR-COR-004).
+- In the chat, the person's stated reason is taken from the turn. A confirmed merge without one
+  records the proposal's own basis. A separation without a reason asks for it and separates
+  nothing until it is given.
+
+## Unreleased — Prioritised routing against deadline, urgency, impact and capacity
+
+- `GET /api/workbench/priorities` (management roles) orders the tenant's cases by urgency, a
+  deadline given as a calendar date, open responsibility and prevented rule violations, each with
+  its reasons. Open cases per function are set against the function's capacity, a new optional
+  `capacity` per assignment in the organisation model. For an overloaded function, an alternative
+  route of the case with free capacity is suggested. Cases and functions only, never persons
+  (RFP FR-ROU-006, FR-AUD-004).
 
 ## Unreleased — A contradicting source stands under "Belegt" too
 

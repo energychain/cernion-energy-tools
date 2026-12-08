@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "e417babb8580f2cbf9b8e6fdc32b550c87786758864046f6e9352c3b0b8670b9",
+  "sourceOpenApiHash": "be6566938cc8def186437cf4c454108e4ac8fc2f40414d212a8afb85dfe009dc",
   "coverage": {
-    "rawOperationCount": 1315,
-    "operationCount": 1059,
-    "agentableCount": 1057,
+    "rawOperationCount": 1316,
+    "operationCount": 1060,
+    "agentableCount": 1058,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 464,
+      "data_read": 465,
       "admin": 25,
       "object_store_write": 284,
       "process_step": 27,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1039,
+    "resolvedActionCount": 1040,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -95914,6 +95914,74 @@
         "negativeCues": [],
         "examples": [
           "Please create or update a governed cet workbench playbook"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_casePriorities",
+      "method": "GET",
+      "path": "/api/workbench/priorities",
+      "service": "workbench",
+      "action": "workbench.casePriorities",
+      "summary": "Cases in priority order with reasons; open cases per function against its capacity",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_priorities"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "priorities",
+          "cases",
+          "in",
+          "priority",
+          "order",
+          "with",
+          "reasons;",
+          "open",
+          "per",
+          "function",
+          "against",
+          "its",
+          "capacity"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me cases in priority order with reasons; open cases per function against its capacity"
         ],
         "synonyms": [
           "agent infrastructure",
