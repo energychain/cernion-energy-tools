@@ -61,6 +61,25 @@ describe('rate-quota-store', () => {
     );
   });
 
+  it('counts the training exclusion of every call per window (SEC-006)', () => {
+    const call = (trainingExclusion) =>
+      rateQuotaStore.recordLlmUsage({
+        tenantId: 'tenant-training',
+        provider: 'gemini',
+        operation: 'generate_text',
+        prompt: 'synthetic',
+        completion: 'ok',
+        trainingExclusion,
+      });
+    call('contract');
+    const snapshot = call('contract');
+    call('local');
+    const day = rateQuotaStore.buildQuotaSnapshot('tenant-training').usage.llm_tokens_per_day;
+    expect(snapshot.usage.llm_tokens_per_day.byTrainingExclusion).toEqual({ contract: 2 });
+    expect(snapshot.usage.llm_tokens_per_month.lastMeta.trainingExclusion).toBe('contract');
+    expect(day.byTrainingExclusion).toEqual({ contract: 2, local: 1 });
+  });
+
   it('creates threshold events once quota reaches 90 percent', () => {
     const largePrompt = 'x'.repeat(900000);
     rateQuotaStore.recordLlmUsage({
