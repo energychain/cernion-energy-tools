@@ -12,6 +12,12 @@
 - `GET /api/model-activation` names the baseline to return to.
 - The reference gate's result carries the summary the approval cites (RFP AI-006; the gate existed
   but was not coupled to activation).
+## Unreleased — A process-quality question reads no other tool
+
+- A question about the aggregated process quality is answered from the tenant's case metrics. The
+  understanding's data need no longer starts the read-tool loop for it (RFP FR-AUD-004). The UAT
+  rerun on 68c9ced1 had read and cited an unrelated gas dependency dashboard.
+
 ## Unreleased — The priority list shows route, confidence, uncertainty and HITL status per case
 
 - Each case in `GET /api/workbench/priorities` now shows its alternative routes, confidence, open
