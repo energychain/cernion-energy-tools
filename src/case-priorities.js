@@ -44,6 +44,20 @@ function capacities(model, now) {
   return result;
 }
 
+// The human review the case waits for (UAT ROU-006): triage of an open responsibility or a
+// decision the organisation model assigns, with the role it went to.
+function hitlOf(state) {
+  const pending = [
+    state.triageRequest && { kind: 'routing-triage', ...state.triageRequest },
+    state.decisionRequest && { kind: 'decision-escalation', ...state.decisionRequest },
+  ].filter(Boolean);
+  return pending.map((row) => ({
+    kind: row.kind,
+    itemId: row.itemId || null,
+    role: row.role || '',
+  }));
+}
+
 function caseRow(doc, now) {
   const state = doc.caseState || {};
   const envelope = envelopeOf(state);
@@ -59,6 +73,9 @@ function caseRow(doc, now) {
     deadline: envelope.deadline || '',
     daysLeft: due == null ? null : Math.floor((due - now) / DAY_MS),
     ownerGap: Boolean(route.ownerGap),
+    confidence: Number.isFinite(route.confidence) ? route.confidence : null,
+    uncertainties: route.uncertainties || [],
+    hitl: hitlOf(state),
     violations: (state.violations || []).length,
     readiness: readinessOf(state).level,
     createdAt: doc.createdAt || '',
@@ -112,6 +129,11 @@ function priorities(docs, { model = null, now = Date.now(), limit = 50 } = {}) {
       processFamily: row.processFamily,
       caseType: row.caseType,
       function: row.function,
+      alternatives: row.alternatives,
+      confidence: row.confidence,
+      uncertainties: row.uncertainties,
+      ownerGap: row.ownerGap,
+      hitl: row.hitl,
       urgency: row.urgency,
       deadline: row.deadline,
       daysLeft: row.daysLeft,

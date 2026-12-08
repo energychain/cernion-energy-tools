@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — The priority list shows route, confidence, uncertainty and HITL status per case
+
+- Each case in `GET /api/workbench/priorities` now shows its alternative routes, confidence, open
+  uncertainties, open responsibility, and the human review it waits for: routing triage or a
+  decision the organisation model assigns, each with item and role (RFP FR-ROU-006; UAT probe on
+  b0866cdb).
 ## Unreleased — The case keeps its rule version and its first version entry
 
 - The version history of a case records the organisation model version that routed it, or
