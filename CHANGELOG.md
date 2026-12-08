@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Pilot figures withheld by role are named as withheld, not as missing
+
+- Without a management role, the pilot-metrics evidence in the chat now says that the figures
+  exist but are reserved to roles with process or tenant responsibility, and whom to ask
+  (RFP FR-AUD-004). The UAT rerun on fc95d285 answered that no figures were documented.
+
 ## Unreleased — Asked what a matter is about and how certain, the answer gives ranked readings
 
 - The understanding marks a question about what a matter is about or how certain its reading is.

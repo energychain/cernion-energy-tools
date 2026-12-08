@@ -80,6 +80,7 @@ describe('pilot metrics', () => {
     const limited = metricsEvidence(docs, ['ROLE_USER'], { env });
     expect(limited).not.toContain('3 Fälle');
     expect(limited).toContain('Mindestgruppengröße 3');
+    expect(limited).toContain('Die Zahlen liegen vor');
     expect(mayReadMetrics(['ROLE_TENANT_ADMIN'])).toBe(true);
     expect(mayReadMetrics(['ROLE_USER'])).toBe(false);
   });
