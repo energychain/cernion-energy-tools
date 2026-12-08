@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "80727ebb2d80a6aec1bc32944b366b828da086b3c44e40293b4462af55ec4d39",
+  "sourceOpenApiHash": "be6566938cc8def186437cf4c454108e4ac8fc2f40414d212a8afb85dfe009dc",
   "coverage": {
-    "rawOperationCount": 1314,
-    "operationCount": 1058,
-    "agentableCount": 1056,
+    "rawOperationCount": 1316,
+    "operationCount": 1060,
+    "agentableCount": 1058,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 464,
+      "data_read": 465,
       "admin": 25,
       "object_store_write": 284,
       "process_step": 27,
-      "process_start": 54,
+      "process_start": 55,
       "advisory_plan": 48,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1038,
+    "resolvedActionCount": 1040,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -68623,6 +68623,138 @@
         "synonyms": [
           "agent infrastructure",
           "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "model-activation_status",
+      "method": "GET",
+      "path": "/api/model-activation",
+      "service": "model-activation",
+      "action": "model-activation.status",
+      "summary": "Active model configuration, its approval and the baseline to return to",
+      "tags": [
+        "Model Activation"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "model-activation.status"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "model-activation:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "model",
+          "activation",
+          "status",
+          "active",
+          "configuration,",
+          "its",
+          "approval",
+          "baseline",
+          "to",
+          "return"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me active model configuration, its approval and the baseline to return to"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "model-activation_approve",
+      "method": "POST",
+      "path": "/api/model-activation/approve",
+      "service": "model-activation",
+      "action": "model-activation.approve",
+      "summary": "Approve the active model configuration after a passed reference gate run",
+      "tags": [
+        "Model Activation"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "model-activation.approve"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "model-activation:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "model-activation"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "model",
+          "activation",
+          "approve",
+          "active",
+          "configuration",
+          "after",
+          "passed",
+          "reference",
+          "gate",
+          "run"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please approve the active model configuration after a passed reference gate run"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
         ],
         "curated": false
       },
