@@ -72,7 +72,8 @@ function approvalProblems({ fingerprint: requested, gate, reason }, env = proces
   if (gate?.pass !== true) problems.push('Der Referenzlauf ist nicht bestanden.');
   if (gate?.baselineCompared !== true)
     problems.push('Der Referenzlauf wurde nicht mit einer Baseline verglichen.');
-  if (!(Number(gate?.cases) >= minCases(env)))
+  const cases = Number(gate?.cases);
+  if (!Number.isFinite(cases) || cases < minCases(env))
     problems.push(`Der Referenzlauf umfasst weniger als ${minCases(env)} Referenzfälle.`);
   if (String(reason || '').trim().length < 10) problems.push('Die Begründung fehlt.');
   return problems;

@@ -9,7 +9,7 @@ const { principal, deny } = require('../src/domain-router-policy');
 const activation = require('../src/model-activation');
 
 const TAG = 'Model Activation';
-const APPROVER_ROLES = ['ROLE_ADMIN', 'ROLE_UTILITY_HQ'];
+const APPROVER_ROLES = new Set(['ROLE_ADMIN', 'ROLE_UTILITY_HQ']);
 
 module.exports = {
   name: 'model-activation',
@@ -50,7 +50,7 @@ module.exports = {
       },
       async handler(ctx) {
         const p = principal(ctx, ctx.params);
-        if (!p.roles.some((role) => APPROVER_ROLES.includes(role)))
+        if (!p.roles.some((role) => APPROVER_ROLES.has(role)))
           deny('Model activation requires a platform administrator');
         const problems = activation.approvalProblems(ctx.params);
         if (problems.length)
@@ -67,7 +67,7 @@ module.exports = {
           gate: ctx.params.gate,
           reason: ctx.params.reason,
           approvedBy: p.actorId,
-          approverRoles: p.roles.filter((role) => APPROVER_ROLES.includes(role)),
+          approverRoles: p.roles.filter((role) => APPROVER_ROLES.has(role)),
           approvedAt,
         };
         await this.db.put(doc);
