@@ -1860,3 +1860,33 @@ describe('a revision keeps every table (INT-003)', () => {
     expect(usableRevision(draft, revision)).toBe(false);
   });
 });
+
+describe('a route below the confidence threshold is provisional (UAT ROU-003)', () => {
+  const { envelopeOf } = require('../src/case-state');
+  const routed = (confidence, ambiguous = false) =>
+    applyCaseUpdate(createCaseState(), {
+      workIntent: {
+        object: 'Eingangsmail Vertrag',
+        task: 'einordnen',
+        primaryRoute: 'Funktion A',
+        alternativeRoutes: ['Funktion B'],
+        confidence,
+        ambiguous,
+        separatingQuestion: ambiguous ? 'Geht es um den Lieferbeginn oder die Rechnung?' : '',
+        openUncertainties: ['Lieferbeginn und Rechnungskorrektur widersprechen sich'],
+      },
+    });
+
+  afterEach(() => delete process.env.CET_ROUTE_MIN_CONFIDENCE);
+
+  test('low confidence or an ambiguous task makes the route provisional', () => {
+    expect(envelopeOf(routed(0.4)).route).toMatchObject({ provisional: true, threshold: 0.6 });
+    expect(envelopeOf(routed(0.9, true)).route.provisional).toBe(true);
+    expect(envelopeOf(routed(0.9)).route.provisional).toBeUndefined();
+  });
+
+  test('the threshold is configurable', () => {
+    process.env.CET_ROUTE_MIN_CONFIDENCE = '0.95';
+    expect(envelopeOf(routed(0.9)).route).toMatchObject({ provisional: true, threshold: 0.95 });
+  });
+});
