@@ -1022,10 +1022,18 @@ async function runContentTurn(
     domainsAllowed: workbenchContext.userProfile?.domainsAllowed || mapping?.domainsAllowed || [],
     previous,
   };
+  // A question about the aggregated process quality is answered from the tenant's case metrics
+  // (FR-AUD-004); no other read tool stands in for them (UAT AUD-004 on 68c9ced1: a gas dependency
+  // dashboard was read and cited for it).
+  const metricsAnswer = Boolean(situation.processQualityQuestion?.asked);
   const toolNeed =
-    !incomingDocuments && !draftRequest && !understandingFailed
+    !incomingDocuments && !draftRequest && !understandingFailed && !metricsAnswer
       ? toolLoop.resolveCapabilityNeed(situation, envelope.userRequest, toolOptions)
-      : { situation, candidates: [], reason: 'no_data_need' };
+      : {
+          situation: metricsAnswer ? { ...situation, dataNeeds: '' } : situation,
+          candidates: [],
+          reason: 'no_data_need',
+        };
   situation = toolNeed.situation;
   const cachedExtremum = Boolean(
     toolNeed.refinement &&

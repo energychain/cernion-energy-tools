@@ -424,6 +424,47 @@ test('full Workbench answer path executes reads and follow-up without new data e
   }
 });
 
+// UAT AUD-004 on 68c9ced1: a question about the aggregated process quality read an unrelated
+// dashboard; the case metrics answer it, so no read tool runs.
+test('a process-quality question runs no read tool even with a data need', async () => {
+  const { createCaseBroker } = require('./helpers/case-linking-broker');
+  const environment = await createCaseBroker();
+  const reads = jest.fn(async () => ({ success: true, data: { results: [] } }));
+  environment.broker.createService({
+    name: 'energy-market',
+    actions: { installations: { requiredRoles: ['ROLE_GRID_OPERATOR'], handler: reads } },
+  });
+  llm.generateStructured.mockResolvedValue({
+    ...situation,
+    processQualityQuestion: { asked: true, basis: 'Compare MaStR installations.' },
+  });
+  llm.generateChat.mockResolvedValue({ toolCalls: [call({ installationType: 'solar' })] });
+  llm.generateText.mockResolvedValue(
+    JSON.stringify({
+      interpretation: [claim('Verteilung je Prozessfamilie.')],
+      expectation: [],
+      nextSteps: [],
+      draft: [],
+    })
+  );
+  await environment.broker.start();
+  try {
+    const result = await environment.call(
+      'workbench.chat',
+      {
+        channel: 'open-webui',
+        conversationId: 'synthetic-quality',
+        message: 'Compare MaStR installations.',
+      },
+      meta
+    );
+    expect(reads).not.toHaveBeenCalled();
+    expect(result.phaseTimes.toolsMs).toBe(0);
+  } finally {
+    await environment.cleanup();
+  }
+});
+
 test('combined case continuation, delegated read, document upload and passage followup keep one case and one hint', async () => {
   const { createCaseBroker } = require('./helpers/case-linking-broker');
   const { loadDocuments } = require('../src/workbench-document');
