@@ -93,6 +93,9 @@ const METRICS_ROLES = new Set([
   'ROLE_PROCESS_OWNER',
   'ROLE_ADMIN',
   'ROLE_UTILITY_HQ',
+  // Read-only management view, e.g. a deputy of the management without decision rights.
+  'ROLE_MANAGEMENT',
+  'ROLE_MANAGEMENT_READ',
 ]);
 const mayReadMetrics = (roles = []) => roles.some((role) => METRICS_ROLES.has(role));
 

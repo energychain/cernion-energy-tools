@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Management read roles see the aggregated pilot metrics
+
+- `ROLE_MANAGEMENT` and `ROLE_MANAGEMENT_READ` read the aggregated pilot metrics and the
+  priority list, in the API and in the chat. This covers a read-only management view, such as a
+  deputy without decision rights. Persons stay out, and the minimum group size stays
+  (RFP FR-AUD-004, FR-UI-005).
+
 ## Unreleased — A model change needs a passed reference gate run before it counts as activated
 
 - The model configuration (provider, model, phase models) gets a fingerprint. A platform

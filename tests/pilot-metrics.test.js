@@ -82,5 +82,6 @@ describe('pilot metrics', () => {
     expect(limited).toContain('Mindestgruppengröße 3');
     expect(mayReadMetrics(['ROLE_TENANT_ADMIN'])).toBe(true);
     expect(mayReadMetrics(['ROLE_USER'])).toBe(false);
+    expect(mayReadMetrics(['ROLE_USER', 'ROLE_MANAGEMENT_READ'])).toBe(true);
   });
 });
