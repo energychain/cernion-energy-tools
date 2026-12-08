@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — A supplied envelope value is recorded as a person's correction, and the envelope lists its gaps
+
+- A person who supplies a missing envelope value ("die Marktrolle ist X") sets it as a correction
+  with author, role and time, also when the same message asks for more. The turn then goes on and
+  already shows the corrected envelope.
+- Asked for the case envelope, the answer lists every field. An empty mandatory field and each
+  missing mandatory item appear as a gap, never as an assumption. Each field shows its origin; a
+  person's entry shows role, time and the previous value.
+- RFP FR-INT-003. In the UAT rerun on fc95d285, the market role was neither listed as a gap nor
+  recorded with author and time.
 ## Unreleased — Management read roles see the aggregated pilot metrics
 
 - `ROLE_MANAGEMENT` and `ROLE_MANAGEMENT_READ` read the aggregated pilot metrics and the

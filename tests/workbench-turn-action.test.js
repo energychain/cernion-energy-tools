@@ -109,3 +109,25 @@ describe('turn action (conversation core v2)', () => {
     expect(lastAssistantMessage([])).toBe('');
   });
 });
+
+test('an envelope supplement with a further request keeps that request (UAT INT-003)', () => {
+  const { normalize } = require('../src/workbench-turn-action');
+  const base = {
+    action: 'envelope_correction',
+    target: 'none',
+    agentKind: 'none',
+    phrase: '',
+    neighborPhrase: '',
+    identifier: '',
+    description: '',
+    preference: 'none',
+    envelopeField: 'organisationRole',
+    value: 'Messstellenbetreiber',
+  };
+  expect(normalize({ ...base, positive: true }).envelopeCorrection).toEqual({
+    field: 'organisationRole',
+    value: 'Messstellenbetreiber',
+    alsoContent: true,
+  });
+  expect(normalize({ ...base, positive: false }).envelopeCorrection.alsoContent).toBe(false);
+});
