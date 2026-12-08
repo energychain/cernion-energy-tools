@@ -93,6 +93,9 @@ const METRICS_ROLES = new Set([
   'ROLE_PROCESS_OWNER',
   'ROLE_ADMIN',
   'ROLE_UTILITY_HQ',
+  // Read-only management view, e.g. a deputy of the management without decision rights.
+  'ROLE_MANAGEMENT',
+  'ROLE_MANAGEMENT_READ',
 ]);
 const mayReadMetrics = (roles = []) => roles.some((role) => METRICS_ROLES.has(role));
 
@@ -119,7 +122,7 @@ function metricsEvidence(docs, roles, { env = process.env } = {}) {
   const k = minGroup(env);
   const head = `Pilot-Kennzahlen des Mandanten (Zweck: Prozessqualität im Pilot; Mindestgruppengröße ${k}).`;
   if (!mayReadMetrics(roles))
-    return `${head} Die Zahlen sehen Rollen mit Prozess- oder Mandantenverantwortung. ${LIMITS}`;
+    return `${head} Die Zahlen liegen vor, sind aber Rollen mit Prozess- oder Mandantenverantwortung vorbehalten; für die Rolle der fragenden Person werden sie nicht ausgewiesen. Wer die Verteilung braucht, fragt bei einer dieser Rollen an. ${LIMITS}`;
   const result = pilotMetrics(docs, { env });
   if (result.suppressed) return `${head} Nicht ausgewiesen: ${result.reason}. ${LIMITS}`;
   return [
