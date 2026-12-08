@@ -1987,7 +1987,7 @@ module.exports = {
           envelope,
           turnAction
         );
-        if (envelopeCorrection) return envelopeCorrection;
+        if (envelopeCorrection && !envelopeCorrection.continueContent) return envelopeCorrection;
         const correctionResult = await handleCorrectionTurn(
           {
             params: ctx.params,

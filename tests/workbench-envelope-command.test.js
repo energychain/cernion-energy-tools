@@ -50,3 +50,15 @@ test('only the configured roles may correct; nothing changes otherwise', async (
   expect(reply.responseText).toContain('nichts wurde geändert');
   expect(db.docs.get(key).caseState.envelopeCorrections).toEqual([]);
 });
+
+test('a supplement with a further request is stored and lets the turn go on (UAT INT-003)', async () => {
+  const db = memoryDb({ _id: key, expiresAt: Date.now() + 60000, caseState: createCaseState() });
+  const reply = await envelopeCommand({ conversationsDb: db }, p, envelope, {
+    envelopeCorrection: { ...action.envelopeCorrection, alsoContent: true },
+  });
+  expect(reply).toEqual({ continueContent: true, saved: true });
+  const [entry] = db.docs.get(key).caseState.envelopeCorrections;
+  expect(entry).toMatchObject({ field: 'organisationRole', value: 'Messstellenbetreiber' });
+  expect(entry).not.toHaveProperty('alsoContent');
+  expect(entry.at).toBeTruthy();
+});

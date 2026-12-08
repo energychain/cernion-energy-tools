@@ -222,6 +222,7 @@ async function envelopeCommand(service, p, envelope, turnAction) {
       mode: 'correction',
       responseText: `${label} darf nur eine dafür befugte Rolle ändern; nichts wurde geändert.`,
     };
+  const { alsoContent, ...correction } = request;
   const saved = await require('./workbench-conversation').saveCaseState(
     service.conversationsDb,
     p,
@@ -229,12 +230,16 @@ async function envelopeCommand(service, p, envelope, turnAction) {
     (current) =>
       current
         ? require('./case-state').correctEnvelope(current, {
-            ...request,
+            ...correction,
             actorId: p.actorId,
             roles: p.roles,
           })
         : null
   );
+  // With a further request in the same message the correction is recorded and the turn goes on,
+  // so the answer already shows the corrected envelope (UAT INT-003 on b0866cdb: a supplied market
+  // role stayed a plain statement without author, role and time).
+  if (alsoContent) return { continueContent: true, saved: Boolean(saved) };
   if (!saved)
     return {
       mode: 'correction',
