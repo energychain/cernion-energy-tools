@@ -508,7 +508,16 @@ function buildQuotaSnapshot(tenantId) {
   };
 }
 
-function recordLlmUsage({ tenantId, provider, model, operation, prompt, completion, usage = {} }) {
+function recordLlmUsage({
+  tenantId,
+  provider,
+  model,
+  operation,
+  prompt,
+  completion,
+  usage = {},
+  trainingExclusion = '',
+}) {
   const state = getTenantState(tenantId);
   const beforeEventIds = captureEventIds(state);
   const promptActual = toFinitePositive(usage.promptTokens, NaN);
@@ -541,6 +550,7 @@ function recordLlmUsage({ tenantId, provider, model, operation, prompt, completi
       operation: operation || 'unknown',
       isEstimated: estimatedTokens > 0,
       hasActual: actualTokens > 0,
+      trainingExclusion: trainingExclusion || 'unknown',
     }
   );
 
@@ -558,8 +568,19 @@ function recordLlmUsage({ tenantId, provider, model, operation, prompt, completi
       operation: operation || 'unknown',
       isEstimated: estimatedTokens > 0,
       hasActual: actualTokens > 0,
+      trainingExclusion: trainingExclusion || 'unknown',
     }
   );
+
+  // RFP SEC-006: how each call was excluded from provider training, counted per window.
+  const mode = trainingExclusion || 'unknown';
+  for (const resource of ['llm_tokens_per_day', 'llm_tokens_per_month']) {
+    const entry = state.usage[resource];
+    entry.byTrainingExclusion = {
+      ...entry.byTrainingExclusion,
+      [mode]: (entry.byTrainingExclusion?.[mode] || 0) + 1,
+    };
+  }
 
   saveTenantState(state.tenantId, state);
   return {
