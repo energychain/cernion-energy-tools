@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Competing readings make the route provisional
+
+- A case that keeps alternative readings open marks its route provisional, whatever the stated
+  confidence. The competing readings are named (`contestedBy`).
+- The answer names a provisional route as such, with the confidence as a number and the reason
+  (RFP FR-ROU-003). The UAT rerun on cc9021d6 found two readings and still called the route
+  "vorgesehen", without confidence.
+
 ## Unreleased — A route below the confidence threshold is provisional
 
 - Below `CET_ROUTE_MIN_CONFIDENCE` (default 0.6), or when the task is ambiguous, the route in the
