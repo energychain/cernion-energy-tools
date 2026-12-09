@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "ceb03d344f96911135c0dd5d181a8cfddaab0f9b0d8ac5e1326f921933181933",
+  "sourceHash": "494ac75f44e0aeea84d580d25f2ca805d935cbefc79c8e44399911e88d2fc16f",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -5636,6 +5636,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/tenant-context.js"
         },
         {
@@ -9759,6 +9763,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -13690,6 +13698,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -20667,6 +20679,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/tenant-context.js"
         },
         {
@@ -22333,6 +22349,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -33302,6 +33322,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -37555,6 +37579,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -42532,6 +42560,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -52112,6 +52144,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/tenant-context.js"
         },
         {
@@ -57908,6 +57944,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -68529,6 +68569,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -74468,6 +74512,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -80220,6 +80268,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -86559,6 +86611,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -89809,6 +89865,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -92789,6 +92849,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -96638,6 +96702,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -101921,6 +101989,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -110657,6 +110729,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/tenant-context.js"
         },
         {
@@ -115969,6 +116045,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -129027,6 +129107,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -132336,6 +132420,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -134330,6 +134418,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -137789,6 +137881,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -140043,6 +140139,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -142591,6 +142691,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -147504,6 +147608,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -152472,6 +152580,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -158721,6 +158833,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -167295,6 +167411,10 @@
         {
           "kind": "service",
           "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -177413,6 +177533,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -184896,6 +185020,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/security-events.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/semantic-domains.js"
         },
         {
@@ -187974,6 +188102,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
@@ -207565,6 +207697,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/security-events.js"
         },
         {
           "kind": "service",
