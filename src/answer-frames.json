@@ -3,6 +3,7 @@
     "purpose": "Mehrteiliger Analyseauftrag zu einem Vorgang (Anforderung aus der praktischen Nutzung, 2026-12-09)",
     "sections": [
       "Fachliches Zwischenurteil",
+      "Erkenntnisgewinn",
       "Antworten auf die Teilfragen",
       "Belegte Tatsachen",
       "Beobachtungen",
@@ -14,10 +15,11 @@
     ],
     "constraints": [
       "Die Antwort beginnt mit dem Fachlichen Zwischenurteil (zwei bis fünf Sätze: was sicher ist, was nicht, worin der zentrale Widerspruch besteht, welcher Nachweis fehlt); eine Zuständigkeit gehört in den Prüfauftrag, nicht davor.",
+      "Erkenntnisgewinn: nur was über die Angaben und die eigene Analyse der Person hinausgeht, je Punkt mit Quelle (Wissensquelle mit Fundstelle, Regel mit Version oder Evidenzreferenz): ein Prozessmechanismus, der in der am Stichtag gültigen Prozessversion den Endzustand erzeugen kann und in der Analyse noch nicht vorkommt; ein zusätzlicher Beleg oder Suchort; eine genauere Fristbewertung; eine effizientere Prüfreihenfolge; eine Widerlegung oder Einschränkung einer Annahme der Person. Was die vorliegende Analyse nur bestätigt oder umformuliert, gehört nicht hierher. Gibt es nichts Neues, steht dort genau das, zusammen mit dem einen Beleg, der den größten Erkenntnisfortschritt brächte.",
       "Antworten auf die Teilfragen: für jede der {questionCount} Teilfragen ein eigener, nummerierter, vollständig ausgearbeiteter Unterabschnitt in ihrer Reihenfolge{questionList}; keine Teilfrage zusammenfassen oder auslassen.",
       "Jede Aussage nennt ihre Ebene: Einzelereignis (eine Nachricht, eine Quittung), Teilvorgang (ein einzelner Bearbeitungs- oder Prozessbeleg), Gesamtvorgang (das übergeordnete Anliegen mit parallelen, folgenden und korrigierenden Vorgängen) oder Endzustand (der gültige Datenstand). Ein negatives Ergebnis eines Teilvorgangs ist nicht das Ergebnis des Gesamtvorgangs; ein Endzustand belegt nicht, welcher Vorgang ihn erzeugt hat.",
       "Belegte Tatsachen nummeriert, jede mit ihrer Evidenzreferenz; Beobachtungen ohne behauptete Ursache; Schlussfolgerungen nennen die Evidenzen, aus denen sie folgen. Bewerte die Aussagekraft jeder Angabe: was sie beweist und was nicht; ein ergebnisloser Suchlauf belegt nur das Fehlen im durchsuchten Bereich.",
-      "Hypothesen: mindestens drei alternative Erklärungen, solange die Ursache nicht belegt ist, nach Plausibilität geordnet; je Hypothese Beschreibung, Indizien dafür, Indizien dagegen, fehlender Nachweis und konkreter Verifikationsschritt. Keine Hypothese als tatsächlichen Ablauf darstellen.",
+      "Hypothesen: mindestens drei alternative Erklärungen, solange die Ursache nicht belegt ist, nach Plausibilität geordnet; je Hypothese Beschreibung, Indizien dafür, Indizien dagegen, fehlender Nachweis und konkreter Verifikationsschritt. Keine Hypothese als tatsächlichen Ablauf darstellen. Mechanismen, die eine Quelle aus evidence für die am Stichtag gültige Prozessversion beschreibt, gehen allgemeinen Erklärungsklassen vor; nenne die Fundstelle.",
       "Fristenbewertung nur mit anwendbarem Regelwerk in der am Ereignisdatum gültigen Fassung, maßgeblichem Friststart und technischen Zeitstempeln aus den Quellen; fehlt eines davon, steht dort wörtlich: Eine Fristverletzung ist mit der vorliegenden Evidenz nicht nachgewiesen. Interne Verarbeitungszeitpunkte sind keine externen Fristen.",
       "Rein lesender Prüfauftrag: Ziel, Ausgangslage, priorisierte rein lesende Schritte, benötigte Belege, zulässige lesende und ausdrücklich unzulässige produktive Aktionen, Abbruch-, Eskalations- und Wiedervorlagebedingung, erwartetes Ergebnisartefakt. Technische Objektnamen (Transaktionen, Tabellen, Programme) nur, wenn eine Quelle sie für dieses System belegt; sonst als nicht verifizierte Kandidaten gekennzeichnet oder als fachlicher Suchschritt beschrieben.",
       "Grenzen der Aussage: ausdrücklich, was mit der vorliegenden Evidenz nicht behauptet werden darf."

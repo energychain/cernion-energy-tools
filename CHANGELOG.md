@@ -10,6 +10,11 @@
 - The answer review gets the sub-questions and four more issue kinds: an unanswered
   sub-question, levels mixed up (single event vs. whole transaction vs. end state), an end state
   taken as proof of its cause, and a deadline breach without a versioned rule and timestamps.
+- The frame has a section on new insight: only what goes beyond the person's own analysis (a
+  process mechanism of the process version in force, an extra piece of evidence or search place,
+  a sharper deadline assessment, a faster check order, a refutation), each with its source, or
+  plainly that there is none and which evidence would help most. Softened overall verdicts such
+  as "formally failed" count as mixed levels in the review.
 - Practical-use feedback 2026-12-09 (process-case analysis). Before, such an assignment got a
   short "Belegt / Noch offen" answer that left sub-questions out.
 
