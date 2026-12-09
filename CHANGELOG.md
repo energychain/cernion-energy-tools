@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A route below the confidence threshold is provisional
+
+- Below `CET_ROUTE_MIN_CONFIDENCE` (default 0.6), or when the task is ambiguous, the route in the
+  case envelope is marked provisional, also when the organisation model names a function.
+- The answer then names the route as provisional, with the confidence, the conflicting features,
+  and the note that nothing is forwarded before clarification. The case-route evidence says the
+  same, so it no longer backs a fixed assignment.
+- RFP FR-ROU-003. In the UAT run on 7f9d966c, a mail with conflicting features was routed as
+  settled.
 ## Unreleased — The ordered envelope stays in the answer; the market role is never guessed
 
 - An ordered output (the case envelope as a table, fixed sections) is no longer filtered as a
