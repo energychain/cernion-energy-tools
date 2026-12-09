@@ -1929,3 +1929,21 @@ describe('the market role only as named (UAT INT-003)', () => {
     expect(later.workIntent.organisationRole).toBe('Messstellenbetreiber');
   });
 });
+
+describe('readiness names what it rests on (UAT EVI-004)', () => {
+  const { readinessOf } = require('../src/case-state');
+  test('met criteria, gaps, rule version and the turn it was computed for', () => {
+    const state = applyCaseUpdate(
+      createCaseState(),
+      { workIntent: { object: 'Vorgang', task: 'prüfen', primaryRoute: 'Funktion A' } },
+      { turn: 3 }
+    );
+    expect(readinessOf(state)).toMatchObject({
+      level: 'review',
+      met: expect.arrayContaining(['Aufgabe benannt', 'zuständige Stelle benannt']),
+      missing: expect.arrayContaining(['ein in einer Quelle gesehener oder bestätigter Beleg']),
+      ruleVersion: 'readiness-1',
+      computedAtTurn: 3,
+    });
+  });
+});
