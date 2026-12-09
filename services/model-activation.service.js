@@ -92,14 +92,10 @@ module.exports = {
     this.logger.warn(
       `Model configuration ${current.fingerprint} has no reference gate approval (AI-006)`
     );
-    this.broker
-      .emit('governance.event', {
-        kind: 'model_activation_unapproved',
-        fingerprint: current.fingerprint,
-        config: current.config,
-        baseline: current.baseline?.config || null,
-        at: new Date().toISOString(),
-      })
-      ?.catch?.(() => {});
+    require('../src/security-events').recordGovernanceEvent({
+      kind: 'model_activation_unapproved',
+      reason: `Konfiguration ${current.fingerprint} ohne Referenzlauf-Freigabe`,
+      broker: this.broker,
+    });
   },
 };

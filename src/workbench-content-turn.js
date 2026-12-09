@@ -1964,8 +1964,20 @@ async function runContentTurn(
       (situation.readinessQuestion?.asked || situation.requestedAction?.externalEffect)
     ) {
       const caseModule = require('./case-state');
-      const note = caseModule.readinessNote(caseModule.readinessOf(caseState));
+      const readiness = caseModule.readinessOf(caseState);
+      const note = caseModule.readinessNote(readiness);
       if (note) reply = { ...reply, responseText: `${reply.responseText}\n\n${note}` };
+      // An action with outside effect before the case is ready for it is blocked and recorded as
+      // a gate violation in the chained governance log (RFP FR-EVI-005).
+      if (situation.requestedAction?.externalEffect && readiness.level !== 'implementation')
+        require('./security-events').recordGovernanceEvent({
+          kind: 'gate_blocked',
+          tenantId: p.tenantId,
+          actorId: p.actorId,
+          caseId: caseId || conversation?.cetCaseId || null,
+          reason: `outside_effect_at_${readiness.level}`,
+          broker: service.broker,
+        });
     }
     // The evidence situation is given by the answer's four parts (answer rule, FR-EVI-002). The
     // case-state block is not appended: the case state does not reliably tell a reported estimate

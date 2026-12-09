@@ -8,6 +8,15 @@
 - RFP FR-INT-003, FR-ROU-003. In the UAT reruns on c3795661, a customer's answer was taken as a
   deadline correction and the routing question in the same message went unanswered. A supplied
   market role was shown without role and time.
+## Unreleased — Gate violations and governance refusals are recorded in the chained log
+
+- The hash-chained security event log also takes governance events, without content (kind,
+  tenant, actor, case, short reason):
+  - `gate_blocked`: a requested action with outside effect before the case is ready for it;
+  - `llm_training_blocked`: a model call that asked for training;
+  - `model_activation_unapproved`: a model configuration without gate approval.
+- RFP FR-EVI-005, SEC-006, AI-006. Before, the last two were only emitted as broker events that
+  no service received, and blocked actions were not recorded at all.
 
 ## Unreleased — The case envelope is a fixed block from the case state
 
