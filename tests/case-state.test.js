@@ -1901,6 +1901,14 @@ describe('a route below the confidence threshold is provisional (UAT ROU-003)', 
     });
   });
 
+  test('a provisional route gets a fixed note with the confidence as a number', () => {
+    const { routeNoteSection } = require('../src/case-state');
+    expect(routeNoteSection(routed(0.4))).toContain(
+      'Vorläufige Route: Funktion A (Konfidenz 0,4; Konfidenz unter der Schwelle 0,6).'
+    );
+    expect(routeNoteSection(routed(0.9))).toBe('');
+  });
+
   test('the threshold is configurable', () => {
     process.env.CET_ROUTE_MIN_CONFIDENCE = '0.95';
     expect(envelopeOf(routed(0.9)).route).toMatchObject({ provisional: true, threshold: 0.95 });

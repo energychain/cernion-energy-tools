@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — A provisional route gets a fixed note with its confidence
+
+- When the route is provisional, CET appends a short routing note written from the case state.
+  It gives the confidence as a number, the reason (below the threshold, or competing readings)
+  and the statement that nothing is forwarded before clarification.
+- RFP FR-ROU-003. The UAT rerun on d95ce0df named the route provisional but left out the
+  confidence.
+
 ## Unreleased — Readiness names its met criteria, rule version and computation time
 
 - The readiness of a case also lists the criteria already met: task named, responsible function
