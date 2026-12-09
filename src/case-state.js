@@ -1185,7 +1185,7 @@ const CASE_VIEW_RULES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
   'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
   'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.',
-  'Trägt envelope.route provisional, nenne die Route ausdrücklich als vorläufig, mit der Konfidenz unter der Schwelle (threshold), den sich widersprechenden Merkmalen und offenen Punkten (uncertainties) und dem Hinweis, dass vor der Klärung nichts weitergeleitet oder produktiv bearbeitet wird; nie als feststehende Zuständigkeit.',
+  'Trägt envelope.route provisional, nenne die Route ausdrücklich als vorläufig, mit der Konfidenz (confidence) als Zahl, bei Konfidenz unter der Schwelle (threshold) mit diesem Grund, bei contestedBy mit den konkurrierenden Deutungen, den sich widersprechenden Merkmalen und offenen Punkten (uncertainties) und dem Hinweis, dass vor der Klärung nichts weitergeleitet oder produktiv bearbeitet wird; nie als feststehende Zuständigkeit.',
   'Fragt die Person nach dem Fallumschlag, hängt CET ihn als eigenen Abschnitt aus dem Fallstand an: nenne ihn im Text nicht noch einmal als Tabelle oder Liste und kündige ihn höchstens kurz an; erfinde keinen Wert für ein leeres Feld.',
   'Nennt envelope.alternativeReadings weitere Deutungen, nenne die Hauptdeutung aus caseType und processFamily mit ihren Merkmalen und danach jede Deutung aus alternativeReadings in dieser Reihenfolge ausdrücklich als nachrangige Alternative mit ihren signals; ergänze keine Tatsachen, die dort nicht stehen, und nenne, welche offene Angabe die Deutungen trennt.',
   'Mögliche Ursachen nur aus activeHypotheses; Einträge aus noLongerValid nie wieder als aktive Ursache oder gleichwertige Möglichkeit nennen, höchstens als überholt mit Grund.',
@@ -2598,8 +2598,18 @@ function provisionalRoute(route, intent = {}) {
   if (!route.primary) return route;
   const lowConfidence =
     Number.isFinite(route.confidence) && route.confidence < routeConfidenceThreshold();
-  if (!lowConfidence && intent.ambiguous !== true) return route;
-  return { ...route, provisional: true, threshold: routeConfidenceThreshold() };
+  // Readings the case itself keeps open (features pointing in different directions) also make
+  // the route provisional (UAT ROU-003 on cc9021d6: two readings, route stated as foreseen).
+  const contested = list(intent.alternativeReadings).length > 0;
+  if (!lowConfidence && intent.ambiguous !== true && !contested) return route;
+  return {
+    ...route,
+    provisional: true,
+    threshold: routeConfidenceThreshold(),
+    ...(contested
+      ? { contestedBy: list(intent.alternativeReadings).map((row) => row.reading) }
+      : {}),
+  };
 }
 
 // The case envelope (RFP FR-INT-003): classification, objects, identifiers, deadline, urgency,
