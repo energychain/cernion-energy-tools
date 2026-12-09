@@ -29,8 +29,8 @@ afterEach(() => {
 test('a person sets an envelope field in the chat; it is stored with roles and time', async () => {
   const db = memoryDb({ _id: key, expiresAt: Date.now() + 60000, caseState: createCaseState() });
   const reply = await envelopeCommand({ conversationsDb: db }, p, envelope, action);
-  expect(reply.responseText).toContain('Rolle des Unternehmens: Messstellenbetreiber');
-  expect(reply.responseText).toContain('Angabe einer Person');
+  // The correction is stored and the turn goes on, also without a further request.
+  expect(reply).toEqual({ continueContent: true, saved: true });
   const [entry] = db.docs.get(key).caseState.envelopeCorrections;
   expect(entry).toMatchObject({
     field: 'organisationRole',

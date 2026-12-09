@@ -235,7 +235,8 @@ async function envelopeCommand(service, p, envelope, turnAction) {
       mode: 'correction',
       responseText: `${label} darf nur eine dafür befugte Rolle ändern; nichts wurde geändert.`,
     };
-  const { alsoContent, ...correction } = request;
+  // The continuation flag is no field of the envelope.
+  const correction = { field: request.field, value: request.value };
   const saved = await require('./workbench-conversation').saveCaseState(
     service.conversationsDb,
     p,
@@ -249,22 +250,11 @@ async function envelopeCommand(service, p, envelope, turnAction) {
           })
         : null
   );
-  // With a further request in the same message the correction is recorded and the turn goes on,
-  // so the answer already shows the corrected envelope (UAT INT-003 on b0866cdb: a supplied market
-  // role stayed a plain statement without author, role and time).
-  if (alsoContent) return { continueContent: true, saved: Boolean(saved) };
-  if (!saved)
-    return {
-      mode: 'correction',
-      responseText: 'Diesem Gespräch ist noch kein Fallstand zugeordnet; nichts wurde geändert.',
-    };
-  const entry = saved.envelopeCorrections.at(-1);
-  return {
-    mode: 'correction',
-    responseText: `${label}: ${entry.value || '(leer)'}. Als Angabe einer Person vermerkt${
-      entry.previous ? `; vorher ${entry.previous}` : ''
-    }.`,
-  };
+  // The correction is recorded and the turn always goes on: the answer shows the corrected
+  // envelope and still answers what else the message asks (UAT INT-003 on b0866cdb: a supplied
+  // market role stayed a plain statement; UAT ROU-003 on 97bd0b7c: a customer's answer was taken as
+  // a deadline correction and the routing question in the same message went unanswered).
+  return { continueContent: true, saved: Boolean(saved) };
 }
 
 module.exports = {
