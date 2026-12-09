@@ -1794,19 +1794,20 @@ module.exports = {
     async expireDueItems() {
       const docs = await this.getAllItems();
       const nowMs = Date.now();
-
-      for (const item of docs) {
-        if (normalizeStatus(item.status) !== 'pending') continue;
+      const due = docs.filter((item) => {
         const dueMs = Date.parse(item.dueAt || '');
-        if (Number.isNaN(dueMs) || dueMs > nowMs) continue;
+        return normalizeStatus(item.status) === 'pending' && !Number.isNaN(dueMs) && dueMs <= nowMs;
+      });
+      // A governance item with an escalation role is escalated, never approved or dropped: the
+      // escalation role may decide as well, the due date moves by the same window (FR-GAT-002).
+      await Promise.all(
+        due
+          .filter((item) => this.escalatesOnDue(item))
+          .map((item) => this.escalateDueItem(item, nowIso(), Date.parse(item.dueAt)))
+      );
 
+      for (const item of due.filter((row) => !this.escalatesOnDue(row))) {
         const updatedAt = nowIso();
-        // A governance item with an escalation role is escalated, never approved or dropped: the
-        // escalation role may decide as well, the due date moves by the same window (FR-GAT-002).
-        if (this.escalatesOnDue(item)) {
-          await this.escalateDueItem(item, updatedAt, dueMs);
-          continue;
-        }
         const updated = {
           ...item,
           status: 'expired',
