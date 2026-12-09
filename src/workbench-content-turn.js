@@ -1939,6 +1939,8 @@ async function runContentTurn(
       // A letter to someone outside the conversation is part of this turn's output.
       outbound: Boolean(situation.requestedOutput?.parts?.some((part) => part.letter === true)),
       message: envelope.userRequest,
+      // Asked for the case envelope, the system appends it from the case state (FR-INT-003).
+      envelopeShown: Boolean(situation.envelopeQuestion?.asked),
     });
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
     // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).

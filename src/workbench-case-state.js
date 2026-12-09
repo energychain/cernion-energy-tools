@@ -153,7 +153,15 @@ function wholeTurnEvidence(evidence = []) {
 async function reviewTurnReply(
   reply,
   caseState,
-  { tenantId, logger, unsourced = [], evidence = [], outbound = false, message = '' } = {}
+  {
+    tenantId,
+    logger,
+    unsourced = [],
+    evidence = [],
+    outbound = false,
+    message = '',
+    envelopeShown = false,
+  } = {}
 ) {
   // A fallback is no answer to correct: a revision would turn it into an invented one (TWL).
   if (!caseState || !reply?.responseText || reply.answerStatus === 'fallback') return reply;
@@ -188,7 +196,12 @@ async function reviewTurnReply(
     const noted = withPositionNote(gate.reply, caseState, { outbound });
     const text = reply.draft
       ? noted
-      : await appendCaseSections(noted, caseState, { tenantId, turnEvidence, logger });
+      : await appendCaseSections(noted, caseState, {
+          tenantId,
+          turnEvidence,
+          logger,
+          envelope: envelopeShown,
+        });
     return text === reply.responseText ? reply : { ...reply, responseText: text };
   } catch (error) {
     logger?.warn?.(`Workbench case state answer review failed: ${error.message}`);

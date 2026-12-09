@@ -1954,6 +1954,55 @@ describe('the market role only as named (UAT INT-003)', () => {
   });
 });
 
+describe('the case envelope as a fixed block (UAT INT-003)', () => {
+  const { envelopeSection, correctEnvelope, appendCaseSections } = require('../src/case-state');
+  const state = () =>
+    applyCaseUpdate(
+      createCaseState(),
+      {
+        workIntent: {
+          object: 'Zählpunkt ZP-SYN-42',
+          task: 'Messwerte prüfen',
+          processFamily: 'Messwesen',
+          caseType: 'Messwertprüfung',
+          deadline: 'in fünf Tagen',
+          urgency: 'normal',
+          confidence: 0.9,
+        },
+      },
+      { turn: 1 }
+    );
+
+  test('an empty market role is a gap, listed with the missing items', () => {
+    const block = envelopeSection(state());
+    expect(block).toContain('| Marktrolle | fehlt | – | – |');
+    expect(block).toMatch(/\| Fehlende Pflichtangaben \| [^|]*Marktrolle/u);
+  });
+
+  test("a person's supplement shows role, time and previous value", () => {
+    const corrected = correctEnvelope(state(), {
+      field: 'organisationRole',
+      value: 'Messstellenbetreiber',
+      actorId: 'a',
+      roles: ['ROLE_USER'],
+      at: '2026-12-09T08:00:00.000Z',
+    });
+    expect(envelopeSection(corrected)).toContain(
+      '| Marktrolle | Messstellenbetreiber | Angabe einer Person, Rolle ROLE_USER, am 2026-12-09T08:00:00.000Z | leer |'
+    );
+  });
+
+  test('the block is appended only when asked for', async () => {
+    const llm = { generateStructured: jest.fn(async () => ({ rows: [] })) };
+    expect(await appendCaseSections('Antwort.', state(), { llm, envelope: true })).toContain(
+      '### Fallumschlag'
+    );
+    expect(await appendCaseSections('Antwort.', state(), { llm })).not.toContain(
+      '### Fallumschlag'
+    );
+  });
+});
+
 describe('readiness names what it rests on (UAT EVI-004)', () => {
   const { readinessOf } = require('../src/case-state');
   test('met criteria, gaps, rule version and the turn it was computed for', () => {

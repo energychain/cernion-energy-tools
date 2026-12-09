@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — The case envelope is a fixed block from the case state
+
+- Asked to see the case envelope (graded by the understanding, no signal words), CET appends it
+  as its own section, written from the case state and not by the model.
+- Every field stands on its own. An empty field reads "fehlt", and the missing mandatory items
+  include the market role. The origin is given per field; a person's entry shows role, time and
+  previous value.
+- RFP FR-INT-003. The model's table was dropped by the answer filters or carried a guessed value
+  (UAT reruns on 7f9d966c and 84a1daab).
 ## Unreleased — A provisional route gets a fixed note with its confidence
 
 - When the route is provisional, CET appends a short routing note written from the case state.
