@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "be6566938cc8def186437cf4c454108e4ac8fc2f40414d212a8afb85dfe009dc",
+  "sourceOpenApiHash": "5c9bbbd51dd04fb72d41833fe53379e4d4f5e5a688da77379ca195d4f4813b25",
   "coverage": {
-    "rawOperationCount": 1316,
-    "operationCount": 1060,
-    "agentableCount": 1058,
+    "rawOperationCount": 1317,
+    "operationCount": 1061,
+    "agentableCount": 1059,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 465,
+      "data_read": 466,
       "admin": 25,
       "object_store_write": 284,
       "process_step": 27,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1040,
+    "resolvedActionCount": 1041,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -92932,6 +92932,81 @@
         "negativeCues": [],
         "examples": [
           "Please propose a tenant cet workbench skill draft from a resolved/confirmed case (issue #640)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_cases_state",
+      "method": "GET",
+      "path": "/api/workbench/cases/:caseId/state",
+      "service": "workbench",
+      "action": "workbench.cases.state",
+      "summary": "Case envelope, readiness, route, corrections and versions per turn of a visible case",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.cases_state"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case"
+      ],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "cases",
+          "state",
+          "case",
+          "envelope,",
+          "readiness,",
+          "route,",
+          "corrections",
+          "versions",
+          "per",
+          "turn",
+          "visible"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me case envelope, readiness, route, corrections and versions per turn of a visible case"
         ],
         "synonyms": [
           "agent infrastructure",
