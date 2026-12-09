@@ -111,6 +111,19 @@ describe('organisation model logic', () => {
     ).toThrow(/accessRole/);
   });
 
+  it('keeps a tenant escalation policy and rejects a malformed one (FR-GAT-002)', () => {
+    const model = normalizeModel({
+      assignments: [{ processFamily: 'P', function: 'F', kind: 'main' }],
+      escalationPolicy: { role: 'ROLE_TENANT_ADMIN', maxLevels: 1 },
+    });
+    expect(resolve(model, { processFamily: 'P' }).escalationPolicy).toEqual({
+      role: 'ROLE_TENANT_ADMIN',
+      maxLevels: 1,
+    });
+    expect(() => normalizeModel({ escalationPolicy: { role: 'admin' } })).toThrow(/escalation/);
+    expect(() => normalizeModel({ escalationPolicy: { maxLevels: 11 } })).toThrow(/maxLevels/);
+  });
+
   it('rejects invalid models', () => {
     expect(() => normalizeModel({ assignments: [{ processFamily: 'X' }] })).toThrow(
       'function fehlt'

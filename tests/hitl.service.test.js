@@ -700,6 +700,49 @@ describe('hitl service', () => {
     expect(emitted.some((event) => event.eventName === 'hitl.item.expired')).toBe(true);
   });
 
+  // RFP FR-GAT-002: an overdue governance item escalates to its escalation role, never approves.
+  test('an overdue governance item with an escalation role escalates and stays open', async () => {
+    const created = await createItem('tenant-gate-escalation', {
+      kind: 'decision-escalation',
+      governance: true,
+      responsibleRole: 'ROLE_PROCESS_OWNER',
+      escalationRole: 'ROLE_TENANT_ADMIN',
+      dueAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    await broker.getLocalService('hitl').expireDueItems();
+    const { item } = await broker.call(
+      'hitl.get',
+      { id: created.item.id },
+      tenantMeta('tenant-gate-escalation')
+    );
+    expect(item.status).toBe('pending');
+    expect(item.escalationLevel).toBe(1);
+    expect(item.requiredResolverRoles).toEqual(
+      expect.arrayContaining(['ROLE_PROCESS_OWNER', 'ROLE_TENANT_ADMIN'])
+    );
+    expect(Date.parse(item.dueAt)).toBeGreaterThan(Date.now());
+    expect(item.agent_interventions.at(-1)).toMatchObject({ action: 'escalated', actor: 'system' });
+    expect(emitted.some((event) => event.eventName === 'hitl.item.escalated')).toBe(true);
+  });
+
+  test("the item's own escalation limit applies: with zero levels it expires", async () => {
+    const created = await createItem('tenant-gate-limit', {
+      kind: 'decision-escalation',
+      governance: true,
+      responsibleRole: 'ROLE_PROCESS_OWNER',
+      escalationRole: 'ROLE_TENANT_ADMIN',
+      maxEscalations: 0,
+      dueAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    await broker.getLocalService('hitl').expireDueItems();
+    const { item } = await broker.call(
+      'hitl.get',
+      { id: created.item.id },
+      tenantMeta('tenant-gate-limit')
+    );
+    expect(item.status).toBe('expired');
+  });
+
   test('gets workflow completion state for HITL item', async () => {
     const created = await createItem('tenant-workflow', {
       kind: 'workflow-test',

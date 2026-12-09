@@ -24,6 +24,12 @@ Each assignment carries:
 `absences` hold periods in which a function is unavailable (`function`, `from`, `to`, `reason`).
 During an absence the first available deputy acts.
 
+`escalationPolicy` (optional, per tenant) sets how overdue governance items escalate:
+`role` (form `ROLE_NAME`) is the role an item escalates to, and `maxLevels` (0–10, default 2) how
+many times. Routing triage and decision escalation take both from the model. A tenant without a
+policy falls back to `CET_GATE_ESCALATION_ROLE`; without either, an overdue item expires. An
+escalation never approves.
+
 ## Versions
 
 Every save (`PUT /api/org-model` with `model` and `reason`) creates a new, immutable version with

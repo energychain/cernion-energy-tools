@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — An overdue governance item escalates per the tenant's policy instead of expiring
+
+- A HITL governance item with an escalation role escalates when its due date passes:
+  - the escalation level rises, and the escalation role may decide as well;
+  - the due date moves by the same window;
+  - the item stays open, with an "escalated" intervention by the system.
+- Never an automatic approval. After the allowed levels it expires as before.
+- The tenant sets role and levels in its organisation model (`escalationPolicy.role`,
+  `maxLevels`). Each utility decides its own, versioned and released with the model. Routing
+  triage and decision escalation carry the policy into the item.
+- `CET_GATE_ESCALATION_ROLE` / `HITL_MAX_ESCALATIONS` remain as the fallback for tenants without a
+  policy (RFP FR-GAT-002).
+
 ## Unreleased — After an envelope correction the turn always goes on and shows the envelope
 
 - A recorded envelope correction no longer ends the turn with a short confirmation. The turn goes

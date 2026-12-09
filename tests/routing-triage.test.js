@@ -127,6 +127,21 @@ describe('a decision assigned by the organisation model (UAT ROU-005)', () => {
     expect(result.caseState.decisionRequest.roles).toEqual(['ROLE_TEAMLEITUNG_ABRECHNUNG']);
   });
 
+  test("the tenant's escalation policy travels with the decision item (FR-GAT-002)", async () => {
+    const withPolicy = {
+      ...resolved,
+      escalationPolicy: { role: 'ROLE_UTILITY_HQ', maxLevels: 1 },
+    };
+    const routed = await applyOrgRoute({ call: async () => withPolicy }, {}, waitingForDecision());
+    const call = jest.fn(async () => ({ item: { id: 'd-3' } }));
+    await requestDecision({ call }, {}, { caseId: 'c9', caseState: routed });
+    expect(call).toHaveBeenCalledWith(
+      'hitl.create',
+      expect.objectContaining({ escalationRole: 'ROLE_UTILITY_HQ', maxEscalations: 1 }),
+      { meta: {} }
+    );
+  });
+
   test('no escalation without a deciding function in the model', async () => {
     const call = jest.fn();
     const result = await requestDecision(
