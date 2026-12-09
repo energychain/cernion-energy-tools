@@ -1885,6 +1885,22 @@ describe('a route below the confidence threshold is provisional (UAT ROU-003)', 
     expect(envelopeOf(routed(0.9)).route.provisional).toBeUndefined();
   });
 
+  test('alternative readings of the case make the route provisional', () => {
+    const contested = applyCaseUpdate(createCaseState(), {
+      workIntent: {
+        object: 'Eingangsmail Vertrag',
+        task: 'einordnen',
+        primaryRoute: 'Funktion A',
+        confidence: 0.8,
+        alternativeReadings: [{ reading: 'Rechnungskorrektur', signals: ['Text nennt Rechnung'] }],
+      },
+    });
+    expect(envelopeOf(contested).route).toMatchObject({
+      provisional: true,
+      contestedBy: ['Rechnungskorrektur'],
+    });
+  });
+
   test('the threshold is configurable', () => {
     process.env.CET_ROUTE_MIN_CONFIDENCE = '0.95';
     expect(envelopeOf(routed(0.9)).route).toMatchObject({ provisional: true, threshold: 0.95 });

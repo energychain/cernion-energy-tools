@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Competing readings make the route provisional
+
+- A case that keeps alternative readings open marks its route provisional, whatever the stated
+  confidence. The competing readings are named (`contestedBy`).
+- The answer names a provisional route as such, with the confidence as a number and the reason
+  (RFP FR-ROU-003). The UAT rerun on cc9021d6 found two readings and still called the route
+  "vorgesehen", without confidence.
 ## Unreleased — The case state is readable as an audit export
 
 - `GET /api/workbench/cases/:caseId/state` returns, for a case visible to the caller:
