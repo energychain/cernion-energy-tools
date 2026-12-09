@@ -43,6 +43,7 @@ async function applyOrgRoute(ctx, meta, caseState, logger) {
         deputies: found.deputies || [],
         competences: found.competences || [],
         escalation: found.escalation || '',
+        escalationPolicy: found.escalationPolicy || null,
         gaps: found.gaps || [],
         at: found.at,
       },

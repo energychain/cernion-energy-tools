@@ -97,6 +97,10 @@ module.exports = {
         payload: { type: 'object', optional: true, default: {} },
         responsibleRole: { type: 'string', optional: true },
         requiredResolverRoles: { type: 'array', optional: true, default: [], items: 'string' },
+        // Role a governance item escalates to when its due date passes (RFP FR-GAT-002).
+        escalationRole: { type: 'string', optional: true },
+        // Levels the tenant allows before the item expires (from its organisation model).
+        maxEscalations: { type: 'number', integer: true, min: 0, max: 10, optional: true },
         personaId: { type: 'string', optional: true },
         originService: { type: 'string', optional: true },
         originAction: { type: 'string', optional: true },
@@ -193,6 +197,10 @@ module.exports = {
           originService: ctx.params.originService || null,
           originAction: ctx.params.originAction || null,
           governance: ctx.params.governance === true,
+          escalationRole: trimString(ctx.params.escalationRole) || null,
+          maxEscalations: Number.isInteger(ctx.params.maxEscalations)
+            ? ctx.params.maxEscalations
+            : null,
           dueAt,
           createdAt,
           updatedAt: createdAt,
@@ -1736,15 +1744,69 @@ module.exports = {
       };
     },
 
+    escalatesOnDue(item) {
+      const max = Number.isInteger(item.maxEscalations)
+        ? item.maxEscalations
+        : Math.max(0, Number(process.env.HITL_MAX_ESCALATIONS) || 2);
+      return (
+        item.governance === true &&
+        Boolean(item.escalationRole) &&
+        Number(item.escalationLevel || 0) < max
+      );
+    },
+
+    async escalateDueItem(item, updatedAt, dueMs) {
+      const createdMs = Date.parse(item.createdAt || '');
+      const windowMs =
+        Number.isFinite(createdMs) && dueMs > createdMs ? dueMs - createdMs : 24 * 3600000;
+      const updated = {
+        ...item,
+        escalationLevel: Number(item.escalationLevel || 0) + 1,
+        requiredResolverRoles: uniqueStrings([
+          ...(item.requiredResolverRoles || []),
+          ...(item.responsibleRole ? [item.responsibleRole] : []),
+          item.escalationRole,
+        ]),
+        dueAt: new Date(Date.now() + windowMs).toISOString(),
+        updatedAt,
+        agent_interventions: [
+          ...(item.agent_interventions || []),
+          {
+            at: updatedAt,
+            action: 'escalated',
+            actor: 'system',
+            comment: `Frist überschritten; eskaliert an ${item.escalationRole}`,
+          },
+        ],
+      };
+      await this.db.put(updated);
+      this.broker.emit('hitl.item.escalated', {
+        eventId: crypto.randomUUID(),
+        itemId: updated.id,
+        tenantId: updated.tenantId,
+        kind: updated.kind,
+        escalationLevel: updated.escalationLevel,
+        escalationRole: updated.escalationRole,
+        timestamp: updatedAt,
+      });
+    },
+
     async expireDueItems() {
       const docs = await this.getAllItems();
       const nowMs = Date.now();
-
-      for (const item of docs) {
-        if (normalizeStatus(item.status) !== 'pending') continue;
+      const due = docs.filter((item) => {
         const dueMs = Date.parse(item.dueAt || '');
-        if (Number.isNaN(dueMs) || dueMs > nowMs) continue;
+        return normalizeStatus(item.status) === 'pending' && !Number.isNaN(dueMs) && dueMs <= nowMs;
+      });
+      // A governance item with an escalation role is escalated, never approved or dropped: the
+      // escalation role may decide as well, the due date moves by the same window (FR-GAT-002).
+      await Promise.all(
+        due
+          .filter((item) => this.escalatesOnDue(item))
+          .map((item) => this.escalateDueItem(item, nowIso(), Date.parse(item.dueAt)))
+      );
 
+      for (const item of due.filter((row) => !this.escalatesOnDue(row))) {
         const updatedAt = nowIso();
         const updated = {
           ...item,

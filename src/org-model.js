@@ -114,6 +114,20 @@ function normalizeAbsence(row, index) {
   return { function: fn, from, to, reason: text(row.reason) };
 }
 
+// The tenant's escalation policy for overdue governance items (RFP FR-GAT-002): the role an item
+// escalates to and how many levels; each utility sets its own. Optional; a format check on the role.
+function normalizeEscalation(input) {
+  if (input == null) return null;
+  if (typeof input !== 'object') invalid('escalation muss ein Objekt sein.');
+  const role = text(input.role);
+  if (role && !/^ROLE_[A-Z0-9_]{2,80}$/u.test(role))
+    invalid('escalation.role muss die Form ROLE_NAME haben.');
+  const maxLevels = input.maxLevels ?? 2;
+  if (!(Number.isInteger(maxLevels) && maxLevels >= 0 && maxLevels <= 10))
+    invalid('escalation.maxLevels muss eine ganze Zahl von 0 bis 10 sein.');
+  return { role, maxLevels };
+}
+
 function normalizeModel(input = {}) {
   if (!input || typeof input !== 'object') invalid('Das Organisationsmodell fehlt.');
   const assignments = list(input.assignments);
@@ -125,6 +139,7 @@ function normalizeModel(input = {}) {
     absences: absences.map((row, index) => normalizeAbsence(row, index)),
     // Review gate catalog (FR-GAT-001/002), versioned with the model.
     gates: require('./review-gates').normalizeGates(input.gates),
+    escalationPolicy: normalizeEscalation(input.escalationPolicy),
   };
   const ids = model.assignments.map((row) => row.id);
   const twice = ids.find((id, index) => ids.indexOf(id) !== index);
@@ -200,6 +215,7 @@ function resolve(model, query = {}, at = new Date().toISOString()) {
     deputies: deputies.map((row) => ({ ...brief(row), absent: Boolean(absent(row.function)) })),
     competences: competences.map(brief),
     escalation,
+    escalationPolicy: model.escalationPolicy || null,
     gaps: [
       ...(main ? [] : ['owner_gap']),
       ...(mains.length > 1 ? ['ambiguous_owner'] : []),
