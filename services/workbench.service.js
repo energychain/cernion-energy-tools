@@ -2019,6 +2019,8 @@ module.exports = {
           turnAction
         );
         if (envelopeCorrection && !envelopeCorrection.continueContent) return envelopeCorrection;
+        // A recorded envelope correction shows the corrected envelope in this turn's answer.
+        if (envelopeCorrection?.saved) envelope.envelopeCorrected = true;
         const correctionResult = await handleCorrectionTurn(
           {
             params: ctx.params,
