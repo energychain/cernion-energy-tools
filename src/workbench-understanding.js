@@ -1717,6 +1717,9 @@ async function generateAnswerResult({
           counts: filterCounts,
           userFacts: situation.personFacts || [],
           register: situation.conversationPreferences?.register,
+          // An ordered output (e.g. the case envelope as a table) restates case facts on purpose
+          // (UAT INT-003 on 7f9d966c: the envelope table was filtered as a copy of the evidence).
+          requestedOutput: Boolean(situation.requestedOutput?.requested),
           requireCompleteDraft:
             draftRequested && situation.conversationShape === 'task' && !isDraftRequest(message),
         };
