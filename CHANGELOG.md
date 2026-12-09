@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Readiness names its met criteria, rule version and computation time
+
+- The readiness of a case also lists the criteria already met: task named, responsible function
+  named, evidence seen, no open contradiction, no open decision.
+- It also carries the version of the readiness rules (`readiness-1`) and the turn it was computed
+  for. The case state export adds the computation time.
+- RFP FR-EVI-004. Before, a status named its purpose and gaps but not what it rested on.
+
 ## Unreleased — Competing readings make the route provisional
 
 - A case that keeps alternative readings open marks its route provisional, whatever the stated

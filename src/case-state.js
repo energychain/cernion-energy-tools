@@ -2277,6 +2277,8 @@ const READINESS = {
   implementation: 'Umsetzung im führenden System durch die befugte Rolle',
 };
 const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET';
+// Version of the readiness rules above; raised when a level's criteria change (UAT EVI-004).
+const READINESS_RULES_VERSION = 'readiness-1';
 function readinessOf(state) {
   const s = state || {};
   const observed = list(s.evidence).some((row) =>
@@ -2307,11 +2309,22 @@ function readinessOf(state) {
     ...list(s.openQuestions).map((row) => row.question),
     ...open.map((row) => `Entscheidung: ${row.statement}`),
   ].slice(0, 6);
+  // The criteria already met, so a status names what it rests on (UAT EVI-004).
+  const met = [
+    s.workIntent?.task ? 'Aufgabe benannt' : '',
+    ownerGap ? '' : 'zuständige Stelle benannt',
+    observed ? 'Beleg in einer Quelle gesehen oder bestätigt' : '',
+    contested.length ? '' : 'keine offenen Widersprüche',
+    open.length ? '' : 'keine offene Entscheidung',
+  ].filter(Boolean);
   return {
     level,
     allowedUse: READINESS[level],
+    met,
     missing,
     blocked: [...boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
+    ruleVersion: READINESS_RULES_VERSION,
+    computedAtTurn: Number.isInteger(s.turn) ? s.turn : null,
   };
 }
 
