@@ -586,6 +586,37 @@ module.exports = {
       },
       { domain: { type: 'string', optional: true } }
     ),
+    // The stored case state as audit export (RFP FR-INT-003, AI-002, FR-EVI-004/005, FR-UI-004):
+    // envelope with origin and corrections, readiness, route, versions in force per turn.
+    'cases.state': action(
+      'GET /cases/:caseId/state',
+      'Case envelope, readiness, route, corrections and versions per turn of a visible case',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        await this.loadVisibleCase(ctx, p, ctx.params.caseId);
+        const state = await this.store.getCaseState({
+          tenantId: p.tenantId,
+          caseId: ctx.params.caseId,
+        });
+        if (!state)
+          throw new Errors.MoleculerClientError('Case state not found', 404, 'WORKBENCH_NOT_FOUND');
+        const caseState = require('../src/case-state');
+        return {
+          caseId: ctx.params.caseId,
+          turn: state.turn,
+          envelope: caseState.envelopeOf(state),
+          readiness: caseState.readinessOf(state),
+          versions: state.versions || [],
+          decisions: (state.decisions || []).map(({ statement, status }) => ({
+            statement,
+            status,
+          })),
+          triageRequest: state.triageRequest || null,
+          decisionRequest: state.decisionRequest || null,
+        };
+      },
+      { caseId: 'string' }
+    ),
     'cases.get': action(
       'GET /cases/:caseId',
       'Return a UI-safe CET case summary for Workbench clients',
