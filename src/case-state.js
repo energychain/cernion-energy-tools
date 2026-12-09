@@ -1185,7 +1185,7 @@ const CASE_VIEW_RULES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
   'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
   'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.',
-  'Fragt die Person nach dem Fallumschlag, nenne jedes Feld aus envelope einzeln, nur mit deutscher Bezeichnung und nie mit dem internen Feldnamen (organisationRole als Marktrolle, processFamily als Prozessfamilie, caseType als Falltyp, object als Objekt, identifiers als Kennungen, deadline als Frist, urgency als Dringlichkeit, confidence als Konfidenz); ein leeres Pflichtfeld und jeder Eintrag aus missingMandatory steht ausdrücklich als fehlende Pflichtangabe da, nie als Annahme. Herkunft je Feld aus origin: model als Einordnung durch CET, human als Angabe einer Person, dann aus corrections mit Rolle (roles), Zeitpunkt (at) und vorherigem Wert (previous).',
+  'Fragt die Person nach dem Fallumschlag, hängt CET ihn als eigenen Abschnitt aus dem Fallstand an: nenne ihn im Text nicht noch einmal als Tabelle oder Liste und kündige ihn höchstens kurz an; erfinde keinen Wert für ein leeres Feld.',
   'Nennt envelope.alternativeReadings weitere Deutungen, nenne die Hauptdeutung aus caseType und processFamily mit ihren Merkmalen und danach jede Deutung aus alternativeReadings in dieser Reihenfolge ausdrücklich als nachrangige Alternative mit ihren signals; ergänze keine Tatsachen, die dort nicht stehen, und nenne, welche offene Angabe die Deutungen trennt.',
   'Mögliche Ursachen nur aus activeHypotheses; Einträge aus noLongerValid nie wieder als aktive Ursache oder gleichwertige Möglichkeit nennen, höchstens als überholt mit Grund.',
   'Kennzeichne die Herkunft wesentlicher Aussagen nach claims.basis: user_reported als Angabe der Person, source_observed als in der genannten Quelle gesehen, derived als Ableitung, hypothesis als Annahme. Nichts als gesichert oder geprüft darstellen, was nicht source_observed oder confirmed ist.',
@@ -2249,13 +2249,71 @@ function resolutionSection(state) {
   ].join('\n');
 }
 
+// The case envelope as a fixed block from the case state (RFP FR-INT-003): every field on its own,
+// an empty mandatory field as a gap, the origin per field and, for a person's entry, role, time and
+// previous value. Written by the system, not the model: the model's table was dropped by the answer
+// filters or a field was guessed (UAT INT-003 reruns on 7f9d966c and 84a1daab).
+const ENVELOPE_SECTION_FIELDS = [
+  ['organisationRole', 'Marktrolle'],
+  ['processFamily', 'Prozessfamilie'],
+  ['caseType', 'Falltyp'],
+  ['object', 'Objekt'],
+  ['task', 'Aufgabe'],
+  ['deadline', 'Frist'],
+  ['urgency', 'Dringlichkeit'],
+];
+
+function originCell(field, envelope) {
+  if (envelope.origin?.[field] !== 'human') return 'Einordnung durch CET';
+  const entry = list(envelope.corrections).findLast((row) => row.field === field) || {};
+  const who = list(entry.roles).join(', ');
+  return ['Angabe einer Person', who && `Rolle ${who}`, entry.at && `am ${entry.at}`]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function previousCell(field, envelope) {
+  const entry = list(envelope.corrections).findLast((row) => row.field === field);
+  if (!entry) return '–';
+  return entry.previous ? cell(entry.previous) : 'leer';
+}
+
+function envelopeSection(state) {
+  const envelope = envelopeOf(state);
+  const rows = ENVELOPE_SECTION_FIELDS.map(([field, label]) => {
+    const value = envelope[field];
+    const shown = value && value !== 'offen' ? cell(value) : 'fehlt';
+    return `| ${label} | ${shown} | ${value ? originCell(field, envelope) : '–'} | ${previousCell(field, envelope)} |`;
+  });
+  const identifiers = list(envelope.identifiers)
+    .map((row) => (row.kind ? `${row.value} (${row.kind})` : String(row.value)))
+    .join('; ');
+  const confidence = Number.isFinite(envelope.confidence)
+    ? String(Math.round(envelope.confidence * 100) / 100)
+    : 'fehlt';
+  return [
+    '### Fallumschlag',
+    '',
+    '| Feld | Wert | Herkunft | Vorheriger Wert |',
+    '| --- | --- | --- | --- |',
+    ...rows,
+    `| Kennungen | ${identifiers ? cell(identifiers) : 'fehlt'} | ${identifiers ? 'aus Nachricht oder Quelle' : '–'} | – |`,
+    `| Konfidenz | ${confidence} | Einordnung durch CET | – |`,
+    `| Fehlende Pflichtangaben | ${list(envelope.missingMandatory).length ? cell(envelope.missingMandatory.join('; ')) : 'keine'} | Fallstand | – |`,
+  ].join('\n');
+}
+
 // Both answer paths append the sections the same way; a failed artefact call drops only it.
 async function appendCaseSections(answer, state, options = {}) {
   const artifact = await artifactSection(state, options).catch((error) => {
     options.logger?.warn?.(`Case artefact failed: ${error.message}`);
     return '';
   });
-  const sections = [artifact, resolutionSection(state)].filter(Boolean);
+  const sections = [
+    options.envelope ? envelopeSection(state) : '',
+    artifact,
+    resolutionSection(state),
+  ].filter(Boolean);
   return sections.length ? [String(answer).trimEnd(), ...sections].join('\n\n') : answer;
 }
 
@@ -2652,6 +2710,7 @@ module.exports = {
   versionStamp,
   versionsAt,
   keepVersions,
+  envelopeSection,
   withPositionNote,
   appendCaseSections,
   artifactSection,
