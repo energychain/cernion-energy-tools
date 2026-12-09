@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "494ac75f44e0aeea84d580d25f2ca805d935cbefc79c8e44399911e88d2fc16f",
+  "sourceHash": "bd0560661ce9894646ac6094ebd332df97de7748825b566a78151ffda79a9eb1",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -5909,6 +5909,7 @@
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -10265,6 +10266,7 @@
         "emits": [
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -33824,6 +33826,7 @@
         "emits": [
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -38020,6 +38023,7 @@
         "emits": [
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -42739,6 +42743,7 @@
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -93365,6 +93370,7 @@
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -102533,6 +102539,7 @@
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -116680,6 +116687,7 @@
           "finance-agent.benchmark-comparison.completed",
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -120858,6 +120866,7 @@
           "datasource.cache.stale",
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -126742,6 +126751,7 @@
         "emits": [
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -134568,6 +134578,7 @@
         "emits": [
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
@@ -158975,6 +158986,7 @@
         "emits": [
           "hitl.item.created",
           "hitl.item.decision",
+          "hitl.item.escalated",
           "hitl.item.expired",
           "hitl.item.resolved",
           "hitl.workflow.completed",
