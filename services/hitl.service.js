@@ -99,6 +99,8 @@ module.exports = {
         requiredResolverRoles: { type: 'array', optional: true, default: [], items: 'string' },
         // Role a governance item escalates to when its due date passes (RFP FR-GAT-002).
         escalationRole: { type: 'string', optional: true },
+        // Levels the tenant allows before the item expires (from its organisation model).
+        maxEscalations: { type: 'number', integer: true, min: 0, max: 10, optional: true },
         personaId: { type: 'string', optional: true },
         originService: { type: 'string', optional: true },
         originAction: { type: 'string', optional: true },
@@ -196,6 +198,9 @@ module.exports = {
           originAction: ctx.params.originAction || null,
           governance: ctx.params.governance === true,
           escalationRole: trimString(ctx.params.escalationRole) || null,
+          maxEscalations: Number.isInteger(ctx.params.maxEscalations)
+            ? ctx.params.maxEscalations
+            : null,
           dueAt,
           createdAt,
           updatedAt: createdAt,
@@ -1740,7 +1745,9 @@ module.exports = {
     },
 
     escalatesOnDue(item) {
-      const max = Math.max(0, Number(process.env.HITL_MAX_ESCALATIONS) || 2);
+      const max = Number.isInteger(item.maxEscalations)
+        ? item.maxEscalations
+        : Math.max(0, Number(process.env.HITL_MAX_ESCALATIONS) || 2);
       return (
         item.governance === true &&
         Boolean(item.escalationRole) &&

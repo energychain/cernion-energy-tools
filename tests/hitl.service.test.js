@@ -725,6 +725,24 @@ describe('hitl service', () => {
     expect(emitted.some((event) => event.eventName === 'hitl.item.escalated')).toBe(true);
   });
 
+  test("the item's own escalation limit applies: with zero levels it expires", async () => {
+    const created = await createItem('tenant-gate-limit', {
+      kind: 'decision-escalation',
+      governance: true,
+      responsibleRole: 'ROLE_PROCESS_OWNER',
+      escalationRole: 'ROLE_TENANT_ADMIN',
+      maxEscalations: 0,
+      dueAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    await broker.getLocalService('hitl').expireDueItems();
+    const { item } = await broker.call(
+      'hitl.get',
+      { id: created.item.id },
+      tenantMeta('tenant-gate-limit')
+    );
+    expect(item.status).toBe('expired');
+  });
+
   test('gets workflow completion state for HITL item', async () => {
     const created = await createItem('tenant-workflow', {
       kind: 'workflow-test',

@@ -8,10 +8,16 @@ function triageRole(env = process.env) {
   return String(env.CET_TRIAGE_ROLE || 'ROLE_TENANT_ADMIN').trim();
 }
 
-// The role an overdue governance item escalates to (RFP FR-GAT-002); none without configuration.
-function escalationRoleParam(env = process.env) {
-  const role = String(env.CET_GATE_ESCALATION_ROLE || '').trim();
-  return role ? { escalationRole: role } : {};
+// How an overdue governance item escalates (RFP FR-GAT-002): the tenant's policy from its
+// organisation model, else CET_GATE_ESCALATION_ROLE; none without either.
+function escalationParams(caseState, env = process.env) {
+  const policy = caseState?.orgRoute?.escalationPolicy;
+  const role = policy?.role || String(env.CET_GATE_ESCALATION_ROLE || '').trim();
+  if (!role) return {};
+  return {
+    escalationRole: role,
+    ...(Number.isInteger(policy?.maxLevels) ? { maxEscalations: policy.maxLevels } : {}),
+  };
 }
 
 async function requestTriage(ctx, meta, { caseId, caseState, logger } = {}) {
@@ -28,7 +34,7 @@ async function requestTriage(ctx, meta, { caseId, caseState, logger } = {}) {
         kind: 'routing-triage',
         governance: true,
         responsibleRole: role,
-        ...escalationRoleParam(),
+        ...escalationParams(caseState),
         severity: 'warning',
         originService: 'workbench',
         originAction: 'routing-triage',
@@ -90,7 +96,7 @@ async function requestDecision(ctx, meta, { caseId, caseState, logger } = {}) {
         kind: 'decision-escalation',
         governance: true,
         responsibleRole: role,
-        ...escalationRoleParam(),
+        ...escalationParams(caseState),
         ...(modelRoles.length > 1 ? { requiredResolverRoles: modelRoles } : {}),
         severity: 'warning',
         originService: 'workbench',
