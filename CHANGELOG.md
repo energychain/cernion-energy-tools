@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — The case state is readable as an audit export
+
+- `GET /api/workbench/cases/:caseId/state` returns, for a case visible to the caller:
+  - the envelope, with the origin per field and corrections (role, time, previous value);
+  - the readiness, with allowed use, missing items and blocked actions;
+  - the versions in force per turn, the decisions, and the open triage or decision request.
+- Another tenant gets nothing (RFP FR-INT-003, AI-002, FR-EVI-004/005, FR-UI-004).
+
 ## Unreleased — A route below the confidence threshold is provisional
 
 - Below `CET_ROUTE_MIN_CONFIDENCE` (default 0.6), or when the task is ambiguous, the route in the
