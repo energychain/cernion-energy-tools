@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — A multi-part analysis assignment gets an analysis frame and a completeness review
+
+- When the understanding grades a message as a multi-part analysis assignment, it lists each
+  sub-question verbatim. The answer then follows a fixed analysis frame: interim assessment,
+  answers per sub-question, proven facts, observations, contradictions, hypotheses, deadline
+  assessment, read-only check order and limits of the statement. The frame text lives in
+  `src/answer-frames.json`.
+- The answer review gets the sub-questions and four more issue kinds: an unanswered
+  sub-question, levels mixed up (single event vs. whole transaction vs. end state), an end state
+  taken as proof of its cause, and a deadline breach without a versioned rule and timestamps.
+- Practical-use feedback 2026-12-09 (process-case analysis). Before, such an assignment got a
+  short "Belegt / Noch offen" answer that left sub-questions out.
+
 ## Unreleased — After an envelope correction the turn always goes on and shows the envelope
 
 - A recorded envelope correction no longer ends the turn with a short confirmation. The turn goes
