@@ -62,4 +62,63 @@ describe('GET /api/workbench/cases/:caseId/state', () => {
       )
     ).rejects.toBeTruthy();
   });
+
+  test('a correction has a reason, a preview, and a second review by another person (FR-UI-004)', async () => {
+    const created = await app.create([{ kind: 'reference-a', value: 'ANON-STATE-3' }]);
+    const state = applyCaseUpdate(
+      createCaseState(),
+      {
+        workIntent: {
+          object: 'Synthetischer Fall',
+          task: 'prüfen',
+          processFamily: 'Prozessfamilie A',
+          caseType: 'Falltyp A',
+          confidence: 0.68,
+        },
+      },
+      { turn: 1 }
+    );
+    await app.workbench.store.saveCaseState({
+      tenantId: 'tenant-a',
+      caseId: created.cetCaseId,
+      caseState: state,
+    });
+    const input = {
+      caseId: created.cetCaseId,
+      field: 'caseType',
+      value: 'Falltyp B',
+      reasonKind: 'misclassified',
+      reason: 'Merkmale passen zu Falltyp B',
+    };
+    const preview = await app.call('workbench.cases.correct', { ...input, preview: true });
+    expect(preview).toMatchObject({ preview: true, saved: false });
+    expect(preview.consequences.bindingAction).toBe(false);
+    let read = await app.call('workbench.cases.state', { caseId: created.cetCaseId });
+    expect(read.envelope.caseType).toBe('Falltyp A');
+
+    await expect(
+      app.call('workbench.cases.correct', { ...input, reason: '' })
+    ).rejects.toBeTruthy();
+    const done = await app.call('workbench.cases.correct', input);
+    expect(done.correction).toMatchObject({
+      id: 'EC-1',
+      previous: 'Falltyp A',
+      learning: 'unreleased',
+      reason: { kind: 'misclassified' },
+    });
+    read = await app.call('workbench.cases.state', { caseId: created.cetCaseId });
+    expect(read.envelope).toMatchObject({ caseType: 'Falltyp B' });
+
+    const review = { caseId: created.cetCaseId, correctionId: 'EC-1', decision: 'approved' };
+    await expect(app.call('workbench.cases.reviewCorrection', review)).rejects.toMatchObject({
+      type: 'CORRECTION_SAME_REVIEWER',
+    });
+    const receipt = await app.call(
+      'workbench.cases.reviewCorrection',
+      review,
+      auth('actor-b', ['ROLE_ALPHA'], 'tenant-a')
+    );
+    expect(receipt.correction.learning).toBe('released');
+    expect(receipt.receipt).toMatchObject({ decision: 'approved', actorId: 'actor-b' });
+  });
 });

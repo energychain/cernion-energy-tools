@@ -1760,13 +1760,16 @@ async function runContentTurn(
   const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
   const durableCaseId = caseId || conversation?.cetCaseId;
-  const previousCaseState =
-    pending?.caseState ||
-    (durableCaseId && service.store?.getCaseState
+  const storedCaseState =
+    durableCaseId && service.store?.getCaseState
       ? await service.store
           .getCaseState({ tenantId: p.tenantId, caseId: durableCaseId })
           .catch(() => null)
-      : null);
+      : null;
+  // Corrections made through the case API while the turn was pending are kept (FR-UI-004).
+  const previousCaseState = pending?.caseState
+    ? require('./case-state').withStoredCorrections(pending.caseState, storedCaseState)
+    : storedCaseState;
   let caseState = await workbenchCaseState.updateTurnCaseState({
     previous: previousCaseState,
     envelope,

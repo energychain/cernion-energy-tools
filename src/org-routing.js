@@ -20,7 +20,8 @@ async function processFamilies(ctx, meta) {
 
 // Resolves the case's scope in the model and records the result in the case state.
 async function applyOrgRoute(ctx, meta, caseState, logger) {
-  const intent = caseState?.workIntent;
+  // A person's correction of the classification routes the case (RFP FR-UI-004).
+  const intent = caseState ? require('./case-state').correctedIntent(caseState) : null;
   if (!intent?.processFamily) return caseState;
   try {
     const found = await ctx.call(

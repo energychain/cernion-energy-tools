@@ -2269,15 +2269,22 @@ const ENVELOPE_SECTION_FIELDS = [
 
 function originCell(field, envelope) {
   if (envelope.origin?.[field] !== 'human') return 'Einordnung durch CET';
-  const entry = list(envelope.corrections).findLast((row) => row.field === field) || {};
+  const entry = activeEntry(field, envelope) || {};
   const who = list(entry.roles).join(', ');
-  return ['Angabe einer Person', who && `Rolle ${who}`, entry.at && `am ${entry.at}`]
+  const learning =
+    entry.learning === 'released'
+      ? 'zweite Prüfung bestätigt'
+      : 'Lernnutzung erst nach zweiter Prüfung';
+  return ['Angabe einer Person', who && `Rolle ${who}`, entry.at && `am ${entry.at}`, learning]
     .filter(Boolean)
     .join(', ');
 }
 
+const activeEntry = (field, envelope) =>
+  list(envelope.corrections).findLast((row) => row.field === field && row.learning !== 'rejected');
+
 function previousCell(field, envelope) {
-  const entry = list(envelope.corrections).findLast((row) => row.field === field);
+  const entry = activeEntry(field, envelope);
   if (!entry) return '–';
   return entry.previous ? cell(entry.previous) : 'leer';
 }
@@ -2691,7 +2698,8 @@ function envelopeOf(state) {
     deadline: intent.deadline || '',
   };
   const corrections = list(state?.envelopeCorrections);
-  const latest = new Map(corrections.map((row) => [row.field, row]));
+  // A correction the second review rejected no longer applies; it stays in the history.
+  const latest = new Map(activeCorrections(state).map((row) => [row.field, row]));
   const fields = Object.fromEntries(
     ENVELOPE_FIELDS.map((field) => [field, latest.get(field)?.value ?? model[field]])
   );
@@ -2732,20 +2740,137 @@ function envelopeOf(state) {
     origin: Object.fromEntries(
       ENVELOPE_FIELDS.map((field) => [field, latest.has(field) ? 'human' : 'model'])
     ),
-    corrections: corrections.map(({ field, value, previous, actorId, roles, at }) => ({
-      field,
-      value,
-      previous,
-      actorId,
-      roles,
-      at,
-    })),
+    corrections: corrections.map(
+      ({ id, field, value, previous, actorId, roles, at, reason, consequences, review }) => ({
+        id: id || '',
+        field,
+        value,
+        previous,
+        actorId,
+        roles,
+        at,
+        reason: reason || null,
+        consequences: consequences || null,
+        review: review || null,
+        learning: learningStatus({ review }),
+      })
+    ),
+  };
+}
+
+// RFP FR-UI-004: a correction is used for learning only after a second person reviewed it.
+function learningStatus(row) {
+  if (row?.review?.decision === 'approved') return 'released';
+  if (row?.review?.decision === 'rejected') return 'rejected';
+  return 'unreleased';
+}
+
+const activeCorrections = (state) =>
+  list(state?.envelopeCorrections).filter((row) => row.review?.decision !== 'rejected');
+
+// The classification the case works with: the model's reading with the corrections in force.
+function correctedIntent(state) {
+  const intent = { ...(state?.workIntent || {}) };
+  for (const row of activeCorrections(state))
+    if (ENVELOPE_FIELDS.includes(row.field)) intent[row.field] = row.value;
+  return intent;
+}
+
+// The pending turn keeps its own copy of the case state for 30 minutes; corrections and reviews
+// made meanwhile through the case API live in the stored state and are carried over.
+function withStoredCorrections(state, stored) {
+  const extra = list(stored?.envelopeCorrections).filter((row) => row.id);
+  if (!state || !extra.length) return state;
+  const byId = new Map(list(state.envelopeCorrections).map((row) => [row.id || row.at, row]));
+  for (const row of extra) byId.set(row.id, { ...byId.get(row.id), ...row });
+  return {
+    ...state,
+    envelopeCorrections: [...byId.values()]
+      .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+      .slice(-50),
+  };
+}
+
+// Kinds of reason for a correction (RFP FR-UI-004: structured reason).
+const CORRECTION_REASONS = [
+  'misclassified',
+  'missing_value',
+  'new_information',
+  'changed_situation',
+  'other',
+  'unspecified',
+];
+
+// What a correction changes in the derived objects: route, readiness with the evidence it still
+// needs, and the blocked actions. Nothing binding follows from it.
+function correctionConsequences(before, after) {
+  const view = (state) => {
+    const envelope = envelopeOf(state);
+    const readiness = readinessOf(state);
+    return {
+      route: {
+        primary: envelope.route?.primary || '',
+        provisional: Boolean(envelope.route?.provisional),
+        ownerGap: Boolean(envelope.route?.ownerGap),
+      },
+      readiness: readiness.level,
+      allowedUse: readiness.allowedUse,
+      missing: readiness.missing,
+      missingMandatory: envelope.missingMandatory,
+      blocked: readiness.blocked,
+    };
+  };
+  const was = view(before);
+  const will = view(after);
+  return {
+    before: was,
+    after: will,
+    changed: Object.keys(was).filter(
+      (key) => JSON.stringify(was[key]) !== JSON.stringify(will[key])
+    ),
+    bindingAction: false,
+    ruleVersion: READINESS_RULES_VERSION,
+  };
+}
+
+function nextCorrectionId(rows) {
+  const numbers = rows.map((row) => Number(String(row.id || '').slice(3)) || 0);
+  return `EC-${Math.max(0, ...numbers) + 1}`;
+}
+
+// A second person approves or rejects a correction (four eyes). A rejected correction stops
+// applying; an approved one is released for learning use.
+function reviewEnvelopeCorrection(state, { id, decision, actorId, roles = [], note = '', at }) {
+  const s = normalizeCaseState(state);
+  const entry = s.envelopeCorrections.find((row) => row.id === id);
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+  if (!entry) throw fail('CORRECTION_NOT_FOUND', `Unknown correction ${id}`);
+  if (entry.review) throw fail('CORRECTION_ALREADY_REVIEWED', `Correction ${id} is reviewed`);
+  if (!['approved', 'rejected'].includes(decision))
+    throw fail('CORRECTION_DECISION_INVALID', 'decision must be approved or rejected');
+  if (!actorId || String(actorId) === String(entry.actorId))
+    throw fail('CORRECTION_SAME_REVIEWER', 'The second review needs another person');
+  const review = {
+    decision,
+    actorId: String(actorId),
+    roles: list(roles).map(String).slice(0, 10),
+    note: text(note, 500),
+    at: at || new Date().toISOString(),
+  };
+  return {
+    ...s,
+    envelopeCorrections: s.envelopeCorrections.map((row) =>
+      row.id === id ? { ...row, review } : row
+    ),
   };
 }
 
 // A person sets or corrects one envelope field; the previous value (model or earlier
 // correction) is kept with the entry.
-function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
+function correctEnvelope(
+  state,
+  { field, value, actorId, roles = [], at, reason = null, consequences = null }
+) {
   if (!ENVELOPE_FIELDS.includes(field)) throw new Error(`Unknown envelope field ${field}`);
   const s = normalizeCaseState(state);
   const previous = envelopeOf(s)[field];
@@ -2756,6 +2881,7 @@ function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
     envelopeCorrections: [
       ...s.envelopeCorrections,
       {
+        id: nextCorrectionId(s.envelopeCorrections),
         field,
         value: next,
         previous,
@@ -2763,6 +2889,11 @@ function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
         actorId: String(actorId || ''),
         roles: list(roles).map(String).slice(0, 10),
         at: at || new Date().toISOString(),
+        reason: {
+          kind: oneOf(reason?.kind, CORRECTION_REASONS, 'unspecified'),
+          text: text(reason?.text, 500),
+        },
+        ...(consequences ? { consequences } : {}),
       },
     ].slice(-50),
   };
@@ -2776,6 +2907,11 @@ module.exports = {
   evidenceNote,
   envelopeOf,
   correctEnvelope,
+  reviewEnvelopeCorrection,
+  correctionConsequences,
+  correctedIntent,
+  withStoredCorrections,
+  CORRECTION_REASONS,
   ENVELOPE_FIELDS,
   groundedRoutes,
   versionStamp,

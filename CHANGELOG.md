@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Case corrections with reason, consequence preview and second review
+
+- `POST /api/workbench/cases/:caseId/corrections` corrects a classification field of a case with
+  a structured reason (kind and text, both required). With `preview: true` it only shows what
+  would change: route, readiness, the evidence still needed and the blocked actions. Nothing
+  binding follows. The original value stays in the history.
+- `POST /api/workbench/cases/:caseId/corrections/:correctionId/review`: a second person approves
+  or rejects. The author cannot review their own correction. Only an approved correction is
+  released for learning use; a rejected one stops applying and stays in the history.
+  `CET_CORRECTION_REVIEW_ROLES` can restrict the reviewers.
+- The organisation model routes with the corrected classification. Corrections made through the
+  API while a chat turn is pending are carried into that turn. The case envelope block shows the
+  learning status.
+- RFP FR-UI-004. Before, corrections only happened as chat turns, without reason, preview or
+  review.
+
 ## Unreleased — An overdue governance item escalates per the tenant's policy instead of expiring
 
 - A HITL governance item with an escalation role escalates when its due date passes:
