@@ -2253,13 +2253,37 @@ function resolutionSection(state) {
   ].join('\n');
 }
 
+// A provisional route as a fixed note from the case state (RFP FR-ROU-003): the confidence as a
+// number, why the route is provisional and that nothing is forwarded before clarification. The
+// answer alone named the route provisional but left out the confidence (UAT ROU-003 on d95ce0df).
+function routeNoteSection(state) {
+  const route = envelopeOf(state).route || {};
+  if (!route.provisional) return '';
+  const confidence = Number.isFinite(route.confidence)
+    ? route.confidence.toLocaleString('de-DE', { maximumFractionDigits: 2 })
+    : 'nicht angegeben';
+  const reasons = [
+    Number.isFinite(route.confidence) && route.confidence < route.threshold
+      ? `Konfidenz unter der Schwelle ${route.threshold.toLocaleString('de-DE')}`
+      : '',
+    list(route.contestedBy).length
+      ? `konkurrierende Deutungen: ${route.contestedBy.join(', ')}`
+      : '',
+  ].filter(Boolean);
+  return [
+    '### Routing-Hinweis',
+    '',
+    `Vorläufige Route: ${route.primary} (Konfidenz ${confidence}${reasons.length ? '; ' + reasons.join('; ') : ''}). Vor der Klärung wird nichts weitergeleitet oder produktiv bearbeitet.`,
+  ].join('\n');
+}
+
 // Both answer paths append the sections the same way; a failed artefact call drops only it.
 async function appendCaseSections(answer, state, options = {}) {
   const artifact = await artifactSection(state, options).catch((error) => {
     options.logger?.warn?.(`Case artefact failed: ${error.message}`);
     return '';
   });
-  const sections = [artifact, resolutionSection(state)].filter(Boolean);
+  const sections = [routeNoteSection(state), artifact, resolutionSection(state)].filter(Boolean);
   return sections.length ? [String(answer).trimEnd(), ...sections].join('\n\n') : answer;
 }
 
@@ -2698,6 +2722,7 @@ module.exports = {
   versionStamp,
   versionsAt,
   keepVersions,
+  routeNoteSection,
   withPositionNote,
   appendCaseSections,
   artifactSection,
