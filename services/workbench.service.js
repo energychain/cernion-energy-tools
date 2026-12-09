@@ -605,7 +605,7 @@ module.exports = {
           caseId: ctx.params.caseId,
           turn: state.turn,
           envelope: caseState.envelopeOf(state),
-          readiness: caseState.readinessOf(state),
+          readiness: { ...caseState.readinessOf(state), computedAt: new Date().toISOString() },
           versions: state.versions || [],
           decisions: (state.decisions || []).map(({ statement, status }) => ({
             statement,

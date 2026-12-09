@@ -1901,6 +1901,14 @@ describe('a route below the confidence threshold is provisional (UAT ROU-003)', 
     });
   });
 
+  test('a provisional route gets a fixed note with the confidence as a number', () => {
+    const { routeNoteSection } = require('../src/case-state');
+    expect(routeNoteSection(routed(0.4))).toContain(
+      'Vorläufige Route: Funktion A (Konfidenz 0,4; Konfidenz unter der Schwelle 0,6).'
+    );
+    expect(routeNoteSection(routed(0.9))).toBe('');
+  });
+
   test('the threshold is configurable', () => {
     process.env.CET_ROUTE_MIN_CONFIDENCE = '0.95';
     expect(envelopeOf(routed(0.9)).route).toMatchObject({ provisional: true, threshold: 0.95 });
@@ -1992,5 +2000,23 @@ describe('the case envelope as a fixed block (UAT INT-003)', () => {
     expect(await appendCaseSections('Antwort.', state(), { llm })).not.toContain(
       '### Fallumschlag'
     );
+  });
+});
+
+describe('readiness names what it rests on (UAT EVI-004)', () => {
+  const { readinessOf } = require('../src/case-state');
+  test('met criteria, gaps, rule version and the turn it was computed for', () => {
+    const state = applyCaseUpdate(
+      createCaseState(),
+      { workIntent: { object: 'Vorgang', task: 'prüfen', primaryRoute: 'Funktion A' } },
+      { turn: 3 }
+    );
+    expect(readinessOf(state)).toMatchObject({
+      level: 'review',
+      met: expect.arrayContaining(['Aufgabe benannt', 'zuständige Stelle benannt']),
+      missing: expect.arrayContaining(['ein in einer Quelle gesehener oder bestätigter Beleg']),
+      ruleVersion: 'readiness-1',
+      computedAtTurn: 3,
+    });
   });
 });

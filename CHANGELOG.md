@@ -9,6 +9,21 @@
   previous value.
 - RFP FR-INT-003. The model's table was dropped by the answer filters or carried a guessed value
   (UAT reruns on 7f9d966c and 84a1daab).
+## Unreleased — A provisional route gets a fixed note with its confidence
+
+- When the route is provisional, CET appends a short routing note written from the case state.
+  It gives the confidence as a number, the reason (below the threshold, or competing readings)
+  and the statement that nothing is forwarded before clarification.
+- RFP FR-ROU-003. The UAT rerun on d95ce0df named the route provisional but left out the
+  confidence.
+
+## Unreleased — Readiness names its met criteria, rule version and computation time
+
+- The readiness of a case also lists the criteria already met: task named, responsible function
+  named, evidence seen, no open contradiction, no open decision.
+- It also carries the version of the readiness rules (`readiness-1`) and the turn it was computed
+  for. The case state export adds the computation time.
+- RFP FR-EVI-004. Before, a status named its purpose and gaps but not what it rested on.
 
 ## Unreleased — Competing readings make the route provisional
 

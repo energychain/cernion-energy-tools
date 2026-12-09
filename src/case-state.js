@@ -2307,6 +2307,30 @@ function envelopeSection(state) {
   ].join('\n');
 }
 
+// A provisional route as a fixed note from the case state (RFP FR-ROU-003): the confidence as a
+// number, why the route is provisional and that nothing is forwarded before clarification. The
+// answer alone named the route provisional but left out the confidence (UAT ROU-003 on d95ce0df).
+function routeNoteSection(state) {
+  const route = envelopeOf(state).route || {};
+  if (!route.provisional) return '';
+  const confidence = Number.isFinite(route.confidence)
+    ? route.confidence.toLocaleString('de-DE', { maximumFractionDigits: 2 })
+    : 'nicht angegeben';
+  const reasons = [
+    Number.isFinite(route.confidence) && route.confidence < route.threshold
+      ? `Konfidenz unter der Schwelle ${route.threshold.toLocaleString('de-DE')}`
+      : '',
+    list(route.contestedBy).length
+      ? `konkurrierende Deutungen: ${route.contestedBy.join(', ')}`
+      : '',
+  ].filter(Boolean);
+  return [
+    '### Routing-Hinweis',
+    '',
+    `Vorläufige Route: ${route.primary} (Konfidenz ${confidence}${reasons.length ? '; ' + reasons.join('; ') : ''}). Vor der Klärung wird nichts weitergeleitet oder produktiv bearbeitet.`,
+  ].join('\n');
+}
+
 // Both answer paths append the sections the same way; a failed artefact call drops only it.
 async function appendCaseSections(answer, state, options = {}) {
   const artifact = await artifactSection(state, options).catch((error) => {
@@ -2315,6 +2339,7 @@ async function appendCaseSections(answer, state, options = {}) {
   });
   const sections = [
     options.envelope ? envelopeSection(state) : '',
+    routeNoteSection(state),
     artifact,
     resolutionSection(state),
   ].filter(Boolean);
@@ -2335,6 +2360,8 @@ const READINESS = {
   implementation: 'Umsetzung im führenden System durch die befugte Rolle',
 };
 const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET';
+// Version of the readiness rules above; raised when a level's criteria change (UAT EVI-004).
+const READINESS_RULES_VERSION = 'readiness-1';
 function readinessOf(state) {
   const s = state || {};
   const observed = list(s.evidence).some((row) =>
@@ -2365,11 +2392,22 @@ function readinessOf(state) {
     ...list(s.openQuestions).map((row) => row.question),
     ...open.map((row) => `Entscheidung: ${row.statement}`),
   ].slice(0, 6);
+  // The criteria already met, so a status names what it rests on (UAT EVI-004).
+  const met = [
+    s.workIntent?.task ? 'Aufgabe benannt' : '',
+    ownerGap ? '' : 'zuständige Stelle benannt',
+    observed ? 'Beleg in einer Quelle gesehen oder bestätigt' : '',
+    contested.length ? '' : 'keine offenen Widersprüche',
+    open.length ? '' : 'keine offene Entscheidung',
+  ].filter(Boolean);
   return {
     level,
     allowedUse: READINESS[level],
+    met,
     missing,
     blocked: [...boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
+    ruleVersion: READINESS_RULES_VERSION,
+    computedAtTurn: Number.isInteger(s.turn) ? s.turn : null,
   };
 }
 
@@ -2744,6 +2782,7 @@ module.exports = {
   versionsAt,
   keepVersions,
   envelopeSection,
+  routeNoteSection,
   withPositionNote,
   appendCaseSections,
   artifactSection,

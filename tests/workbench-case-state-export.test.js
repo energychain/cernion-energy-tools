@@ -42,7 +42,8 @@ describe('GET /api/workbench/cases/:caseId/state', () => {
       roles: ['ROLE_ALPHA'],
       at: '2026-12-09T08:00:00.000Z',
     });
-    expect(result.readiness.level).toBeTruthy();
+    expect(result.readiness).toMatchObject({ ruleVersion: 'readiness-1' });
+    expect(result.readiness.computedAt).toBeTruthy();
     expect(result.versions[0]).toMatchObject({ since: 1, orgModel: 'nicht verwendet' });
   });
 
