@@ -235,7 +235,8 @@ async function envelopeCommand(service, p, envelope, turnAction) {
       mode: 'correction',
       responseText: `${label} darf nur eine dafür befugte Rolle ändern; nichts wurde geändert.`,
     };
-  const { alsoContent: _alsoContent, ...correction } = request;
+  // The continuation flag is no field of the envelope.
+  const correction = { field: request.field, value: request.value };
   const saved = await require('./workbench-conversation').saveCaseState(
     service.conversationsDb,
     p,
