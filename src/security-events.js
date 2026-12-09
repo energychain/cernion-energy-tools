@@ -40,28 +40,37 @@ function lastHashOf(file) {
   }
 }
 
+// Appends one event to the day's chained file, within the per-minute cap; returns it or null.
+function append(build) {
+  const dir = directory();
+  fs.mkdirSync(dir, { recursive: true });
+  const at = new Date().toISOString();
+  const minute = at.slice(0, 16);
+  if (state.minute !== minute) Object.assign(state, { minute, count: 0 });
+  if (++state.count > PER_MINUTE()) {
+    state.suppressed += 1;
+    return null;
+  }
+  const today = at.slice(0, 10);
+  const file = path.join(dir, `${today}.jsonl`);
+  if (state.lastDay !== today) {
+    state.lastDay = today;
+    state.lastHash = lastHashOf(file);
+    prune(dir, today);
+  }
+  const event = { at, ...build(), suppressedBefore: state.suppressed, previous: state.lastHash };
+  state.suppressed = 0;
+  event.hash = sha(JSON.stringify(event));
+  fs.appendFileSync(file, `${JSON.stringify(event)}\n`);
+  state.lastHash = event.hash;
+  return event;
+}
+
 // Records one refused request; never throws, a failing log must not change the response.
 function recordSecurityEvent({ status, code, method, url, meta = {}, remoteAddress = '', broker }) {
   if (!RECORDED.has(status)) return null;
   try {
-    const dir = directory();
-    fs.mkdirSync(dir, { recursive: true });
-    const at = new Date().toISOString();
-    const minute = at.slice(0, 16);
-    if (state.minute !== minute) Object.assign(state, { minute, count: 0 });
-    if (++state.count > PER_MINUTE()) {
-      state.suppressed += 1;
-      return null;
-    }
-    const today = at.slice(0, 10);
-    const file = path.join(dir, `${today}.jsonl`);
-    if (state.lastDay !== today) {
-      state.lastDay = today;
-      state.lastHash = lastHashOf(file);
-      prune(dir, today);
-    }
-    const event = {
-      at,
+    const event = append(() => ({
       kind: status === 401 ? 'authentication_refused' : 'authorisation_refused',
       status,
       code: String(code || ''),
@@ -72,13 +81,8 @@ function recordSecurityEvent({ status, code, method, url, meta = {}, remoteAddre
       tenantId: meta.tenantId || meta.authUser?.tenantId || meta.apiToken?.tenantId || null,
       actorId: meta.authUser?.userId || meta.apiToken?.id || null,
       client: remoteAddress ? sha(remoteAddress).slice(0, 16) : null,
-      suppressedBefore: state.suppressed,
-      previous: state.lastHash,
-    };
-    state.suppressed = 0;
-    event.hash = sha(JSON.stringify(event));
-    fs.appendFileSync(file, `${JSON.stringify(event)}\n`);
-    state.lastHash = event.hash;
+    }));
+    if (!event) return null;
     broker?.emit?.('security.event', event);
     // The operations log carries the same reference without content, so a support or audit
     // check finds the event without access to the data directory (RFP SEC-010).
@@ -88,6 +92,39 @@ function recordSecurityEvent({ status, code, method, url, meta = {}, remoteAddre
       status: event.status,
       route: event.route,
       tenantId: event.tenantId,
+      hash: event.hash,
+    });
+    return event;
+  } catch {
+    return null;
+  }
+}
+
+const GOVERNANCE_KINDS = new Set([
+  'gate_blocked',
+  'llm_training_blocked',
+  'model_activation_unapproved',
+]);
+
+// Records a governance event in the same chained log (RFP FR-EVI-005, FR-GAT-003, SEC-006, AI-006):
+// a blocked action, a refused model call or an unapproved model configuration. Without content:
+// kind, tenant, actor, case and a short reason only. Never throws.
+function recordGovernanceEvent({ kind, tenantId, actorId, caseId, reason, broker } = {}) {
+  if (!GOVERNANCE_KINDS.has(kind)) return null;
+  try {
+    const event = append(() => ({
+      kind,
+      tenantId: tenantId || null,
+      actorId: actorId || null,
+      caseId: caseId || null,
+      reason: String(reason || '').slice(0, 200),
+    }));
+    if (!event) return null;
+    broker?.emit?.('governance.event', event);
+    broker?.logger?.warn?.('Governance event recorded', {
+      kind: event.kind,
+      tenantId: event.tenantId,
+      caseId: event.caseId,
       hash: event.hash,
     });
     return event;
@@ -124,4 +161,4 @@ function resetForTests() {
   });
 }
 
-module.exports = { recordSecurityEvent, verifyDay, resetForTests };
+module.exports = { recordSecurityEvent, recordGovernanceEvent, verifyDay, resetForTests };

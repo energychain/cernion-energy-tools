@@ -21,6 +21,28 @@ describe('security event log', () => {
     delete process.env.SECURITY_EVENTS_PER_MINUTE;
   });
 
+  // RFP FR-EVI-005, SEC-006, AI-006: governance events join the same chain, without content.
+  test('governance events are recorded in the chain; unknown kinds are not', () => {
+    const emitted = [];
+    const broker = { emit: (name, event) => emitted.push([name, event.kind]) };
+    events.recordSecurityEvent({ status: 403, code: 'X', method: 'GET', url: '/a', broker });
+    const gate = events.recordGovernanceEvent({
+      kind: 'gate_blocked',
+      tenantId: 't1',
+      actorId: 'a1',
+      caseId: 'c1',
+      reason: 'outside_effect_at_review',
+      broker,
+    });
+    expect(gate).toMatchObject({ kind: 'gate_blocked', tenantId: 't1', caseId: 'c1' });
+    expect(events.recordGovernanceEvent({ kind: 'anything', broker })).toBeNull();
+    expect(emitted).toEqual([
+      ['security.event', 'authorisation_refused'],
+      ['governance.event', 'gate_blocked'],
+    ]);
+    expect(events.verifyDay(gate.at.slice(0, 10))).toMatchObject({ valid: true, events: 2 });
+  });
+
   test('401 and 403 are recorded and chained; other statuses are not', () => {
     const emitted = [];
     const warned = [];

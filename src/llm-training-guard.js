@@ -30,15 +30,12 @@ function assertNoTraining(providerId, options = {}, env = process.env) {
   const unverified = exclusion.mode === 'unverified' && truthy(env.LLM_NO_TRAINING_STRICT);
   if (requested || unverified) {
     const reason = requested ? 'training_requested' : 'exclusion_unverified';
-    options.broker
-      ?.emit?.('governance.event', {
-        kind: 'llm_training_blocked',
-        reason,
-        provider: providerId,
-        tenantId: options.tenantId || null,
-        at: new Date().toISOString(),
-      })
-      ?.catch?.(() => {});
+    require('./security-events').recordGovernanceEvent({
+      kind: 'llm_training_blocked',
+      tenantId: options.tenantId || null,
+      reason,
+      broker: options.broker,
+    });
     throw new MoleculerError(
       requested
         ? 'Model calls must not allow training on the data.'

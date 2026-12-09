@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Gate violations and governance refusals are recorded in the chained log
+
+- The hash-chained security event log also takes governance events, without content (kind,
+  tenant, actor, case, short reason):
+  - `gate_blocked`: a requested action with outside effect before the case is ready for it;
+  - `llm_training_blocked`: a model call that asked for training;
+  - `model_activation_unapproved`: a model configuration without gate approval.
+- RFP FR-EVI-005, SEC-006, AI-006. Before, the last two were only emitted as broker events that
+  no service received, and blocked actions were not recorded at all.
+
 ## Unreleased — The case envelope is a fixed block from the case state
 
 - Asked to see the case envelope (graded by the understanding, no signal words), CET appends it
