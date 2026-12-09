@@ -322,4 +322,25 @@ describe('micro-agent pack mako', () => {
     expect(untouched.facts).toEqual([]);
     expect(untouched.negatives[0]).toMatchObject({ result: 'no_relevant_quote' });
   });
+
+  // Practical-use requirement 2026-12-09: a process case gets the versioned analysis rules.
+  test('a process case gets the versioned analysis rules as whole passages', async () => {
+    const finding = await expand({
+      kind: 'mako.process_case',
+      value: 'Prozessbeleg negativ, Datenstand zeigt TESTDATEN-Lieferant ab Stichtag',
+    });
+    expect(finding.facts.map((fact) => fact.provenance.ref)).toEqual([
+      'levels',
+      'significance',
+      'chains',
+      'checks',
+    ]);
+    for (const fact of finding.facts) {
+      expect(fact.basis).toBe('rule');
+      expect(fact.provenance.source).toContain('mako-analysis-1');
+      expect(fact.passage.length).toBeGreaterThan(100);
+    }
+    expect(finding.facts[1].passage).toContain('kein Nachweis der Nichtexistenz');
+    expect(finding.facts[3].passage).toContain('als Kandidat kennzeichnen');
+  });
 });
