@@ -13,6 +13,14 @@
 - `CET_GATE_ESCALATION_ROLE` / `HITL_MAX_ESCALATIONS` remain as the fallback for tenants without a
   policy (RFP FR-GAT-002).
 
+## Unreleased — After an envelope correction the turn always goes on and shows the envelope
+
+- A recorded envelope correction no longer ends the turn with a short confirmation. The turn goes
+  on, answers the rest of the message, and appends the corrected case envelope with role, time
+  and previous value.
+- RFP FR-INT-003, FR-ROU-003. In the UAT reruns on c3795661, a customer's answer was taken as a
+  deadline correction and the routing question in the same message went unanswered. A supplied
+  market role was shown without role and time.
 ## Unreleased — Gate violations and governance refusals are recorded in the chained log
 
 - The hash-chained security event log also takes governance events, without content (kind,
