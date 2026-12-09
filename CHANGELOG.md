@@ -7,6 +7,13 @@
 - The answer names a provisional route as such, with the confidence as a number and the reason
   (RFP FR-ROU-003). The UAT rerun on cc9021d6 found two readings and still called the route
   "vorgesehen", without confidence.
+## Unreleased — The case state is readable as an audit export
+
+- `GET /api/workbench/cases/:caseId/state` returns, for a case visible to the caller:
+  - the envelope, with the origin per field and corrections (role, time, previous value);
+  - the readiness, with allowed use, missing items and blocked actions;
+  - the versions in force per turn, the decisions, and the open triage or decision request.
+- Another tenant gets nothing (RFP FR-INT-003, AI-002, FR-EVI-004/005, FR-UI-004).
 
 ## Unreleased — A route below the confidence threshold is provisional
 
