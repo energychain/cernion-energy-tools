@@ -1878,7 +1878,6 @@ async function generateAnswerResult({
 function answerOutcome({
   questions,
   result,
-  followup,
   answerStatus,
   unresolved,
   nextStepOnly,
