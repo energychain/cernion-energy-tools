@@ -1988,7 +1988,7 @@ describe('the case envelope as a fixed block (UAT INT-003)', () => {
       at: '2026-12-09T08:00:00.000Z',
     });
     expect(envelopeSection(corrected)).toContain(
-      '| Marktrolle | Messstellenbetreiber | Angabe einer Person, Rolle ROLE_USER, am 2026-12-09T08:00:00.000Z | leer |'
+      '| Marktrolle | Messstellenbetreiber | Angabe einer Person, Rolle ROLE_USER, am 2026-12-09T08:00:00.000Z, Lernnutzung erst nach zweiter Prüfung | leer |'
     );
   });
 

@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "5c9bbbd51dd04fb72d41833fe53379e4d4f5e5a688da77379ca195d4f4813b25",
+  "sourceOpenApiHash": "2970501e96fe63c361606b7dce2feabce462752dedd1e23de726bb10ab0319c5",
   "coverage": {
-    "rawOperationCount": 1317,
-    "operationCount": 1061,
-    "agentableCount": 1059,
+    "rawOperationCount": 1319,
+    "operationCount": 1063,
+    "agentableCount": 1061,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 466,
       "admin": 25,
-      "object_store_write": 284,
+      "object_store_write": 285,
       "process_step": 27,
       "process_start": 55,
-      "advisory_plan": 48,
+      "advisory_plan": 49,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1041,
+    "resolvedActionCount": 1043,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -92538,6 +92538,220 @@
         "negativeCues": [],
         "examples": [
           "Show me return a ui-safe cet case summary for workbench clients"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_cases_correct",
+      "method": "POST",
+      "path": "/api/workbench/cases/:caseId/corrections",
+      "service": "workbench",
+      "action": "workbench.cases.correct",
+      "summary": "Correct a case envelope field with reason; preview=true shows the consequences only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "advisory_plan",
+      "consequenceLevel": "low",
+      "recommendedExecutionMode": "explain_only",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.cases_correct"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case"
+      ],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "field",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "value",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "reasonKind",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "reason",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "preview",
+            "in": "body",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "cases",
+          "correct",
+          "case",
+          "envelope",
+          "field",
+          "with",
+          "reason;",
+          "preview=true",
+          "shows",
+          "consequences",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please correct a case envelope field with reason; preview=true shows the consequences only"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_cases_reviewCorrection",
+      "method": "POST",
+      "path": "/api/workbench/cases/:caseId/corrections/:correctionId/review",
+      "service": "workbench",
+      "action": "workbench.cases.reviewCorrection",
+      "summary": "Second review of a case correction; only an approved correction is released for learning",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.cases_review_correction"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case",
+        "Correction"
+      ],
+      "requiredScopes": [
+        "workbench:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "correctionId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "decision",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "note",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "cases",
+          "review",
+          "correction",
+          "second",
+          "case",
+          "correction;",
+          "only",
+          "an",
+          "approved",
+          "is",
+          "released",
+          "learning"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please second review of a case correction; only an approved correction is released for learning"
         ],
         "synonyms": [
           "agent infrastructure",
