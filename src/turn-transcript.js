@@ -5,7 +5,7 @@
 // faults, timings, build). Stored per tenant for a limited time and readable only by support and
 // tenant administration (services/turn-transcript.service.js).
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 
 const LIMITS = { message: 20000, answer: 60000, trace: 20000, evidence: 40 };
 

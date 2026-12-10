@@ -5,7 +5,7 @@
 // readable only by support (ROLE_SUPPORT_READONLY) and tenant administration of the same tenant.
 // CET_TURN_TRANSCRIPTS=off stops recording; CET_TURN_TRANSCRIPT_TENANTS limits it to tenants.
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 const { Errors } = require('moleculer');
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { principal, deny } = require('../src/domain-router-policy');
