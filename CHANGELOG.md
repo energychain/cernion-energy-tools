@@ -10,6 +10,9 @@
 - The deadline assessment names which of rule version, start or timestamps is missing. The check
   order covers the whole search space and ends with matching the found process to the end
   state; its follow-up condition is an event, not a date without origin.
+- The analysis frame applies only when supplied evidence or system states are to be
+  reconstructed; a request to classify, route, inform, draft or plan is no analysis assignment,
+  even with several questions (UAT UI-004 setup on 1ac51fca: a routing request got the frame).
 - Benchmark BM-001 rerun on cf5bc1a8: tables named as fact outside the check order (hard fail),
   insight section repeating the rules, deadline without reason.
 
