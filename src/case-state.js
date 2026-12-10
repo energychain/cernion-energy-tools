@@ -2770,7 +2770,7 @@ const activeCorrections = (state) =>
 
 // The classification the case works with: the model's reading with the corrections in force.
 function correctedIntent(state) {
-  const intent = { ...(state?.workIntent || {}) };
+  const intent = { ...state?.workIntent };
   for (const row of activeCorrections(state))
     if (ENVELOPE_FIELDS.includes(row.field)) intent[row.field] = row.value;
   return intent;

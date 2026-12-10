@@ -109,6 +109,30 @@ const action = (rest, summary, handler, params = {}) => ({
 });
 const caseParams = { caseId: { type: 'string', min: 1 } };
 const ENVELOPE_FIELD_NAMES = require('../src/case-state').ENVELOPE_FIELDS;
+// The stored state of a visible case for a correction or its review, after the role check.
+async function correctionTarget(service, ctx, envVar) {
+  const p = principal(ctx, ctx.params);
+  await service.loadVisibleCase(ctx, p, ctx.params.caseId);
+  if (!allowedRole(p, envVar))
+    throw new Errors.MoleculerClientError(
+      'This role may not change corrections of the case',
+      403,
+      'WORKBENCH_CORRECTION_FORBIDDEN'
+    );
+  const state = await service.store.getCaseState({
+    tenantId: p.tenantId,
+    caseId: ctx.params.caseId,
+  });
+  if (!state)
+    throw new Errors.MoleculerClientError('Case state not found', 404, 'WORKBENCH_NOT_FOUND');
+  return { p, state };
+}
+
+async function saveCorrectedState(service, p, caseId, caseState) {
+  if (!(await service.store.saveCaseState({ tenantId: p.tenantId, caseId, caseState })))
+    throw new Errors.MoleculerClientError('Case changed meanwhile', 409, 'WORKBENCH_CONFLICT');
+}
+
 // A role list from the environment restricts an action; without it every authenticated role may.
 function allowedRole(p, envVar) {
   const allowed = String(process.env[envVar] || '')
@@ -633,20 +657,7 @@ module.exports = {
       'POST /cases/:caseId/corrections',
       'Correct a case envelope field with reason; preview=true shows the consequences only',
       async function (ctx) {
-        const p = principal(ctx, ctx.params);
-        await this.loadVisibleCase(ctx, p, ctx.params.caseId);
-        if (!allowedRole(p, 'CET_ENVELOPE_CORRECTION_ROLES'))
-          throw new Errors.MoleculerClientError(
-            'This role may not correct the case',
-            403,
-            'WORKBENCH_CORRECTION_FORBIDDEN'
-          );
-        const state = await this.store.getCaseState({
-          tenantId: p.tenantId,
-          caseId: ctx.params.caseId,
-        });
-        if (!state)
-          throw new Errors.MoleculerClientError('Case state not found', 404, 'WORKBENCH_NOT_FOUND');
+        const { p, state } = await correctionTarget(this, ctx, 'CET_ENVELOPE_CORRECTION_ROLES');
         const caseState = require('../src/case-state');
         const input = {
           field: ctx.params.field,
@@ -665,21 +676,11 @@ module.exports = {
         if (ctx.params.preview === true)
           return { caseId: ctx.params.caseId, preview: true, saved: false, consequences };
         const next = caseState.correctEnvelope(state, { ...input, consequences });
-        const saved = await this.store.saveCaseState({
-          tenantId: p.tenantId,
-          caseId: ctx.params.caseId,
-          caseState: {
-            ...next,
-            orgRoute: corrected.orgRoute ?? next.orgRoute,
-            versions: corrected.versions ?? next.versions,
-          },
+        await saveCorrectedState(this, p, ctx.params.caseId, {
+          ...next,
+          orgRoute: corrected.orgRoute ?? next.orgRoute,
+          versions: corrected.versions ?? next.versions,
         });
-        if (!saved)
-          throw new Errors.MoleculerClientError(
-            'Case changed meanwhile',
-            409,
-            'WORKBENCH_CONFLICT'
-          );
         const entry = caseState.envelopeOf(next).corrections.at(-1);
         return { caseId: ctx.params.caseId, preview: false, saved: true, correction: entry };
       },
@@ -705,20 +706,7 @@ module.exports = {
       'POST /cases/:caseId/corrections/:correctionId/review',
       'Second review of a case correction; only an approved correction is released for learning',
       async function (ctx) {
-        const p = principal(ctx, ctx.params);
-        await this.loadVisibleCase(ctx, p, ctx.params.caseId);
-        if (!allowedRole(p, 'CET_CORRECTION_REVIEW_ROLES'))
-          throw new Errors.MoleculerClientError(
-            'This role may not review corrections',
-            403,
-            'WORKBENCH_CORRECTION_REVIEW_FORBIDDEN'
-          );
-        const state = await this.store.getCaseState({
-          tenantId: p.tenantId,
-          caseId: ctx.params.caseId,
-        });
-        if (!state)
-          throw new Errors.MoleculerClientError('Case state not found', 404, 'WORKBENCH_NOT_FOUND');
+        const { p, state } = await correctionTarget(this, ctx, 'CET_CORRECTION_REVIEW_ROLES');
         const caseState = require('../src/case-state');
         let next;
         try {
@@ -742,17 +730,7 @@ module.exports = {
           ctx.params.decision === 'rejected'
             ? await require('../src/org-routing').applyOrgRoute(ctx, ctx.meta, next, this.logger)
             : next;
-        const saved = await this.store.saveCaseState({
-          tenantId: p.tenantId,
-          caseId: ctx.params.caseId,
-          caseState: routed,
-        });
-        if (!saved)
-          throw new Errors.MoleculerClientError(
-            'Case changed meanwhile',
-            409,
-            'WORKBENCH_CONFLICT'
-          );
+        await saveCorrectedState(this, p, ctx.params.caseId, routed);
         const entry = caseState
           .envelopeOf(routed)
           .corrections.find((row) => row.id === ctx.params.correctionId);
