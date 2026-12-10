@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — Budibase delivers only to a proven existing target (#41)
+
+- `integrations/budibase/scripts/apply-stadtwerk-mauer-workbench.js --preflight-existing` is
+  read-only: after authentication it sends only GETs (session check, Application catalog,
+  Workspace App catalog) and requires exactly one Application and one Workspace App matching the
+  manifest. It reports `ready_existing`, `missing_application`, `ambiguous_application`,
+  `missing_workspace_app`, `ambiguous_workspace_app`, `manifest_mismatch` or
+  `catalog_unreadable`, always with `mutationPerformed: false`, and exits 0 only when ready. An
+  expired session is `auth_failed`, not a misleading empty catalog.
+- `--require-existing` resolves the target again right before the apply, stops before any write
+  unless it is `ready_existing`, and then updates datasource, queries and screen of that target
+  only. It never creates an Application or Workspace App. A successful run names the visible
+  presentation smoke as the next gate, not completion.
+- All gate output passes through one allowlisted receipt emitter: fixed fields, known constants,
+  bounded scalars and fixed error messages. Credentials, cookies, headers, environment values and
+  upstream bodies are never printed. `--dry-run` and the two gate modes are mutually exclusive;
+  the run without a mode flag stays the explicit local First Create and is not for acceptance.
+
 ## Unreleased — The understanding no longer fails on long analysis assignments
 
 - `analysisRequest.basis` was to be copied verbatim. For a long assignment with an evidence
