@@ -20,6 +20,8 @@ const { maloCheckDigit, marketPartnerCodes, makoLocationIds } = require('./detec
 
 const CALL_TIMEOUT_MS = 2500;
 const LLM_TIMEOUT_MS = 1200;
+const PROCESS_CASE_CALL_MS = 4000;
+const PROCESS_CASE_PICK_MS = 1600;
 const MAX_SOURCES = 3;
 const SOURCE_TEXT = 2000;
 const LLM_PHASE = 'micro_agent_mako';
@@ -72,8 +74,13 @@ const unavailable = (searched, scope, error) => ({
  * Searches Willi-Mako and keeps hits that carry a title, a reference and, when `mustContain`
  * is given, every one of those codes as an exact token of the source text.
  */
-async function williSources(ctx, query, { mustContain = [] } = {}) {
-  const call = await safeCall(ctx, WILLI, { query: clip(query), limit: 5, includeContent: true });
+async function williSources(ctx, query, { mustContain = [], timeoutMs = CALL_TIMEOUT_MS } = {}) {
+  const call = await safeCall(
+    ctx,
+    WILLI,
+    { query: clip(query), limit: 5, includeContent: true },
+    timeoutMs
+  );
   if (call.error) return { hits: [], negative: unavailable(query, WILLI_SCOPE, call.error) };
   const result = call.value;
   if (!result || result.success === false) {
@@ -137,7 +144,7 @@ const PICK_INSTRUCTION = [
  * A model picks verbatim quotes from the given source texts. A pick counts only when its quote
  * occurs literally in the source it names; the statement is the quote itself, never a paraphrase.
  */
-async function pickQuotes(question, hits, context = {}) {
+async function pickQuotes(question, hits, context = {}, timeoutMs = LLM_TIMEOUT_MS) {
   if (!hits.length) return [];
   let timer;
   try {
@@ -157,7 +164,7 @@ async function pickQuotes(question, hits, context = {}) {
         { phase: LLM_PHASE, tenantId: context.tenantId }
       ),
       new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), LLM_TIMEOUT_MS);
+        timer = setTimeout(() => resolve(null), timeoutMs);
       }),
     ]);
     const seen = new Set();
@@ -199,9 +206,12 @@ function sourceFacts(hits) {
   });
 }
 
-async function williFinding(ctx, { query, question, mustContain, context }) {
-  const { hits, negative } = await williSources(ctx, query, { mustContain });
-  const picks = await pickQuotes(question || query, hits, context);
+async function williFinding(ctx, { query, question, mustContain, context, timeouts = {} }) {
+  const { hits, negative } = await williSources(ctx, query, {
+    mustContain,
+    timeoutMs: timeouts.call,
+  });
+  const picks = await pickQuotes(question || query, hits, context, timeouts.pick);
   return {
     facts: [...picks, ...sourceFacts(hits)],
     negatives: negative ? [negative] : [],
@@ -672,6 +682,9 @@ async function expandProcessCase(ctx, object, context = {}) {
   // they leave behind (practical-use feedback 2026-12-09: no new mechanism beyond the expert).
   const willi = await williFinding(ctx, {
     query: `${clip(object.value, 200)} Prozess Ablauf Marktrollen`,
+    // The knowledge base answers in two to three seconds; the stage allows six (UAT BM-001 on
+    // cf5bc1a8: the default 2.5 s left the mechanisms out).
+    timeouts: { call: PROCESS_CASE_CALL_MS, pick: PROCESS_CASE_PICK_MS },
     question: `Welche Marktprozesse oder Prozessschritte können in der am Stichtag des Falls gültigen Prozessfassung den beschriebenen Zustand erzeugen oder erklären, welche Marktrolle löst sie aus, und welche Nachrichten, Antworten oder Belege hinterlassen sie? Fall: ${clip(object.value)}`,
     context,
   });
