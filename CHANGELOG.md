@@ -17,6 +17,18 @@
   as "formally failed" count as mixed levels in the review.
 - Practical-use feedback 2026-12-09 (process-case analysis). Before, such an assignment got a
   short "Belegt / Noch offen" answer that left sub-questions out.
+## Unreleased — The market-communication pack brings versioned analysis rules for process cases
+
+- New object kind `mako.process_case`: a market-communication case whose course is to be
+  reconstructed from process documents, messages, status and time-dependent data (graded by the
+  recognizer from the kind's description, no signal words).
+- Its finding carries the rule set `mako-analysis-1` (valid from 2026-12-09) as four whole
+  passages: levels of a process case, evidential value of typical data, classes of alternative
+  causal chains, and a read-only check order. Technical names count only when confirmed for the
+  tenant's system; otherwise they are marked as candidates.
+- Practical-use feedback 2026-12-09 (process-case analysis), stage 2. The rules are CET's
+  working rules, not a regulatory source; deadlines still need a versioned rule.
+
 ## Unreleased — An overdue governance item escalates per the tenant's policy instead of expiring
 
 - A HITL governance item with an escalation role escalates when its due date passes:

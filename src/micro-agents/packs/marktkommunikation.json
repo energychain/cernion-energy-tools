@@ -53,6 +53,11 @@
       "kind": "mako.response_code",
       "label": "Antwort- oder Fehlercode",
       "description": "Ein Antwort-, Prüf- oder Fehlercode einer Marktnachricht"
+    },
+    {
+      "kind": "mako.process_case",
+      "label": "Prozessfall zur Rekonstruktion",
+      "description": "Ein Vorgang der Marktkommunikation, dessen Ablauf aus Prozessbelegen, Nachrichten, Status und zeitabhängigen Datenständen rekonstruiert oder bewertet werden soll, etwa wenn ein Beleg und der spätere Datenstand nicht zusammenpassen"
     }
   ],
   "recordSources": ["edm."]
