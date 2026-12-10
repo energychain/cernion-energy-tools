@@ -15,11 +15,10 @@ function fill(template, values) {
 function requestedOutputFor(name, { basis = '', questions = [], forbiddenTerms = [] } = {}) {
   const frame = FRAMES[name];
   if (!frame) return null;
+  const numbered = questions.map((question, index) => String(index + 1) + '. ' + question);
   const values = {
     questionCount: questions.length ? String(questions.length) : 'gestellten',
-    questionList: questions.length
-      ? ` (${questions.map((question, index) => `${index + 1}. ${question}`).join(' ')})`
-      : '',
+    questionList: numbered.length ? ` (${numbered.join(' ')})` : '',
   };
   return {
     requested: true,
