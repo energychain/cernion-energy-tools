@@ -1,0 +1,60 @@
+{
+  "name": "CET-Analyseregeln Prozessfälle Marktkommunikation",
+  "version": "mako-analysis-1",
+  "validFrom": "2026-12-09",
+  "status": "Fachliche Arbeitsregeln von CET für die Rekonstruktion von Prozessfällen. Sie ersetzen keine Festlegung der Bundesnetzagentur, keine Anwendungshilfe und keine Prozessbeschreibung des Mandanten; Fristen ergeben sich nur aus einer versionierten Regel mit Gültigkeit.",
+  "groups": [
+    {
+      "id": "levels",
+      "title": "Ebenen eines Prozessfalls",
+      "rules": [
+        "Einzelereignis: eine Nachricht, Antwort, Aktivität oder ein Protokolleintrag. Belegt, dass dieses Ereignis stattgefunden hat, mit Inhalt und Zeitpunkt.",
+        "Teilvorgang: ein Prozessbeleg bzw. Prozessversuch (etwa eine Anmeldung mit ihrem Wechsel- oder Prozessbeleg). Sein Status belegt nur den Ausgang dieses einen Versuchs.",
+        "Gesamtvorgang: alle Teilvorgänge zu demselben Objekt und Stichtag zusammen (Anmeldung, Abmeldung, Lieferende des bisherigen Lieferanten, erneute Anmeldung, Korrektur- und Massenprozesse, manuelle Pflege). Sein Ergebnis folgt erst aus allen gefundenen Teilvorgängen.",
+        "Endzustand: der zeitabhängige Datenstand nach dem Vorgang (Zuordnung, Bilanzierung, Zählpunkt- bzw. Lokationsdaten). Er belegt, was gilt, nicht, welcher Vorgang es erzeugt hat.",
+        "Jede Aussage nennt ihre Ebene. Ein Schluss von einer Ebene auf eine andere ist eine Schlussfolgerung oder Hypothese und wird so gekennzeichnet."
+      ]
+    },
+    {
+      "id": "significance",
+      "title": "Beweiswert typischer Angaben",
+      "rules": [
+        "Status eines Prozessbelegs (positiv, negativ, abgebrochen): beweist den Ausgang dieses Prozessversuchs. Er beweist nicht den Ausgang des Gesamtvorgangs und nicht den Endzustand.",
+        "Fachliche Ablehnung oder Widerspruch eines Marktpartners mit Grund (etwa Vertragsbindung, fehlende Kündigung, unbekannte Lokation): ein fachlich negatives Ergebnis dieses Versuchs, kein technischer Fehler.",
+        "Protokoll oder Fehlerliste ohne technische Fehler: spricht gegen einen technischen Abbruch. Es spricht nicht gegen einen fachlich negativen Ausgang und nicht für einen erfolgreichen Gesamtvorgang.",
+        "Automatische Beendigung: belegt, dass das System den Beleg nach einer Regel beendet hat. Welche Regel das war, ist ohne Regel- oder Customizingnachweis offen.",
+        "Zeitabhängige Zuordnung, Bilanzierung oder Zählpunktservice ab einem Datum: belegen den Endzustand ab diesem Datum. Ohne Änderungsnachweis (Erzeuger, Zeitpunkt, Belegreferenz) belegen sie nicht den erzeugenden Vorgang.",
+        "Übereinstimmung mehrerer Datenstände (Zuordnung, Bilanzierung, Zählpunktservice): stützt, dass der Endzustand konsistent fortgeschrieben wurde; sie beweist keinen bestimmten Auslöser.",
+        "Nicht gefundener Beleg: ein Suchergebnis in einem bestimmten Suchraum (gesuchte Belegarten, Zeitraum, Statusfilter, Sicht). Er ist kein Nachweis der Nichtexistenz; der Suchraum wird genannt.",
+        "Zeitpunkte: ein fachlicher Stichtag (Wirksamkeitsdatum) ist etwas anderes als technische Zeitstempel (Eingang, Verarbeitung, Quittung). Eine Fristbewertung braucht die technischen Zeitstempel."
+      ]
+    },
+    {
+      "id": "chains",
+      "title": "Klassen alternativer Kausalketten bei abweichendem Endzustand",
+      "rules": [
+        "Folgevorgang: ein späterer oder paralleler Prozessversuch (erneute Anmeldung, Folgebeleg) war erfolgreich. Beleg: weiterer Prozessbeleg zu Objekt und Stichtag, gleich welchen Status.",
+        "Gegenstück des anderen Marktpartners: ein eigener Vorgang der Gegenseite (etwa Lieferende oder Abmeldung des bisherigen Lieferanten nach Kündigung oder Ablauf der Bindung) hat den Zustand erzeugt. Beleg: Prozessbeleg und Nachricht dieses Vorgangs.",
+        "Korrektur- oder Massenprozess: eine Korrektur, Bereinigung oder Massenverarbeitung hat den Datenstand gesetzt. Beleg: Lauf- oder Änderungsnachweis mit Programm bzw. Batch und Zeitpunkt.",
+        "Manuelle Pflege: der Datenstand wurde direkt gepflegt. Beleg: Änderungsnachweis mit Benutzer und Zeitpunkt.",
+        "Fehlerhafte oder inkonsistente Fortschreibung: der Datenstand wurde ohne passenden fachlichen Vorgang fortgeschrieben. Beleg: Fortschreibung ohne zugehörigen Prozessbeleg trotz vollständiger Suche.",
+        "Je Kette: was dafür spricht, was dagegen spricht, welcher Beleg fehlt, wie sie rein lesend geprüft wird. Die Ketten werden nach Plausibilität und Prüfaufwand geordnet; keine Kette wird ohne erzeugenden Beleg als tatsächlicher Ablauf dargestellt."
+      ]
+    },
+    {
+      "id": "checks",
+      "title": "Rein lesende Prüfreihenfolge",
+      "rules": [
+        "1. Suchraum festlegen: Objekt, Stichtag mit Zeitraum davor und danach, Sicht der eigenen Marktrolle.",
+        "2. Alle Prozessbelege zum Objekt in diesem Zeitraum suchen, ohne Statusfilter und über alle Prozessarten (Anmeldung, Abmeldung, Lieferende, Stornierung, Korrektur, Massen- und Sonderprozesse).",
+        "3. Je gefundenem Beleg: Prozessart, Stichtag, Status, Aktivitäten, Nachrichten mit Referenzen und Zeitstempeln vergleichen.",
+        "4. Änderungsnachweise der zeitabhängigen Datenstände lesen: wer oder was (Benutzer, Programm, Batch) hat wann mit welcher Belegreferenz geändert.",
+        "5. Gefundenen Vorgang und Datenstand abgleichen: passt der Erzeuger zum Stichtag und zum Inhalt?",
+        "6. Fehlende Nachrichten oder Quittungen der Gegenseite gezielt anfordern oder im Austauschprotokoll suchen.",
+        "7. Erst danach Ursache und Folgen bewerten; produktive Änderungen (Stammdaten, Bilanzierung, Rücknahme, Storno, Nachrichtenversand) sind nicht Teil der Prüfung.",
+        "Jeder Schritt nennt sein Ziel, die benötigten Angaben, das Ergebnisartefakt und wann abgebrochen, eskaliert oder wiedervorgelegt wird.",
+        "Technische Namen (Transaktionen, Tabellen, Reports, Codelisten, Erweiterungen) nur nennen, wenn sie für das System des Mandanten bestätigt sind; sonst als Kandidat kennzeichnen, der vor Verwendung zu bestätigen ist, oder die Funktion fachlich beschreiben."
+      ]
+    }
+  ]
+}

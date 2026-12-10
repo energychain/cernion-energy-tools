@@ -651,6 +651,27 @@ async function expandConcern(ctx, object, context = {}) {
   };
 }
 
+// ---- Process cases ------------------------------------------------------------------------------
+
+// Versioned analysis rules of the pack (levels, evidential value, causal chain classes, read-only
+// check order). Each group is one rule fact whose wording the answer reads as a whole.
+const ANALYSIS_RULES = require('./rules/marktkommunikation.analysis.json');
+
+function expandProcessCase() {
+  const source = `${ANALYSIS_RULES.name} ${ANALYSIS_RULES.version}`;
+  return {
+    facts: ANALYSIS_RULES.groups.map((group) => ({
+      statement: `${group.title} (gültig ab ${ANALYSIS_RULES.validFrom}; ${ANALYSIS_RULES.status})`,
+      role: 'explanation',
+      basis: 'rule',
+      validFrom: ANALYSIS_RULES.validFrom,
+      provenance: { source, ref: group.id },
+      passage: group.rules.join('\n'),
+    })),
+    confidence: 0.6,
+  };
+}
+
 // ---- Playbooks ----------------------------------------------------------------------------------
 
 const parsedSegment = (fact, tag) =>
@@ -712,8 +733,10 @@ module.exports = {
     'mako.location_id': expandLocationId,
     'mako.process': expandProcess,
     'mako.response_code': expandResponseCode,
+    'mako.process_case': expandProcessCase,
     concern: expandConcern,
   },
   playbooks,
   LLM_PHASE,
+  ANALYSIS_RULES,
 };
