@@ -13,6 +13,9 @@
 - The analysis frame applies only when supplied evidence or system states are to be
   reconstructed; a request to classify, route, inform, draft or plan is no analysis assignment,
   even with several questions (UAT UI-004 setup on 1ac51fca: a routing request got the frame).
+- The understanding lists every explicitly asked sub-question also outside an analysis
+  assignment, and the review checks each one for an answer (BM-001 on ddd43370: the answer
+  followed a company method layout and answered none of six numbered questions).
 - Benchmark BM-001 rerun on cf5bc1a8: tables named as fact outside the check order (hard fail),
   insight section repeating the rules, deadline without reason.
 ## Unreleased — A process case also brings the mechanisms the knowledge base describes

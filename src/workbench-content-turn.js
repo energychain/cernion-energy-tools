@@ -1954,7 +1954,9 @@ async function runContentTurn(
       outbound: Boolean(situation.requestedOutput?.parts?.some((part) => part.letter === true)),
       message: envelope.userRequest,
       // The sub-questions of an analysis assignment, so the review checks each is worked out.
-      questions: situation.analysisRequest?.asked ? analysisQuestions : [],
+      // Every explicitly listed sub-question is checked for an answer, with or without the
+      // analysis frame (BM-001 on ddd43370: a method layout answered none of six questions).
+      questions: analysisQuestions,
       // Asked for the case envelope, the system appends it from the case state (FR-INT-003).
       envelopeShown: Boolean(situation.envelopeQuestion?.asked || envelope.envelopeCorrected),
     });
