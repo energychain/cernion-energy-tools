@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — Analysis answers mark unverified system names everywhere and say why a deadline stays open
+
+- The analysis frame requires the candidate marking for technical system names (transactions,
+  tables, programs, reports) in the whole answer, not only in the check order. The review flags
+  a name given as fact for the system (`unverified_technical_name`).
+- The insight section no longer counts CET's own working rules or a repeated evidence list as
+  insight; evidence references come only from the person's list or a named source.
+- The deadline assessment names which of rule version, start or timestamps is missing. The check
+  order covers the whole search space and ends with matching the found process to the end
+  state; its follow-up condition is an event, not a date without origin.
+- The analysis frame applies only when supplied evidence or system states are to be
+  reconstructed; a request to classify, route, inform, draft or plan is no analysis assignment,
+  even with several questions (UAT UI-004 setup on 1ac51fca: a routing request got the frame).
+- The understanding lists every explicitly asked sub-question also outside an analysis
+  assignment, and the review checks each one for an answer (BM-001 on ddd43370: the answer
+  followed a company method layout and answered none of six numbered questions).
+- Benchmark BM-001 rerun on cf5bc1a8: tables named as fact outside the check order (hard fail),
+  insight section repeating the rules, deadline without reason.
 ## Unreleased — A process case also brings the mechanisms the knowledge base describes
 
 - Besides the analysis rules, the `mako.process_case` finding asks the Willi-Mako knowledge base
