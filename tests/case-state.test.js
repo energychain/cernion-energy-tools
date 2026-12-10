@@ -2032,6 +2032,7 @@ describe('the review checks an analysis answer (practical-use requirement 2026-1
         issues: [
           { kind: 'incomplete_answer', excerpt: 'Teilfrage 3', fix: 'ausarbeiten' },
           { kind: 'state_as_cause', excerpt: 'Endzustand', fix: 'als Hypothese' },
+          { kind: 'unverified_technical_name', excerpt: 'Tabelle X', fix: 'als Kandidat' },
         ],
         revisedReply: '',
       })),
@@ -2048,6 +2049,7 @@ describe('the review checks an analysis answer (practical-use requirement 2026-1
     expect(review.issues.map((issue) => issue.kind)).toEqual([
       'incomplete_answer',
       'state_as_cause',
+      'unverified_technical_name',
     ]);
   });
 });

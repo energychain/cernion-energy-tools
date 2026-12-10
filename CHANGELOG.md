@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Analysis answers mark unverified system names everywhere and say why a deadline stays open
+
+- The analysis frame requires the candidate marking for technical system names (transactions,
+  tables, programs, reports) in the whole answer, not only in the check order. The review flags
+  a name given as fact for the system (`unverified_technical_name`).
+- The insight section no longer counts CET's own working rules or a repeated evidence list as
+  insight; evidence references come only from the person's list or a named source.
+- The deadline assessment names which of rule version, start or timestamps is missing. The check
+  order covers the whole search space and ends with matching the found process to the end
+  state; its follow-up condition is an event, not a date without origin.
+- Benchmark BM-001 rerun on cf5bc1a8: tables named as fact outside the check order (hard fail),
+  insight section repeating the rules, deadline without reason.
+
 ## Unreleased — Case corrections with reason, consequence preview and second review
 
 - `POST /api/workbench/cases/:caseId/corrections` corrects a classification field of a case with
