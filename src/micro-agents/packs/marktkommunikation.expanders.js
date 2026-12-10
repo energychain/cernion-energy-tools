@@ -657,18 +657,33 @@ async function expandConcern(ctx, object, context = {}) {
 // check order). Each group is one rule fact whose wording the answer reads as a whole.
 const ANALYSIS_RULES = require('./rules/marktkommunikation.analysis.json');
 
-function expandProcessCase() {
+async function expandProcessCase(ctx, object, context = {}) {
   const source = `${ANALYSIS_RULES.name} ${ANALYSIS_RULES.version}`;
+  const rules = ANALYSIS_RULES.groups.map((group) => ({
+    statement: `${group.title} (gültig ab ${ANALYSIS_RULES.validFrom}; ${ANALYSIS_RULES.status})`,
+    role: 'explanation',
+    basis: 'rule',
+    validFrom: ANALYSIS_RULES.validFrom,
+    provenance: { source, ref: group.id },
+    passage: group.rules.join('\n'),
+  }));
+  // The concrete mechanisms come from the knowledge base, not from the rules: which processes of
+  // the process version in force at the case date can produce or explain the state, and what
+  // they leave behind (practical-use feedback 2026-12-09: no new mechanism beyond the expert).
+  const willi = await williFinding(ctx, {
+    query: `${clip(object.value, 200)} Prozess Ablauf Marktrollen`,
+    question: `Welche Marktprozesse oder Prozessschritte können in der am Stichtag des Falls gültigen Prozessfassung den beschriebenen Zustand erzeugen oder erklären, welche Marktrolle löst sie aus, und welche Nachrichten, Antworten oder Belege hinterlassen sie? Fall: ${clip(object.value)}`,
+    context,
+  });
   return {
-    facts: ANALYSIS_RULES.groups.map((group) => ({
-      statement: `${group.title} (gültig ab ${ANALYSIS_RULES.validFrom}; ${ANALYSIS_RULES.status})`,
-      role: 'explanation',
-      basis: 'rule',
-      validFrom: ANALYSIS_RULES.validFrom,
-      provenance: { source, ref: group.id },
-      passage: group.rules.join('\n'),
-    })),
-    confidence: 0.6,
+    facts: [...rules, ...willi.picks],
+    negatives: [
+      ...willi.negatives,
+      ...(willi.picks.length || willi.negatives.length
+        ? []
+        : [{ searched: clip(object.value), scope: WILLI_SCOPE, result: 'no_relevant_quote' }]),
+    ],
+    confidence: willi.picks.length ? 0.7 : 0.5,
   };
 }
 
