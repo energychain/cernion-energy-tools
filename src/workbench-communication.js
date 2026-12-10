@@ -63,6 +63,9 @@ const SCHEMAS = {
   evidenceQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
   // RFP FR-INT-003: the person asks to see the case envelope (classification fields of the case).
   envelopeQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
+  // A multi-part analysis assignment on a matter: reconstruction from records, contradictions,
+  // causes, checks (practical-use requirement 2026-12-09); every sub-question kept verbatim.
+  analysisRequest: closed({ asked: { type: 'boolean' }, basis: text, questions: strings }),
   // RFP AI-008: the person asks what a matter is about or how certain its reading is.
   interpretationQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
   // RFP FR-AUD-004: the person asks for the aggregated process quality over the cases.
@@ -93,6 +96,7 @@ const INSTRUCTION = [
   'readinessQuestion.asked=true, wenn die Person fragt, wofür der Fall schon bereit ist, welcher nächste Schritt jetzt sicher ist oder welche Aktionen gesperrt sind; basis wörtlich. Sonst asked=false, basis leer.',
   'evidenceQuestion.asked=true, wenn die Person wissen will, was belegt ist, was noch offen ist, was nur Annahme ist oder wo Quellen sich widersprechen; basis wörtlich. Sonst asked=false, basis leer.',
   'envelopeQuestion.asked=true, wenn die Person den Fallumschlag oder die Einordnungsfelder des Falls (Marktrolle, Prozessfamilie, Falltyp, Objekt, Frist, Dringlichkeit, Konfidenz, fehlende Angaben, Herkunft) sehen will; basis wörtlich. Sonst asked=false, basis leer.',
+  'analysisRequest.asked=true, wenn die Person zu einem Vorgang einen mehrteiligen Analyseauftrag stellt: aus vorliegenden Belegen oder Systemzuständen rekonstruieren, was belegt ist, wie Widersprüche zustande kommen, welche Abläufe in Frage kommen, welche Nachweise noch nötig sind und was als Nächstes zu prüfen ist; questions enthält jede gestellte Teilfrage wörtlich und in ihrer Reihenfolge, basis wörtlich. Sonst asked=false, basis leer, questions leer.',
   'interpretationQuestion.asked=true, wenn die Person wissen will, worum es bei einem geschilderten Vorgang geht, wie er einzuordnen ist oder wie sicher diese Einordnung ist; basis wörtlich. Sonst asked=false, basis leer.',
   'processQualityQuestion.asked=true, wenn die Person wissen will, wie sich die Bearbeitung über die Fälle auf Funktionen oder Prozessfamilien verteilt, wie zugewiesene und offene Zuständigkeiten, Korrekturen oder Übergabezeiten insgesamt aussehen (Qualität der Abläufe, nicht einzelne Personen); basis wörtlich. Sonst asked=false, basis leer.',
   'caseWork enthält belegte Owner-Rolle, Frist, nächste Befassung und Wiedervorlage des aktuellen Vorgangs, keine erfundenen Daten. linkedCaseProposal.requested=true bei einem eigenständigen verbundenen Strukturthema, Impuls oder ausdrücklich gewünschten Vorschlag. basis wörtlich, title eigenständiges Thema, type generisch, reference fachlicher Bezug zum bisherigen Vorgang. Owner-Rolle als Vorschlag; fehlende Frist/reminder ausdrücklich zur Abstimmung, nächste Befassung als Vorschlag. Noch keine Anlage; diese folgt ausschließlich auf ausdrückliches Leg an zum gespeicherten Vorschlag. Sonst requested=false und leere Felder.',

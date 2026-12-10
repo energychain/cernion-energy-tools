@@ -2020,3 +2020,34 @@ describe('readiness names what it rests on (UAT EVI-004)', () => {
     });
   });
 });
+
+describe('the review checks an analysis answer (practical-use requirement 2026-12-09)', () => {
+  const { reviewAnswer } = require('../src/case-state');
+  test('the sub-questions reach the review and the new kinds are accepted', async () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: { object: 'Vorgang', task: 'rekonstruieren' },
+    });
+    const llm = {
+      generateStructured: jest.fn(async () => ({
+        issues: [
+          { kind: 'incomplete_answer', excerpt: 'Teilfrage 3', fix: 'ausarbeiten' },
+          { kind: 'state_as_cause', excerpt: 'Endzustand', fix: 'als Hypothese' },
+        ],
+        revisedReply: '',
+      })),
+    };
+    const review = await reviewAnswer('Antwort mit zwei von drei Teilfragen.', state, {
+      llm,
+      questions: ['A?', 'B?', 'C?'],
+    });
+    expect(JSON.parse(llm.generateStructured.mock.calls[0][1]).questions).toEqual([
+      'A?',
+      'B?',
+      'C?',
+    ]);
+    expect(review.issues.map((issue) => issue.kind)).toEqual([
+      'incomplete_answer',
+      'state_as_cause',
+    ]);
+  });
+});
