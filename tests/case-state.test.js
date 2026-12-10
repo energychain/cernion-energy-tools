@@ -2053,3 +2053,20 @@ describe('the review checks an analysis answer (practical-use requirement 2026-1
     ]);
   });
 });
+
+describe('the review flags unbacked consequences (practice run 2026-12-10)', () => {
+  const { reviewAnswer } = require('../src/case-state');
+  test('unbacked_consequence is a review kind and is passed on', async () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: { object: 'Lagebild', task: 'reflektieren' },
+    });
+    const llm = {
+      generateStructured: jest.fn(async () => ({
+        issues: [{ kind: 'unbacked_consequence', excerpt: 'Verjährung', fix: 'als Prüffrage' }],
+        revisedReply: '',
+      })),
+    };
+    const review = await reviewAnswer('Synthetische Antwort mit unbelegter Folge.', state, { llm });
+    expect(review.issues.map((issue) => issue.kind)).toEqual(['unbacked_consequence']);
+  });
+});
