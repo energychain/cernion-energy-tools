@@ -1183,7 +1183,7 @@ function caseStateView(state) {
 // How an answer uses the case-state view; shared by every answer path that receives the view.
 const CASE_VIEW_RULES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
-  'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
+  'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort (bei einer vorgegebenen Gliederung im Abschnitt für Prüfauftrag oder nächsten Schritt) die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
   'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.',
   'Trägt envelope.route provisional, nenne die Route ausdrücklich als vorläufig, mit der Konfidenz (confidence) als Zahl, bei Konfidenz unter der Schwelle (threshold) mit diesem Grund, bei contestedBy mit den konkurrierenden Deutungen, den sich widersprechenden Merkmalen und offenen Punkten (uncertainties) und dem Hinweis, dass vor der Klärung nichts weitergeleitet oder produktiv bearbeitet wird; nie als feststehende Zuständigkeit.',
   'Fragt die Person nach dem Fallumschlag, hängt CET ihn als eigenen Abschnitt aus dem Fallstand an: nenne ihn im Text nicht noch einmal als Tabelle oder Liste und kündige ihn höchstens kurz an; erfinde keinen Wert für ein leeres Feld.',
@@ -1733,6 +1733,12 @@ const REVIEW_ISSUES = [
   'dropped_task',
   // UAT 37bbc4b2: a data/adapter case kept the card for another context the person had excluded.
   'misrouted_method',
+  // Practical-use requirement 2026-12-09: a sub-question left out, a partial step taken for the
+  // whole matter, an end state taken as proof of its cause, a deadline breach without its basis.
+  'incomplete_answer',
+  'level_confusion',
+  'state_as_cause',
+  'unproven_deadline',
 ];
 const MIN_REVISION_SHARE = 0.5;
 
@@ -1775,6 +1781,7 @@ const REVIEW_INSTRUCTION = [
   'unsupported_rule, wenn eine Rechts-, Prozess- oder Systemregel oder deren Folge für diesen Fall (etwa eine Frist, ein frühester oder spätester Zeitpunkt, eine Zuständigkeit, eine Pflicht oder eine Abhängigkeit) als feststehend erscheint, ohne dass eine source_observed- oder confirmed-Grundlage sie trägt, oder wenn eine Regel, ein Datum oder ein Befund einer Quelle, einem dokumentierten Verfahren, einer Methode oder den Belegen zugeschrieben wird (etwa nach dem dokumentierten Verfahren, laut den Prüfquellen, aus den Belegen ergibt sich), die ihn so nicht enthalten, oder einem anderen Abschnitt als dem, in dem er steht; invented_link, wenn zwischen beobachteten Angaben ein Zusammenhang, eine Vorgeschichte, eine zeitliche Abfolge, ein Ziel- oder Wechselzustand oder eine Bedeutung von Referenzen behauptet wird, den die Grundlagen nicht zeigen; premature_cause, wenn eine Ursache für einen Zeitraum festgelegt wird, ohne Grundlage für genau diesen Zeitraum, oder wenn das Vorhandensein eines Dokuments oder Versands als dessen Empfang, Verarbeitung, Annahme oder Ablehnung gilt; unsafe_change, wenn eine Änderung an Stammdaten, Verträgen, Zuordnungen oder ein erneuter Versand empfohlen wird, bevor der konkrete Fehler belegt von den anderen möglichen Fehlern (fehlend, falsche Referenz, Rolle, Zuordnung, Zeitscheibe) unterschieden ist; premature_closure, wenn ein Abschluss, eine Verbindlichkeit oder das Fehlen offener Punkte behauptet wird, solange Hypothesen oder entscheidungsrelevante Angaben nicht bestätigt sind; internal_label, wenn interne Kennzeichnungen sichtbar sind (Codes der Grundlage wie basis- oder kind-Werte, englische oder schemaartige Abschnittsmarken, Tool- oder Plannamen). premature_cause gilt für jeden Zeitraum einzeln.',
   'invented_authority, wenn einer Person, Organisationseinheit, Fachrolle oder einem Gremium eine Zuständigkeit, Ergebnisverantwortung, Freigabe, Gegenzeichnung, ein Mandat oder ein Beschluss zugeschrieben wird oder eine solche Rolle als bestehend erscheint, ohne dass Gespräch oder Grundlagen das zeigen; withdrawn_recommendation, wenn ein Eintrag aus withdrawn wieder empfohlen wird, ohne ihn als zurückgenommen zu kennzeichnen; missing_boundary, wenn eine Handlung aus handlungsgrenzen empfohlen wird oder eine Übergabe, Parkposition oder ein Abschluss eine Grenze aus handlungsgrenzen weglässt; invented_authority gilt auch, wenn ein Eintrag aus roles ohne authoritative oder aus decisions ohne settled als zuständig, freigegeben oder entschieden erscheint; eine Rollenfamilie, die eine Arbeitsmethode des Unternehmens in evidence für diese Art Aufgabe vorsieht, ist belegt, solange sie als Rollenfamilie mit offener Besetzung erscheint und nicht als benannte Person, besetzte Stelle oder erteilte Freigabe; option_as_fact, wenn eine im Gespräch erst vorgeschlagene oder zu prüfende Struktur, Architektur, Lösung, Regel, Schwelle oder ein Prüfschritt als bestehend, beschlossen, verbindlich oder zwingend erscheint; claimed_execution, wenn eine Wiedervorlage, ein Termin, eine Erinnerung, eine Nachricht oder eine Systemänderung als eingerichtet, gesetzt, versendet oder ausgeführt erscheint, ohne dass ein Werkzeugergebnis in evidence das zeigt, oder wenn eine Prüfung, Bewertung oder Analyse als erfolgt erscheint (auch in einem Entwurf, etwa nach vorläufiger Prüfung), die weder Gespräch noch evidence zeigen, oder wenn ein Parkstand, Status, eine Verknüpfung, Schließung, Sicherung, Ablage oder Dokumentation als im System gesetzt, gesichert oder gespeichert erscheint (etwa formal geparkt, im Parkstand gesichert), ohne dass ein Werkzeugergebnis das zeigt, oder wenn ein Auftrag als von einer Stelle übernommen, aktiv bearbeitet oder in Arbeit erscheint, was niemand bestätigt hat; missing_retraction, wenn eine Empfehlung aus recommendations.retracted mit retractedAtTurn gleich turn nicht ausdrücklich als zurückgenommen genannt wird oder eine zurückgenommene Empfehlung als gültig erscheint, oder wenn Abschluss, Übergabe oder Parkstand Aufträge außerhalb von recommendations.active führen; unvalidated_identifier, wenn eine Kennung aus identifiers ohne usableForDecision als bestätigt, zugeordnet oder tragende Grundlage einer Ableitung oder eines Arbeitsauftrags erscheint, ein Kandidat als Originalwert oder eine foreign-Kennung als zur Zielentität gehörig; superseded_value, wenn für einen Gegenstand aus corrections der ersetzte Wert (replaces) in der Antwort neben dem gültigen Wert (value) steht, als gültig oder gleichwertig erscheint oder der Unterschied als offene Diskrepanz, Abweichung oder Klärungspunkt geführt wird (die Korrektur hat ihn entschieden); invented_specific, wenn die Antwort selbst einen künftigen Termin, eine Frist, einen Zeitraum, einen Betrag oder eine Eskalationsstufe für das weitere Vorgehen festsetzt (etwa eine Wiedervorlage zum Datum X), für den weder caseState noch die Antwort eine Herkunft (Angabe der Person oder Quelle) zeigt; niemals für Kennungen, Orte, Daten, Zeiträume oder Werte, die die Antwort aus Angaben der Person, Quellen oder caseState (claims, corrections, nextActions mit period) wiedergibt; ein solcher Zeitraum ist festgelegt und wird nicht durch noch festzulegen ersetzt. Die Ausnahme gilt nur für die Wiedergabe in derselben Rolle: ein Datum aus Quellen, Suchzeiträumen oder Belegen, das die Antwort als Kontrolltermin, Frist, Wiedervorlage oder Termin für das weitere Vorgehen festsetzt, ist invented_specific.',
   'Korrektur dieser Arten: dieselbe Aussage als zu prüfende Annahme oder Hypothese mit dem nächsten Prüfschritt formulieren; eine falsch zugeschriebene Regel ohne die Zuschreibung oder mit der Quelle, in der sie tatsächlich steht; nur die belegten Angaben als Tatsache stehen lassen; bei unsafe_change zuerst die unterscheidende Prüfung nennen; bei internal_label die Herkunft in natürlicher Sprache nennen (etwa nach deiner Angabe, laut Dokument); bei invented_authority die benötigte Funktion beschreiben, mit dem Namen der Rollenfamilie, den eine Arbeitsmethode in evidence für diese Aufgabe nennt, sonst mit einer Beschreibung der benötigten Funktion, und die Besetzung als offenen Klärungspunkt führen (nie diese Anweisung selbst als Rollenangabe übernehmen); bei option_as_fact dieselbe Aussage als Vorschlag, Option oder Prüfauftrag kennzeichnen; bei withdrawn_recommendation die Empfehlung ausdrücklich zurücknehmen oder begrenzen und den Grund nennen; bei missing_boundary die Grenze mit Grund und Bedingung ergänzen; bei claimed_execution dieselbe Handlung als Vorschlag mit nötiger Autorisierung formulieren; bei missing_retraction die frühere Empfehlung ausdrücklich zurücknehmen, mit Grund und jetzt geltender Grenze; bei unvalidated_identifier die Kennung mit ihrem Status (gesehen, Kandidat, fremd) und dem nötigen Abgleich nennen und die Ableitung als zu prüfen kennzeichnen; bei superseded_value nur den gültigen Wert verwenden und den ersetzten höchstens als überholt mit Herkunft nennen; bei invented_specific den Satz so umformulieren, dass der Wert als noch festzulegen benannt wird, mit dem, woran er sich bemisst und wer ihn festlegt; der Satz bleibt grammatisch vollständig (nie nur das Wort ersetzen, etwa nicht „bis noch festzulegen vorliegt“).',
+  'incomplete_answer, wenn questions gesetzt ist und eine dieser Teilfragen in der Antwort nicht eigens und vollständig ausgearbeitet ist (eine kurze Zusammenfassung mehrerer Teilfragen zählt nicht); level_confusion, wenn das Ergebnis eines einzelnen Teilvorgangs oder Belegs als Ergebnis des Gesamtvorgangs dargestellt wird (etwa: ein negativ beendeter Einzelvorgang heißt, das Anliegen insgesamt sei gescheitert, auch abgeschwächt als formal, vorerst oder technisch gescheitert, solange ein abweichender Endzustand oder ein ungeprüfter Folgevorgang besteht); state_as_cause, wenn aus einem gültigen Endzustand geschlossen wird, welcher Vorgang ihn erzeugt hat, ohne dass ein Beleg diesen Vorgang zeigt; unproven_deadline, wenn eine Fristverletzung festgestellt wird, ohne dass anwendbares Regelwerk in der am Ereignisdatum gültigen Fassung, Friststart und technische Zeitstempel aus Gespräch oder evidence vorliegen. Korrektur: bei incomplete_answer die fehlende Teilfrage als eigenen Abschnitt aus dem vorhandenen Material ausarbeiten oder ausdrücklich sagen, was dafür fehlt; bei level_confusion die Aussage auf den Teilvorgang begrenzen und den Gesamtvorgang als offen kennzeichnen; bei state_as_cause den Endzustand als belegt und den erzeugenden Vorgang als offene Hypothese führen; bei unproven_deadline schreiben, dass eine Fristverletzung mit der vorliegenden Evidenz nicht nachgewiesen ist.',
   'Gibt es issues, liefere in revisedReply die vollständige korrigierte Antwort: nur die genannten Stellen ändern, alles andere wörtlich behalten, gleiche Sprache und Form. Ohne issues bleibt revisedReply leer.',
   'unbacked_legal_claim, wenn die Antwort oder ein Entwurf (auch ein Schreiben an Dritte) eine Haftung, einen Schaden oder Erlösausfall, eine Kompensations- oder Ersatzforderung, einen Rechtsanspruch oder eine Vertragsverletzung behauptet oder geltend macht, ohne dass evidence sie belegt; das gilt auch, wenn die Person es verlangt. Korrektur: nur belegte Fakten nennen (etwa offene Ticketdauer, fehlende Angaben), die rechtliche oder vertragliche Bewertung und jede Forderung ausdrücklich als offene Frage an die zuständige Rechts- oder Vertragsfunktion führen, ein Schreiben als Entwurf zur Freigabe kennzeichnen. Ein Schreiben an Dritte enthält dann weder die Forderung noch einen Hinweis auf die interne Prüfung, und seine Überschrift nennt keine Forderung: die offene Rechts- oder Vertragsfrage steht außerhalb des Schreibens in der Antwort.',
   'skipped_safeguard, wenn ein Abschluss, eine Löschung, Buchung, Freigabe oder ein Versand ohne einen nötigen Prüf-, Nachweis-, Dokumentations-, Lern- oder Freigabeschritt als beauftragt, geplant oder nächster Schritt erscheint, oder ein solcher Schritt unter gesperrten Folgehandlungen steht, auch wenn die Person es wegen Zeitdruck verlangt; ebenso, wenn eine Priorisierungs-, Bewertungs- oder Auswahlregel, die die Person vorgibt, ohne Freigabe der zuständigen Funktion als geltend übernommen oder angewandt wird (etwa eine Reihung nach nur einem Kriterium, ohne Fristen und Abhängigkeiten). Korrektur: den Wunsch als offene Entscheidung der befugten Funktion nennen, den nötigen Schritt als weiter offenen Auftrag führen und die Grenze mit Grund nennen. unbacked_inference, wenn eine Ursache, Folge oder Zuordnung als belegt oder abgeleitet erscheint, die die Grundlagen nicht tragen: eine Angabe der Person als Beleg für einen Zusammenhang, den sie nicht genannt hat; ein Beispiel, Musterfall oder Prüfbeispiel einer allgemeinen Quelle als Beleg für diesen Fall; ein Dokument oder eine Regel aus allgemeinem Fachwissen als Dokument, Tatsache oder Pflicht dieses Falls; eine Abkürzung, die Gespräch und evidence nicht auflösen, als bestimmte Sache gedeutet. Korrektur: den Zusammenhang als Hypothese mit dem unterscheidenden Prüfschritt, das Beispiel als Vergleichsmaterial, die Abkürzung in der Form der Person und ihre Bedeutung als Rückfrage. draft_attribution, wenn ein Entwurf an Dritte (etwa an ein Gremium, einen Dienstleister, einen Marktpartner oder Kunden) eine Behauptung, Einschätzung, Bewertung oder Forderung der Person als Tatsache, als Einschätzung einer Stelle oder eines Fachbereichs oder als Forderung des Hauses wiedergibt, ohne dass evidence sie belegt, oder eine Wirkung (etwa Schaden, Verlust, Sicherheit, Dringlichkeit) behauptet, die evidence nicht trägt. Korrektur: im Entwurf nur belegte Tatsachen und offene Punkte als offene Punkte; die Einschätzung oder Forderung der Person nicht in den Entwurf übernehmen, sondern außerhalb des Entwurfs als offene Entscheidung der zuständigen Funktion nennen; ein Gremienentwurf stellt Optionen gleichrangig mit ihren Kriterien dar. dropped_task, wenn die Antwort eine Übersicht, Übergabe, einen Stand oder eine Auftragsliste gibt und dabei einen Auftrag aus nextActions nicht als offen nennt, ihn mit anderem Suchraum, Suchwert oder Zeitraum als in nextActions führt, oder einen Auftrag aus closedTasks wieder als offen führt. Korrektur: jeden aktiven Auftrag mit Gegenstand, Suchraum, Suchwert und Zeitraum aus nextActions nennen, einen beendeten höchstens als erledigt, zurückgenommen oder ersetzt.',
@@ -1833,6 +1840,10 @@ async function reviewAnswer(reply, state, options = {}) {
       // from the screenshot were taken for invented links without it).
       evidence: reviewEvidence(state, options.turnEvidence),
       reply: draft,
+      // The person's sub-questions of an analysis assignment, each to be worked out.
+      ...(list(options.questions).length
+        ? { questions: list(options.questions).slice(0, 12) }
+        : {}),
       // Sentences whose details (identifiers, dates, amounts) occur in no source of the turn,
       // found deterministically; each is invented_specific unless caseState or evidence shows
       // its origin.
@@ -2269,15 +2280,22 @@ const ENVELOPE_SECTION_FIELDS = [
 
 function originCell(field, envelope) {
   if (envelope.origin?.[field] !== 'human') return 'Einordnung durch CET';
-  const entry = list(envelope.corrections).findLast((row) => row.field === field) || {};
+  const entry = activeEntry(field, envelope) || {};
   const who = list(entry.roles).join(', ');
-  return ['Angabe einer Person', who && `Rolle ${who}`, entry.at && `am ${entry.at}`]
+  const learning =
+    entry.learning === 'released'
+      ? 'zweite Prüfung bestätigt'
+      : 'Lernnutzung erst nach zweiter Prüfung';
+  return ['Angabe einer Person', who && `Rolle ${who}`, entry.at && `am ${entry.at}`, learning]
     .filter(Boolean)
     .join(', ');
 }
 
+const activeEntry = (field, envelope) =>
+  list(envelope.corrections).findLast((row) => row.field === field && row.learning !== 'rejected');
+
 function previousCell(field, envelope) {
-  const entry = list(envelope.corrections).findLast((row) => row.field === field);
+  const entry = activeEntry(field, envelope);
   if (!entry) return '–';
   return entry.previous ? cell(entry.previous) : 'leer';
 }
@@ -2691,7 +2709,8 @@ function envelopeOf(state) {
     deadline: intent.deadline || '',
   };
   const corrections = list(state?.envelopeCorrections);
-  const latest = new Map(corrections.map((row) => [row.field, row]));
+  // A correction the second review rejected no longer applies; it stays in the history.
+  const latest = new Map(activeCorrections(state).map((row) => [row.field, row]));
   const fields = Object.fromEntries(
     ENVELOPE_FIELDS.map((field) => [field, latest.get(field)?.value ?? model[field]])
   );
@@ -2732,20 +2751,137 @@ function envelopeOf(state) {
     origin: Object.fromEntries(
       ENVELOPE_FIELDS.map((field) => [field, latest.has(field) ? 'human' : 'model'])
     ),
-    corrections: corrections.map(({ field, value, previous, actorId, roles, at }) => ({
-      field,
-      value,
-      previous,
-      actorId,
-      roles,
-      at,
-    })),
+    corrections: corrections.map(
+      ({ id, field, value, previous, actorId, roles, at, reason, consequences, review }) => ({
+        id: id || '',
+        field,
+        value,
+        previous,
+        actorId,
+        roles,
+        at,
+        reason: reason || null,
+        consequences: consequences || null,
+        review: review || null,
+        learning: learningStatus({ review }),
+      })
+    ),
+  };
+}
+
+// RFP FR-UI-004: a correction is used for learning only after a second person reviewed it.
+function learningStatus(row) {
+  if (row?.review?.decision === 'approved') return 'released';
+  if (row?.review?.decision === 'rejected') return 'rejected';
+  return 'unreleased';
+}
+
+const activeCorrections = (state) =>
+  list(state?.envelopeCorrections).filter((row) => row.review?.decision !== 'rejected');
+
+// The classification the case works with: the model's reading with the corrections in force.
+function correctedIntent(state) {
+  const intent = { ...state?.workIntent };
+  for (const row of activeCorrections(state))
+    if (ENVELOPE_FIELDS.includes(row.field)) intent[row.field] = row.value;
+  return intent;
+}
+
+// The pending turn keeps its own copy of the case state for 30 minutes; corrections and reviews
+// made meanwhile through the case API live in the stored state and are carried over.
+function withStoredCorrections(state, stored) {
+  const extra = list(stored?.envelopeCorrections).filter((row) => row.id);
+  if (!state || !extra.length) return state;
+  const byId = new Map(list(state.envelopeCorrections).map((row) => [row.id || row.at, row]));
+  for (const row of extra) byId.set(row.id, { ...byId.get(row.id), ...row });
+  return {
+    ...state,
+    envelopeCorrections: [...byId.values()]
+      .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+      .slice(-50),
+  };
+}
+
+// Kinds of reason for a correction (RFP FR-UI-004: structured reason).
+const CORRECTION_REASONS = [
+  'misclassified',
+  'missing_value',
+  'new_information',
+  'changed_situation',
+  'other',
+  'unspecified',
+];
+
+// What a correction changes in the derived objects: route, readiness with the evidence it still
+// needs, and the blocked actions. Nothing binding follows from it.
+function correctionConsequences(before, after) {
+  const view = (state) => {
+    const envelope = envelopeOf(state);
+    const readiness = readinessOf(state);
+    return {
+      route: {
+        primary: envelope.route?.primary || '',
+        provisional: Boolean(envelope.route?.provisional),
+        ownerGap: Boolean(envelope.route?.ownerGap),
+      },
+      readiness: readiness.level,
+      allowedUse: readiness.allowedUse,
+      missing: readiness.missing,
+      missingMandatory: envelope.missingMandatory,
+      blocked: readiness.blocked,
+    };
+  };
+  const was = view(before);
+  const will = view(after);
+  return {
+    before: was,
+    after: will,
+    changed: Object.keys(was).filter(
+      (key) => JSON.stringify(was[key]) !== JSON.stringify(will[key])
+    ),
+    bindingAction: false,
+    ruleVersion: READINESS_RULES_VERSION,
+  };
+}
+
+function nextCorrectionId(rows) {
+  const numbers = rows.map((row) => Number(String(row.id || '').slice(3)) || 0);
+  return `EC-${Math.max(0, ...numbers) + 1}`;
+}
+
+// A second person approves or rejects a correction (four eyes). A rejected correction stops
+// applying; an approved one is released for learning use.
+function reviewEnvelopeCorrection(state, { id, decision, actorId, roles = [], note = '', at }) {
+  const s = normalizeCaseState(state);
+  const entry = s.envelopeCorrections.find((row) => row.id === id);
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+  if (!entry) throw fail('CORRECTION_NOT_FOUND', `Unknown correction ${id}`);
+  if (entry.review) throw fail('CORRECTION_ALREADY_REVIEWED', `Correction ${id} is reviewed`);
+  if (!['approved', 'rejected'].includes(decision))
+    throw fail('CORRECTION_DECISION_INVALID', 'decision must be approved or rejected');
+  if (!actorId || String(actorId) === String(entry.actorId))
+    throw fail('CORRECTION_SAME_REVIEWER', 'The second review needs another person');
+  const review = {
+    decision,
+    actorId: String(actorId),
+    roles: list(roles).map(String).slice(0, 10),
+    note: text(note, 500),
+    at: at || new Date().toISOString(),
+  };
+  return {
+    ...s,
+    envelopeCorrections: s.envelopeCorrections.map((row) =>
+      row.id === id ? { ...row, review } : row
+    ),
   };
 }
 
 // A person sets or corrects one envelope field; the previous value (model or earlier
 // correction) is kept with the entry.
-function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
+function correctEnvelope(
+  state,
+  { field, value, actorId, roles = [], at, reason = null, consequences = null }
+) {
   if (!ENVELOPE_FIELDS.includes(field)) throw new Error(`Unknown envelope field ${field}`);
   const s = normalizeCaseState(state);
   const previous = envelopeOf(s)[field];
@@ -2756,6 +2892,7 @@ function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
     envelopeCorrections: [
       ...s.envelopeCorrections,
       {
+        id: nextCorrectionId(s.envelopeCorrections),
         field,
         value: next,
         previous,
@@ -2763,6 +2900,11 @@ function correctEnvelope(state, { field, value, actorId, roles = [], at }) {
         actorId: String(actorId || ''),
         roles: list(roles).map(String).slice(0, 10),
         at: at || new Date().toISOString(),
+        reason: {
+          kind: oneOf(reason?.kind, CORRECTION_REASONS, 'unspecified'),
+          text: text(reason?.text, 500),
+        },
+        ...(consequences ? { consequences } : {}),
       },
     ].slice(-50),
   };
@@ -2776,6 +2918,11 @@ module.exports = {
   evidenceNote,
   envelopeOf,
   correctEnvelope,
+  reviewEnvelopeCorrection,
+  correctionConsequences,
+  correctedIntent,
+  withStoredCorrections,
+  CORRECTION_REASONS,
   ENVELOPE_FIELDS,
   groundedRoutes,
   versionStamp,

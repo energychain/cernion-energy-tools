@@ -108,6 +108,39 @@ const action = (rest, summary, handler, params = {}) => ({
   handler,
 });
 const caseParams = { caseId: { type: 'string', min: 1 } };
+const ENVELOPE_FIELD_NAMES = require('../src/case-state').ENVELOPE_FIELDS;
+// The stored state of a visible case for a correction or its review, after the role check.
+async function correctionTarget(service, ctx, envVar) {
+  const p = principal(ctx, ctx.params);
+  await service.loadVisibleCase(ctx, p, ctx.params.caseId);
+  if (!allowedRole(p, envVar))
+    throw new Errors.MoleculerClientError(
+      'This role may not change corrections of the case',
+      403,
+      'WORKBENCH_CORRECTION_FORBIDDEN'
+    );
+  const state = await service.store.getCaseState({
+    tenantId: p.tenantId,
+    caseId: ctx.params.caseId,
+  });
+  if (!state)
+    throw new Errors.MoleculerClientError('Case state not found', 404, 'WORKBENCH_NOT_FOUND');
+  return { p, state };
+}
+
+async function saveCorrectedState(service, p, caseId, caseState) {
+  if (!(await service.store.saveCaseState({ tenantId: p.tenantId, caseId, caseState })))
+    throw new Errors.MoleculerClientError('Case changed meanwhile', 409, 'WORKBENCH_CONFLICT');
+}
+
+// A role list from the environment restricts an action; without it every authenticated role may.
+function allowedRole(p, envVar) {
+  const allowed = String(process.env[envVar] || '')
+    .split(',')
+    .map((role) => role.trim())
+    .filter(Boolean);
+  return !allowed.length || (p.roles || []).some((role) => allowed.includes(role));
+}
 // Explicit opt-in to the closed scalar case/ToolRun inspector projections (#660).
 const toolRunViewParams = { view: { type: 'enum', values: [INSPECTOR_VIEW], optional: true } };
 const WORKBENCH_DATABASES = [
@@ -616,6 +649,99 @@ module.exports = {
         };
       },
       { caseId: 'string' }
+    ),
+    // A person corrects a classification field of a case (RFP FR-UI-004): with a structured
+    // reason and a preview of what it changes; the original stays in the history, and learning
+    // uses the correction only after a second person reviewed it.
+    'cases.correct': action(
+      'POST /cases/:caseId/corrections',
+      'Correct a case envelope field with reason; preview=true shows the consequences only',
+      async function (ctx) {
+        const { p, state } = await correctionTarget(this, ctx, 'CET_ENVELOPE_CORRECTION_ROLES');
+        const caseState = require('../src/case-state');
+        const input = {
+          field: ctx.params.field,
+          value: ctx.params.value,
+          actorId: p.actorId,
+          roles: p.roles,
+          reason: { kind: ctx.params.reasonKind, text: ctx.params.reason },
+        };
+        const corrected = await require('../src/org-routing').applyOrgRoute(
+          ctx,
+          ctx.meta,
+          caseState.correctEnvelope(state, input),
+          this.logger
+        );
+        const consequences = caseState.correctionConsequences(state, corrected);
+        if (ctx.params.preview === true)
+          return { caseId: ctx.params.caseId, preview: true, saved: false, consequences };
+        const next = caseState.correctEnvelope(state, { ...input, consequences });
+        await saveCorrectedState(this, p, ctx.params.caseId, {
+          ...next,
+          orgRoute: corrected.orgRoute ?? next.orgRoute,
+          versions: corrected.versions ?? next.versions,
+        });
+        const entry = caseState.envelopeOf(next).corrections.at(-1);
+        return { caseId: ctx.params.caseId, preview: false, saved: true, correction: entry };
+      },
+      {
+        caseId: 'string',
+        field: { type: 'enum', values: ENVELOPE_FIELD_NAMES },
+        value: { type: 'string', min: 1, max: 300 },
+        reasonKind: {
+          type: 'enum',
+          values: [
+            'misclassified',
+            'missing_value',
+            'new_information',
+            'changed_situation',
+            'other',
+          ],
+        },
+        reason: { type: 'string', min: 3, max: 500 },
+        preview: { type: 'boolean', optional: true },
+      }
+    ),
+    'cases.reviewCorrection': action(
+      'POST /cases/:caseId/corrections/:correctionId/review',
+      'Second review of a case correction; only an approved correction is released for learning',
+      async function (ctx) {
+        const { p, state } = await correctionTarget(this, ctx, 'CET_CORRECTION_REVIEW_ROLES');
+        const caseState = require('../src/case-state');
+        let next;
+        try {
+          next = caseState.reviewEnvelopeCorrection(state, {
+            id: ctx.params.correctionId,
+            decision: ctx.params.decision,
+            note: ctx.params.note,
+            actorId: p.actorId,
+            roles: p.roles,
+          });
+        } catch (error) {
+          const status = error.code === 'CORRECTION_NOT_FOUND' ? 404 : 409;
+          throw new Errors.MoleculerClientError(
+            error.message,
+            status,
+            error.code || 'WORKBENCH_CONFLICT'
+          );
+        }
+        // A rejected correction no longer applies: the route follows the classification in force.
+        const routed =
+          ctx.params.decision === 'rejected'
+            ? await require('../src/org-routing').applyOrgRoute(ctx, ctx.meta, next, this.logger)
+            : next;
+        await saveCorrectedState(this, p, ctx.params.caseId, routed);
+        const entry = caseState
+          .envelopeOf(routed)
+          .corrections.find((row) => row.id === ctx.params.correctionId);
+        return { caseId: ctx.params.caseId, receipt: entry.review, correction: entry };
+      },
+      {
+        caseId: 'string',
+        correctionId: 'string',
+        decision: { type: 'enum', values: ['approved', 'rejected'] },
+        note: { type: 'string', optional: true, max: 500 },
+      }
     ),
     'cases.get': action(
       'GET /cases/:caseId',

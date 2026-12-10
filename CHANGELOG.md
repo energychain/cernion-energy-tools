@@ -10,6 +10,38 @@
 - Practical-use feedback 2026-12-09: the analysis named no process mechanism beyond the
   expert's own.
 
+## Unreleased — Case corrections with reason, consequence preview and second review
+
+- `POST /api/workbench/cases/:caseId/corrections` corrects a classification field of a case with
+  a structured reason (kind and text, both required). With `preview: true` it only shows what
+  would change: route, readiness, the evidence still needed and the blocked actions. Nothing
+  binding follows. The original value stays in the history.
+- `POST /api/workbench/cases/:caseId/corrections/:correctionId/review`: a second person approves
+  or rejects. The author cannot review their own correction. Only an approved correction is
+  released for learning use; a rejected one stops applying and stays in the history.
+  `CET_CORRECTION_REVIEW_ROLES` can restrict the reviewers.
+- The organisation model routes with the corrected classification. Corrections made through the
+  API while a chat turn is pending are carried into that turn. The case envelope block shows the
+  learning status.
+- RFP FR-UI-004. Before, corrections only happened as chat turns, without reason, preview or
+  review.
+## Unreleased — A multi-part analysis assignment gets an analysis frame and a completeness review
+
+- When the understanding grades a message as a multi-part analysis assignment, it lists each
+  sub-question verbatim. The answer then follows a fixed analysis frame: interim assessment,
+  answers per sub-question, proven facts, observations, contradictions, hypotheses, deadline
+  assessment, read-only check order and limits of the statement. The frame text lives in
+  `src/answer-frames.json`.
+- The answer review gets the sub-questions and four more issue kinds: an unanswered
+  sub-question, levels mixed up (single event vs. whole transaction vs. end state), an end state
+  taken as proof of its cause, and a deadline breach without a versioned rule and timestamps.
+- The frame has a section on new insight: only what goes beyond the person's own analysis (a
+  process mechanism of the process version in force, an extra piece of evidence or search place,
+  a sharper deadline assessment, a faster check order, a refutation), each with its source, or
+  plainly that there is none and which evidence would help most. Softened overall verdicts such
+  as "formally failed" count as mixed levels in the review.
+- Practical-use feedback 2026-12-09 (process-case analysis). Before, such an assignment got a
+  short "Belegt / Noch offen" answer that left sub-questions out.
 ## Unreleased — The market-communication pack brings versioned analysis rules for process cases
 
 - New object kind `mako.process_case`: a market-communication case whose course is to be
