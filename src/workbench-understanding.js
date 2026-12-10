@@ -328,6 +328,29 @@ ARTIFACT_ANSWER_SCHEMA.properties.artifact = {
     ['title', 'content']
   ),
 };
+// Cuts strings and arrays of a parsed model output to the maxLength / maxItems of its schema,
+// in place. Other violations stay for the validator.
+function clampToSchema(value, schema) {
+  if (!schema || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    if (Number.isInteger(schema.maxItems) && value.length > schema.maxItems)
+      value.length = schema.maxItems;
+    value.forEach((item, index) => {
+      if (typeof item === 'string' && Number.isInteger(schema.items?.maxLength))
+        value[index] = item.slice(0, schema.items.maxLength);
+      else clampToSchema(item, schema.items);
+    });
+    return value;
+  }
+  for (const [key, child] of Object.entries(schema.properties || {})) {
+    if (!(key in value)) continue;
+    if (typeof value[key] === 'string' && Number.isInteger(child?.maxLength))
+      value[key] = value[key].slice(0, child.maxLength);
+    else clampToSchema(value[key], child);
+  }
+  return value;
+}
+
 const ajv = new Ajv({ allErrors: true });
 Object.assign(SITUATION_SCHEMA.properties, require('./workbench-communication').SCHEMAS);
 const validateSituation = ajv.compile(SITUATION_SCHEMA);
@@ -589,6 +612,10 @@ async function understand({
           restoreContext(rawResult, safe.reidentMap),
           message
         );
+        // An overlong quote or list is cut to the schema limit instead of failing the whole
+        // understanding (BM-001 on b97695f9: a verbatim basis of a long assignment exceeded
+        // maxLength and the turn fell back to the fallback understanding).
+        clampToSchema(restored, SITUATION_SCHEMA);
         if (!validateSituation(restored)) throw schemaError(validateSituation.errors);
         if (!restored.concern.trim()) throw schemaError([], 'empty_concern');
         const memory = require('./tenant-memory');
@@ -2743,6 +2770,7 @@ function routingRequest(situation) {
 }
 
 module.exports = {
+  clampToSchema,
   selfDescriptionOnly,
   withoutStatedCodes,
   withoutCaseIdentifiers,
