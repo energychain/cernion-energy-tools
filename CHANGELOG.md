@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — A process case also brings the mechanisms the knowledge base describes
+
+- Besides the analysis rules, the `mako.process_case` finding asks the Willi-Mako knowledge base
+  which market processes of the process version in force at the case date can produce or
+  explain the described state, who triggers them and what they leave behind. Only verbatim
+  quotes with their source enter the answer; without a fitting quote the finding says what was
+  searched and where.
+- Practical-use feedback 2026-12-09: the analysis named no process mechanism beyond the
+  expert's own.
+
 ## Unreleased — Case corrections with reason, consequence preview and second review
 
 - `POST /api/workbench/cases/:caseId/corrections` corrects a classification field of a case with

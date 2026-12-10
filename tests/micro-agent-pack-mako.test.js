@@ -343,4 +343,23 @@ describe('micro-agent pack mako', () => {
     expect(finding.facts[1].passage).toContain('kein Nachweis der Nichtexistenz');
     expect(finding.facts[3].passage).toContain('als Kandidat kennzeichnen');
   });
+
+  test('a process case also gets mechanisms the knowledge base quotes for it', async () => {
+    llm.generateStructured.mockResolvedValue({
+      picks: [{ source: 'S1', quote: 'Danach folgt die Bestätigung.', role: 'explanation' }],
+    });
+    const finding = await expand({
+      kind: 'mako.process_case',
+      value: 'Lieferbeginn negativ beendet, Datenstand zeigt TESTDATEN-Lieferant',
+    });
+    const quoted = finding.facts.filter((fact) => fact.basis !== 'rule');
+    expect(quoted[0].provenance.quote).toBe('Danach folgt die Bestätigung.');
+    expect(finding.facts.filter((fact) => fact.basis === 'rule')).toHaveLength(4);
+
+    llm.generateStructured.mockResolvedValue({ picks: [] });
+    const none = await expand({ kind: 'mako.process_case', value: 'TESTDATEN ohne Treffer' });
+    expect(none.negatives[0].scope).toContain('willi-mako.search');
+    const unquoted = await expand({ kind: 'mako.process_case', value: 'Lieferbeginn TESTDATEN' });
+    expect(unquoted.negatives[0]).toMatchObject({ result: 'no_relevant_quote' });
+  });
 });
