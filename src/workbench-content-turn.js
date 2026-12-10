@@ -702,6 +702,17 @@ async function runContentTurn(
     situation.personAssessment = { ...situation.personAssessment, applicable: false };
   // The four evidence parts as the requested output, like the person frame: the answer rule alone
   // left a part out or mixed two (UAT EVI-002 reruns on 94fd1d16 and effe79cb).
+  // A multi-part analysis assignment gets the analysis frame (src/answer-frames.json): every
+  // sub-question worked out on its own, the kinds of statement kept apart, alternative
+  // explanations weighed, a deadline only with its basis, a read-only check order and the limits
+  // (practical-use requirement 2026-12-09; the reference case got three of six sub-questions).
+  const analysisQuestions = (situation.analysisRequest?.questions || []).filter(Boolean);
+  if (situation.analysisRequest?.asked && !situation.requestedOutput?.requested)
+    situation.requestedOutput = require('./answer-frame').requestedOutputFor('analysis', {
+      basis: envelope.userRequest,
+      questions: analysisQuestions,
+      forbiddenTerms: situation.conversationPreferences?.forbiddenTerms || [],
+    });
   if (situation.evidenceQuestion?.asked && !situation.requestedOutput?.requested)
     situation.requestedOutput = {
       requested: true,
@@ -1760,13 +1771,16 @@ async function runContentTurn(
   const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
   const durableCaseId = caseId || conversation?.cetCaseId;
-  const previousCaseState =
-    pending?.caseState ||
-    (durableCaseId && service.store?.getCaseState
+  const storedCaseState =
+    durableCaseId && service.store?.getCaseState
       ? await service.store
           .getCaseState({ tenantId: p.tenantId, caseId: durableCaseId })
           .catch(() => null)
-      : null);
+      : null;
+  // Corrections made through the case API while the turn was pending are kept (FR-UI-004).
+  const previousCaseState = pending?.caseState
+    ? require('./case-state').withStoredCorrections(pending.caseState, storedCaseState)
+    : storedCaseState;
   let caseState = await workbenchCaseState.updateTurnCaseState({
     previous: previousCaseState,
     envelope,
@@ -1939,6 +1953,8 @@ async function runContentTurn(
       // A letter to someone outside the conversation is part of this turn's output.
       outbound: Boolean(situation.requestedOutput?.parts?.some((part) => part.letter === true)),
       message: envelope.userRequest,
+      // The sub-questions of an analysis assignment, so the review checks each is worked out.
+      questions: situation.analysisRequest?.asked ? analysisQuestions : [],
       // Asked for the case envelope, the system appends it from the case state (FR-INT-003).
       envelopeShown: Boolean(situation.envelopeQuestion?.asked || envelope.envelopeCorrected),
     });

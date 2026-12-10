@@ -161,6 +161,7 @@ async function reviewTurnReply(
     outbound = false,
     message = '',
     envelopeShown = false,
+    questions = [],
   } = {}
 ) {
   // A fallback is no answer to correct: a revision would turn it into an invented one (TWL).
@@ -171,6 +172,7 @@ async function reviewTurnReply(
       tenantId,
       unsourced,
       turnEvidence,
+      questions,
     });
     if (review.issues.length)
       logger?.info?.(
