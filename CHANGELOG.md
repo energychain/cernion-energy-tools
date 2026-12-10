@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — The understanding no longer fails on long analysis assignments
+
+- `analysisRequest.basis` was to be copied verbatim. For a long assignment with an evidence
+  list the copy exceeded the field length, the understanding failed schema validation, and the
+  turn ran on the fallback understanding without the analysis frame. The basis is now one short
+  sentence; the frame takes the message itself as its basis anyway.
+- In general, an overlong string or list in the understanding output is cut to its schema limit
+  before validation instead of failing the whole understanding.
+- Benchmark BM-001 on ddd43370 and b97695f9: three of four runs without the frame; prod log
+  `schemaErrors: /[field]/basis maxLength`.
+
 ## Unreleased — Analysis answers mark unverified system names everywhere and say why a deadline stays open
 
 - The analysis frame requires the candidate marking for technical system names (transactions,
