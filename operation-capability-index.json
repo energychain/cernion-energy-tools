@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "2970501e96fe63c361606b7dce2feabce462752dedd1e23de726bb10ab0319c5",
+  "sourceOpenApiHash": "7bad5ab71a1ddfdc96dc613fd0a6a51ae7f2c2c9d1b075205db32ee98eb2a356",
   "coverage": {
-    "rawOperationCount": 1319,
-    "operationCount": 1063,
-    "agentableCount": 1061,
+    "rawOperationCount": 1321,
+    "operationCount": 1065,
+    "agentableCount": 1063,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 466,
+      "data_read": 468,
       "admin": 25,
       "object_store_write": 285,
       "process_step": 27,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1043,
+    "resolvedActionCount": 1045,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -84662,6 +84662,127 @@
         "negativeCues": [],
         "examples": [
           "Please verify api token"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "turn-transcript_list",
+      "method": "GET",
+      "path": "/api/turn-transcripts",
+      "service": "turn-transcripts",
+      "action": "turn-transcript.list",
+      "summary": "Recent turn transcripts of the tenant (summaries)",
+      "tags": [
+        "Turn Transcripts"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "turn-transcripts.turn-transcript_list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "turn-transcripts:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "turn",
+          "transcript",
+          "list",
+          "recent",
+          "transcripts",
+          "tenant",
+          "(summaries)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me recent turn transcripts of the tenant (summaries)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "turn-transcript_get",
+      "method": "GET",
+      "path": "/api/turn-transcripts/:id",
+      "service": "turn-transcripts",
+      "action": "turn-transcript.get",
+      "summary": "One turn transcript with message, answer and diagnostics",
+      "tags": [
+        "Turn Transcripts"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "turn-transcripts.turn-transcript_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "turn-transcripts:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "turn",
+          "transcript",
+          "one",
+          "with",
+          "message,",
+          "answer",
+          "diagnostics",
+          "transcripts"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me one turn transcript with message, answer and diagnostics"
         ],
         "synonyms": [
           "agent infrastructure",

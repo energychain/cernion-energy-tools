@@ -1,0 +1,128 @@
+'use strict';
+
+// Turn transcripts for development and debugging: what a chat turn received and answered, with
+// the diagnostics needed to see why (understanding, applied output frame, sources and their
+// faults, timings, build). Stored per tenant for a limited time and readable only by support and
+// tenant administration (services/turn-transcript.service.js).
+
+const crypto = require('crypto');
+
+const LIMITS = { message: 20000, answer: 60000, trace: 20000, evidence: 40 };
+
+const clip = (value, max) => String(value ?? '').slice(0, max);
+const list = (value) => (Array.isArray(value) ? value : []);
+
+function settings(env = process.env) {
+  const tenants = String(env.CET_TURN_TRANSCRIPT_TENANTS || '')
+    .split(',')
+    .map((row) => row.trim())
+    .filter(Boolean);
+  const days = Number(env.CET_TURN_TRANSCRIPT_RETENTION_DAYS);
+  return {
+    enabled: String(env.CET_TURN_TRANSCRIPTS || 'on').toLowerCase() !== 'off',
+    tenants,
+    retentionDays: Number.isFinite(days) && days > 0 ? Math.min(days, 90) : 14,
+  };
+}
+
+function recordedFor(tenantId, env = process.env) {
+  const config = settings(env);
+  return config.enabled && (!config.tenants.length || config.tenants.includes(tenantId));
+}
+
+// The person is kept as a stable pseudonym, never as the account id.
+const actorRef = (tenantId, actorId) =>
+  crypto.createHash('sha256').update(`${tenantId}\u0000${actorId}`).digest('hex').slice(0, 16);
+
+function situationView(situation = {}) {
+  const output = situation.requestedOutput || {};
+  return {
+    concern: clip(situation.concern, 600),
+    turnKind: situation.turnKind || '',
+    outputKind: situation.outputKind || '',
+    analysisRequest: situation.analysisRequest
+      ? {
+          asked: Boolean(situation.analysisRequest.asked),
+          questions: list(situation.analysisRequest.questions).map((row) => clip(row, 300)),
+        }
+      : null,
+    requestedOutput: output.requested
+      ? {
+          kind: output.kind || '',
+          sections: list(output.parts).flatMap((part) => list(part.sections)),
+        }
+      : null,
+    retrievalTerms: list(situation.retrievalTerms).slice(0, 20),
+    hypotheses: list(situation.hypotheses)
+      .map((row) => row?.id || row)
+      .slice(0, 10),
+  };
+}
+
+function sourceView(row = {}) {
+  return {
+    source: row.source || '',
+    status: row.status || '',
+    ms: Number.isFinite(row.ms) ? row.ms : null,
+    hits: list(row.hits).length,
+  };
+}
+
+// One turn as a transcript document; `at` and `id` come from the caller so tests stay stable.
+function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
+  const metadata = response?.metadata || {};
+  return {
+    _id: id,
+    type: 'turn_transcript',
+    tenantId: p.tenantId,
+    actorRef: actorRef(p.tenantId, p.actorId),
+    roles: list(p.roles).slice(0, 10),
+    at,
+    expiresAt: new Date(Date.parse(at) + retentionDays * 86400000).toISOString(),
+    build: build || '',
+    channel: envelope?.channel || '',
+    conversationId: envelope?.conversationId || '',
+    caseId: response?.cetCaseId || response?.caseId || '',
+    message: clip(envelope?.userRequest, LIMITS.message),
+    answer: clip(response?.responseText, LIMITS.answer),
+    state: response?.state || '',
+    answerStatus: response?.answerStatus || '',
+    latencyMs: Number.isFinite(response?.latencyMs) ? response.latencyMs : null,
+    phaseTimes: response?.phaseTimes || {},
+    situation: situationView(response?.situation),
+    sources: list(response?.sources).map(sourceView),
+    faults: list(metadata.sourceFaults),
+    correlationId: metadata.correlationId || '',
+    degraded: metadata.degraded
+      ? { reason: metadata.degradedReason || '', phase: metadata.degradedPhase || '' }
+      : null,
+    evidence: list(response?.evidence)
+      .slice(0, LIMITS.evidence)
+      .map((row) => ({
+        source: row?.source || '',
+        title: clip(row?.title, 200),
+        retrievalSource: row?.retrievalSource || '',
+      })),
+    retrievalTrace: clip(JSON.stringify(response?.retrievalTrace || []), LIMITS.trace),
+  };
+}
+
+// The list view leaves out the full texts.
+function summaryOf(doc) {
+  return {
+    id: doc._id,
+    at: doc.at,
+    build: doc.build,
+    caseId: doc.caseId,
+    conversationId: doc.conversationId,
+    state: doc.state,
+    latencyMs: doc.latencyMs,
+    message: clip(doc.message, 200),
+    answerLength: String(doc.answer || '').length,
+    frame: doc.situation?.requestedOutput?.kind || '',
+    faults: list(doc.faults).map((row) => `${row.name}:${row.status}`),
+    degraded: doc.degraded,
+  };
+}
+
+module.exports = { settings, recordedFor, transcriptOf, summaryOf, actorRef, LIMITS };
