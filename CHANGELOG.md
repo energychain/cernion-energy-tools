@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Debug transcripts of chat turns
+
+- Every chat turn is recorded as a transcript: message, answer, the understanding (concern,
+  analysis assignment with its sub-questions, applied output frame), sources with status and
+  time, source faults, degraded state, evidence titles, retrieval trace, timings and build. The
+  person appears only as a pseudonym.
+- `GET /api/turn-transcripts` (summaries; filters `caseId`, `conversationId`, `since`, `limit`)
+  and `GET /api/turn-transcripts/:id` for ROLE_SUPPORT_READONLY and ROLE_TENANT_ADMIN of the same
+  tenant. Kept 14 days by default (`CET_TURN_TRANSCRIPT_RETENTION_DAYS`, at most 90), then removed.
+  `CET_TURN_TRANSCRIPTS=off` stops recording; `CET_TURN_TRANSCRIPT_TENANTS` limits it.
+- Requested for development and debugging of practical-use runs: so far a chat answer could
+  only be traced through the active process log, which is lost on every deploy.
+
 ## Unreleased — The understanding no longer fails on long analysis assignments
 
 - `analysisRequest.basis` was to be copied verbatim. For a long assignment with an evidence

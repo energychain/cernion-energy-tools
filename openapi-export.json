@@ -85220,6 +85220,48 @@
         }
       }
     },
+    "/api/turn-transcripts": {
+      "get": {
+        "operationId": "turn-transcript_list",
+        "summary": "Recent turn transcripts of the tenant (summaries)",
+        "tags": [
+          "Turn Transcripts"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/turn-transcripts/:id": {
+      "get": {
+        "operationId": "turn-transcript_get",
+        "summary": "One turn transcript with message, answer and diagnostics",
+        "tags": [
+          "Turn Transcripts"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/org-model": {
       "get": {
         "operationId": "org-model_current",

@@ -2438,6 +2438,12 @@ async function queuedContentTurn(service, ctx, input) {
         response.responseText,
         displayName
       );
+    // Debug record of the turn for development (src/turn-record.js).
+    require('./turn-record').recordTurn(service, ctx, {
+      p: input.p,
+      envelope: input.envelope,
+      response,
+    });
     return response;
   } catch (error) {
     capabilityDiagnostics.reason = 'error';
