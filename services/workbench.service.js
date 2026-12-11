@@ -11,7 +11,7 @@ const coverageTurn = require('../src/function-coverage-turn');
 const {
   classifyWorkbenchIntent,
   isBareStatusQuestion,
-  isStatusLookup,
+  lookupIntent,
 } = require('../src/workbench-intent-router');
 const caseLinking = require('../src/workbench-case-linking');
 const { rawContentAllowed } = require('../src/case-linking');
@@ -2196,15 +2196,11 @@ module.exports = {
           meta: correctionMeta,
         });
         if (choice) return choice;
-        const intent = classifyWorkbenchIntent(envelope.userRequest, {
-          cetCaseId: conversation?.cetCaseId,
-        });
-        const lookup = intent !== 'status_query' || isStatusLookup(envelope.userRequest);
-        if (
-          !core &&
-          lookup &&
-          ['status_query', 'data_lookup', 'system_activity_query'].includes(intent)
-        ) {
+        const intent = lookupIntent(
+          classifyWorkbenchIntent(envelope.userRequest, { cetCaseId: conversation?.cetCaseId }),
+          envelope.userRequest
+        );
+        if (!core && ['status_query', 'data_lookup', 'system_activity_query'].includes(intent)) {
           const queried = await ctx.call(
             'workbench.query',
             {

@@ -89,6 +89,9 @@ async function inlineAsk(
     reply.questions?.length ||
     reply.draft ||
     situation.requestedOutput?.requested ||
+    // An explicit multi-part assignment gets its answer without an unrelated aside (Iserlohn
+    // practice run 2026-12-10: an unrelated "Was gilt bei euch für …" under an analysis).
+    (situation.analysisRequest?.questions || []).filter(Boolean).length > 1 ||
     Date.now() - (pending?.lastKnowledgeAskAt || 0) < ASK_SPACING_MS
   )
     return null;
