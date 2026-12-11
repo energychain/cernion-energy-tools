@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — The answer review corrects passages instead of rewriting the whole answer
+
+- The review returns, per finding, a replacement for exactly the quoted passage; CET applies
+  these replacements. A full rewrite of the answer is requested only when a correction cannot be
+  expressed as a replacement (for example a missing sub-question as a new section). Sections and
+  tables are still guaranteed to survive.
+- `phaseTimes` also records the presentation after the answer (`presentMs`) and the event
+  summary (`eventsMs`).
+- BM-001 on 076c5332: the review took 44 s of a 135 s turn because it regenerated a long
+  analysis answer for every finding.
+
 ## Unreleased — A chat turn no longer reads the whole event store
 
 - Every chat turn counted its case's open events by reading the whole case event store (160 MB
