@@ -47,6 +47,15 @@ function isStatusLookup(message) {
   return sentences.length <= 1 && text.split(/\s+/u).filter(Boolean).length <= MAX_LOOKUP_WORDS;
 }
 
+// The read-only lookups (status, list, system activity) answer a short single-sentence request.
+// A longer, multi-sentence message is a content turn even if it contains words like "welche" and
+// "Fälle" (Iserlohn practice run 2026-12-10: a seven-part management assignment was answered with
+// "Es sind keine passenden CET-Einträge verfügbar.").
+const LOOKUP_INTENTS = new Set(['status_query', 'data_lookup', 'system_activity_query']);
+function lookupIntent(intent, message) {
+  return LOOKUP_INTENTS.has(intent) && !isStatusLookup(message) ? 'decision_support' : intent;
+}
+
 // Intent is a presentation/routing hint, never authorization to execute a tool.
 function classifyWorkbenchIntent(message, { cetCaseId, recentMessages } = {}) {
   if (isCorrectionTurn(message)) return 'correction';
@@ -278,6 +287,7 @@ function renderWorkbenchResponse(result = {}, intent, followup) {
 }
 
 module.exports = {
+  lookupIntent,
   isBareStatusQuestion,
   isStatusLookup,
   classifyWorkbenchIntent,
