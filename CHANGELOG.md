@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — An answer in an ordered structure gets no appended method blocks
+
+- When the person ordered a structure (an analysis frame or their own outline), the answer no
+  longer gets the company-method artefact (run card briefing, evidence receipt) and the "Wert
+  der Klärung" block appended; this also saves the model call for the artefact. The case
+  envelope, the route note and the note about a handed-over triage stay.
+- BM-001/BM-002 and the practice run of 2026-12-10: such blocks followed analysis answers and
+  read as unrelated.
+
 ## Unreleased — A chat turn no longer reads the whole event store
 
 - Every chat turn counted its case's open events by reading the whole case event store (160 MB

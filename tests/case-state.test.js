@@ -2070,3 +2070,16 @@ describe('the review flags unbacked consequences (practice run 2026-12-10)', () 
     expect(review.issues.map((issue) => issue.kind)).toEqual(['unbacked_consequence']);
   });
 });
+
+describe('an ordered structure gets no appended method blocks (practice run 2026-12-10)', () => {
+  const { appendCaseSections } = require('../src/case-state');
+  test('the value-of-clarification block is left out for an ordered structure', async () => {
+    const state = {
+      ...createCaseState(),
+      turn: 1,
+      resolution: { changedAt: 1, ifClarified: 'A', ifNotClarified: 'B', measuredBy: 'C' },
+    };
+    expect(await appendCaseSections('Antwort', state, {})).toContain('### Wert der Klärung');
+    expect(await appendCaseSections('Antwort', state, { ordered: true })).toBe('Antwort');
+  });
+});
