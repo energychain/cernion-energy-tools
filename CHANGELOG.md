@@ -9,6 +9,9 @@
 - The micro-agent concern is the understood concern plus retrieval terms instead of the first
   300 characters of the message; the market-communication pack gives its knowledge lookup for
   the concern the same 4 s budget as for process cases.
+- Every stretch of a chat turn is measured in `phaseTimes`: preparation before the retrieval,
+  scoping after it, waiting for the knowledge loop and the micro-agents, the answer review and
+  everything after the answer (`finishMs`). Before, a 198 s turn showed only 73 s in phases.
 - BM-001 transcript on 8339f695: the knowledge base returned text on the old supplier's
   reaction to the deregistration request, the answer said the searches had no hits; the
   pack's concern lookup timed out at 2.5 s with the raw message as query.
