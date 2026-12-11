@@ -639,6 +639,7 @@ async function expandConcern(ctx, object, context = {}) {
       ? `Berührt dieser Befund die Marktkommunikation (Nachrichten, Prozesse, Fristen)? Befund: ${consequence}. Anliegen: ${object.value}`
       : object.value,
     context,
+    timeouts: { call: PROCESS_CASE_CALL_MS, pick: PROCESS_CASE_PICK_MS },
   });
   // As a consequence check, only quotes the model picked from the sources mark a real touch.
   const picks = consequence

@@ -161,6 +161,7 @@ async function runMicroAgents({
   broker,
   call,
   message,
+  understoodConcern = '',
   documents = [],
   caseView = null,
   tenantScope = false,
@@ -210,6 +211,7 @@ async function runMicroAgents({
     tenantId,
     logger,
     semantic: options.semantic !== false,
+    concern: understoodConcern,
   });
   let functionMatches = [];
   try {

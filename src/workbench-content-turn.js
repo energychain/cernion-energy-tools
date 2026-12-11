@@ -1715,6 +1715,9 @@ async function runContentTurn(
         broker: service.broker,
         call: (action, params, options = {}) => ctx.call(action, params, { ...options, meta }),
         message: envelope.userRequest,
+        understoodConcern: [situation.concern, ...(situation.retrievalTerms || [])]
+          .filter(Boolean)
+          .join(' '),
         documents: [...(envelope.documents || []), ...(envelope.attachedTables || [])].map(
           (doc) => ({ name: doc?.name, text: String(doc?.text || '') })
         ),

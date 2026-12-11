@@ -2081,6 +2081,11 @@ function withoutCaseIdentifiers(situation, caseView) {
   };
 }
 
+// Retrieved sources are numbered E1, E2 …; when the person numbers their own evidence that way,
+// the sources take Q1, Q2 … so a reference stays unambiguous (BM-001 run on 8339f695:
+// "Quelle: E1" meant the person's item while E1 was also a knowledge-base hit).
+const evidencePrefix = (message) => (/\bE\d{1,3}\b/u.test(String(message || '')) ? 'Q' : 'E');
+
 async function answer({
   situation,
   retrieval,
@@ -2177,7 +2182,7 @@ async function answer({
     })
     .map((hit, index) => ({
       ...hit,
-      evidenceId: `E${index + 1}`,
+      evidenceId: `${evidencePrefix(message)}${index + 1}`,
     }));
   const caseEvidence = evidence.filter((hit) => hit.source === 'cases');
   if (caseEvidence.length === 1) {
@@ -2769,6 +2774,7 @@ function routingRequest(situation) {
 }
 
 module.exports = {
+  evidencePrefix,
   clampToSchema,
   selfDescriptionOnly,
   withoutStatedCodes,

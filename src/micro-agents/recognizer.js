@@ -94,6 +94,7 @@ async function recognize({
   tenantId,
   logger,
   semantic = true,
+  concern = '',
 }) {
   const source = String(text || '');
   const objects = [];
@@ -107,9 +108,11 @@ async function recognize({
     objects.push(normalized);
   };
   // The concern comes first, so the object limit never cuts it off.
+  // The understood concern, when given, is what the packs search for; the message stays the quote
+  // (BM-001 run on 8339f695: the first 300 characters of a long message as knowledge query).
   add({
     kind: CONCERN_KIND,
-    value: source.slice(0, 300),
+    value: (String(concern || '').trim() || source).slice(0, 300),
     provenance: { origin: 'message', quote: source.slice(0, 300) },
     confidence: 1,
   });

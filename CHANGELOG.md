@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Retrieved sources no longer share numbers with the person's evidence, and the packs search for the understood concern
+
+- When the person numbers their own evidence E1, E2 …, retrieved sources are numbered Q1, Q2 …,
+  so a reference in the answer is unambiguous.
+- The analysis frame speaks about the own source situation ("no hits", time limit) only when the
+  evidence really is empty; otherwise it evaluates what the sources add.
+- The micro-agent concern is the understood concern plus retrieval terms instead of the first
+  300 characters of the message; the market-communication pack gives its knowledge lookup for
+  the concern the same 4 s budget as for process cases.
+- BM-001 transcript on 8339f695: the knowledge base returned text on the old supplier's
+  reaction to the deregistration request, the answer said the searches had no hits; the
+  pack's concern lookup timed out at 2.5 s with the raw message as query.
+
 ## Unreleased — Debug transcripts of chat turns
 
 - Every chat turn is recorded as a transcript: message, answer, the understanding (concern,
