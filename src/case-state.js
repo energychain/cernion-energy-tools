@@ -1896,7 +1896,7 @@ function applyReplacements(draft, issues) {
     const replacement = String(issue.replacement || '').trim();
     if (!excerpt.trim() || !replacement) continue;
     const first = result.indexOf(excerpt);
-    if (first < 0 || result.indexOf(excerpt, first + excerpt.length) >= 0) continue;
+    if (first < 0 || result.includes(excerpt, first + excerpt.length)) continue;
     result = result.slice(0, first) + replacement + result.slice(first + excerpt.length);
   }
   return result;
