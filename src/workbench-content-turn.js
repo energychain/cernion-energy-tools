@@ -17,6 +17,9 @@ const { caseLabel, statusLabel, readableCaseText } = require('./case-continuatio
 const understanding = require('./workbench-understanding');
 const conversationAssistance = require('./workbench-conversation');
 const { filterEvidence, retrievalTimeoutMs } = require('./workbench-retrieval');
+// Least time the knowledge sources get from the start of the retrieval (the slowest configured
+// source budget, src/workbench-knowledge-sources.json).
+const MIN_RETRIEVAL_MS = 10000;
 const sourceDefaults = require('./workbench-knowledge-sources.json');
 const { knowledgeSourceAccess } = require('./workbench-knowledge-access');
 const { choiceCandidates, confirmedCapability } = require('./capability-clarification');
@@ -1383,6 +1386,13 @@ async function runContentTurn(
           .map((entry) => ({ ...entry, called: false, ms: 0 })),
       };
     } else {
+      // The knowledge sources get their own time from the start of the retrieval: a deadline set
+      // before the preparation steps left them a few milliseconds (BM-002 on 29b28e3a: every
+      // source broke off after 2-3 ms; BM-001: one knowledge source after 6.3 s).
+      const retrievalDeadline = Math.max(
+        toolDeadline,
+        performance.now() + Math.min(retrievalTimeoutMs(), MIN_RETRIEVAL_MS)
+      );
       retrieval = await toolLoop.withinToolBudget(
         () =>
           ctx.call(
@@ -1400,10 +1410,10 @@ async function runContentTurn(
                 ),
                 workbenchEvidenceCaseId: caseId,
               },
-              timeout: Math.max(1, Math.round(toolDeadline - performance.now())),
+              timeout: Math.max(1, Math.round(retrievalDeadline - performance.now())),
             }
           ),
-        toolDeadline - performance.now()
+        retrievalDeadline - performance.now()
       );
     }
     if (reuseTools && !reuseEvidence && !draftRequest) {
