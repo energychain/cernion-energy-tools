@@ -2312,7 +2312,10 @@ async function runContentTurn(
     : null;
   phaseTimes.memoryMs = Math.round(performance.now() - memoryStarted);
   const eventSummary = caseId
-    ? await service.eventSummary(p, caseId, { clientId: envelope.asyncDelivery?.clientId })
+    ? await service.eventSummary(p, caseId, {
+        clientId: envelope.asyncDelivery?.clientId,
+        buildIndex: true,
+      })
     : service.emptyEventSummary();
   return {
     ...service.chatResponse(operation || 'answer', result, eventSummary, turnMemory),

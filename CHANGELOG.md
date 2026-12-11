@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — A chat turn no longer reads the whole event store
+
+- Every chat turn counted its case's open events by reading the whole case event store (160 MB
+  on prod), and so did the case list and the inbox tasks. The events of a case now come through
+  an index on `cetCaseId`. The index is built in the background, started by the first chat turn
+  after a deploy (never by a read-only request); until it is ready, the scan gives the same
+  result.
+- Turn transcripts on 772e86eb: 58-80 s of a 186-198 s turn passed after the answer, while the
+  measured steps there took under 1 s.
+
 ## Unreleased — The knowledge sources get their own time from the start of the retrieval
 
 - The retrieval deadline was set before the preparation steps (data catalogue, code lookup,
