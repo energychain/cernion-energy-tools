@@ -2070,3 +2070,43 @@ describe('the review flags unbacked consequences (practice run 2026-12-10)', () 
     expect(review.issues.map((issue) => issue.kind)).toEqual(['unbacked_consequence']);
   });
 });
+
+describe('the review applies targeted replacements without a full revision (BM-001 on 076c5332)', () => {
+  const { reviewAnswer } = require('../src/case-state');
+  const state = () =>
+    applyCaseUpdate(createCaseState(), { workIntent: { object: 'Vorgang', task: 'prüfen' } });
+  const draft =
+    '## Befund\n\nDer Vorgang ist gescheitert. Weitere Prüfung folgt.\n\n## Grenzen\n\nKeine.';
+
+  test('an excerpt found once is replaced', async () => {
+    const llm = {
+      generateStructured: jest.fn(async () => ({
+        issues: [
+          {
+            kind: 'level_confusion',
+            excerpt: 'Der Vorgang ist gescheitert.',
+            fix: 'auf den Teilvorgang begrenzen',
+            replacement: 'Der Teilvorgang endete negativ; der Gesamtvorgang ist offen.',
+          },
+        ],
+        revisedReply: '',
+      })),
+    };
+    const review = await reviewAnswer(draft, state(), { llm });
+    expect(review.revised).toBe(true);
+    expect(review.reply).toContain('Der Teilvorgang endete negativ; der Gesamtvorgang ist offen.');
+    expect(review.reply).not.toContain('Der Vorgang ist gescheitert.');
+    expect(review.reply).toContain('## Grenzen');
+  });
+
+  test('an excerpt that is missing or ambiguous leaves the draft unchanged', async () => {
+    const llm = {
+      generateStructured: jest.fn(async () => ({
+        issues: [{ kind: 'off_task', excerpt: 'nicht vorhanden', fix: 'x', replacement: 'y' }],
+        revisedReply: '',
+      })),
+    };
+    const review = await reviewAnswer(draft, state(), { llm });
+    expect(review).toMatchObject({ reply: draft, revised: false });
+  });
+});

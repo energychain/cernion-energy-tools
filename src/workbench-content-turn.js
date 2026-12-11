@@ -2034,6 +2034,7 @@ async function runContentTurn(
   } finally {
     phaseTimes.answerMs = Math.max(1, Math.round(performance.now() - answerStarted));
   }
+  const presentStarted = performance.now();
   if (reply.draft && !situation.requestedOutput?.requested) {
     // Document drafts bypass understanding.answer; complete them before durable storage.
     const presentation = require('./workbench-chat-presentation');
@@ -2132,6 +2133,7 @@ async function runContentTurn(
   reply.questions = guarded.questions;
   // The cold-start question (#997) belongs to orientation, not to running case work, where it read
   // as an unrelated aside ("Was gilt bei euch für Sparte?").
+  phaseTimes.presentMs = Math.round(performance.now() - presentStarted);
   const elicitStarted = performance.now();
   const knowledgeAsk = caseState?.nextActions?.length
     ? null
@@ -2311,12 +2313,14 @@ async function runContentTurn(
       })
     : null;
   phaseTimes.memoryMs = Math.round(performance.now() - memoryStarted);
+  const eventsStarted = performance.now();
   const eventSummary = caseId
     ? await service.eventSummary(p, caseId, {
         clientId: envelope.asyncDelivery?.clientId,
         buildIndex: true,
       })
     : service.emptyEventSummary();
+  phaseTimes.eventsMs = Math.round(performance.now() - eventsStarted);
   return {
     ...service.chatResponse(operation || 'answer', result, eventSummary, turnMemory),
     state: understandingFailed && !previous ? 'understanding_unavailable' : 'assistance',
