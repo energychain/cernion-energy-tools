@@ -2123,6 +2123,9 @@ module.exports = {
             'interface-placeholder.returnMinimalStatus',
           'POST /interface-placeholder/gaps/:placeholderId/resolve':
             'interface-placeholder.resolveGap',
+          // Turn transcripts for debugging: support and tenant administration only
+          'GET /turn-transcripts': 'turn-transcript.list',
+          'GET /turn-transcripts/:id': 'turn-transcript.get',
           // Organisation model (RFP FR-ORG): versioned, functions only
           'GET /org-model': 'org-model.current',
           'PUT /org-model': 'org-model.save',
