@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — The review flags unbacked legal, financial, audit and organisational consequences
+
+- New review kind `unbacked_consequence`: a legal, financial, regulatory, audit or organisational
+  consequence or state (limitation, reclaim, liquidity or interest effect, audit finding, service
+  commitments, a named unit or role, personal responsibility, blame) presented as existing,
+  occurred or likely, or presupposed in a question, without the conversation or evidence showing
+  it. The correction removes it or turns it into a neutral open check question; risks are
+  derived only from the reported observations and marked as conclusion or hypothesis.
+- Practice run 2026-12-10: a management risk analysis asserted such consequences; the
+  correction round kept some of them.
 ## Unreleased — Long assignments are never answered as a list lookup, and get no unrelated aside
 
 - Status, list and system-activity lookups answer only short single-sentence requests. A longer,
