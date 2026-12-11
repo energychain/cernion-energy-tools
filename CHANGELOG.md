@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — The knowledge sources get their own time from the start of the retrieval
+
+- The retrieval deadline was set before the preparation steps (data catalogue, code lookup,
+  capability loop). After a slow understanding the sources started with almost no time left.
+  The retrieval now gets at least 10 s (the slowest configured source budget) from its own
+  start.
+- BM-002 on 29b28e3a: every knowledge source broke off after 2-3 ms; BM-001: the
+  market-communication knowledge after 6.3 s, although it answers in about 3 s on its own.
 ## Unreleased — The steps after the answer are timed one by one
 
 - `phaseTimes` also records the knowledge elicitation (`elicitMs`), the case router update
