@@ -379,6 +379,46 @@ module.exports = {
     if (this.jobSweep) await this.jobSweep;
   },
   methods: {
+    // The events of the given cases. Every chat turn asks for its case's events; reading the whole
+    // event store for that took tens of seconds on a large store (BM-001 on 772e86eb: 58 s after
+    // the answer).
+    async eventsForCases(caseIds = [], { buildIndex = false } = {}) {
+      const ids = [...new Set(caseIds.filter(Boolean))];
+      if (!ids.length) return [];
+      // The index is built in the background, started by a chat turn (never by a read-only
+      // request): its first build over a large event store must not delay a turn. Until it is
+      // ready, the events are read by a scan.
+      if (buildIndex && !this.eventsByCaseIndex)
+        this.eventsByCaseIndex = this.eventsDb
+          .createIndex({ index: { fields: ['cetCaseId'], ddoc: 'events-by-case' } })
+          .then(() =>
+            this.eventsDb.find({
+              selector: { cetCaseId: '' },
+              limit: 1,
+              use_index: 'events-by-case',
+            })
+          )
+          .then(() => {
+            this.eventsByCaseReady = true;
+          })
+          .catch((e) => this.logger.warn('Event index unavailable; scanning instead', e.message));
+      if (!this.eventsByCaseReady) {
+        const allowed = new Set(ids);
+        return (await this.eventsDb.allDocs({ include_docs: true })).rows
+          .map((row) => row.doc)
+          .filter((doc) => doc && allowed.has(doc.cetCaseId));
+      }
+      const pages = await Promise.all(
+        ids.map((cetCaseId) =>
+          this.eventsDb.find({
+            selector: { cetCaseId },
+            use_index: 'events-by-case',
+            limit: 100000,
+          })
+        )
+      );
+      return pages.flatMap((page) => page.docs);
+    },
     async sweepJobs() {
       for (const { doc } of (await this.db.allDocs({ include_docs: true })).rows) {
         if (!doc.pendingJobs?.length) continue;

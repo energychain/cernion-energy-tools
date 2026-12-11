@@ -2828,14 +2828,8 @@ module.exports = {
       );
       const service = this.broker.getLocalService('domain-router');
       if (service && allowed.size) {
-        const rows = await service.eventsDb.allDocs({ include_docs: true });
-        for (const { doc } of rows.rows) {
-          if (
-            doc.tenantId !== p.tenantId ||
-            !allowed.has(doc.cetCaseId) ||
-            !states.has(doc.cetCaseId)
-          )
-            continue;
+        for (const doc of await service.eventsForCases([...allowed])) {
+          if (doc.tenantId !== p.tenantId || !states.has(doc.cetCaseId)) continue;
           if (!['pending', 'delivered'].includes(doc.deliveryState)) continue;
           const existing = byTaskId.get(`task_${doc.eventId}`);
           if (existing && ['resolved', 'dismissed'].includes(existing.status)) continue;
@@ -2876,17 +2870,16 @@ module.exports = {
     emptyEventSummary() {
       return { pending: 0, delivered: 0, unacknowledged: 0, attention: 0 };
     },
-    async eventSummary(p, caseId, { clientId = null } = {}) {
-      const summaries = await this.eventSummaries(p, [caseId], { clientId });
+    async eventSummary(p, caseId, { clientId = null, buildIndex = false } = {}) {
+      const summaries = await this.eventSummaries(p, [caseId], { clientId, buildIndex });
       return summaries.get(caseId) || this.emptyEventSummary();
     },
-    async eventSummaries(p, caseIds = [], { clientId = null } = {}) {
+    async eventSummaries(p, caseIds = [], { clientId = null, buildIndex = false } = {}) {
       const service = this.broker.getLocalService('domain-router');
       const summaries = new Map(caseIds.map((caseId) => [caseId, this.emptyEventSummary()]));
       if (!service || !caseIds.length) return summaries;
-      const allowed = new Set(caseIds);
-      for (const { doc } of (await service.eventsDb.allDocs({ include_docs: true })).rows) {
-        if (doc.tenantId !== p.tenantId || !allowed.has(doc.cetCaseId)) continue;
+      for (const doc of await service.eventsForCases(caseIds, { buildIndex })) {
+        if (doc.tenantId !== p.tenantId) continue;
         if (clientId && doc.targetClient !== clientId) continue;
         if (!['pending', 'delivered'].includes(doc.deliveryState)) continue;
         const summary = summaries.get(doc.cetCaseId) || this.emptyEventSummary();
