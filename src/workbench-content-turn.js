@@ -861,6 +861,8 @@ async function runContentTurn(
     previous
   );
   phaseTimes.understandMs = Math.round(performance.now() - understandStarted);
+  // Every stretch of the turn is measured, so a slow turn shows where its time went.
+  const understandEnded = performance.now();
   if (!understandingFailed && situation.noticesRequested) {
     const activity = require('./workbench-system-activity');
     const notices = await activity.answerSystemActivity(
@@ -1292,6 +1294,7 @@ async function runContentTurn(
       }
     : null;
   const retrieveStarted = performance.now();
+  phaseTimes.prepareMs = Math.round(retrieveStarted - understandEnded);
   const tools =
     situation.dataNeeds?.trim() &&
     !incomingDocuments &&
@@ -1526,6 +1529,7 @@ async function runContentTurn(
       ...retrieval.toolTrace,
     ];
   phaseTimes.retrieveMs = Math.round(performance.now() - retrieveStarted);
+  const retrieveEnded = performance.now();
   const related = await relatedCaseContext(service, p, result.relatedCases);
   retrieval.evidence.push(
     ...related.items.map((item) => ({
@@ -1715,6 +1719,9 @@ async function runContentTurn(
         broker: service.broker,
         call: (action, params, options = {}) => ctx.call(action, params, { ...options, meta }),
         message: envelope.userRequest,
+        understoodConcern: [situation.concern, ...(situation.retrievalTerms || [])]
+          .filter(Boolean)
+          .join(' '),
         documents: [...(envelope.documents || []), ...(envelope.attachedTables || [])].map(
           (doc) => ({ name: doc?.name, text: String(doc?.text || '') })
         ),
@@ -1768,6 +1775,7 @@ async function runContentTurn(
     });
   }
   const caseStateStarted = performance.now();
+  phaseTimes.scopeMs = Math.round(caseStateStarted - retrieveEnded);
   const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
   const durableCaseId = caseId || conversation?.cetCaseId;
@@ -1812,7 +1820,10 @@ async function runContentTurn(
   if (loopJob !== null) {
     // Planned lookups ran next to the case-state update (latency, AP7); their hits pass the same
     // final scope, cross-case and data boundary before they join the answer evidence (#1137).
-    const admitted = await knowledgeLoop.admitLoopEvidence(await loopJob, {
+    const loopWaitStarted = performance.now();
+    const loopResult = await loopJob;
+    phaseTimes.loopWaitMs = Math.round(performance.now() - loopWaitStarted);
+    const admitted = await knowledgeLoop.admitLoopEvidence(loopResult, {
       scope: {
         conversationId: envelope.conversationId,
         caseId: caseId || conversation?.cetCaseId,
@@ -1834,7 +1845,9 @@ async function runContentTurn(
   }
   if (microJob !== null) {
     // Findings pass the same final scope, cross-case and data boundary as loop hits.
+    const microWaitStarted = performance.now();
     const run = await microJob;
+    phaseTimes.microWaitMs = Math.round(performance.now() - microWaitStarted);
     if (run?.evidence?.length) {
       const admitted = await knowledgeLoop.admitLoopEvidence(
         { evidence: run.evidence, trace: [] },
@@ -1945,6 +1958,7 @@ async function runContentTurn(
       if (unsourced.length)
         service.logger.info('Micro-agent provenance check', { unsourced: unsourced.length });
     }
+    const reviewStarted = performance.now();
     reply = await workbenchCaseState.reviewTurnReply(reply, caseState, {
       tenantId: p.tenantId,
       logger: service.logger,
@@ -1960,6 +1974,7 @@ async function runContentTurn(
       // Asked for the case envelope, the system appends it from the case state (FR-INT-003).
       envelopeShown: Boolean(situation.envelopeQuestion?.asked || envelope.envelopeCorrected),
     });
+    phaseTimes.reviewMs = Math.round(performance.now() - reviewStarted);
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
     // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
     const knowledgeNote = require('./knowledge-suitability').knowledgeNote(
@@ -2305,7 +2320,10 @@ async function runContentTurn(
           }
         : {}),
     },
-    phaseTimes,
+    phaseTimes: {
+      ...phaseTimes,
+      finishMs: Math.round(performance.now() - answerStarted - phaseTimes.answerMs),
+    },
     sources,
     // Response-only context-use summary (#1117): closed scalar counts/enums, never stored.
     contextUseSummary: require('./workbench-context-use-summary').contextUseSummary({
