@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The steps after the answer are timed one by one
+
+- `phaseTimes` also records the knowledge elicitation (`elicitMs`), the case router update
+  (`routerMs`), saving the turn (`saveMs`) and the turn memory (`memoryMs`).
+- BM-001 on 29b28e3a: 64 s of a 170 s turn passed after the answer (`finishMs`) without a
+  breakdown.
+
 ## Unreleased — Retrieved sources no longer share numbers with the person's evidence, and the packs search for the understood concern
 
 - When the person numbers their own evidence E1, E2 …, retrieved sources are numbered Q1, Q2 …,

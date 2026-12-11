@@ -2122,6 +2122,7 @@ async function runContentTurn(
   reply.questions = guarded.questions;
   // The cold-start question (#997) belongs to orientation, not to running case work, where it read
   // as an unrelated aside ("Was gilt bei euch für Sparte?").
+  const elicitStarted = performance.now();
   const knowledgeAsk = caseState?.nextActions?.length
     ? null
     : await require('./knowledge-elicitation').inlineAsk(ctx, {
@@ -2138,6 +2139,7 @@ async function runContentTurn(
     result.responseText = `${result.responseText}\n\n${knowledgeAsk.text}`;
     reply.questions = [...reply.questions, knowledgeAsk.question];
   }
+  phaseTimes.elicitMs = Math.round(performance.now() - elicitStarted);
   // A source that failed in this turn is named with a reference (RFP NFR-003).
   const sourceFault = require('./turn-source-faults').sourceFaultNote(sources, {
     requestId: ctx.requestID,
@@ -2158,6 +2160,7 @@ async function runContentTurn(
       ...(retrieval.noCallBoundaries || []),
     ]),
   ];
+  const routerStarted = performance.now();
   if (caseId) {
     let annotation;
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -2193,6 +2196,8 @@ async function runContentTurn(
       caseStateVersion: result.caseStateVersion,
     });
   }
+  phaseTimes.routerMs = Math.round(performance.now() - routerStarted);
+  const saveStarted = performance.now();
   const savedTurn = await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
     ...(assignment?.deferred
       ? { caseSelection: assignment.caseSelection, caseSelectionExpired: !assignment.caseSelection }
@@ -2271,6 +2276,8 @@ async function runContentTurn(
       .filter(Boolean)
       .join('\n\n');
   memory.deferred = !memory.settled;
+  phaseTimes.saveMs = Math.round(performance.now() - saveStarted);
+  const memoryStarted = performance.now();
   const turnMemory = caseId
     ? await service.saveTurnMemory(p, {
         caseId,
@@ -2293,6 +2300,7 @@ async function runContentTurn(
         workbenchContext,
       })
     : null;
+  phaseTimes.memoryMs = Math.round(performance.now() - memoryStarted);
   const eventSummary = caseId
     ? await service.eventSummary(p, caseId, { clientId: envelope.asyncDelivery?.clientId })
     : service.emptyEventSummary();
