@@ -7,7 +7,7 @@ const llmClient = require('../src/llm-client');
 const { classifyRequestedEffect } = require('../src/operation-capability-classifier');
 const {
   classifyWorkbenchIntent,
-  isStatusLookup,
+  lookupIntent,
   resolveWorkbenchFollowup,
   isReadOnlyIntent,
   renderWorkbenchResponse,
@@ -604,12 +604,12 @@ module.exports = {
             });
           // Only a status lookup takes the read-only status path; a longer request is a turn. In
           // the conversation core the understanding decides about every turn (AP2).
+          intentMode = lookupIntent(intentMode, question);
           if (
-            (intentMode === 'status_query' && !isStatusLookup(question)) ||
-            (isReadOnlyIntent(intentMode) &&
-              require('../src/workbench-conversation-core').conversationCoreEnabled(
-                ctx.meta?.apiToken?.tenantId
-              ))
+            isReadOnlyIntent(intentMode) &&
+            require('../src/workbench-conversation-core').conversationCoreEnabled(
+              ctx.meta?.apiToken?.tenantId
+            )
           )
             intentMode = 'decision_support';
           const followup =

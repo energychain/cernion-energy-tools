@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Long assignments are never answered as a list lookup, and get no unrelated aside
+
+- Status, list and system-activity lookups answer only short single-sentence requests. A longer,
+  multi-sentence message is a content turn, also when it contains words like "welche" and
+  "Fälle". Before, a seven-part management assignment was answered with "Es sind keine
+  passenden CET-Einträge verfügbar." (practice run 2026-12-10).
+- A message with several explicit sub-questions gets no knowledge-elicitation question attached
+  (before: an unrelated "Was gilt bei euch für …" under an analysis assignment).
 ## Unreleased — Debug transcripts of chat turns
 
 - Every chat turn is recorded as a transcript: message, answer, the understanding (concern,

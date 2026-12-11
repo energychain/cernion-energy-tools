@@ -115,6 +115,10 @@ describe('inline context question (#997 step 3)', () => {
     ['an answer that already asks back', { reply: { questions: [{ key: 'x' }] } }],
     ['a draft', { reply: { draft: 'Entwurf' } }],
     ['a recent ask in this chat', { pending: { lastKnowledgeAskAt: Date.now() } }],
+    [
+      'an explicit multi-part assignment',
+      { situation: { analysisRequest: { asked: false, questions: ['Erstens?', 'Zweitens?'] } } },
+    ],
   ])('no context question on %s', async (_label, extra) => {
     expect(await inlineAsk(ctx(), turn(extra))).toBeNull();
   });
