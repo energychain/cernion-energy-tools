@@ -8,6 +8,12 @@
   start.
 - BM-002 on 29b28e3a: every knowledge source broke off after 2-3 ms; BM-001: the
   market-communication knowledge after 6.3 s, although it answers in about 3 s on its own.
+## Unreleased — The steps after the answer are timed one by one
+
+- `phaseTimes` also records the knowledge elicitation (`elicitMs`), the case router update
+  (`routerMs`), saving the turn (`saveMs`) and the turn memory (`memoryMs`).
+- BM-001 on 29b28e3a: 64 s of a 170 s turn passed after the answer (`finishMs`) without a
+  breakdown.
 
 ## Unreleased — Retrieved sources no longer share numbers with the person's evidence, and the packs search for the understood concern
 
