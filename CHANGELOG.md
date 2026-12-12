@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Skills: store and delivery endpoints
+
+- New service `skills` (`SKILLS_DB_PATH`, PouchDB) accepts SKILL.md deliveries from the Skill
+  Builder: `PUT /api/skills/global/:name` (ROLE_ADMIN) and `PUT /api/skills/tenants/:tenantId/:name`
+  (ROLE_ADMIN or the tenant's ROLE_TENANT_ADMIN), with the version and idempotency rules of the
+  contract (201 stored, 200 unchanged, 409 conflict/outdated). Epic #172, issue #174.
+- Every tenant principal lists and reads the global skills and its own tenant's skills
+  (`GET /api/skills`, `GET /api/skills/global/:name`, `GET /api/skills/tenants/:tenantId/:name`);
+  another tenant's skill answers 404.
+- `DELETE` retires a skill at once; retired skills are removed after
+  `SKILLS_RETIRED_RETENTION_DAYS` (default 90). `DELETE /api/skills/tenants/:tenantId` removes a
+  tenant's skills at once (offboarding). Every delivery, retirement and purge is audited
+  (`GET /api/skills/audit`, ROLE_ADMIN), and every change is announced as `skills.changed`.
+
 ## Unreleased — Skills: the SKILL.md delivery contract
 
 - `docs/skills/contract.md` specifies how the separate Skill Builder delivers skills (topic

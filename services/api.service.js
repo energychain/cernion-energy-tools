@@ -2126,6 +2126,16 @@ module.exports = {
           // Turn transcripts for debugging: support and tenant administration only
           'GET /turn-transcripts': 'turn-transcript.list',
           'GET /turn-transcripts/:id': 'turn-transcript.get',
+          // Skills (docs/skills/contract.md): SKILL.md deliveries from the Skill Builder
+          'GET /skills': 'skills.list',
+          'GET /skills/audit': 'skills.audit',
+          'GET /skills/global/:name': 'skills.getGlobal',
+          'PUT /skills/global/:name': 'skills.putGlobal',
+          'DELETE /skills/global/:name': 'skills.retireGlobal',
+          'GET /skills/tenants/:tenantId/:name': 'skills.getTenant',
+          'PUT /skills/tenants/:tenantId/:name': 'skills.putTenant',
+          'DELETE /skills/tenants/:tenantId/:name': 'skills.retireTenant',
+          'DELETE /skills/tenants/:tenantId': 'skills.purgeTenantSkills',
           // Organisation model (RFP FR-ORG): versioned, functions only
           'GET /org-model': 'org-model.current',
           'PUT /org-model': 'org-model.save',

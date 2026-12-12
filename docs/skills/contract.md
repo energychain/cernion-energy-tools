@@ -116,6 +116,8 @@ All endpoints live under `/api` and use the normal CET authentication (`Authoriz
 | `PUT /api/skills/tenants/:tenantId/:name`    | create a tenant skill or deliver a new version        | `ROLE_ADMIN`, or `ROLE_TENANT_ADMIN` of exactly that tenant; full-access |
 | `DELETE /api/skills/global/:name`            | retire a global skill                                 | as for `PUT`                                                             |
 | `DELETE /api/skills/tenants/:tenantId/:name` | retire a tenant skill                                 | as for `PUT`                                                             |
+| `DELETE /api/skills/tenants/:tenantId`       | remove all skills of a tenant at once (offboarding)   | `ROLE_ADMIN`                                                             |
+| `GET /api/skills/audit`                      | audit trail of deliveries, retirements and purges     | `ROLE_ADMIN`                                                             |
 | `GET /api/skills`                            | list the skills visible to the caller                 | every authenticated tenant principal                                     |
 | `GET /api/skills/global/:name`               | read a global skill (current version, or `?version=`) | every authenticated tenant principal                                     |
 | `GET /api/skills/tenants/:tenantId/:name`    | read a tenant skill                                   | principals of that tenant; `ROLE_ADMIN`                                  |
@@ -196,7 +198,8 @@ Response of `PUT`:
 
 - `DELETE` sets the skill (all versions) to `retired`. It is no longer used in chat at once.
 - Retired skills are removed physically after `SKILLS_RETIRED_RETENTION_DAYS` (default 90).
-- When a tenant is deleted, all its skills are removed **at once**, store and search index.
+- When a tenant is offboarded, `DELETE /api/skills/tenants/:tenantId` removes all its skills
+  **at once**, from the store and the search index.
 - Every delivery and every retirement writes an audit entry: actor, time, scope, name, version,
   `contentHash`, superseded version, builder provenance.
 
