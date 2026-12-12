@@ -7,6 +7,14 @@
   turn after every deploy read the whole store because readiness was only kept in memory.
 - BM-001 on b48d0a5a: the event summary took 38 s in the first turn after the deploy.
 
+## Unreleased — An answer in an ordered structure gets no appended method blocks
+
+- When the person ordered a structure (an analysis frame or their own outline), the answer no
+  longer gets the company-method artefact (run card briefing, evidence receipt) and the "Wert
+  der Klärung" block appended; this also saves the model call for the artefact. The case
+  envelope, the route note and the note about a handed-over triage stay.
+- BM-001/BM-002 and the practice run of 2026-12-10: such blocks followed analysis answers and
+  read as unrelated.
 ## Unreleased — The answer review corrects passages instead of rewriting the whole answer
 
 - The review returns, per finding, a replacement for exactly the quoted passage; CET applies
