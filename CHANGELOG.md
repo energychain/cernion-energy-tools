@@ -16,6 +16,15 @@
   claimed "es muss zwingend ein eigenständiger automatisierter Vorgang existieren", introduced
   message codes, mentioned knowledge-base searches, and both answers carried a route note with
   confidence 0.95 or a triage hand-over to a role.
+## Unreleased — Patched glob and minimatch; lockfile changes no longer block the deploy guard
+
+- `overrides` raise `glob` to 14.0.6 and `minimatch` (7.0.0 and later) to 11.0.10, the first
+  versions outside the open advisories (GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c,
+  GHSA-c6wh-w8c3-cv3g, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). `glob` is used at runtime by
+  `moleculer`; `minimatch@3` of `eslint-plugin-node` is outside the advisories and unchanged.
+- Dependabot's security jobs for both packages failed on every lockfile change, because no
+  patched version fit the consumers' ranges; their red check runs on `main` made the deploy guard
+  refuse the commit (12.12.: deploy of #187 only with `--allow-failed-checks`). Issue #191.
 
 ## Unreleased — Task counts in the case list write no audit entries
 
