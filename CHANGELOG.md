@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Read-only requests use an existing case event index
+
+- A read-only request (case list, case view, inbox tasks) never creates the case event index,
+  but now looks up whether it exists and then uses it instead of reading the whole event store.
+- After #170 the case list still took 111 s on 069a0d27: without a chat turn since the deploy,
+  each list call read the 160 MB event store twice (event and task summaries).
+
 ## Unreleased — The case list audits and presents only the returned page
 
 - `GET /api/workbench/cases` filtered and presented every visible case and wrote an audit entry
