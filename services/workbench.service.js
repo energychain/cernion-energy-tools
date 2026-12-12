@@ -133,6 +133,21 @@ async function saveCorrectedState(service, p, caseId, caseState) {
     throw new Errors.MoleculerClientError('Case changed meanwhile', 409, 'WORKBENCH_CONFLICT');
 }
 
+// The visible cases of one list page, newest first, after the list filters.
+function caseListPage(states, params, { eventSummary, taskSummary }) {
+  const limit = Number(params.limit || 50);
+  const matches = (state) =>
+    (!params.status ||
+      presentCaseListItem(state, eventSummary(state), taskSummary(state)).status ===
+        params.status) &&
+    (!params.domain || state.currentDomain === params.domain) &&
+    (!params.readinessState || state.lastClassification?.readinessState === params.readinessState);
+  return [...states]
+    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+    .filter(matches)
+    .slice(0, limit);
+}
+
 // A role list from the environment restricts an action; without it every authenticated role may.
 function allowedRole(p, envVar) {
   const allowed = String(process.env[envVar] || '')
@@ -816,41 +831,22 @@ module.exports = {
         // Filter and sort first, then audit and present only the returned page: auditing every
         // visible case of another person on each list call wrote one audit entry per case and
         // made the list take over a minute (GET /cases 75 s on 076c5332).
-        const limit = Number(ctx.params.limit || 50);
-        const page = [];
-        const newestFirst = [...domainStates].sort((a, b) =>
-          String(b.updatedAt).localeCompare(String(a.updatedAt))
-        );
-        for (const state of newestFirst) {
-          const summary = summaries.get(state.cetCaseId) || this.emptyEventSummary();
-          const taskSummary = taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary();
-          if (
-            ctx.params.status &&
-            presentCaseListItem(state, summary, taskSummary).status !== ctx.params.status
-          )
-            continue;
-          if (ctx.params.domain && state.currentDomain !== ctx.params.domain) continue;
-          if (
-            ctx.params.readinessState &&
-            state.lastClassification?.readinessState !== ctx.params.readinessState
-          )
-            continue;
-          page.push(state);
-          if (page.length >= limit) break;
-        }
+        const page = caseListPage(domainStates, ctx.params, {
+          eventSummary: (state) => summaries.get(state.cetCaseId) || this.emptyEventSummary(),
+          taskSummary: (state) => taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary(),
+        });
         const router = this.broker.getLocalService('domain-router');
-        const items = [];
-        for (const state of page) {
-          const summary = summaries.get(state.cetCaseId) || this.emptyEventSummary();
-          const taskSummary = taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary();
-          if (rawContentAllowed(p, state) && state.actorId !== p.actorId)
-            await router.auditCaseAccess(p, state);
-          items.push(
-            rawContentAllowed(p, state)
-              ? presentCaseListItem(state, summary, taskSummary)
-              : await router.readCaseSummary(p, state)
-          );
-        }
+        const items = await Promise.all(
+          page.map(async (state) => {
+            if (!rawContentAllowed(p, state)) return router.readCaseSummary(p, state);
+            if (state.actorId !== p.actorId) await router.auditCaseAccess(p, state);
+            return presentCaseListItem(
+              state,
+              summaries.get(state.cetCaseId) || this.emptyEventSummary(),
+              taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary()
+            );
+          })
+        );
         return { items, nextCursor: null };
       },
       {
