@@ -649,8 +649,11 @@ async function expandConcern(ctx, object, context = {}) {
       }))
     : willi.picks;
   const touched = !consequence || picks.length > 0;
+  // An analysis assignment gets the analysis rules with the concern, also when no process case
+  // was recognised as its own object (Iserlohn run on 202cffc2).
+  const rules = context.analysis && !consequence ? analysisRuleFacts() : [];
   return {
-    facts: touched ? [...picks, ...sourceFacts(willi.hits)] : [],
+    facts: touched ? [...rules, ...picks, ...sourceFacts(willi.hits)] : rules,
     relations: consequence && touched ? [{ from: 'concern', rel: 'affects', to: consequence }] : [],
     negatives: [
       ...willi.negatives,
@@ -668,9 +671,10 @@ async function expandConcern(ctx, object, context = {}) {
 // check order). Each group is one rule fact whose wording the answer reads as a whole.
 const ANALYSIS_RULES = require('./rules/marktkommunikation.analysis.json');
 
-async function expandProcessCase(ctx, object, context = {}) {
+// The pack's versioned analysis rules, one fact per group with its wording as passage.
+function analysisRuleFacts() {
   const source = `${ANALYSIS_RULES.name} ${ANALYSIS_RULES.version}`;
-  const rules = ANALYSIS_RULES.groups.map((group) => ({
+  return ANALYSIS_RULES.groups.map((group) => ({
     statement: `${group.title} (gültig ab ${ANALYSIS_RULES.validFrom}; ${ANALYSIS_RULES.status})`,
     role: 'explanation',
     basis: 'rule',
@@ -678,6 +682,10 @@ async function expandProcessCase(ctx, object, context = {}) {
     provenance: { source, ref: group.id },
     passage: group.rules.join('\n'),
   }));
+}
+
+async function expandProcessCase(ctx, object, context = {}) {
+  const rules = analysisRuleFacts();
   // The concrete mechanisms come from the knowledge base, not from the rules: which processes of
   // the process version in force at the case date can produce or explain the state, and what
   // they leave behind (practical-use feedback 2026-12-09: no new mechanism beyond the expert).

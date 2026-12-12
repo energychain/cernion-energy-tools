@@ -364,4 +364,17 @@ describe('micro-agent pack mako', () => {
     const unquoted = await expand({ kind: 'mako.process_case', value: 'Lieferbeginn TESTDATEN' });
     expect(unquoted.negatives[0]).toMatchObject({ result: 'no_relevant_quote' });
   });
+
+  test('an analysis assignment gets the analysis rules with the concern', async () => {
+    llm.generateStructured.mockResolvedValue({ picks: [] });
+    const finding = await expand(
+      { kind: 'concern', value: 'TESTDATEN negativer Beleg, abweichender Datenstand' },
+      { analysis: true }
+    );
+    expect(
+      finding.facts.filter((fact) => fact.basis === 'rule').map((fact) => fact.provenance.ref)
+    ).toEqual(['versions', 'levels', 'significance', 'chains', 'checks']);
+    const plain = await expand({ kind: 'concern', value: 'TESTDATEN Frage' });
+    expect(plain.facts.filter((fact) => fact.basis === 'rule')).toHaveLength(0);
+  });
 });

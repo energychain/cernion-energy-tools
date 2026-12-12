@@ -162,6 +162,7 @@ async function runMicroAgents({
   call,
   message,
   understoodConcern = '',
+  analysis = false,
   documents = [],
   caseView = null,
   tenantScope = false,
@@ -191,6 +192,7 @@ async function runMicroAgents({
   const context = {
     caseView,
     tenantId,
+    analysis,
     documents: documents
       .filter((doc) => doc && typeof doc.text === 'string' && doc.text.trim())
       .slice(0, MAX_DOCUMENTS)

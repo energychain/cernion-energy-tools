@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Analysis rules on every analysis assignment; no search reports; no actor conflation
+
+- An analysis assignment passes the market-communication pack its analysis rules with the
+  concern (levels, evidential value, causal chain classes, check order, process versions),
+  also when the recogniser does not name a process case as its own object.
+- New review kind `search_report`: reports about the assistant's own searches, system or
+  knowledge-base queries, hits, failures or time limits are removed.
+- `invented_link` now also covers taking the handler, system user or trigger of one process as
+  the originator of another process or data state.
+- Iserlohn run on 202cffc2: the pack rules were missing in the first turn; the correction turn
+  reported knowledge-base queries and a timeout; "WF-BATCH" of the rejected switch document was
+  presented as the originator of the master-data change.
+
 ## Unreleased — Dependency updates close the open npm audit findings
 
 - `npm audit` reports no vulnerabilities any more (before: 5 high, 6 moderate). Direct
