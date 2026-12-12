@@ -2123,3 +2123,54 @@ describe('the review applies targeted replacements without a full revision (BM-0
     expect(review).toMatchObject({ reply: draft, revised: false });
   });
 });
+
+describe('a missing sub-question gets its own section (BM-001 on e96aa564)', () => {
+  const { reviewAnswer } = require('../src/case-state');
+  const state = () =>
+    applyCaseUpdate(createCaseState(), { workIntent: { object: 'Vorgang', task: 'prüfen' } });
+  const draft = [
+    '## Antworten auf die Teilfragen',
+    '',
+    '### 1. Erste?',
+    '',
+    'Antwort eins.',
+    '',
+    '### 3. Dritte?',
+    '',
+    'Antwort drei.',
+    '',
+    '## Grenzen der Aussage',
+    '',
+    'Keine.',
+  ].join('\n');
+
+  test('the missing section is written and inserted in order', async () => {
+    const llm = {
+      generateStructured: jest
+        .fn()
+        .mockResolvedValueOnce({ issues: [], revisedReply: '' })
+        .mockResolvedValueOnce({ sections: [{ number: 2, text: 'Antwort zwei.' }] }),
+    };
+    const review = await reviewAnswer(draft, state(), {
+      llm,
+      questions: ['Erste?', 'Zweite?', 'Dritte?'],
+    });
+    expect(review.revised).toBe(true);
+    const order = ['### 1.', '### 2. Zweite?', 'Antwort zwei.', '### 3.', '## Grenzen'].map(
+      (part) => review.reply.indexOf(part)
+    );
+    expect(
+      order.every(
+        (position, index) => position >= 0 && (index === 0 || position > order[index - 1])
+      )
+    ).toBe(true);
+  });
+
+  test('an answer without numbered sections is left alone', async () => {
+    const llm = { generateStructured: jest.fn(async () => ({ issues: [], revisedReply: '' })) };
+    const plain = 'Kurze Antwort ohne nummerierte Abschnitte.';
+    const review = await reviewAnswer(plain, state(), { llm, questions: ['A?', 'B?'] });
+    expect(review.reply).toBe(plain);
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  });
+});

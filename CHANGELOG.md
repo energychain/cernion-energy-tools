@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A missing sub-question gets its own section after the review
+
+- When an answer uses numbered sections for the listed sub-questions and one of them has none,
+  CET writes only the missing section(s) from the answer's material and the case state and
+  inserts them in order. Replacements of passages could not add a section.
+- BM-001 on e96aa564: sub-question 4 of 6 had no section.
+
 ## Unreleased — Regulatory sources are judged by the version in force at the case date
 
 - The analysis frame requires every regulatory source to be named with its recognisable version
