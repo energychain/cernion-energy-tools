@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Analyses evaluate the process source in force and check dates against each other
+
+- The insight section reproduces, with its source location, what a source in the version in
+  force at the case date says about the course, deadlines or permitted reactions in the process
+  concerned, and which hypothesis it supports, limits or refutes.
+- Observations check the dates against each other (a start shortly before the case, an end
+  exactly at an announced date, gaps or overlaps) and name what stands out as a hypothesis.
+- A review replacement that repeats the text right before or after its excerpt no longer
+  doubles it.
+- Iserlohn run on 56f4d166: the LFW24 application guide was among the sources but not
+  evaluated; the old supplier's assignment starting 04.09.2026 went unnoticed; a candidate note
+  appeared twice.
+
 ## Unreleased — Analysis answers without claimed queries, invented message codes, forced causes or unrequested routing
 
 - The analysis frame forbids reports about the assistant's own searches or system queries;
