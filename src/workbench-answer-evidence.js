@@ -40,6 +40,11 @@ const EVIDENCE_CLASSES = {
 };
 
 function evidenceClass(hit) {
+  // Skills (topic playbooks, #176) are procedures the operator delivered for use, like the
+  // company's own method: they back procedural statements (steps, deadlines, next stages), never
+  // a fact of the case. Classed as general knowledge, a live check turned their next stage into
+  // "to be checked" (2026-12-12).
+  if (hit?.retrievalSource === 'skills') return EVIDENCE_CLASSES.company;
   const names = [hit?.metadata?.answerOnly, hit?.retrievalSource, hit?.source].filter(Boolean);
   if (names.some((name) => GENERAL_SOURCES.has(name))) return EVIDENCE_CLASSES.general;
   if (hit?.metadata?.pack === 'wissen' || names.some((name) => COMPANY_SOURCES.has(name)))
@@ -52,6 +57,7 @@ function evidenceClass(hit) {
 // or the company's own knowledge (its method and documents; pack wissen carries no section field).
 // Without this, company-backed statements got the unsourced-assumption label (pack judges).
 const CITED_SOURCES = new Set([
+  'skills',
   'knowledge-rag',
   'knowledge-rag-federated',
   'knowledge-gateway',

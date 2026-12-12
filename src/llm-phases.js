@@ -16,6 +16,8 @@ const DEFAULTS = Object.freeze({
     case_reflection: { model: 'gemini-4-argon', thinking: 'high' },
     // In-turn: how material from other conversations or cases may be used (CTX-01).
     context_gate: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
+    // In-turn: which of the proposed skills (topic playbooks) apply to the turn (#176).
+    skill_selection: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
   }),
 });
 

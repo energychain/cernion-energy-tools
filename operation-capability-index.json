@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "7bad5ab71a1ddfdc96dc613fd0a6a51ae7f2c2c9d1b075205db32ee98eb2a356",
+  "sourceOpenApiHash": "6f5b8911dbaf6f6249a0ceb7c18c50a5fcf62a0034a0c6c906473c1c13fed0ee",
   "coverage": {
-    "rawOperationCount": 1321,
-    "operationCount": 1065,
-    "agentableCount": 1063,
+    "rawOperationCount": 1346,
+    "operationCount": 1082,
+    "agentableCount": 1080,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 468,
+      "data_read": 477,
       "admin": 25,
-      "object_store_write": 285,
+      "object_store_write": 293,
       "process_step": 27,
       "process_start": 55,
       "advisory_plan": 49,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1045,
+    "resolvedActionCount": 1062,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -79559,6 +79559,305 @@
       ]
     },
     {
+      "operationId": "skill-registry_reportActivations",
+      "method": "POST",
+      "path": "/api/registry/activations",
+      "service": "registry",
+      "action": "skill-registry.reportActivations",
+      "summary": "Daily skill activation counts of a licensed instance",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "registry.skill-registry_report_activations"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "registry:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "registry"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "report",
+          "activations",
+          "daily",
+          "activation",
+          "counts",
+          "licensed",
+          "instance"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please daily skill activation counts of a licensed instance"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "POST /api/skill-registry/registry/activations"
+      ]
+    },
+    {
+      "operationId": "skill-registry_activationSummary",
+      "method": "GET",
+      "path": "/api/registry/activations/summary",
+      "service": "registry",
+      "action": "skill-registry.activationSummary",
+      "summary": "Activation counts per skill and version (ROLE_ADMIN)",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "registry.skill-registry_activation_summary"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "registry:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "from",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": "date_range_start"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": "date_range_end"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "activation",
+          "summary",
+          "counts",
+          "per",
+          "version",
+          "(role",
+          "admin)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me activation counts per skill and version (role_admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-registry/registry/activations/summary"
+      ]
+    },
+    {
+      "operationId": "skill-registry_catalog",
+      "method": "GET",
+      "path": "/api/registry/catalog",
+      "service": "registry",
+      "action": "skill-registry.catalog",
+      "summary": "Skill Registry catalog (licence token with scope skills-registry)",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "registry.skill-registry_catalog"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "registry:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "since",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": "date_range_start"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "catalog",
+          "(licence",
+          "token",
+          "with",
+          "scope",
+          "skills",
+          "registry)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me skill registry catalog (licence token with scope skills-registry)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-registry/registry/catalog"
+      ]
+    },
+    {
+      "operationId": "skill-registry_version",
+      "method": "GET",
+      "path": "/api/registry/skills/:name/:version",
+      "service": "registry",
+      "action": "skill-registry.version",
+      "summary": "Body and reference files of one registry skill version",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "registry.skill-registry_version"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Name",
+        "Version"
+      ],
+      "requiredScopes": [
+        "registry:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "version",
+          "body",
+          "reference",
+          "files",
+          "one"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me body and reference files of one registry skill version"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-registry/registry/skills/:name/:version"
+      ]
+    },
+    {
       "operationId": "regulatorische-entgeltlogik_getActive",
       "method": "GET",
       "path": "/api/regulatorische-entgeltlogik/active",
@@ -81603,6 +81902,1044 @@
         "negativeCues": [],
         "examples": [
           "Show me read aggregate suggestions; never apply them"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skills_list",
+      "method": "GET",
+      "path": "/api/skills",
+      "service": "skills",
+      "action": "skills.list",
+      "summary": "List the skills visible to the caller",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "scope",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "includeRetired",
+            "in": "query",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "tenantId",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": "tenant_id"
+          },
+          {
+            "name": "allTenants",
+            "in": "query",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skills",
+          "list",
+          "visible",
+          "to",
+          "caller"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me list the skills visible to the caller"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skills_audit",
+      "method": "GET",
+      "path": "/api/skills/audit",
+      "service": "skills",
+      "action": "skills.audit",
+      "summary": "Audit trail of skill deliveries, retirements and purges",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.audit"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "description": null,
+            "extractionHint": "result_limit"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skills",
+          "audit",
+          "trail",
+          "skill",
+          "deliveries,",
+          "retirements",
+          "purges"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me audit trail of skill deliveries, retirements and purges"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skills_retireGlobal",
+      "method": "DELETE",
+      "path": "/api/skills/global/:name",
+      "service": "skills",
+      "action": "skills.retireGlobal",
+      "summary": "Retire a global skill",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.retire_global"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Name"
+      ],
+      "requiredScopes": [
+        "skills:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "skills"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skills",
+          "retire",
+          "global",
+          "skill"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please retire a global skill"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skills_getGlobal",
+      "method": "GET",
+      "path": "/api/skills/global/:name",
+      "service": "skills",
+      "action": "skills.getGlobal",
+      "summary": "Read a global skill (current version or ?version=)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.get_global"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Name"
+      ],
+      "requiredScopes": [
+        "skills:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "version",
+            "in": "query",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skills",
+          "global",
+          "read",
+          "skill",
+          "(current",
+          "version",
+          "or",
+          "?version=)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me read a global skill (current version or ?version=)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skills_putGlobal",
+      "method": "PUT",
+      "path": "/api/skills/global/:name",
+      "service": "skills",
+      "action": "skills.putGlobal",
+      "summary": "Deliver a global skill (new skill or new version)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.put_global"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Name"
+      ],
+      "requiredScopes": [
+        "skills:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "skills"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "skill",
+            "in": "body",
+            "type": "string",
+            "description": "Full SKILL.md text (frontmatter + Markdown).",
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "references",
+            "in": "body",
+            "type": "object",
+            "description": "Optional reference files: \"references/<name>.md\" → Markdown.",
+            "extractionHint": null
+          },
+          {
+            "name": "contentHash",
+            "in": "body",
+            "type": "string",
+            "description": "Optional sha256 computed by the builder (contract section 3.2).",
+            "extractionHint": null
+          },
+          {
+            "name": "builder",
+            "in": "body",
+            "type": "object",
+            "description": "Optional provenance for the audit trail (release, approval reference).",
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skills",
+          "put",
+          "global",
+          "deliver",
+          "skill",
+          "(new",
+          "or",
+          "new",
+          "version)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please deliver a global skill (new skill or new version)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skill-index_rebuild",
+      "method": "POST",
+      "path": "/api/skills/index/rebuild",
+      "service": "skills",
+      "action": "skill-index.rebuild",
+      "summary": "Rebuild the skill search index from the skill store",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.skill-index_rebuild"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "skills"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "index",
+          "rebuild",
+          "search",
+          "from",
+          "store",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please rebuild the skill search index from the skill store"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "POST /api/skill-index/skills/index/rebuild"
+      ]
+    },
+    {
+      "operationId": "skill-index_status",
+      "method": "GET",
+      "path": "/api/skills/index/status",
+      "service": "skills",
+      "action": "skill-index.status",
+      "summary": "State of the skill search index (qdrant, memory or lexical)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.skill-index_status"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "index",
+          "status",
+          "state",
+          "search",
+          "(qdrant,",
+          "memory",
+          "or",
+          "lexical)",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me state of the skill search index (qdrant, memory or lexical)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-index/skills/index/status"
+      ]
+    },
+    {
+      "operationId": "skill-registry-client_status",
+      "method": "GET",
+      "path": "/api/skills/registry/status",
+      "service": "skills",
+      "action": "skill-registry-client.status",
+      "summary": "State of the Skill Registry connection (ROLE_ADMIN)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.skill-registry-client_status"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "client",
+          "status",
+          "state",
+          "connection",
+          "(role",
+          "admin)",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me state of the skill registry connection (role_admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-registry-client/skills/registry/status"
+      ]
+    },
+    {
+      "operationId": "skill-registry-client_syncNow",
+      "method": "POST",
+      "path": "/api/skills/registry/sync",
+      "service": "skills",
+      "action": "skill-registry-client.syncNow",
+      "summary": "Synchronise the Skill Registry catalog now and send pending counts (ROLE_ADMIN)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.skill-registry-client_sync_now"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "skills"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "client",
+          "sync",
+          "now",
+          "synchronise",
+          "catalog",
+          "send",
+          "pending",
+          "counts",
+          "(role",
+          "admin)",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please synchronise the skill registry catalog now and send pending counts (role_admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "POST /api/skill-registry-client/skills/registry/sync"
+      ]
+    },
+    {
+      "operationId": "skills_purgeTenantSkills",
+      "method": "DELETE",
+      "path": "/api/skills/tenants/:tenantId",
+      "service": "skills",
+      "action": "skills.purgeTenantSkills",
+      "summary": "Remove all skills of a tenant at once (offboarding)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.purge_tenant_skills"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Tenant"
+      ],
+      "requiredScopes": [
+        "skills:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "skills"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "tenant_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skills",
+          "purge",
+          "tenant",
+          "remove",
+          "all",
+          "at",
+          "once",
+          "(offboarding)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please remove all skills of a tenant at once (offboarding)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skills_retireTenant",
+      "method": "DELETE",
+      "path": "/api/skills/tenants/:tenantId/:name",
+      "service": "skills",
+      "action": "skills.retireTenant",
+      "summary": "Retire a tenant skill",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.retire_tenant"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Tenant",
+        "Name"
+      ],
+      "requiredScopes": [
+        "skills:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "skills"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "tenant_id"
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skills",
+          "retire",
+          "tenant",
+          "skill"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please retire a tenant skill"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skills_getTenant",
+      "method": "GET",
+      "path": "/api/skills/tenants/:tenantId/:name",
+      "service": "skills",
+      "action": "skills.getTenant",
+      "summary": "Read a tenant skill (current version or ?version=)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.get_tenant"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Tenant",
+        "Name"
+      ],
+      "requiredScopes": [
+        "skills:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "tenant_id"
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "version",
+            "in": "query",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skills",
+          "tenant",
+          "read",
+          "skill",
+          "(current",
+          "version",
+          "or",
+          "?version=)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me read a tenant skill (current version or ?version=)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skills_putTenant",
+      "method": "PUT",
+      "path": "/api/skills/tenants/:tenantId/:name",
+      "service": "skills",
+      "action": "skills.putTenant",
+      "summary": "Deliver a tenant skill (new skill or new version)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.put_tenant"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Tenant",
+        "Name"
+      ],
+      "requiredScopes": [
+        "skills:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "skills"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "tenant_id"
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "skill",
+            "in": "body",
+            "type": "string",
+            "description": "Full SKILL.md text (frontmatter + Markdown).",
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "references",
+            "in": "body",
+            "type": "object",
+            "description": "Optional reference files: \"references/<name>.md\" → Markdown.",
+            "extractionHint": null
+          },
+          {
+            "name": "contentHash",
+            "in": "body",
+            "type": "string",
+            "description": "Optional sha256 computed by the builder (contract section 3.2).",
+            "extractionHint": null
+          },
+          {
+            "name": "builder",
+            "in": "body",
+            "type": "object",
+            "description": "Optional provenance for the audit trail (release, approval reference).",
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skills",
+          "put",
+          "tenant",
+          "deliver",
+          "skill",
+          "(new",
+          "or",
+          "new",
+          "version)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please deliver a tenant skill (new skill or new version)"
         ],
         "synonyms": [
           "agent infrastructure",

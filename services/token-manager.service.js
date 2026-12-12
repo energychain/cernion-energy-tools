@@ -17,6 +17,7 @@ const {
   isOperationsRunbookInvocation,
   isDomainRouterAdvisoryInvocation,
   isKnowledgeGatewayRequest,
+  isSkillsRegistryReport,
   isChatJobRequest,
 } = require('../src/gateway-request-classifiers');
 
@@ -33,6 +34,7 @@ const ALLOWED_EXTRA_SCOPES = new Set([
   'rundeck-dry-run',
   'rundeck-ack',
   'rundeck-execute-dev',
+  'skills-registry',
 ]);
 // Free-form user identity for token binding: letters, digits, and . _ @ : - separators
 // (e.g. "thorsten", "svc:data-quality-campaign"), max 120 chars.
@@ -222,6 +224,7 @@ module.exports = {
               'rundeck-dry-run',
               'rundeck-ack',
               'rundeck-execute-dev',
+              'skills-registry',
             ],
           },
         },
@@ -322,6 +325,7 @@ module.exports = {
               'rundeck-dry-run',
               'rundeck-ack',
               'rundeck-execute-dev',
+              'skills-registry',
             ],
           },
         },
@@ -441,7 +445,8 @@ module.exports = {
           !isReadOnlySidecarInvocation(method, requestPath) &&
           !isOperationsRunbookInvocation(method, requestPath) &&
           !isDomainRouterAdvisoryInvocation(method, requestPath) &&
-          !isKnowledgeGatewayRequest(method, requestPath)
+          !isKnowledgeGatewayRequest(method, requestPath) &&
+          !isSkillsRegistryReport(method, requestPath)
         ) {
           return {
             success: true,

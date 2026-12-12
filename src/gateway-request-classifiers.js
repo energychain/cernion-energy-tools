@@ -50,6 +50,14 @@ function isKnowledgeGatewayRequest(method, requestPath) {
   );
 }
 
+// A licensed customer instance reports its daily skill activation counts to the Skill Registry
+// with a read-only licence token (scope skills-registry, checked by services/skill-registry).
+function isSkillsRegistryReport(method, requestPath) {
+  const m = String(method || '').toUpperCase();
+  const pathOnly = String(requestPath || '').split('?')[0];
+  return m === 'POST' && pathOnly === '/api/registry/activations';
+}
+
 // Reading the status or the persisted answer of an own asynchronous chat turn (DEV-UAT-006);
 // the job lookup itself is tenant-scoped (src/async-chat-turns.js).
 function isChatJobRequest(method, requestPath) {
@@ -64,5 +72,6 @@ module.exports = {
   isReadMethod,
   isReadOnlySidecarInvocation,
   isOperationsRunbookInvocation,
+  isSkillsRegistryReport,
   isDomainRouterAdvisoryInvocation,
 };

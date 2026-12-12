@@ -68108,6 +68108,701 @@
         }
       }
     },
+    "/api/skill-index/skills/index/status": {
+      "get": {
+        "operationId": "skill-index_status",
+        "summary": "State of the skill search index (qdrant, memory or lexical)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN."
+      }
+    },
+    "/api/skill-index/skills/index/rebuild": {
+      "post": {
+        "operationId": "skill-index_rebuild",
+        "summary": "Rebuild the skill search index from the skill store",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN."
+      }
+    },
+    "/api/skill-registry-client/skills/registry/status": {
+      "get": {
+        "operationId": "skill-registry-client_status",
+        "summary": "State of the Skill Registry connection (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/skill-registry-client/skills/registry/sync": {
+      "post": {
+        "operationId": "skill-registry-client_syncNow",
+        "summary": "Synchronise the Skill Registry catalog now and send pending counts (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/skill-registry/registry/catalog": {
+      "get": {
+        "operationId": "skill-registry_catalog",
+        "summary": "Skill Registry catalog (licence token with scope skills-registry)",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Name, description, metadata, hashes and signature of every registry skill. Without `since` the catalog is complete and replaces the local one; with `since` only changes.",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/skill-registry/registry/skills/:name/:version": {
+      "get": {
+        "operationId": "skill-registry_version",
+        "summary": "Body and reference files of one registry skill version",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/skill-registry/registry/activations": {
+      "post": {
+        "operationId": "skill-registry_reportActivations",
+        "summary": "Daily skill activation counts of a licensed instance",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Idempotent per (instanceId, day, name, version): a resent report replaces the earlier one. No question text and no tenant ids, only counts.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "instanceId": "9f1c2b7e-1d2a-4c3b-9a8e-0b1c2d3e4f50",
+                "reports": [
+                  {
+                    "day": "2026-12-12",
+                    "name": "example-missing-meter-reading",
+                    "version": 3,
+                    "activations": 17,
+                    "tenants": 2
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/skill-registry/registry/activations/summary": {
+      "get": {
+        "operationId": "skill-registry_activationSummary",
+        "summary": "Activation counts per skill and version (ROLE_ADMIN)",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ]
+      }
+    },
+    "/api/skills/global/:name": {
+      "get": {
+        "operationId": "skills_getGlobal",
+        "summary": "Read a global skill (current version or ?version=)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "skills_putGlobal",
+        "summary": "Deliver a global skill (new skill or new version)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "SKILL.md in the Agent Skills format, see docs/skills/contract.md. Requires ROLE_ADMIN. 201 = stored, 200 = same version and content already stored.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "skill"
+                ],
+                "properties": {
+                  "skill": {
+                    "type": "string",
+                    "description": "Full SKILL.md text (frontmatter + Markdown)."
+                  },
+                  "references": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Optional reference files: \"references/<name>.md\" → Markdown."
+                  },
+                  "contentHash": {
+                    "type": "string",
+                    "description": "Optional sha256 computed by the builder (contract section 3.2)."
+                  },
+                  "builder": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Optional provenance for the audit trail (release, approval reference)."
+                  }
+                }
+              },
+              "example": {
+                "skill": "---\nname: example-missing-meter-reading\ndescription: Guides the clarification of a missing meter reading. Use when a reading is missing.\nmetadata:\n  version: '1'\n---\n\n## Goal\n…\n",
+                "references": {
+                  "references/deadlines.md": "# Deadlines\n…"
+                },
+                "builder": {
+                  "release": "builder-1.0.0"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "skills_retireGlobal",
+        "summary": "Retire a global skill",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "It is no longer used at once and removed after the retention period.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          }
+        ]
+      }
+    },
+    "/api/skills/tenants/:tenantId/:name": {
+      "get": {
+        "operationId": "skills_getTenant",
+        "summary": "Read a tenant skill (current version or ?version=)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "skills_putTenant",
+        "summary": "Deliver a tenant skill (new skill or new version)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "SKILL.md in the Agent Skills format, see docs/skills/contract.md. Requires ROLE_ADMIN or ROLE_TENANT_ADMIN of this tenant.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "skill"
+                ],
+                "properties": {
+                  "skill": {
+                    "type": "string",
+                    "description": "Full SKILL.md text (frontmatter + Markdown)."
+                  },
+                  "references": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Optional reference files: \"references/<name>.md\" → Markdown."
+                  },
+                  "contentHash": {
+                    "type": "string",
+                    "description": "Optional sha256 computed by the builder (contract section 3.2)."
+                  },
+                  "builder": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Optional provenance for the audit trail (release, approval reference)."
+                  }
+                }
+              },
+              "example": {
+                "skill": "---\nname: example-missing-meter-reading\ndescription: Guides the clarification of a missing meter reading. Use when a reading is missing.\nmetadata:\n  version: '1'\n---\n\n## Goal\n…\n",
+                "references": {
+                  "references/deadlines.md": "# Deadlines\n…"
+                },
+                "builder": {
+                  "release": "builder-1.0.0"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "skills_retireTenant",
+        "summary": "Retire a tenant skill",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 64
+            }
+          }
+        ]
+      }
+    },
+    "/api/skills/tenants/:tenantId": {
+      "delete": {
+        "operationId": "skills_purgeTenantSkills",
+        "summary": "Remove all skills of a tenant at once (offboarding)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN. Store and search index are cleared immediately.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ]
+      }
+    },
+    "/api/skills": {
+      "get": {
+        "operationId": "skills_list",
+        "summary": "List the skills visible to the caller",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Global and registry skills plus the skills of the own tenant. ROLE_ADMIN may pass tenantId or allTenants=true.",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "global",
+                "registry",
+                "tenant"
+              ]
+            }
+          },
+          {
+            "name": "domain",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeRetired",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "tenantId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "allTenants",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ]
+      }
+    },
+    "/api/skills/audit": {
+      "get": {
+        "operationId": "skills_audit",
+        "summary": "Audit trail of skill deliveries, retirements and purges",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 500
+            }
+          }
+        ]
+      }
+    },
     "/api/slp/profiles": {
       "get": {
         "operationId": "slp_listProfiles",
@@ -85260,6 +85955,242 @@
             }
           }
         }
+      }
+    },
+    "/api/skills/index/status": {
+      "get": {
+        "operationId": "skill-index_status",
+        "summary": "State of the skill search index (qdrant, memory or lexical)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN."
+      }
+    },
+    "/api/skills/index/rebuild": {
+      "post": {
+        "operationId": "skill-index_rebuild",
+        "summary": "Rebuild the skill search index from the skill store",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN."
+      }
+    },
+    "/api/skills/registry/status": {
+      "get": {
+        "operationId": "skill-registry-client_status",
+        "summary": "State of the Skill Registry connection (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/skills/registry/sync": {
+      "post": {
+        "operationId": "skill-registry-client_syncNow",
+        "summary": "Synchronise the Skill Registry catalog now and send pending counts (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/catalog": {
+      "get": {
+        "operationId": "skill-registry_catalog",
+        "summary": "Skill Registry catalog (licence token with scope skills-registry)",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Name, description, metadata, hashes and signature of every registry skill. Without `since` the catalog is complete and replaces the local one; with `since` only changes.",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/registry/skills/:name/:version": {
+      "get": {
+        "operationId": "skill-registry_version",
+        "summary": "Body and reference files of one registry skill version",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/registry/activations": {
+      "post": {
+        "operationId": "skill-registry_reportActivations",
+        "summary": "Daily skill activation counts of a licensed instance",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Idempotent per (instanceId, day, name, version): a resent report replaces the earlier one. No question text and no tenant ids, only counts.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "instanceId": "9f1c2b7e-1d2a-4c3b-9a8e-0b1c2d3e4f50",
+                "reports": [
+                  {
+                    "day": "2026-12-12",
+                    "name": "example-missing-meter-reading",
+                    "version": 3,
+                    "activations": 17,
+                    "tenants": 2
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/registry/activations/summary": {
+      "get": {
+        "operationId": "skill-registry_activationSummary",
+        "summary": "Activation counts per skill and version (ROLE_ADMIN)",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ]
       }
     },
     "/api/org-model": {

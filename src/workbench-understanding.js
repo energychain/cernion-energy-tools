@@ -1512,6 +1512,7 @@ async function generateAnswerResult({
   filterCounts,
   run,
   caseView = null,
+  skills = [],
 }) {
   const options = {
     ...llmOptions(tenantId, 'answer', followup),
@@ -1573,6 +1574,8 @@ async function generateAnswerResult({
         ...(caseView
           ? { caseState: caseView, caseStateRules: require('./case-state').CASE_VIEW_RULES }
           : {}),
+        // Skills chosen for this turn: procedure for the answer, never evidence (#176).
+        ...(skills.length ? { skills, skillRules: require('./workbench-skills').SKILL_RULES } : {}),
       });
       safe.value.evidence = safe.value.evidence.map((hit) => ({
         ...hit,
@@ -2101,6 +2104,7 @@ async function answer({
   lastAnswer = '',
   conversation = [],
   caseView = null,
+  skills = [],
   logger,
 }) {
   situation = withoutCaseIdentifiers(
@@ -2379,6 +2383,7 @@ async function answer({
       filterCounts,
       run,
       caseView,
+      skills,
     });
     result = parsed;
     const hasContent = [

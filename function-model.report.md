@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `6709ef8a61c146ad7d4229c4db38f58425607dedefc28bec94a64bd19d865353`
+Source SHA-256: `42c5ea17844885fad79dfff10de36141d51141a1842ad092ed764e0d66f19b2a`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1065.
+Operation index entries without action: 20/1082.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.
@@ -483,11 +483,11 @@ None.
 - fn-vdmi-portfolio-gatekeeping
 - fn-vnb-100-tage-assessment
 
-## unresolvedStaticEvents (114)
+## unresolvedStaticEvents (116)
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"api","ref":"services/api.service.js:540: dynamic emission"}
+- {"service":"api","ref":"services/api.service.js:541: dynamic emission"}
 - {"service":"api","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"api","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"assets","ref":"src/job-store.js:67: dynamic emission"}
@@ -582,6 +582,8 @@ None.
 - {"service":"notices","ref":"services/shared-service-notices.service.js:412: spread event handlers"}
 - {"service":"notices","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"notices","ref":"src/llm-client.js:228: dynamic emission"}
+- {"service":"skill-index","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"skill-index","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"system","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"system","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"tabular","ref":"src/job-store.js:67: dynamic emission"}

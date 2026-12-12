@@ -442,6 +442,7 @@ User objective
 | [docs/observability/grafana/README.md](docs/observability/grafana/README.md) | Grafana dashboards |
 | [docs/DSFA_TEMPLATE.md](docs/DSFA_TEMPLATE.md) | Data protection impact-assessment template |
 | [docs/BACKEND_CONTEXT.md](docs/BACKEND_CONTEXT.md) | Backend context for UI/frontend work |
+| [docs/skills/contract.md](docs/skills/contract.md) | Skills: SKILL.md delivery contract (Agent Skills standard), REST API and Skill Registry |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 | [MCP_TOOLS.md](MCP_TOOLS.md) | MCP/tool reference |
 | [docs/SHARED_SERVICE_JOURNAL.md](docs/SHARED_SERVICE_JOURNAL.md) | RC3 append-only Shared Service Journal, deterministic digests and retention |

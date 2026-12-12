@@ -1,0 +1,98 @@
+{
+  "note": "Synthetic skill catalog and labelled questions for the skill selection evaluation (#179). No real procedures, customers or tenants.",
+  "skills": [
+    {
+      "scope": "global",
+      "name": "missing-meter-reading",
+      "description": "Klärt einen fehlenden oder unplausiblen Zählerstand für eine Abrechnungsperiode: welche Quellen zuerst zu prüfen sind, welche Fristen gelten und wann geschätzt werden darf. Verwenden, wenn für die Abrechnung ein Zählerstand fehlt, unplausibel ist oder vom Kunden bestritten wird.",
+      "domains": ["abrechnung", "mako"]
+    },
+    {
+      "scope": "global",
+      "name": "supplier-switch-rejection",
+      "description": "Bearbeitet die Ablehnung einer Anmeldung beim Lieferantenwechsel: Ablehnungsgrund lesen, Stammdaten abgleichen, korrigierte Anmeldung erneut senden. Verwenden, wenn ein Lieferantenwechsel abgelehnt wurde oder hängt.",
+      "domains": ["mako"]
+    },
+    {
+      "scope": "global",
+      "name": "grid-connection-request",
+      "description": "Führt durch die Prüfung eines Netzanschlussbegehrens für eine neue Erzeugungsanlage oder Ladeinfrastruktur: Vollständigkeit, Netzverträglichkeit, Zusage mit Bedingungen. Verwenden, wenn ein Anschlussbegehren eingeht oder sein Stand erfragt wird.",
+      "domains": ["netzplanung"]
+    },
+    {
+      "scope": "global",
+      "name": "redispatch-call-documentation",
+      "description": "Dokumentiert einen Redispatch-Abruf nachvollziehbar: Anlass, abgerufene Anlagen, Mengen, Zeitpunkte und bilanzieller Ausgleich. Verwenden, wenn ein Redispatch-Einsatz nachgewiesen oder nachträglich erklärt werden muss.",
+      "domains": ["netzbetrieb"]
+    },
+    {
+      "scope": "global",
+      "name": "balancing-group-deviation",
+      "description": "Untersucht eine auffällige Abweichung im Bilanzkreis: Prognose gegen Ist, Ursachen in Lastgang oder Zuordnung, Korrekturmeldung. Verwenden, wenn Ausgleichsenergiekosten oder eine Bilanzkreisabweichung erklärt werden sollen.",
+      "domains": ["bilanzierung"]
+    },
+    {
+      "scope": "global",
+      "name": "grid-fee-invoice-check",
+      "description": "Prüft eine Netznutzungsrechnung gegen Preisblatt, Messwerte und Vertragsdaten und bereitet eine Reklamation vor. Verwenden, wenn eine Netzentgeltrechnung zu hoch erscheint oder geprüft werden soll.",
+      "domains": ["abrechnung"]
+    },
+    {
+      "scope": "global",
+      "name": "customer-complaint-billing",
+      "description": "Beantwortet eine Kundenbeschwerde zu einer Jahresrechnung: Sachverhalt aufnehmen, Rechnung erklären, Korrektur oder Kulanz entscheiden, Antwortschreiben. Verwenden, wenn ein Kunde eine Rechnung reklamiert.",
+      "domains": ["vertrieb", "abrechnung"]
+    },
+    {
+      "scope": "registry",
+      "name": "asset-investment-prioritisation",
+      "description": "Priorisiert Investitionen in Netzbetriebsmittel nach Zustand, Risiko und Budget und begründet die Reihenfolge für den Wirtschaftsplan. Verwenden, wenn Erneuerungsmaßnahmen gereiht oder begründet werden müssen.",
+      "domains": ["asset"]
+    },
+    {
+      "scope": "registry",
+      "name": "regulatory-deadline-monitoring",
+      "description": "Behält regulatorische Meldepflichten und Fristen gegenüber der Regulierungsbehörde im Blick: anstehende Meldungen, Verantwortliche, Vorbereitung. Verwenden, wenn gefragt wird, welche Meldungen an die Behörde anstehen.",
+      "domains": ["regulierung"]
+    },
+    {
+      "scope": "tenant",
+      "tenantId": "tenant-a",
+      "name": "tenant-a-meter-photo-first",
+      "description": "Unternehmensvorgabe für fehlende Zählerstände: zuerst ein Foto des Zählers beim Kunden anfordern, gewerbliche Kunden nie schätzen. Verwenden, wenn für die Abrechnung ein Zählerstand fehlt oder bestritten wird.",
+      "domains": ["abrechnung"],
+      "overrides": "missing-meter-reading"
+    },
+    {
+      "scope": "tenant",
+      "tenantId": "tenant-b",
+      "name": "tenant-b-internal-escalation",
+      "description": "Interne Eskalationsregel von Mandant B für abgelehnte Lieferantenwechsel mit Großkunden. Verwenden, wenn ein Lieferantenwechsel eines Großkunden abgelehnt wurde.",
+      "domains": ["mako"]
+    }
+  ],
+  "cases": [
+    { "tenantId": "tenant-c", "query": "Für die Jahresabrechnung fehlt der Zählerstand eines Kunden, wie gehe ich vor?", "expected": "missing-meter-reading" },
+    { "tenantId": "tenant-c", "query": "Der Kunde bestreitet den abgelesenen Zählerstand auf seiner Rechnung", "expected": "missing-meter-reading" },
+    { "tenantId": "tenant-c", "query": "Unsere Anmeldung beim Lieferantenwechsel wurde abgelehnt, was tun?", "expected": "supplier-switch-rejection" },
+    { "tenantId": "tenant-c", "query": "Der Lieferantenwechsel hängt seit Tagen, warum?", "expected": "supplier-switch-rejection" },
+    { "tenantId": "tenant-c", "query": "Ein Anschlussbegehren für eine neue PV-Anlage ist eingegangen, wie prüfe ich das?", "expected": "grid-connection-request" },
+    { "tenantId": "tenant-c", "query": "Wie ist der Stand beim Netzanschluss für die Ladesäulen?", "expected": "grid-connection-request" },
+    { "tenantId": "tenant-c", "query": "Wir müssen den Redispatch-Einsatz von gestern nachweisen", "expected": "redispatch-call-documentation" },
+    { "tenantId": "tenant-c", "query": "Warum sind die Ausgleichsenergiekosten im Bilanzkreis so hoch?", "expected": "balancing-group-deviation" },
+    { "tenantId": "tenant-c", "query": "Die Netzentgeltrechnung erscheint mir zu hoch, bitte prüfen", "expected": "grid-fee-invoice-check" },
+    { "tenantId": "tenant-c", "query": "Ein Kunde reklamiert seine Jahresrechnung, wie antworte ich?", "expected": "customer-complaint-billing" },
+    { "tenantId": "tenant-c", "query": "In welcher Reihenfolge sollen wir die Erneuerung der Trafostationen angehen?", "expected": "asset-investment-prioritisation" },
+    { "tenantId": "tenant-c", "query": "Welche Meldungen an die Regulierungsbehörde stehen demnächst an?", "expected": "regulatory-deadline-monitoring" },
+    { "tenantId": "tenant-a", "query": "Für die Abrechnung fehlt ein Zählerstand, was ist zu tun?", "expected": "tenant-a-meter-photo-first" },
+    { "tenantId": "tenant-b", "query": "Der Lieferantenwechsel eines Großkunden wurde abgelehnt", "expected": "tenant-b-internal-escalation" },
+    { "tenantId": "tenant-c", "query": "Der Lieferantenwechsel eines Großkunden wurde abgelehnt", "expected": "supplier-switch-rejection" },
+    { "tenantId": "tenant-c", "query": "Wie wird das Wetter morgen in Berlin?", "expected": null },
+    { "tenantId": "tenant-c", "query": "Schreib mir bitte eine kurze Geburtstagsgrußkarte für eine Kollegin", "expected": null },
+    { "tenantId": "tenant-c", "query": "Welche Programmiersprache eignet sich für Datenanalysen?", "expected": null }
+  ],
+  "thresholds": {
+    "lexical": { "hitAt3": 0.75, "leaks": 0, "unrelatedWithOffer": 0 },
+    "memory": { "hitAt3": 0.75, "leaks": 0 }
+  }
+}

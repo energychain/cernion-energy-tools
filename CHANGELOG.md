@@ -1,5 +1,107 @@
 # Changelog
 
+## Unreleased — Skills: selection evaluated and calibrated
+
+- A synthetic catalog with labelled questions (`tests/fixtures/skills/selection-eval.json`) and
+  `tests/skill-selection-eval.test.js` hold the selection to documented thresholds (hit@3 ≥ 0.75,
+  no foreign tenant skill, no candidate for an unrelated question at the lexical level).
+  `scripts/eval-skill-selection.js` measures the configured embedding provider. Epic #172,
+  issue #179.
+- The lexical level ignores function words; before, "Wie wird das Wetter morgen?" was offered a
+  skill through "wie" and "wird" (3 of 3 unrelated questions; now 0).
+- `WORKBENCH_SKILL_MIN_SCORE` defaults to 0.65 instead of 0.5: with the configured provider,
+  related questions scored 0.69–0.88 and unrelated ones 0.56–0.61, so 0.5 would have sent every
+  unrelated question to the selection model.
+- Live check with real models (2026-12-12): the follow-up "what if the customer does not react?"
+  lost the skill's escalation twice, first because the structured answer drops next steps for an
+  orientation question, then because the answer review did not see the skill and struck it as an
+  unsupported rule. Skill sections are now citable evidence classed as company knowledge and read
+  whole (like the company method), and a rule asks for the procedure in the answer text itself;
+  the follow-up now answers with the reminder, its deadline and the estimate.
+
+## Unreleased — Skills: customer instances use the Skill Registry
+
+- With `SKILLS_REGISTRY_URL`, `SKILLS_REGISTRY_TOKEN` and `SKILLS_REGISTRY_PUBLIC_KEYS` an instance
+  synchronises the registry catalog every `SKILLS_REGISTRY_SYNC_HOURS`; every entry is verified
+  (header hash, Ed25519 signature) before it becomes a `registry` skill. The search index holds
+  only name and description; the body is fetched when the chat uses the skill, verified and
+  cached until the version changes. Epic #172, issue #178.
+- Offline, cached bodies stay usable for `SKILLS_REGISTRY_GRACE_DAYS`; a refused licence removes
+  the registry skills and cache after the same period. Registry skills newly used in a
+  conversation are counted once and reported hourly as day counts, without question text or
+  tenant ids. `GET /api/skills/registry/status`, `POST /api/skills/registry/sync` (ROLE_ADMIN).
+
+## Unreleased — Skills are used automatically in the chat
+
+- Every content turn asks the skill index for candidates while the knowledge sources run. A
+  clearly best candidate is loaded directly; otherwise the fast model (phase `skill_selection`)
+  picks none, one or a few from name and description. No signal words. Epic #172, issue #176.
+- The answer model receives the chosen skills (procedure and reference files) with rules:
+  follow the procedure where it fits and name the skill; a skill is never evidence of the case;
+  a newer conflicting rule is named. An answer that does not name a used skill gets
+  `Genutzter Skill: <name> v<version> (<origin>)` appended.
+- Chosen skills stay active in the case state (`activeSkills`) while the subject continues;
+  tenant skills take precedence, `cet-overrides` replaces a global skill in its tenant. A newly
+  chosen skill is announced once per conversation as `skills.activated`; the turn's sources list
+  `skills`. `WORKBENCH_SKILLS=off` switches the step off.
+- `cet-domains` takes the runtime Domain Pack ids (`mako`, `asset`, `wissen`, …); file names are
+  mapped to them. Turn transcripts now record source names and hit counts of the current source
+  shape (`name`, `hitCount`), which they recorded as empty before.
+
+## Unreleased — Skills: the STROMDAO Skill Registry role
+
+- With `SKILLS_ROLE=registry` and an Ed25519 key (`SKILLS_REGISTRY_SIGNING_KEY`,
+  `SKILLS_REGISTRY_KEY_ID`) the instance serves its global skills as the Skill Registry:
+  `GET /api/registry/catalog` (complete, or changes `since` a cursor) and
+  `GET /api/registry/skills/:name/:version`, each entry signed over name, version, header hash and
+  content hash. Without the role every registry endpoint answers 404. Epic #172, issue #177.
+- A licence is a read-only token with the new extra scope `skills-registry` (all or nothing; revoke
+  the token to end it). It may post daily activation counts (`POST /api/registry/activations`,
+  idempotent per instance, day, skill and version, counts only); this is the only write a read-only
+  token reaches through the new gateway exception `isSkillsRegistryReport`.
+- `GET /api/registry/activations/summary` (ROLE_ADMIN) sums the counts per skill and version.
+
+## Unreleased — Skills: search index with optional Qdrant
+
+- New service `skill-index` ranks the skills a tenant may see for a question. It follows the skill
+  store (`skills.changed`) and uses the best available level: Qdrant (`SKILLS_QDRANT_URL`, vectors
+  of description and sections), process memory with embeddings, or BM25 without embeddings. CET
+  runs without Qdrant; an outage falls back at once and Qdrant is resynced from the store later.
+  Epic #172, issue #175.
+- The tenant filter is always built by CET (Qdrant payload filter and in memory); Domain Packs
+  only add a small score boost. Embedding vectors are cached per model and text
+  (`SKILLS_INDEX_DB_PATH`); a collection with another vector size or model is recreated.
+- `GET /api/skills/index/status` and `POST /api/skills/index/rebuild` (ROLE_ADMIN).
+- Without `SKILLS_QDRANT_URL` the index uses the instance Qdrant from `QDRANT_HOST` (host:port or
+  URL) and `QDRANT_API_KEY`, in its own collection `cet_skills_v1`. Tested against Qdrant 1.13 and
+  1.19.
+
+## Unreleased — Skills: store and delivery endpoints
+
+- New service `skills` (`SKILLS_DB_PATH`, PouchDB) accepts SKILL.md deliveries from the Skill
+  Builder: `PUT /api/skills/global/:name` (ROLE_ADMIN) and `PUT /api/skills/tenants/:tenantId/:name`
+  (ROLE_ADMIN or the tenant's ROLE_TENANT_ADMIN), with the version and idempotency rules of the
+  contract (201 stored, 200 unchanged, 409 conflict/outdated). Epic #172, issue #174.
+- Every tenant principal lists and reads the global skills and its own tenant's skills
+  (`GET /api/skills`, `GET /api/skills/global/:name`, `GET /api/skills/tenants/:tenantId/:name`);
+  another tenant's skill answers 404.
+- `DELETE` retires a skill at once; retired skills are removed after
+  `SKILLS_RETIRED_RETENTION_DAYS` (default 90). `DELETE /api/skills/tenants/:tenantId` removes a
+  tenant's skills at once (offboarding). Every delivery, retirement and purge is audited
+  (`GET /api/skills/audit`, ROLE_ADMIN), and every change is announced as `skills.changed`.
+
+## Unreleased — Skills: the SKILL.md delivery contract
+
+- `docs/skills/contract.md` specifies how the separate Skill Builder delivers skills (topic
+  playbooks) to CET: SKILL.md in the Agent Skills format with CET values under `metadata.cet-*`,
+  scope and tenant from the delivery URL, `references/*.md` as the only extra files, the REST
+  endpoints, versions and idempotency, error codes, and the STROMDAO Skill Registry (hybrid
+  catalog sync, Ed25519 signatures, daily activation counts). Epic #172, issue #173.
+- `src/skills/skill-format.js` is the executable form of the format rules (parsing, validation,
+  content and header hash); `src/credential-value-scan.js` finds credential-shaped values in
+  prose without rejecting text that only talks about passwords or tokens.
+- Synthetic example skills in `docs/skills/examples/`; `yaml` is now a runtime dependency.
+
 ## Unreleased — Read-only requests use an existing case event index
 
 - A read-only request (case list, case view, inbox tasks) never creates the case event index,
