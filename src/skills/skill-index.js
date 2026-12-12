@@ -70,12 +70,25 @@ function bodyOf(skillMd) {
   return close === -1 ? text : lines.slice(close + 1).join('\n');
 }
 
+// Function words carry no topic; without removing them BM25 offers a skill for any question
+// (#179: "Wie wird das Wetter morgen?" matched on "wie", "wird"). Standard retrieval practice.
+const STOP_WORDS = new Set(
+  (
+    'aber alle als also auch auf aus bei bin bis bitte bzw das dass dem den der des die dies diese ' +
+    'dieser doch dort durch ein eine einem einen einer eines etwa für gegen hab habe hat hatte ' +
+    'hier ich ihm ihn ihr ihre im ist jetzt kann kein keine man mehr mein mich mir mit muss nach ' +
+    'nicht noch nun nur oder ohne schon sehr sein seine sich sie sind soll sollen über um und uns ' +
+    'unser unsere vom von vor war was weil welche welcher wenn wer werden wie wieder wir wird wo ' +
+    'wurde zum zur zu and are for from how the this that what when which with you your'
+  ).split(' ')
+);
+
 function tokens(text) {
   return (
     String(text || '')
       .toLowerCase()
       .match(/[\p{L}\p{N}]+/gu) || []
-  ).filter((token) => token.length > 2);
+  ).filter((token) => token.length > 2 && !STOP_WORDS.has(token));
 }
 
 function cosine(a, b) {

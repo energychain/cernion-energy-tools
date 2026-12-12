@@ -235,7 +235,7 @@ describe('skill selection in a turn', () => {
     expect(off.trace.status).toBe('skipped');
     const failing = await selectTurnSkills({
       ctx: stubCtx({
-        search: { mode: 'memory', candidates: [{ ...A, score: 0.6 }] },
+        search: { mode: 'memory', candidates: [{ ...A, score: 0.7 }] },
         visible: [A],
       }),
       meta: {},

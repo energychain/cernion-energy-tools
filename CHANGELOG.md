@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Skills: selection evaluated and calibrated
+
+- A synthetic catalog with labelled questions (`tests/fixtures/skills/selection-eval.json`) and
+  `tests/skill-selection-eval.test.js` hold the selection to documented thresholds (hit@3 ≥ 0.75,
+  no foreign tenant skill, no candidate for an unrelated question at the lexical level).
+  `scripts/eval-skill-selection.js` measures the configured embedding provider. Epic #172,
+  issue #179.
+- The lexical level ignores function words; before, "Wie wird das Wetter morgen?" was offered a
+  skill through "wie" and "wird" (3 of 3 unrelated questions; now 0).
+- `WORKBENCH_SKILL_MIN_SCORE` defaults to 0.65 instead of 0.5: with the configured provider,
+  related questions scored 0.69–0.88 and unrelated ones 0.56–0.61, so 0.5 would have sent every
+  unrelated question to the selection model.
+
 ## Unreleased — Skills: customer instances use the Skill Registry
 
 - With `SKILLS_REGISTRY_URL`, `SKILLS_REGISTRY_TOKEN` and `SKILLS_REGISTRY_PUBLIC_KEYS` an instance

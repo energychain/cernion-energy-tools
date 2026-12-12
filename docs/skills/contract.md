@@ -232,7 +232,7 @@ message never repeats a detected credential.
   A clearly best candidate (score ≥ `WORKBENCH_SKILL_DIRECT_SCORE`, default 0.82, and
   `WORKBENCH_SKILL_DIRECT_MARGIN`, default 0.1, ahead of the next) is loaded directly. Otherwise
   the fast model (phase `skill_selection`) sees name and description of the candidates above
-  `WORKBENCH_SKILL_MIN_SCORE` (default 0.5; with lexical ranking all hits) and picks none, one
+  `WORKBENCH_SKILL_MIN_SCORE` (default 0.65; with lexical ranking all hits) and picks none, one
   or a few (at most 3). No signal words.
 - **Use:** the body (up to 12,000 characters) and the reference files within 8,000 characters
   reach the answer model as `skills`, with rules: follow the procedure where it fits and name
@@ -419,7 +419,22 @@ level answers:
 
 Without any skill configuration CET behaves as before.
 
-## 7. Examples
+## 7. Evaluation
+
+`tests/fixtures/skills/selection-eval.json` holds a synthetic catalog (global, registry and tenant
+skills, one override) and labelled questions, including unrelated ones.
+`tests/skill-selection-eval.test.js` fails the build below the documented thresholds (lexical
+and in-memory level: hit@3 ≥ 0.75, no foreign tenant skill, lexical: no candidate for an
+unrelated question). `scripts/eval-skill-selection.js --env <.env>` measures the configured
+embedding provider and reports hit@1/@3, the top scores of related and unrelated questions and
+the gap to the second candidate, the basis for `WORKBENCH_SKILL_MIN_SCORE` and
+`WORKBENCH_SKILL_DIRECT_SCORE`; rerun it after changing the embedding model.
+
+Measured on 2026-12-12 with the configured provider: hit@1 0.93, hit@3 1.0, no leaks; top score
+of related questions 0.69–0.88 (median 0.80), of unrelated questions 0.56–0.61; gap of a correct
+first candidate to the second 0.06–0.21 (median 0.13).
+
+## 8. Examples
 
 Synthetic examples live in [`examples/`](examples/): a global skill and a tenant skill that
 overrides it. They contain no real procedures. `tests/skills-contract.test.js` validates them

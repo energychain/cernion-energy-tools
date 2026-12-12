@@ -61,7 +61,9 @@ function settings(env = process.env) {
   };
   return {
     enabled: String(env.WORKBENCH_SKILLS || 'on').toLowerCase() !== 'off',
-    minScore: number(env.WORKBENCH_SKILL_MIN_SCORE, 0.5),
+    // Calibrated with scripts/eval-skill-selection.js on the configured provider (2026-12-12):
+    // related questions scored 0.69-0.88, unrelated ones 0.56-0.61.
+    minScore: number(env.WORKBENCH_SKILL_MIN_SCORE, 0.65),
     directScore: number(env.WORKBENCH_SKILL_DIRECT_SCORE, 0.82),
     directMargin: number(env.WORKBENCH_SKILL_DIRECT_MARGIN, 0.1),
   };
