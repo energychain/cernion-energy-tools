@@ -68108,6 +68108,50 @@
         }
       }
     },
+    "/api/skill-index/skills/index/status": {
+      "get": {
+        "operationId": "skill-index_status",
+        "summary": "State of the skill search index (qdrant, memory or lexical)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN."
+      }
+    },
+    "/api/skill-index/skills/index/rebuild": {
+      "post": {
+        "operationId": "skill-index_rebuild",
+        "summary": "Rebuild the skill search index from the skill store",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN."
+      }
+    },
     "/api/skills/global/:name": {
       "get": {
         "operationId": "skills_getGlobal",
@@ -85719,6 +85763,50 @@
             }
           }
         }
+      }
+    },
+    "/api/skills/index/status": {
+      "get": {
+        "operationId": "skill-index_status",
+        "summary": "State of the skill search index (qdrant, memory or lexical)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN."
+      }
+    },
+    "/api/skills/index/rebuild": {
+      "post": {
+        "operationId": "skill-index_rebuild",
+        "summary": "Rebuild the skill search index from the skill store",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires ROLE_ADMIN."
       }
     },
     "/api/org-model": {

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Skills: search index with optional Qdrant
+
+- New service `skill-index` ranks the skills a tenant may see for a question. It follows the skill
+  store (`skills.changed`) and uses the best available level: Qdrant (`SKILLS_QDRANT_URL`, vectors
+  of description and sections), process memory with embeddings, or BM25 without embeddings. CET
+  runs without Qdrant; an outage falls back at once and Qdrant is resynced from the store later.
+  Epic #172, issue #175.
+- The tenant filter is always built by CET (Qdrant payload filter and in memory); Domain Packs
+  only add a small score boost. Embedding vectors are cached per model and text
+  (`SKILLS_INDEX_DB_PATH`); a collection with another vector size or model is recreated.
+- `GET /api/skills/index/status` and `POST /api/skills/index/rebuild` (ROLE_ADMIN).
+
 ## Unreleased — Skills: store and delivery endpoints
 
 - New service `skills` (`SKILLS_DB_PATH`, PouchDB) accepts SKILL.md deliveries from the Skill

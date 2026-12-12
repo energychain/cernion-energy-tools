@@ -2129,6 +2129,8 @@ module.exports = {
           // Skills (docs/skills/contract.md): SKILL.md deliveries from the Skill Builder
           'GET /skills': 'skills.list',
           'GET /skills/audit': 'skills.audit',
+          'GET /skills/index/status': 'skill-index.status',
+          'POST /skills/index/rebuild': 'skill-index.rebuild',
           'GET /skills/global/:name': 'skills.getGlobal',
           'PUT /skills/global/:name': 'skills.putGlobal',
           'DELETE /skills/global/:name': 'skills.retireGlobal',

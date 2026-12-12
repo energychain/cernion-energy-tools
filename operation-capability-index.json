@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "d332f1919b1af362b15a52fc609faa50f5ef6c3daefb71d90d315ab5268ff02d",
+  "sourceOpenApiHash": "1a9ef9f62d88367714c2b59cb7c916ff3df55edd1cb3716341f531e3ab923938",
   "coverage": {
-    "rawOperationCount": 1330,
-    "operationCount": 1074,
-    "agentableCount": 1072,
+    "rawOperationCount": 1334,
+    "operationCount": 1076,
+    "agentableCount": 1074,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 472,
+      "data_read": 473,
       "admin": 25,
-      "object_store_write": 290,
+      "object_store_write": 291,
       "process_step": 27,
       "process_start": 55,
       "advisory_plan": 49,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1054,
+    "resolvedActionCount": 1056,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -82029,6 +82029,137 @@
       },
       "actionResolutionReason": null,
       "aliases": []
+    },
+    {
+      "operationId": "skill-index_rebuild",
+      "method": "POST",
+      "path": "/api/skills/index/rebuild",
+      "service": "skills",
+      "action": "skill-index.rebuild",
+      "summary": "Rebuild the skill search index from the skill store",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.skill-index_rebuild"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "skills"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "index",
+          "rebuild",
+          "search",
+          "from",
+          "store",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please rebuild the skill search index from the skill store"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "POST /api/skill-index/skills/index/rebuild"
+      ]
+    },
+    {
+      "operationId": "skill-index_status",
+      "method": "GET",
+      "path": "/api/skills/index/status",
+      "service": "skills",
+      "action": "skill-index.status",
+      "summary": "State of the skill search index (qdrant, memory or lexical)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.skill-index_status"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "index",
+          "status",
+          "state",
+          "search",
+          "(qdrant,",
+          "memory",
+          "or",
+          "lexical)",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me state of the skill search index (qdrant, memory or lexical)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-index/skills/index/status"
+      ]
     },
     {
       "operationId": "skills_purgeTenantSkills",

@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `a7c707610cb19a0580d3ea66a5c3122d00e4d2f1e618a34a9e82c685507ed128`
+Source SHA-256: `6b997368b62560cd0d4f85f30588fdb630049a2567efbb6fc963f955bf8c5f7d`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1074.
+Operation index entries without action: 20/1076.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.
@@ -483,7 +483,7 @@ None.
 - fn-vdmi-portfolio-gatekeeping
 - fn-vnb-100-tage-assessment
 
-## unresolvedStaticEvents (114)
+## unresolvedStaticEvents (116)
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:228: dynamic emission"}
@@ -582,6 +582,8 @@ None.
 - {"service":"notices","ref":"services/shared-service-notices.service.js:412: spread event handlers"}
 - {"service":"notices","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"notices","ref":"src/llm-client.js:228: dynamic emission"}
+- {"service":"skill-index","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"skill-index","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"system","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"system","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"tabular","ref":"src/job-store.js:67: dynamic emission"}
