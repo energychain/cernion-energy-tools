@@ -13,7 +13,7 @@ const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin'
 const { principal } = require('../src/domain-router-policy');
 const llm = require('../src/llm-client');
 const { createSkillIndex } = require('../src/skills/skill-index');
-const { createQdrantSkillIndex } = require('../src/skills/qdrant-skill-index');
+const { createQdrantSkillIndex, qdrantConnection } = require('../src/skills/qdrant-skill-index');
 const { skillError } = require('../src/skills/skill-format');
 
 const TAG = 'Skills';
@@ -53,8 +53,8 @@ module.exports = {
   ],
 
   settings: {
-    qdrantUrl: process.env.SKILLS_QDRANT_URL || '',
-    qdrantApiKey: process.env.SKILLS_QDRANT_API_KEY || '',
+    qdrantUrl: qdrantConnection().url,
+    qdrantApiKey: qdrantConnection().apiKey,
     qdrantCollection: process.env.SKILLS_QDRANT_COLLECTION || 'cet_skills_v1',
     embeddings: (process.env.SKILLS_INDEX_EMBEDDINGS || 'auto').toLowerCase() !== 'off',
   },

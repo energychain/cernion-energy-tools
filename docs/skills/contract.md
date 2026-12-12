@@ -268,7 +268,9 @@ questions never leave the customer instance. The licence is all or nothing.
 
 A licence is a CET token issued on the registry instance with the extra scope
 `skills-registry` (`read-only` scope suffices). A valid token gets the complete catalog;
-revoking the token ends the licence. Issue one per customer instance with the local CLI, e.g.
+revoking the token ends the licence. Tenants of the registry instance itself (api.cernion.de)
+need no licence: they use its global skills directly. A licence is only for customers running
+their own CET instance. Issue one per customer instance with the local CLI, e.g.
 
 ```bash
 npm run token:create -- --support --tenant <licensee> --user svc:skills-licence \
@@ -398,11 +400,11 @@ The skill store (PouchDB) is the source of truth. The search index (`services/sk
 follows it through `skills.changed` and can be rebuilt from it at any time. The best available
 level answers:
 
-| Level     | Condition                                       | Ranking                                                |
-| --------- | ----------------------------------------------- | ------------------------------------------------------ |
-| `qdrant`  | `SKILLS_QDRANT_URL` set and reachable           | vectors of the description and of every `##` section   |
-| `memory`  | embeddings available (`src/llm-client.js`)      | cosine over the description vectors, in process memory |
-| `lexical` | no embeddings, or `SKILLS_INDEX_EMBEDDINGS=off` | BM25 over name and description                         |
+| Level     | Condition                                              | Ranking                                                |
+| --------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| `qdrant`  | `SKILLS_QDRANT_URL` or `QDRANT_HOST` set and reachable | vectors of the description and of every `##` section   |
+| `memory`  | embeddings available (`src/llm-client.js`)             | cosine over the description vectors, in process memory |
+| `lexical` | no embeddings, or `SKILLS_INDEX_EMBEDDINGS=off`        | BM25 over name and description                         |
 
 - **CET runs without Qdrant.** The in-process levels are always kept, so a Qdrant outage falls
   back at once; the index resyncs Qdrant from the store once it is reachable again.
@@ -414,13 +416,13 @@ level answers:
 - `GET /api/skills/index/status` shows the active level; `POST /api/skills/index/rebuild`
   rebuilds from the store (both `ROLE_ADMIN`).
 
-| Variable                   | Meaning                                            |
-| -------------------------- | -------------------------------------------------- |
-| `SKILLS_QDRANT_URL`        | Qdrant base URL; unset = no Qdrant                 |
-| `SKILLS_QDRANT_API_KEY`    | optional API key                                   |
-| `SKILLS_QDRANT_COLLECTION` | collection name, default `cet_skills_v1`           |
-| `SKILLS_INDEX_EMBEDDINGS`  | `auto` (default) or `off` for lexical ranking only |
-| `SKILLS_INDEX_DB_PATH`     | vector cache, default `./data/skills-index`        |
+| Variable                   | Meaning                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------- |
+| `SKILLS_QDRANT_URL`        | Qdrant base URL; unset = the instance Qdrant from `QDRANT_HOST` (host:port or URL), or none |
+| `SKILLS_QDRANT_API_KEY`    | optional API key; unset = `QDRANT_API_KEY`                                                  |
+| `SKILLS_QDRANT_COLLECTION` | collection name, default `cet_skills_v1`                                                    |
+| `SKILLS_INDEX_EMBEDDINGS`  | `auto` (default) or `off` for lexical ranking only                                          |
+| `SKILLS_INDEX_DB_PATH`     | vector cache, default `./data/skills-index`                                                 |
 
 Without any skill configuration CET behaves as before.
 

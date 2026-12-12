@@ -258,6 +258,26 @@ describe('skill index — Qdrant level', () => {
 });
 
 describe('Qdrant adapter', () => {
+  test('the connection falls back to the instance Qdrant (QDRANT_HOST, QDRANT_API_KEY)', () => {
+    const { qdrantConnection } = require('../src/skills/qdrant-skill-index');
+    expect(qdrantConnection({})).toEqual({ url: '', apiKey: '' });
+    expect(qdrantConnection({ QDRANT_HOST: 'qdrant.local:6333', QDRANT_API_KEY: 'k' })).toEqual({
+      url: 'http://qdrant.local:6333',
+      apiKey: 'k',
+    });
+    expect(
+      qdrantConnection({
+        QDRANT_HOST: 'https://shared:6333',
+        SKILLS_QDRANT_URL: 'http://own:6333',
+        SKILLS_QDRANT_API_KEY: 'own',
+        QDRANT_API_KEY: 'shared',
+      })
+    ).toEqual({ url: 'http://own:6333', apiKey: 'own' });
+    expect(qdrantConnection({ QDRANT_HOST: 'https://shared:6333' }).url).toBe(
+      'https://shared:6333'
+    );
+  });
+
   function recordingFetch(responses = {}) {
     const calls = [];
     const fetchImpl = async (url, init) => {

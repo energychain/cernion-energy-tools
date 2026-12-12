@@ -72,6 +72,9 @@
   only add a small score boost. Embedding vectors are cached per model and text
   (`SKILLS_INDEX_DB_PATH`); a collection with another vector size or model is recreated.
 - `GET /api/skills/index/status` and `POST /api/skills/index/rebuild` (ROLE_ADMIN).
+- Without `SKILLS_QDRANT_URL` the index uses the instance Qdrant from `QDRANT_HOST` (host:port or
+  URL) and `QDRANT_API_KEY`, in its own collection `cet_skills_v1`. Tested against Qdrant 1.13 and
+  1.19.
 
 ## Unreleased — Skills: store and delivery endpoints
 

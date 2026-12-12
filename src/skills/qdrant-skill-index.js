@@ -163,4 +163,18 @@ function createQdrantSkillIndex({
   return { ensureCollection, replaceSkill, removeOtherSkills, search, collection };
 }
 
-module.exports = { createQdrantSkillIndex, pointId, visibilityFilter };
+/**
+ * Connection of the skill index: SKILLS_QDRANT_URL / SKILLS_QDRANT_API_KEY, or the instance's
+ * shared Qdrant (QDRANT_HOST as host:port or URL, QDRANT_API_KEY). Empty url = no Qdrant.
+ */
+function qdrantConnection(env = process.env) {
+  const host = String(env.QDRANT_HOST || '').trim();
+  let url = String(env.SKILLS_QDRANT_URL || '').trim();
+  if (!url && host) url = host.includes('://') ? host : `http://${host}`;
+  return {
+    url,
+    apiKey: String(env.SKILLS_QDRANT_API_KEY || env.QDRANT_API_KEY || '').trim(),
+  };
+}
+
+module.exports = { createQdrantSkillIndex, pointId, qdrantConnection, visibilityFilter };
