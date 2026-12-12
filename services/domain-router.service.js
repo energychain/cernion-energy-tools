@@ -408,6 +408,17 @@ module.exports = {
       // An index that already exists (built before a restart) is ready within milliseconds; only
       // a first build falls back to the scan (BM-001 on b48d0a5a: 38 s for the first turn after
       // a deploy, because readiness lives in memory).
+      // A read-only request uses an index that already exists (looked up, never created).
+      if (!buildIndex && !this.eventsByCaseReady) {
+        this.eventsByCaseLookup ||= this.eventsDb
+          .getIndexes()
+          .then(({ indexes }) => {
+            if (indexes.some((index) => index.ddoc === '_design/events-by-case'))
+              this.eventsByCaseReady = true;
+          })
+          .catch(() => null);
+        await this.eventsByCaseLookup;
+      }
       if (buildIndex && !this.eventsByCaseReady)
         await Promise.race([
           this.eventsByCaseIndex,

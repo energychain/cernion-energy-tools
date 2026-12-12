@@ -53,4 +53,12 @@ describe('events by case', () => {
     expect(restarted.eventsByCaseReady).toBe(true);
     expect(ids(docs)).toEqual(['e2']);
   });
+
+  test('a read-only request after a restart uses the existing index without creating one', async () => {
+    const restarted = { eventsDb: service.eventsDb, logger: { warn: jest.fn() } };
+    const docs = await methods.eventsForCases.call(restarted, ['case-a']);
+    expect(restarted.eventsByCaseReady).toBe(true);
+    expect(restarted.eventsByCaseIndex).toBeUndefined();
+    expect(ids(docs)).toEqual(['e1', 'e3']);
+  });
 });

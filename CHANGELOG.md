@@ -102,6 +102,13 @@
   prose without rejecting text that only talks about passwords or tokens.
 - Synthetic example skills in `docs/skills/examples/`; `yaml` is now a runtime dependency.
 
+## Unreleased — Read-only requests use an existing case event index
+
+- A read-only request (case list, case view, inbox tasks) never creates the case event index,
+  but now looks up whether it exists and then uses it instead of reading the whole event store.
+- After #170 the case list still took 111 s on 069a0d27: without a chat turn since the deploy,
+  each list call read the 160 MB event store twice (event and task summaries).
+
 ## Unreleased — A missing sub-question gets its own section after the review
 
 - When an answer uses numbered sections for the listed sub-questions and one of them has none,
