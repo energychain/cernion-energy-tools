@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Analysis answers without claimed queries, invented message codes, forced causes or unrequested routing
+
+- The analysis frame forbids reports about the assistant's own searches or system queries;
+  sources are evaluated for what they say, otherwise the answer says they contain nothing on
+  the point. Message kinds, message types, check identifiers and codes the person did not give
+  count as unverified technical names, like transactions and tables. No cause or system
+  behaviour is presented as compelling or the only possibility without evidence.
+- The review flags the same: `unverified_technical_name` now covers message kinds, types and
+  codes; `state_as_cause` covers a cause presented as compelling and an asserted general system
+  behaviour.
+- Under an ordered structure the provisional route note (with its confidence) is no longer
+  appended, and no routing triage is handed over: an analysis asks for no routing.
+- Iserlohn practice run 2026-12-12 (first answer 30/40, self-correction 26/40): the correction
+  claimed "es muss zwingend ein eigenständiger automatisierter Vorgang existieren", introduced
+  message codes, mentioned knowledge-base searches, and both answers carried a route note with
+  confidence 0.95 or a triage hand-over to a role.
+
 ## Unreleased — Task counts in the case list write no audit entries
 
 - The case list computed its task counts through the inbox task projection, which wrote an
