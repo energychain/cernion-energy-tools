@@ -74,6 +74,12 @@ Any other `cet-*` key is rejected, so a typo does not go unnoticed.
 **Scope and tenant are not part of the file.** They come from the delivery URL (section 3).
 The same SKILL.md can therefore be delivered globally or to a tenant without changes.
 
+**YAML quoting.** A value that contains `: ` (colon and space), starts with a special character
+(`*`, `&`, `!`, `{`, `[`, `#`, `>`, `|`, `@`, `` ` ``) or looks like a number or date must be
+quoted or written as a folded block. Write `description` as `>-` block, as in the example above:
+a description such as `Klärt einen fehlenden Zählerstand: Quellen, Fristen` is invalid YAML
+unquoted and is rejected with `SKILL_FRONTMATTER_INVALID` (seen in the live check of #176).
+
 ### 2.2 Body
 
 - Markdown without a fixed structure, UTF-8, line breaks LF (CRLF is normalized).
