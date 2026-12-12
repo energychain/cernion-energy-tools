@@ -45,6 +45,9 @@ const KNOWLEDGE_COLLECTIONS = [
   'agentos_stadtwerk_digital_laufkarten_atlas_v1',
 ];
 
+// How long a chat turn waits for an existing event index before scanning instead.
+const INDEX_WAIT_MS = 2000;
+
 module.exports = {
   name: 'domain-router',
   mixins: [
@@ -402,6 +405,14 @@ module.exports = {
             this.eventsByCaseReady = true;
           })
           .catch((e) => this.logger.warn('Event index unavailable; scanning instead', e.message));
+      // An index that already exists (built before a restart) is ready within milliseconds; only
+      // a first build falls back to the scan (BM-001 on b48d0a5a: 38 s for the first turn after
+      // a deploy, because readiness lives in memory).
+      if (buildIndex && !this.eventsByCaseReady)
+        await Promise.race([
+          this.eventsByCaseIndex,
+          new Promise((resolve) => setTimeout(resolve, INDEX_WAIT_MS).unref?.()),
+        ]);
       if (!this.eventsByCaseReady) {
         const allowed = new Set(ids);
         return (await this.eventsDb.allDocs({ include_docs: true })).rows

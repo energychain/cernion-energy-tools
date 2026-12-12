@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The first chat turn after a deploy uses the existing event index
+
+- A chat turn waits up to 2 s for the case event index before reading the store in full. An
+  index that exists from before the restart is ready within milliseconds; before, the first
+  turn after every deploy read the whole store because readiness was only kept in memory.
+- BM-001 on b48d0a5a: the event summary took 38 s in the first turn after the deploy.
+
 ## Unreleased — An answer in an ordered structure gets no appended method blocks
 
 - When the person ordered a structure (an analysis frame or their own outline), the answer no
