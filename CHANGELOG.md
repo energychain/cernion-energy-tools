@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Task counts in the case list write no audit entries
+
+- The case list computed its task counts through the inbox task projection, which wrote an
+  audit entry for every visible case with tasks, one after the other, and loaded the visible
+  cases a second time. Counts show no case content: they are now computed without audit
+  entries and from the cases already loaded. Task content shown to someone else is still
+  audited, now in parallel.
+- After #184 the case list still took 53 s on 2f1c8507.
+
 ## Unreleased — Skills: selection evaluated and calibrated
 
 - A synthetic catalog with labelled questions (`tests/fixtures/skills/selection-eval.json`) and
