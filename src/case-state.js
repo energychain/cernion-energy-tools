@@ -2382,15 +2382,20 @@ function routeNoteSection(state) {
 
 // Both answer paths append the sections the same way; a failed artefact call drops only it.
 async function appendCaseSections(answer, state, options = {}) {
-  const artifact = await artifactSection(state, options).catch((error) => {
-    options.logger?.warn?.(`Case artefact failed: ${error.message}`);
-    return '';
-  });
+  // An answer in a structure the person ordered gets no method artefact and no value-of-
+  // clarification block appended (BM-001/BM-002 and practice run 2026-12-10: a run card briefing
+  // and "Wert der Klärung" under an analysis); the envelope and route note stay.
+  const artifact = options.ordered
+    ? ''
+    : await artifactSection(state, options).catch((error) => {
+        options.logger?.warn?.(`Case artefact failed: ${error.message}`);
+        return '';
+      });
   const sections = [
     options.envelope ? envelopeSection(state) : '',
     routeNoteSection(state),
     artifact,
-    resolutionSection(state),
+    options.ordered ? '' : resolutionSection(state),
   ].filter(Boolean);
   return sections.length ? [String(answer).trimEnd(), ...sections].join('\n\n') : answer;
 }
