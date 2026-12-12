@@ -41,8 +41,8 @@ const EVIDENCE_CLASSES = {
 
 function evidenceClass(hit) {
   // Skills (topic playbooks, #176) are procedures the operator delivered for use, like the
-  // company's own method: they back procedural statements (steps, deadlines, escalation), never
-  // a fact of the case. A live check classed as general knowledge turned their escalation into
+  // company's own method: they back procedural statements (steps, deadlines, next stages), never
+  // a fact of the case. Classed as general knowledge, a live check turned their next stage into
   // "to be checked" (2026-12-12).
   if (hit?.retrievalSource === 'skills') return EVIDENCE_CLASSES.company;
   const names = [hit?.metadata?.answerOnly, hit?.retrievalSource, hit?.source].filter(Boolean);
