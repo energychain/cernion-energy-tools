@@ -827,7 +827,9 @@ module.exports = {
         const domainStates = await this.visibleDomainStates(p);
         const caseIds = domainStates.map((state) => state.cetCaseId);
         const summaries = await this.eventSummaries(p, caseIds);
-        const taskSummaries = await this.taskSummaries(p, caseIds);
+        const taskSummaries = await this.taskSummaries(p, caseIds, {
+          visibleStates: domainStates,
+        });
         // Filter and sort first, then audit and present only the returned page: auditing every
         // visible case of another person on each list call wrote one audit entry per case and
         // made the list take over a minute (GET /cases 75 s on 076c5332).
@@ -2818,10 +2820,14 @@ module.exports = {
           .map((task) => this.store.saveInboxTask({ ...task, tenantId: p.tenantId }))
       );
     },
-    async projectInboxTasksForCases(p, caseIds = [], { caseId = null, status = null } = {}) {
+    async projectInboxTasksForCases(
+      p,
+      caseIds = [],
+      { caseId = null, status = null, audit = true, visibleStates = null } = {}
+    ) {
       const allowed = new Set(caseIds.filter(Boolean));
       const states = new Map(
-        (await this.visibleDomainStates(p))
+        (visibleStates || (await this.visibleDomainStates(p)))
           .filter((state) => rawContentAllowed(p, state))
           .map((state) => [state.cetCaseId, state])
       );
@@ -2854,18 +2860,26 @@ module.exports = {
         }
       }
       const result = [...byTaskId.values()].filter((task) => !status || task.status === status);
-      for (const caseId of new Set(result.map((task) => task.caseId || task.cetCaseId))) {
-        const state = states.get(caseId);
-        if (state?.actorId !== p.actorId) await service.auditCaseAccess(p, state);
-      }
+      // Task content shown to someone else is audited; mere counts (case list) are not content.
+      if (audit)
+        await Promise.all(
+          [...new Set(result.map((task) => task.caseId || task.cetCaseId))]
+            .map((id) => states.get(id))
+            .filter((state) => state && state.actorId !== p.actorId)
+            .map((state) => service.auditCaseAccess(p, state))
+        );
       return result.sort((a, b) =>
         String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt))
       );
     },
-    async taskSummaries(p, caseIds = []) {
+    async taskSummaries(p, caseIds = [], { visibleStates = null } = {}) {
       const summaries = new Map(caseIds.map((caseId) => [caseId, this.emptyTaskSummary()]));
       const allowed = new Set(caseIds);
-      const tasks = await this.projectInboxTasksForCases(p, caseIds);
+      // Counts only: no audit entry per case (the case list audits the cases it returns).
+      const tasks = await this.projectInboxTasksForCases(p, caseIds, {
+        audit: false,
+        visibleStates,
+      });
       for (const task of tasks) {
         const caseId = task.caseId || task.cetCaseId;
         if (!allowed.has(caseId) || !['open', 'in_progress'].includes(task.status)) continue;
