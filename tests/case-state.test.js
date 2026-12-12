@@ -2174,3 +2174,19 @@ describe('a missing sub-question gets its own section (BM-001 on e96aa564)', () 
     expect(llm.generateStructured).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('an ordered structure gets no route note (Iserlohn practice run 2026-12-12)', () => {
+  const { appendCaseSections } = require('../src/case-state');
+  test('the provisional route note is left out under an ordered structure', async () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: {
+        object: 'Vorgang',
+        task: 'prüfen',
+        primaryRoute: 'Funktion A',
+        confidence: 0.4,
+      },
+    });
+    expect(await appendCaseSections('Antwort', state, {})).toContain('Routing-Hinweis');
+    expect(await appendCaseSections('Antwort', state, { ordered: true })).toBe('Antwort');
+  });
+});

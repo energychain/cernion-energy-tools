@@ -1829,12 +1829,16 @@ async function runContentTurn(
   });
   // The tenant's organisation model names the responsible function (RFP FR-ROU-005).
   caseState = await orgRouting.applyOrgRoute(ctx, meta, caseState, service.logger);
-  // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004).
-  const triage = await require('./routing-triage').requestTriage(ctx, meta, {
-    caseId: caseId || conversation?.cetCaseId,
-    caseState,
-    logger: service.logger,
-  });
+  // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004); an
+  // analysis in an ordered structure asks for no routing and gets no unrequested hand-over
+  // (Iserlohn practice run 2026-12-12).
+  const triage = situation.requestedOutput?.requested
+    ? { caseState, note: '' }
+    : await require('./routing-triage').requestTriage(ctx, meta, {
+        caseId: caseId || conversation?.cetCaseId,
+        caseState,
+        logger: service.logger,
+      });
   caseState = triage.caseState;
   // A decision the organisation model assigns goes to its deciding function once (FR-ROU-005).
   const decision = await require('./routing-triage').requestDecision(ctx, meta, {
