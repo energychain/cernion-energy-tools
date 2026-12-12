@@ -1962,6 +1962,25 @@ function insertSection(answer, number, section) {
   return [...lines.slice(0, at), section, '', ...lines.slice(at)].join('\n');
 }
 
+// The replacement without a leading part that repeats the end of `before` or a trailing part
+// that repeats the start of `after` (at least 8 characters).
+function withoutOverlap(before, replacement, after) {
+  let text = replacement;
+  for (let size = Math.min(before.length, text.length); size >= 8; size--) {
+    if (before.endsWith(text.slice(0, size))) {
+      text = text.slice(size);
+      break;
+    }
+  }
+  for (let size = Math.min(after.length, text.length); size >= 8; size--) {
+    if (after.startsWith(text.slice(-size))) {
+      text = text.slice(0, -size);
+      break;
+    }
+  }
+  return text;
+}
+
 // Each issue's excerpt, when it stands exactly once in the draft, is replaced by its replacement.
 function applyReplacements(draft, issues) {
   let result = draft;
@@ -1971,7 +1990,15 @@ function applyReplacements(draft, issues) {
     if (!excerpt.trim() || !replacement) continue;
     const first = result.indexOf(excerpt);
     if (first < 0 || result.includes(excerpt, first + excerpt.length)) continue;
-    result = result.slice(0, first) + replacement + result.slice(first + excerpt.length);
+    const end = first + excerpt.length;
+    // A replacement that repeats the text right before or after the excerpt would double it
+    // (Iserlohn run on 56f4d166: a candidate note appeared twice); the overlap is dropped.
+    const trimmed = withoutOverlap(
+      result.slice(Math.max(0, first - 160), first),
+      replacement,
+      result.slice(end, end + 160)
+    );
+    result = result.slice(0, first) + trimmed + result.slice(end);
   }
   return result;
 }

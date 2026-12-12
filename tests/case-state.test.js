@@ -2190,3 +2190,32 @@ describe('an ordered structure gets no route note (Iserlohn practice run 2026-12
     expect(await appendCaseSections('Antwort', state, { ordered: true })).toBe('Antwort');
   });
 });
+
+describe('a replacement does not double the text around its excerpt (Iserlohn run on 56f4d166)', () => {
+  const { reviewAnswer } = require('../src/case-state');
+  test('a repeated lead-in of the replacement is dropped', async () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: { object: 'Vorgang', task: 'prüfen' },
+    });
+    const draft =
+      '## Prüfauftrag\n\n1. Anzeige aller Wechselbelege (als nicht verifizierter Kandidat: Transaktion X) zum Zählpunkt.\n\n## Grenzen\n\nKeine.';
+    const llm = {
+      generateStructured: jest.fn(async () => ({
+        issues: [
+          {
+            kind: 'unverified_technical_name',
+            excerpt: 'Transaktion X',
+            fix: 'als Kandidat kennzeichnen',
+            replacement: '(als nicht verifizierter Kandidat: Funktion zur Belegübersicht',
+          },
+        ],
+        revisedReply: '',
+      })),
+    };
+    const review = await reviewAnswer(draft, state, { llm });
+    expect(review.reply).toContain(
+      '(als nicht verifizierter Kandidat: Funktion zur Belegübersicht)'
+    );
+    expect(review.reply.match(/als nicht verifizierter Kandidat/g)).toHaveLength(1);
+  });
+});
