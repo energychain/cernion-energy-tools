@@ -8,6 +8,16 @@
   envelope, the route note and the note about a handed-over triage stay.
 - BM-001/BM-002 and the practice run of 2026-12-10: such blocks followed analysis answers and
   read as unrelated.
+## Unreleased — The answer review corrects passages instead of rewriting the whole answer
+
+- The review returns, per finding, a replacement for exactly the quoted passage; CET applies
+  these replacements. A full rewrite of the answer is requested only when a correction cannot be
+  expressed as a replacement (for example a missing sub-question as a new section). Sections and
+  tables are still guaranteed to survive.
+- `phaseTimes` also records the presentation after the answer (`presentMs`) and the event
+  summary (`eventsMs`).
+- BM-001 on 076c5332: the review took 44 s of a 135 s turn because it regenerated a long
+  analysis answer for every finding.
 
 ## Unreleased — A chat turn no longer reads the whole event store
 
