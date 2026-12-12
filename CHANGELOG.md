@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Skills: the SKILL.md delivery contract
+
+- `docs/skills/contract.md` specifies how the separate Skill Builder delivers skills (topic
+  playbooks) to CET: SKILL.md in the Agent Skills format with CET values under `metadata.cet-*`,
+  scope and tenant from the delivery URL, `references/*.md` as the only extra files, the REST
+  endpoints, versions and idempotency, error codes, and the STROMDAO Skill Registry (hybrid
+  catalog sync, Ed25519 signatures, daily activation counts). Epic #172, issue #173.
+- `src/skills/skill-format.js` is the executable form of the format rules (parsing, validation,
+  content and header hash); `src/credential-value-scan.js` finds credential-shaped values in
+  prose without rejecting text that only talks about passwords or tokens.
+- Synthetic example skills in `docs/skills/examples/`; `yaml` is now a runtime dependency.
+
 ## Unreleased — The case list audits and presents only the returned page
 
 - `GET /api/workbench/cases` filtered and presented every visible case and wrote an audit entry

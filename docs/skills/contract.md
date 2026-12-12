@@ -1,0 +1,350 @@
+# Skills: delivery contract (SKILL.md profile, REST API, registry)
+
+Status: v1 contract for epic #172 (issue #173). This document is the specification the separate
+**Skill Builder** implements. CET validates every delivery against it.
+
+A **skill** is a topic playbook: how a subject is actually worked on in practice (procedure,
+rules with their source, responsibilities, typical errors, escalation). Skills complement the
+regulatory knowledge CET already reaches (Willi-Mako and other MCP sources) with procedural
+knowledge. CET uses skills **automatically** in chat when they fit; nobody switches them on.
+
+## 1. Division of labour
+
+| Skill Builder (separate repository)                                     | CET                                                                        |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| extracts procedures from documents, presentations, BPMN/Visio/Excel/PPT | accepts only finished SKILL.md deliveries over REST                        |
+| sanitizes (no personal data, no customer names, no credentials)         | re-checks for credentials as a safety net, rejects on a hit, never repairs |
+| runs the professional review and approval                               | **has no approval step**; a delivery is in effect immediately              |
+| converts every input to Markdown free text                              | stores, versions, indexes and uses skills in chat                          |
+
+Skills are **advisory**: they shape an answer, they never start a process.
+
+## 2. Skill format (Agent Skills standard)
+
+CET follows the [Agent Skills specification](https://agentskills.io/specification) as closely as
+possible, so a SKILL.md delivered to CET also works unchanged in other agents. A skill is a
+directory `<name>/` with a `SKILL.md` file: YAML frontmatter between `---` lines, then Markdown.
+
+```markdown
+---
+name: example-missing-meter-reading
+description: >-
+  Guides the clarification of a missing meter reading for a billing period: which sources to
+  check, which deadlines apply and when to estimate. Use when a reading for a billing or
+  settlement period is missing, implausible or disputed.
+license: Proprietary. See LICENSE.txt
+metadata:
+  version: '3'
+  cet-domains: 'abrechnung,marktkommunikation'
+  cet-valid-from: '2026-12-01'
+  cet-language: 'de'
+---
+
+## Goal
+
+…
+```
+
+### 2.1 Frontmatter fields
+
+| Field           | Required   | Rule                                                                                                                                                                                                               |
+| --------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`          | yes        | 1–64 characters, only `a-z`, `0-9` and `-`; no leading, trailing or doubled hyphen; equal to the directory name and to the `:name` of the delivery URL                                                             |
+| `description`   | yes        | 1–1024 characters, not blank. Says **what the skill does and when it applies**, from the view of the person asking (see 2.4). It is the main signal for selecting the skill in chat                                |
+| `license`       | no         | short text, at most 500 characters                                                                                                                                                                                 |
+| `compatibility` | no         | at most 500 characters; stored, ignored by CET                                                                                                                                                                     |
+| `allowed-tools` | no         | stored, ignored by CET (CET never executes skill code)                                                                                                                                                             |
+| `metadata`      | yes in CET | map from string to **string** (numbers and dates must be quoted). Keys 1–64 characters `[a-z0-9][a-z0-9._-]*`, values at most 1024 characters. The `cet-` prefix is reserved for the keys below; others are stored |
+
+Any other top-level field is rejected (`SKILL_FRONTMATTER_INVALID`), as by the reference
+validator `skills-ref validate`.
+
+`metadata` keys read by CET:
+
+| Key              | Required | Rule                                                                                                                                                                                                                                    |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`        | yes      | positive integer as a string (`'1'`, `'2'`, …), strictly increasing per skill                                                                                                                                                           |
+| `cet-domains`    | no       | comma-separated Domain Pack ids (file names in `src/micro-agents/packs/*.json`, e.g. `marktkommunikation`, `abrechnung`, `netzbetrieb`). Unknown ids are accepted and reported as a warning, because the pack list is not fixed in code |
+| `cet-valid-from` | no       | ISO date `YYYY-MM-DD`: the date of the professional basis. CET uses it to flag a skill that is older than a regulatory change it knows about                                                                                            |
+| `cet-language`   | no       | `de` (default) or another language tag such as `en`                                                                                                                                                                                     |
+| `cet-overrides`  | no       | tenant skills only: the `name` of a global skill this skill replaces inside the tenant. The global skill does not need to exist at delivery time                                                                                        |
+
+Any other `cet-*` key is rejected, so a typo does not go unnoticed.
+
+**Scope and tenant are not part of the file.** They come from the delivery URL (section 3).
+The same SKILL.md can therefore be delivered globally or to a tenant without changes.
+
+### 2.2 Body
+
+- Markdown without a fixed structure, UTF-8, line breaks LF (CRLF is normalized).
+- Recommended by the standard: under 500 lines, about 5000 tokens. CET stores at most
+  **64 KB** for the whole SKILL.md; a body over 500 lines is accepted with a warning.
+- Recommended sections: _Goal_, _Starting point / trigger_, _Procedure_, _Deadlines and rules_
+  (each with its source), _Responsibilities_ (roles, never persons), _Typical errors and
+  escalation_, _Sources_.
+- Long material (deadline tables, detailed process descriptions) belongs in reference files and
+  is linked from the body with a relative path, e.g. `[deadlines](references/deadlines.md)`.
+  CET loads a reference file only when it is needed.
+
+### 2.3 Additional files
+
+| Path                    | v1                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `references/<file>.md`  | allowed: file name `[a-z0-9][a-z0-9._-]{0,63}.md`, one level only, at most 20 files, each ≤ 64 KB, together ≤ 512 KB |
+| `scripts/…`, `assets/…` | rejected (`SKILL_UNSUPPORTED_FILE`); CET executes no skill code                                                      |
+| anything else           | rejected (`SKILL_UNSUPPORTED_FILE`)                                                                                  |
+
+### 2.4 Writing a good `description`
+
+The description decides whether CET picks the skill. CET selects candidates by meaning
+(embeddings of the description and, if given, the Domain Packs); it does **not** match signal
+words. Guidelines for the builder:
+
+- Name the situation from the asker's view and the outcome: _"Guides the clarification of a
+  missing meter reading … Use when a reading … is missing, implausible or disputed."_
+- Name the objects involved (meter, market location, invoice, grid connection request, …).
+- Avoid internal document titles, file numbers and abbreviations without explanation.
+- One skill, one topic. Split a skill whose description needs "and also …".
+
+## 3. Delivery API
+
+All endpoints live under `/api` and use the normal CET authentication (`Authorization: Bearer`).
+
+| Method and path                              | Purpose                                               | Who                                                                      |
+| -------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| `PUT /api/skills/global/:name`               | create a global skill or deliver a new version        | full-access token with `ROLE_ADMIN` (audited support issuance)           |
+| `PUT /api/skills/tenants/:tenantId/:name`    | create a tenant skill or deliver a new version        | `ROLE_ADMIN`, or `ROLE_TENANT_ADMIN` of exactly that tenant; full-access |
+| `DELETE /api/skills/global/:name`            | retire a global skill                                 | as for `PUT`                                                             |
+| `DELETE /api/skills/tenants/:tenantId/:name` | retire a tenant skill                                 | as for `PUT`                                                             |
+| `GET /api/skills`                            | list the skills visible to the caller                 | every authenticated tenant principal                                     |
+| `GET /api/skills/global/:name`               | read a global skill (current version, or `?version=`) | every authenticated tenant principal                                     |
+| `GET /api/skills/tenants/:tenantId/:name`    | read a tenant skill                                   | principals of that tenant; `ROLE_ADMIN`                                  |
+
+Visibility: a tenant principal sees all global skills and the skills of its own tenant, never
+those of another tenant. A foreign or unknown tenant skill answers `404`.
+
+On a customer instance (section 5), the builder uses a token issued **by that instance**; there
+is no cross-instance write path. On api.cernion.de, global skills delivered here are the
+STROMDAO Skill Registry.
+
+### 3.1 Request body of `PUT`
+
+`Content-Type: application/json`:
+
+```json
+{
+  "skill": "---\nname: example-missing-meter-reading\ndescription: …\nmetadata:\n  version: '3'\n---\n\n## Goal\n…",
+  "references": {
+    "references/deadlines.md": "# Deadlines\n…"
+  },
+  "contentHash": "sha256:…",
+  "builder": { "release": "builder-1.4.0", "approvalRef": "opaque-id-from-the-builder" }
+}
+```
+
+- `skill` (required): the full SKILL.md text.
+- `references` (optional): path → Markdown text, rules as in 2.3.
+- `contentHash` (optional): if sent, CET compares it with its own hash (3.2); a mismatch is
+  rejected (`SKILL_HASH_MISMATCH`).
+- `builder` (optional): provenance for the audit trail, each value at most 200 characters, no
+  secrets. Not shown in chat.
+
+JSON instead of an archive is deliberate: skills are Markdown only, and JSON rules out path
+traversal and archive bombs by construction.
+
+### 3.2 Content hash
+
+`contentHash = "sha256:" + hex(SHA-256(canonical))`, where `canonical` is the UTF-8 encoding of
+
+```text
+SKILL.md\0<skill text>\0
+references/<a>.md\0<text>\0
+references/<b>.md\0<text>\0
+```
+
+with LF line breaks, reference paths sorted by code point, every entry terminated by `\0`.
+
+### 3.3 Versions and idempotency
+
+| Delivery                                        | Result                                                      |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| new `name`                                      | `201`, version stored and in effect                         |
+| `version` higher than every stored version      | `201`, new version in effect, the previous stays in history |
+| same `version`, same `contentHash`              | `200`, `unchanged: true`, nothing written                   |
+| same `version`, different `contentHash`         | `409 SKILL_VERSION_CONFLICT`                                |
+| `version` lower than the highest stored version | `409 SKILL_VERSION_OUTDATED`                                |
+| new higher `version` of a retired skill         | `201`, the skill is in effect again                         |
+
+Response of `PUT`:
+
+```json
+{
+  "id": "global/example-missing-meter-reading",
+  "scope": "global",
+  "tenantId": null,
+  "name": "example-missing-meter-reading",
+  "version": 3,
+  "contentHash": "sha256:…",
+  "status": "active",
+  "unchanged": false,
+  "supersededVersion": 2,
+  "warnings": [{ "code": "SKILL_UNKNOWN_DOMAIN", "message": "…" }]
+}
+```
+
+### 3.4 Retiring and deleting
+
+- `DELETE` sets the skill (all versions) to `retired`. It is no longer used in chat at once.
+- Retired skills are removed physically after `SKILLS_RETIRED_RETENTION_DAYS` (default 90).
+- When a tenant is deleted, all its skills are removed **at once**, store and search index.
+- Every delivery and every retirement writes an audit entry: actor, time, scope, name, version,
+  `contentHash`, superseded version, builder provenance.
+
+### 3.5 Errors
+
+All errors are JSON with `code` and a message the builder can show in its approval UI. The
+message never repeats a detected credential.
+
+| HTTP | Code                        | Cause                                                          |
+| ---- | --------------------------- | -------------------------------------------------------------- |
+| 400  | `SKILL_REQUEST_INVALID`     | body is not the object of 3.1                                  |
+| 401  | —                           | no or invalid token                                            |
+| 403  | `SKILL_FORBIDDEN`           | role or tenant does not allow this delivery                    |
+| 404  | `SKILL_NOT_FOUND`           | unknown, foreign or retired-and-purged skill                   |
+| 409  | `SKILL_VERSION_CONFLICT`    | same version, different content                                |
+| 409  | `SKILL_VERSION_OUTDATED`    | version lower than the stored one                              |
+| 413  | `SKILL_TOO_LARGE`           | a size limit of 2.2 or 2.3 is exceeded                         |
+| 422  | `SKILL_FRONTMATTER_INVALID` | frontmatter missing, not YAML, or a field breaks a rule of 2.1 |
+| 422  | `SKILL_NAME_MISMATCH`       | `name` differs from the URL                                    |
+| 422  | `SKILL_UNSUPPORTED_FILE`    | a file outside `references/*.md`                               |
+| 422  | `SKILL_SECRET_DETECTED`     | the text contains something that looks like a credential       |
+| 422  | `SKILL_HASH_MISMATCH`       | the sent `contentHash` differs from the computed one           |
+
+## 4. How CET uses a skill in chat (for orientation)
+
+- **Selection, per turn:** the best few candidates by meaning of question and conversation
+  (description, optionally `cet-domains`). A clear best match is loaded directly; otherwise the
+  model sees name and description of the candidates and picks none, one or a few (at most 3).
+- **Use:** the body enters the answer context; reference files are loaded only when needed. A
+  loaded skill stays active in the case until the topic changes.
+- **Precedence:** tenant skill > instance-global skill > registry skill; `cet-overrides`
+  replaces a global skill inside the tenant.
+- **Attribution:** the answer names the skill, its origin and version.
+- **Rule conflicts:** if a skill contradicts current regulatory knowledge, the answer says so
+  instead of silently following the outdated rule.
+- **Activation** = a skill was loaded and used in an answer; counted once per conversation and
+  skill.
+
+## 5. STROMDAO Skill Registry (premium)
+
+api.cernion.de runs the registry role (`SKILLS_ROLE=registry`) of the same code base. Licensed
+customer instances get the registry's global skills **hybrid**: the catalog (name, description,
+metadata) is synchronised; the body is fetched when a skill is activated and then cached. Chat
+questions never leave the customer instance. The licence is all or nothing.
+
+### 5.1 Licence token
+
+A licence is a CET token issued on the registry instance with the extra scope
+`skills-registry` (`read-only` scope suffices). A valid token gets the complete catalog;
+revoking the token ends the licence.
+
+### 5.2 Registry endpoints
+
+| Method and path                              | Purpose                                        |
+| -------------------------------------------- | ---------------------------------------------- |
+| `GET /api/registry/catalog[?since=<cursor>]` | full catalog, or the changes since a cursor    |
+| `GET /api/registry/skills/:name/:version`    | body and reference files of one version        |
+| `POST /api/registry/activations`             | daily activation counts of a customer instance |
+
+Catalog response:
+
+```json
+{
+  "cursor": "opaque",
+  "complete": true,
+  "skills": [
+    {
+      "name": "example-missing-meter-reading",
+      "version": 3,
+      "status": "active",
+      "description": "…",
+      "license": "…",
+      "metadata": { "version": "3", "cet-domains": "abrechnung" },
+      "headerHash": "sha256:…",
+      "contentHash": "sha256:…",
+      "keyId": "reg-2026-12",
+      "signature": "base64…",
+      "updatedAt": "2026-12-12T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+A full response (`complete: true`) replaces the local catalog; a skill missing from it, or
+listed with `status: "retired"`, is removed on the customer instance.
+
+### 5.3 Signature
+
+The registry signs every version with Ed25519. The signed message is the UTF-8 string
+
+```text
+cet-skill-v1\n<name>\n<version>\n<headerHash>\n<contentHash>
+```
+
+- `headerHash = "sha256:" + hex(SHA-256(canonical JSON))` of the object
+  `{ name, description, license, compatibility, metadata }` (absent fields omitted, keys sorted
+  at every level, no whitespace). The customer instance recomputes it from the catalog entry and
+  verifies the signature **before** storing the entry.
+- After fetching a body, the customer instance recomputes `contentHash` (3.2) and `headerHash`
+  from the parsed frontmatter; both must match the signed values.
+- `keyId` selects the public key (`SKILLS_REGISTRY_PUBLIC_KEYS`), so keys can be rotated.
+
+### 5.4 Activation report
+
+`POST /api/registry/activations`, once a day, buffered while the registry is unreachable:
+
+```json
+{
+  "instanceId": "9f1c…-random-uuid",
+  "reports": [
+    {
+      "day": "2026-12-12",
+      "name": "example-missing-meter-reading",
+      "version": 3,
+      "activations": 17,
+      "tenants": 2
+    }
+  ]
+}
+```
+
+- Only registry skills are reported; instance-global and tenant skills never.
+- No question text, no tenant id or name; `tenants` is a count.
+- `instanceId` is a random UUID created once per instance; no host names.
+- Idempotent per `(instanceId, day, name, version)`: a resent report replaces the earlier one.
+
+### 5.5 Configuration
+
+| Variable                                       | Instance | Meaning                                               |
+| ---------------------------------------------- | -------- | ----------------------------------------------------- |
+| `SKILLS_ROLE=registry`                         | registry | switches the registry endpoints on                    |
+| `SKILLS_REGISTRY_SIGNING_KEY`, `…_KEY_ID`      | registry | Ed25519 private key (PEM file path) and its id        |
+| `SKILLS_REGISTRY_URL`, `SKILLS_REGISTRY_TOKEN` | customer | registry base URL and licence token                   |
+| `SKILLS_REGISTRY_PUBLIC_KEYS`                  | customer | JSON map `keyId → PEM public key`                     |
+| `SKILLS_REGISTRY_SYNC_HOURS`                   | customer | catalog sync interval, default 6                      |
+| `SKILLS_REGISTRY_GRACE_DAYS`                   | customer | how long cached bodies stay usable offline, default 7 |
+
+Without registry configuration a customer instance simply has no registry skills.
+
+## 6. Search index and operation without Qdrant
+
+The skill store (PouchDB) is the source of truth. A CET-owned Qdrant (`SKILLS_QDRANT_URL`) is
+only a search index and can be rebuilt from the store at any time. **CET runs without Qdrant:**
+it then searches in memory with embeddings, and without embeddings lexically over name and
+description. Without any skill configuration CET behaves as before.
+
+## 7. Examples
+
+Synthetic examples live in [`examples/`](examples/): a global skill and a tenant skill that
+overrides it. They contain no real procedures. `tests/skills-contract.test.js` validates them
+against this contract.
