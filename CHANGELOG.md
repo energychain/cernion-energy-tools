@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Skills contract: YAML quoting note for the Skill Builder
+
+- `docs/skills/contract.md` explains that frontmatter values containing `: ` or starting with a
+  YAML special character must be quoted or written as a `>-` block (a live check delivered an
+  unquoted description and got `SKILL_FRONTMATTER_INVALID`). Epic #172.
+
 ## Unreleased — Skills: selection evaluated and calibrated
 
 - A synthetic catalog with labelled questions (`tests/fixtures/skills/selection-eval.json`) and
