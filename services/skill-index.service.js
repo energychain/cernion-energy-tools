@@ -185,22 +185,21 @@ module.exports = {
       this.syncing = true;
       try {
         const summaries = await this.broker.call('skills.allActive');
-        const skills = [];
-        for (const summary of summaries) {
-          if (summary.scope === 'registry') {
-            skills.push(summary); // description only: bodies are fetched on activation
-            continue;
-          }
-          const skill = await this.broker.call('skills.forUse', {
-            scope: summary.scope,
-            name: summary.name,
-            ...(summary.tenantId
-              ? { tenantId: summary.tenantId, forTenantId: summary.tenantId }
-              : {}),
-          });
-          if (skill) skills.push(skill);
-        }
-        return await this.index.rebuild(skills);
+        const skills = await Promise.all(
+          summaries.map((summary) =>
+            // Registry skills: description only, their bodies are fetched on activation.
+            summary.scope === 'registry'
+              ? summary
+              : this.broker.call('skills.forUse', {
+                  scope: summary.scope,
+                  name: summary.name,
+                  ...(summary.tenantId
+                    ? { tenantId: summary.tenantId, forTenantId: summary.tenantId }
+                    : {}),
+                })
+          )
+        );
+        return await this.index.rebuild(skills.filter(Boolean));
       } finally {
         this.syncing = false;
       }

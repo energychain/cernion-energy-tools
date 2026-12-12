@@ -31,7 +31,7 @@ function stats(values) {
   return {
     min: sorted[0],
     p50: pick(0.5),
-    max: sorted[sorted.length - 1],
+    max: sorted.at(-1),
   };
 }
 

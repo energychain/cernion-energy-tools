@@ -127,10 +127,9 @@ module.exports = {
         const heads = await ctx.call('skills.globalHeads');
         const since = ctx.params.since || null;
         const changed = since ? heads.filter((head) => head.updatedAt > since) : heads;
-        const cursor = heads.reduce(
-          (max, head) => (head.updatedAt > max ? head.updatedAt : max),
-          since || ''
-        );
+        const cursor = [since || '', ...heads.map((head) => head.updatedAt)]
+          .sort((a, b) => a.localeCompare(b))
+          .at(-1);
         return {
           cursor,
           complete: !since,
@@ -227,24 +226,32 @@ module.exports = {
           throw skillError('SKILL_REQUEST_INVALID', `reports[${invalid}] is not valid.`, 400);
         }
         const receivedAt = new Date(now).toISOString();
-        for (const report of reports) {
-          const id = `act:${instanceId.toLowerCase()}:${report.day}:${report.name}:${report.version}`;
-          const existing = await this.db.get(id).catch(() => null);
-          await this.db.put({
-            ...(existing ? { _rev: existing._rev } : {}),
-            _id: id,
-            type: 'skill-activation',
-            instanceId: instanceId.toLowerCase(),
-            licenseeTenantId: licence.tenantId,
-            tokenId: licence.tokenId,
-            day: report.day,
-            name: report.name,
-            version: report.version,
-            activations: report.activations,
-            tenants: report.tenants,
-            receivedAt,
-          });
-        }
+        // One write per (instance, day, skill, version); the last report of a key wins.
+        const byId = new Map(
+          reports.map((report) => [
+            `act:${instanceId.toLowerCase()}:${report.day}:${report.name}:${report.version}`,
+            report,
+          ])
+        );
+        await Promise.all(
+          [...byId].map(async ([id, report]) => {
+            const existing = await this.db.get(id).catch(() => null);
+            await this.db.put({
+              ...(existing ? { _rev: existing._rev } : {}),
+              _id: id,
+              type: 'skill-activation',
+              instanceId: instanceId.toLowerCase(),
+              licenseeTenantId: licence.tenantId,
+              tokenId: licence.tokenId,
+              day: report.day,
+              name: report.name,
+              version: report.version,
+              activations: report.activations,
+              tenants: report.tenants,
+              receivedAt,
+            });
+          })
+        );
         ctx.meta.$statusCode = 202;
         return { accepted: reports.length };
       },

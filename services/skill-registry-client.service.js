@@ -292,7 +292,8 @@ module.exports = {
     /** Counts a registry skill once per conversation; distinct tenants as hashes. */
     async countActivation({ name, version, forTenantId, conversationId }) {
       const now = this.now();
-      const seenId = `seen:${hash(conversationId || `${forTenantId}:${now}`)}:${name}`;
+      const conversationKey = conversationId || `${forTenantId}:${now}`;
+      const seenId = `seen:${hash(conversationKey)}:${name}`;
       const seen = await this.db.get(seenId).catch(() => null);
       if (seen) return false;
       await this.db.put({ _id: seenId, type: 'registry-seen', day: dayOf(now) }).catch(() => null);
@@ -348,11 +349,13 @@ module.exports = {
             tenants: doc.tenants.length,
           }))
         );
-        for (const doc of changed) {
-          const current = await this.db.get(doc._id).catch(() => null);
-          if (current?.activations === doc.activations)
-            await this.db.put({ ...current, sentActivations: doc.activations }).catch(() => null);
-        }
+        await Promise.all(
+          changed.map(async (doc) => {
+            const current = await this.db.get(doc._id).catch(() => null);
+            if (current?.activations === doc.activations)
+              await this.db.put({ ...current, sentActivations: doc.activations }).catch(() => null);
+          })
+        );
         await this.saveState({ lastReportAt: new Date(this.now()).toISOString() });
       }
       await this.pruneSeen();

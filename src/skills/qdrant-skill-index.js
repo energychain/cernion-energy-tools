@@ -43,7 +43,8 @@ function createQdrantSkillIndex({
   timeoutMs = 5000,
   fetchImpl = globalThis.fetch,
 } = {}) {
-  const base = String(url || '').replace(/\/+$/, '');
+  let base = String(url || '');
+  while (base.endsWith('/')) base = base.slice(0, -1);
   const coll = encodeURIComponent(collection);
   let ensured = null; // `${size}:${model}` once the collection matches
 
@@ -78,12 +79,14 @@ function createQdrantSkillIndex({
 
   async function createCollection(size) {
     await request('PUT', `/collections/${coll}`, { vectors: { size, distance: 'Cosine' } });
-    for (const field of ['key', 'scope', 'tenantId']) {
-      await request('PUT', `/collections/${coll}/index?wait=true`, {
-        field_name: field,
-        field_schema: 'keyword',
-      });
-    }
+    await Promise.all(
+      ['key', 'scope', 'tenantId'].map((field) =>
+        request('PUT', `/collections/${coll}/index?wait=true`, {
+          field_name: field,
+          field_schema: 'keyword',
+        })
+      )
+    );
   }
 
   async function storedModel() {

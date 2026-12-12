@@ -403,7 +403,7 @@ module.exports = {
         if (scope === 'tenant' && tenantId !== forTenantId) return null;
         if (scope === 'registry') return this.registrySkillForUse(ctx, name);
         const skill = await store.getSkill(this.db, { scope, tenantId, name });
-        return skill && skill.status === store.STATUS_ACTIVE ? skill : null;
+        return skill?.status === store.STATUS_ACTIVE ? skill : null;
       },
     },
 
@@ -417,7 +417,7 @@ module.exports = {
       },
       async handler(ctx) {
         const head = await store.getHead(this.db, ctx.params);
-        return head && head.status === store.STATUS_ACTIVE ? store.summaryOf(head) : null;
+        return head?.status === store.STATUS_ACTIVE ? store.summaryOf(head) : null;
       },
     },
 
@@ -496,7 +496,7 @@ module.exports = {
     /** A registry skill's body comes from the registry client (fetched on use, cached). */
     async registrySkillForUse(ctx, name) {
       const head = await store.getHead(this.db, { scope: 'registry', name });
-      if (!head || head.status !== store.STATUS_ACTIVE) return null;
+      if (head?.status !== store.STATUS_ACTIVE) return null;
       const body = await ctx
         .call('skill-registry-client.body', {
           name,

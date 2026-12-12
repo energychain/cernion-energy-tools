@@ -34,7 +34,16 @@ function visibleTo(entry, tenantId) {
 
 /** Text that represents a skill for selection: its name as words plus its description. */
 function skillText(skill) {
-  return `${String(skill.name || '').replace(/-/g, ' ')}\n${skill.description || ''}`.trim();
+  return `${String(skill.name || '').replaceAll('-', ' ')}\n${skill.description || ''}`.trim();
+}
+
+// The text of a Markdown heading line of level 1-3, or null.
+function headingOf(line) {
+  let level = 0;
+  while (line[level] === '#') level += 1;
+  if (level < 1 || level > 3 || !/\s/.test(line[level] || '')) return null;
+  const text = line.slice(level).trim();
+  return text || null;
 }
 
 /** Splits a SKILL.md body into `## ` sections, each limited for embedding. */
@@ -43,10 +52,10 @@ function sectionsOf(skill) {
   const parts = [];
   let current = { heading: '', lines: [] };
   for (const line of body.split('\n')) {
-    const match = /^#{1,3}\s+(.+)$/.exec(line);
-    if (match) {
+    const heading = headingOf(line);
+    if (heading) {
       if (current.lines.join('').trim()) parts.push(current);
-      current = { heading: match[1].trim(), lines: [] };
+      current = { heading, lines: [] };
     } else {
       current.lines.push(line);
     }
@@ -134,6 +143,23 @@ function lexicalScores(entries, query) {
   return new Map([...raw].map(([key, score]) => [key, best ? score / best : 0]));
 }
 
+const usableVector = (value) => (Array.isArray(value) && value.length ? value : null);
+
+function summary(skill, vector) {
+  return {
+    scope: skill.scope,
+    tenantId: skill.tenantId || null,
+    name: skill.name,
+    version: skill.version,
+    description: skill.description,
+    domains: skill.domains || [],
+    overrides: skill.overrides || null,
+    validFrom: skill.validFrom || null,
+    origin: skill.origin || 'local',
+    vector,
+  };
+}
+
 /**
  * @param {object} deps
  * @param {(texts: string[]) => Promise<number[][]>} [deps.embed]  embeddings, may throw
@@ -159,25 +185,34 @@ function createSkillIndex({
     lastError: null,
   };
 
+  function embeddingsFailed(error) {
+    state.lastError = `embeddings: ${error.message}`;
+    if (error.type === 'LLM_CAPABILITY_MISSING') state.embeddings = false;
+    logger.warn?.(`[skill-index] embeddings unavailable: ${error.message}`);
+  }
+
+  // Embeds the texts whose vectors are not cached yet; fills `out` in place.
+  async function embedMissing(texts, keys, out) {
+    const missing = out.map((vector, i) => (vector ? -1 : i)).filter((i) => i >= 0);
+    if (!missing.length) return;
+    try {
+      const fresh = await embed(missing.map((i) => texts[i]));
+      const writes = missing.map((i, n) => {
+        out[i] = usableVector(fresh?.[n]);
+        return out[i] && cache ? cache.set(keys[i], out[i]) : null;
+      });
+      await Promise.all(writes);
+    } catch (error) {
+      embeddingsFailed(error);
+    }
+  }
+
   async function vectorsFor(texts) {
     if (!state.embeddings || !texts.length) return texts.map(() => null);
     const model = embeddingModel();
     const keys = texts.map((text) => `${model}:${textHash(text)}`);
-    const out = await Promise.all(keys.map((key) => (cache ? cache.get(key) : null)));
-    const missing = out.map((vector, i) => (vector ? -1 : i)).filter((i) => i >= 0);
-    if (missing.length) {
-      try {
-        const fresh = await embed(missing.map((i) => texts[i]));
-        for (const [n, i] of missing.entries()) {
-          out[i] = Array.isArray(fresh?.[n]) && fresh[n].length ? fresh[n] : null;
-          if (out[i] && cache) await cache.set(keys[i], out[i]);
-        }
-      } catch (error) {
-        state.lastError = `embeddings: ${error.message}`;
-        if (error.type === 'LLM_CAPABILITY_MISSING') state.embeddings = false;
-        logger.warn?.(`[skill-index] embeddings unavailable: ${error.message}`);
-      }
-    }
+    const out = cache ? await Promise.all(keys.map((key) => cache.get(key))) : keys.map(() => null);
+    await embedMissing(texts, keys, out);
     return out;
   }
 
@@ -223,29 +258,16 @@ function createSkillIndex({
       const size = vectors.find(Boolean)?.length;
       if (!size) return;
       await qdrant.ensureCollection({ size, embeddingModel: embeddingModel() });
-      for (const [i, skill] of skills.entries()) {
-        await qdrant.replaceSkill(keyOf(skill), await qdrantPoints(skill, vectors[i]));
-      }
+      await Promise.all(
+        skills.map(async (skill, i) =>
+          qdrant.replaceSkill(keyOf(skill), await qdrantPoints(skill, vectors[i]))
+        )
+      );
       await qdrant.removeOtherSkills(skills.map(keyOf));
       state.qdrantNeedsSync = false;
     } catch (error) {
       qdrantFailed(error);
     }
-  }
-
-  function summary(skill, vector) {
-    return {
-      scope: skill.scope,
-      tenantId: skill.tenantId || null,
-      name: skill.name,
-      version: skill.version,
-      description: skill.description,
-      domains: skill.domains || [],
-      overrides: skill.overrides || null,
-      validFrom: skill.validFrom || null,
-      origin: skill.origin || 'local',
-      vector,
-    };
   }
 
   /** Replaces the whole index with these skills (full current versions with `skill` text). */

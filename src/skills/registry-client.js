@@ -27,7 +27,8 @@ function createRegistryClient({
   timeoutMs = 10000,
   fetchImpl = globalThis.fetch,
 }) {
-  const base = String(url || '').replace(/\/+$/, '');
+  let base = String(url || '');
+  while (base.endsWith('/')) base = base.slice(0, -1);
 
   async function request(method, path, body) {
     const response = await fetchImpl(`${base}${path}`, {

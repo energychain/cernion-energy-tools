@@ -300,9 +300,7 @@ async function removeSkillDocs(db, head) {
 /** Removes every skill of a tenant at once (offboarding). */
 async function purgeTenant(db, tenantId, { actor = {}, now = new Date().toISOString() } = {}) {
   const heads = await listScope(db, 'tenant', tenantId);
-  for (const head of heads) {
-    await withLock(head._id, () => removeSkillDocs(db, head));
-  }
+  await Promise.all(heads.map((head) => withLock(head._id, () => removeSkillDocs(db, head))));
   await audit(db, {
     action: 'purge-tenant',
     scope: 'tenant',
@@ -320,17 +318,19 @@ async function purgeRetired(db, cutoffIso, { now = new Date().toISOString() } = 
   const heads = (await rangeDocs(db, 'skill:')).filter(
     (doc) => doc.type === 'skill' && doc.status === STATUS_RETIRED && doc.retiredAt < cutoffIso
   );
-  for (const head of heads) {
-    await withLock(head._id, () => removeSkillDocs(db, head));
-    await audit(db, {
-      action: 'purge',
-      scope: head.scope,
-      tenantId: head.tenantId || null,
-      name: head.name,
-      version: head.version,
-      at: now,
-    });
-  }
+  await Promise.all(
+    heads.map(async (head) => {
+      await withLock(head._id, () => removeSkillDocs(db, head));
+      await audit(db, {
+        action: 'purge',
+        scope: head.scope,
+        tenantId: head.tenantId || null,
+        name: head.name,
+        version: head.version,
+        at: now,
+      });
+    })
+  );
   return heads.map((head) => ({ scope: head.scope, tenantId: head.tenantId, name: head.name }));
 }
 
@@ -346,66 +346,67 @@ async function syncRegistryCatalog(
   entries,
   { complete = true, now = new Date().toISOString() } = {}
 ) {
-  const { cetMetadata } = require('./skill-format');
-  const changes = [];
-  const listed = new Set();
   const current = new Map((await listScope(db, 'registry')).map((head) => [head.name, head]));
-  for (const entry of entries) {
-    listed.add(entry.name);
-    const head = current.get(entry.name);
-    if (entry.status === STATUS_RETIRED) {
-      if (head) {
-        await db.remove(head);
-        changes.push({ scope: 'registry', tenantId: null, name: entry.name, status: 'removed' });
-      }
-      continue;
-    }
-    if (head && head.contentHash === entry.contentHash && head.headerHash === entry.headerHash)
-      continue;
-    let cet;
-    try {
-      cet = cetMetadata(entry.header?.metadata);
-    } catch {
-      continue;
-    }
-    await db.put({
-      ...(head || { _id: headId('registry', null, entry.name), type: 'skill', createdAt: now }),
-      scope: 'registry',
-      tenantId: null,
-      name: entry.name,
-      status: STATUS_ACTIVE,
-      origin: 'registry',
-      version: entry.version,
-      contentHash: entry.contentHash,
-      headerHash: entry.headerHash,
-      header: entry.header,
-      description: entry.header?.description,
-      domains: cet.domains,
-      validFrom: cet.validFrom,
-      language: cet.language,
-      overrides: null,
-      signature: entry.signature,
-      keyId: entry.keyId,
-      versions: [{ version: entry.version, contentHash: entry.contentHash, deliveredAt: now }],
-      updatedAt: now,
-      retiredAt: null,
-    });
-    changes.push({
-      scope: 'registry',
-      tenantId: null,
-      name: entry.name,
-      version: entry.version,
-      status: STATUS_ACTIVE,
-    });
+  const listed = new Set(entries.map((entry) => entry.name));
+  const removed = (name) => ({ scope: 'registry', tenantId: null, name, status: 'removed' });
+  const writes = entries.map((entry) =>
+    applyRegistryEntry(db, entry, current.get(entry.name), now)
+  );
+  const drops = complete
+    ? [...current]
+        .filter(([name]) => !listed.has(name))
+        .map(async ([name, head]) => {
+          await db.remove(head);
+          return removed(name);
+        })
+    : [];
+  return (await Promise.all([...writes, ...drops])).filter(Boolean);
+}
+
+// One catalog entry against the stored head: removed, unchanged (null), or stored.
+async function applyRegistryEntry(db, entry, head, now) {
+  if (entry.status === STATUS_RETIRED) {
+    if (!head) return null;
+    await db.remove(head);
+    return { scope: 'registry', tenantId: null, name: entry.name, status: 'removed' };
   }
-  if (complete) {
-    for (const [name, head] of current) {
-      if (listed.has(name)) continue;
-      await db.remove(head);
-      changes.push({ scope: 'registry', tenantId: null, name, status: 'removed' });
-    }
+  if (head?.contentHash === entry.contentHash && head?.headerHash === entry.headerHash) return null;
+  const { cetMetadata } = require('./skill-format');
+  let cet;
+  try {
+    cet = cetMetadata(entry.header?.metadata);
+  } catch {
+    return null;
   }
-  return changes;
+  await db.put({
+    ...(head || { _id: headId('registry', null, entry.name), type: 'skill', createdAt: now }),
+    scope: 'registry',
+    tenantId: null,
+    name: entry.name,
+    status: STATUS_ACTIVE,
+    origin: 'registry',
+    version: entry.version,
+    contentHash: entry.contentHash,
+    headerHash: entry.headerHash,
+    header: entry.header,
+    description: entry.header?.description,
+    domains: cet.domains,
+    validFrom: cet.validFrom,
+    language: cet.language,
+    overrides: null,
+    signature: entry.signature,
+    keyId: entry.keyId,
+    versions: [{ version: entry.version, contentHash: entry.contentHash, deliveredAt: now }],
+    updatedAt: now,
+    retiredAt: null,
+  });
+  return {
+    scope: 'registry',
+    tenantId: null,
+    name: entry.name,
+    version: entry.version,
+    status: STATUS_ACTIVE,
+  };
 }
 
 /** Head of one skill (any scope), or null. */

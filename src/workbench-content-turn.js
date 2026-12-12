@@ -576,7 +576,7 @@ async function runContentTurn(
   const phaseTimes = { understandMs: 0, retrieveMs: 0, toolsMs: 0, answerMs: 0 };
   // Skills (topic playbooks) for this turn: chosen while the knowledge sources run (#176).
   const workbenchSkills = require('./workbench-skills');
-  let skillJob = null;
+  let skillJob = Promise.resolve(workbenchSkills.noSkills('skipped'));
   const startSkillJob = () => {
     const skillsStarted = performance.now();
     return workbenchSkills
@@ -1845,7 +1845,7 @@ async function runContentTurn(
   });
   caseState = decision.caseState;
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
-  const turnSkills = skillJob ? await skillJob : workbenchSkills.noSkills('skipped');
+  const turnSkills = await skillJob;
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
   retrieval.evidence = [

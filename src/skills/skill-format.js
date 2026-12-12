@@ -162,96 +162,92 @@ function knownDomainPacks() {
   return knownDomainCache;
 }
 
-function validateMetadata(raw, scope, warnings) {
+const invalidFrontmatter = (message) => skillError('SKILL_FRONTMATTER_INVALID', message);
+
+function metadataEntries(raw) {
   if (raw === undefined || raw === null) {
-    throw skillError('SKILL_FRONTMATTER_INVALID', 'metadata.version is required by CET.');
+    throw invalidFrontmatter('metadata.version is required by CET.');
   }
   if (typeof raw !== 'object' || Array.isArray(raw)) {
-    throw skillError('SKILL_FRONTMATTER_INVALID', 'metadata must be a mapping.');
+    throw invalidFrontmatter('metadata must be a mapping.');
   }
   const metadata = {};
   for (const [key, value] of Object.entries(raw)) {
     if (key.length > LIMITS.metadataKey || !METADATA_KEY_PATTERN.test(key)) {
-      throw skillError('SKILL_FRONTMATTER_INVALID', `metadata key "${key}" is not allowed.`);
+      throw invalidFrontmatter(`metadata key "${key}" is not allowed.`);
     }
     if (key.startsWith('cet-') && !CET_KEYS.has(key)) {
-      throw skillError('SKILL_FRONTMATTER_INVALID', `metadata key "${key}" is not a CET key.`);
+      throw invalidFrontmatter(`metadata key "${key}" is not a CET key.`);
     }
     if (typeof value !== 'string') {
-      throw skillError(
-        'SKILL_FRONTMATTER_INVALID',
-        `metadata.${key} must be a string; quote numbers and dates.`
-      );
+      throw invalidFrontmatter(`metadata.${key} must be a string; quote numbers and dates.`);
     }
     if (value.length > LIMITS.metadataValue) {
-      throw skillError('SKILL_FRONTMATTER_INVALID', `metadata.${key} is too long.`);
+      throw invalidFrontmatter(`metadata.${key} is too long.`);
     }
     metadata[key] = value;
   }
+  return metadata;
+}
 
-  if (!VERSION_PATTERN.test(metadata.version || '')) {
-    throw skillError(
-      'SKILL_FRONTMATTER_INVALID',
-      'metadata.version must be a positive integer as a string.'
+// cet-domains as runtime Domain Pack ids; unknown ids are kept and reported as a warning.
+function domainsOf(value, warnings) {
+  if (value === undefined) return [];
+  const domains = [
+    ...new Set(
+      value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    ),
+  ];
+  if (!domains.length || domains.some((domain) => !DOMAIN_PATTERN.test(domain))) {
+    throw invalidFrontmatter(
+      'metadata.cet-domains must be a comma-separated list of Domain Pack ids.'
     );
   }
-
-  let domains = [];
-  if (metadata['cet-domains'] !== undefined) {
-    domains = [
-      ...new Set(
-        metadata['cet-domains']
-          .split(',')
-          .map((item) => item.trim())
-          .filter(Boolean)
-      ),
-    ];
-    const invalid = domains.find((domain) => !DOMAIN_PATTERN.test(domain));
-    if (invalid !== undefined || !domains.length) {
-      throw skillError(
-        'SKILL_FRONTMATTER_INVALID',
-        'metadata.cet-domains must be a comma-separated list of Domain Pack ids.'
-      );
-    }
-    const known = knownDomainPacks();
-    const unknown = domains.filter((domain) => !known.has(domain));
-    domains = [...new Set(domains.map((domain) => known.get(domain) || domain))];
-    if (unknown.length) {
-      warnings.push({
-        code: 'SKILL_UNKNOWN_DOMAIN',
-        message: `Unknown Domain Pack id(s): ${unknown.join(', ')}.`,
-      });
-    }
+  const known = knownDomainPacks();
+  const unknown = domains.filter((domain) => !known.has(domain));
+  if (unknown.length) {
+    warnings.push({
+      code: 'SKILL_UNKNOWN_DOMAIN',
+      message: `Unknown Domain Pack id(s): ${unknown.join(', ')}.`,
+    });
   }
+  return [...new Set(domains.map((domain) => known.get(domain) || domain))];
+}
 
+function overridesOf(value, scope) {
+  if (value === undefined) return null;
+  if (scope !== 'tenant') {
+    throw invalidFrontmatter('metadata.cet-overrides is only allowed for tenant skills.');
+  }
+  if (!NAME_PATTERN.test(value) || value.length > 64) {
+    throw invalidFrontmatter('metadata.cet-overrides must be a skill name.');
+  }
+  return value;
+}
+
+function validateMetadata(raw, scope, warnings) {
+  const metadata = metadataEntries(raw);
+  if (!VERSION_PATTERN.test(metadata.version || '')) {
+    throw invalidFrontmatter('metadata.version must be a positive integer as a string.');
+  }
   const validFrom = metadata['cet-valid-from'];
   if (validFrom !== undefined && !isRealDate(validFrom)) {
-    throw skillError('SKILL_FRONTMATTER_INVALID', 'metadata.cet-valid-from must be YYYY-MM-DD.');
+    throw invalidFrontmatter('metadata.cet-valid-from must be YYYY-MM-DD.');
   }
   const language = metadata['cet-language'] ?? 'de';
   if (!LANGUAGE_PATTERN.test(language)) {
-    throw skillError('SKILL_FRONTMATTER_INVALID', 'metadata.cet-language is not a language tag.');
+    throw invalidFrontmatter('metadata.cet-language is not a language tag.');
   }
-  const overrides = metadata['cet-overrides'];
-  if (overrides !== undefined) {
-    if (scope !== 'tenant') {
-      throw skillError(
-        'SKILL_FRONTMATTER_INVALID',
-        'metadata.cet-overrides is only allowed for tenant skills.'
-      );
-    }
-    if (!NAME_PATTERN.test(overrides) || overrides.length > 64) {
-      throw skillError('SKILL_FRONTMATTER_INVALID', 'metadata.cet-overrides must be a skill name.');
-    }
-  }
-
   return {
     metadata,
     version: Number(metadata.version),
-    domains,
+    domains: domainsOf(metadata['cet-domains'], warnings),
     validFrom: validFrom || null,
     language,
-    overrides: overrides || null,
+    overrides: overridesOf(metadata['cet-overrides'], scope),
   };
 }
 
@@ -340,7 +336,8 @@ function canonicalJson(value) {
     const keys = Object.keys(value)
       .filter((key) => value[key] !== undefined)
       .sort((a, b) => (a < b ? -1 : Number(a > b)));
-    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+    const members = keys.map((key) => JSON.stringify(key) + ':' + canonicalJson(value[key]));
+    return '{' + members.join(',') + '}';
   }
   return JSON.stringify(value);
 }

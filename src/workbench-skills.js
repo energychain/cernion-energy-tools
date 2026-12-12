@@ -233,6 +233,56 @@ async function chooseWithModel({ candidates, message, concern, tenantId, broker,
   return candidates.filter((candidate) => names.has(candidate.name)).slice(0, MAX_ACTIVE);
 }
 
+const isMissingService = (error) =>
+  error?.name === 'ServiceNotFoundError' || error?.type === 'SERVICE_NOT_FOUND';
+
+// Skills active in the case stay while the subject continues, or while the search still finds
+// them; a skill no longer visible (retired, removed) drops out.
+function keptSkills(previous, visible, candidates, situation) {
+  const visibleKeys = new Set(visible.map(keyOf));
+  const candidateKeys = new Set(candidates.map(keyOf));
+  const continues = Boolean(situation.followupKind) && situation.followupKind !== 'none';
+  return (previous?.activeSkills || [])
+    .filter((skill) => visibleKeys.has(keyOf(skill)))
+    .filter((skill) => continues || candidateKeys.has(keyOf(skill)))
+    .slice(0, MAX_ACTIVE);
+}
+
+// A clearly best candidate is taken directly; otherwise the fast model picks from the candidates.
+async function chooseFresh({
+  fresh,
+  room,
+  ranked,
+  config,
+  message,
+  situation,
+  tenantId,
+  ctx,
+  llm,
+}) {
+  if (room <= 0 || !fresh.length) return { chosen: [], decidedBy: 'none' };
+  const [best, second] = fresh;
+  const clear =
+    !ranked &&
+    best.score >= config.directScore &&
+    best.score - (second?.score ?? 0) >= config.directMargin;
+  if (clear) return { chosen: [best], decidedBy: 'score' };
+  try {
+    const chosen = await chooseWithModel({
+      candidates: fresh.slice(0, CANDIDATES),
+      message,
+      concern: situation.concern,
+      tenantId,
+      broker: ctx.broker,
+      llm,
+    });
+    return { chosen: chosen.slice(0, room), decidedBy: 'model' };
+  } catch (error) {
+    ctx.broker?.logger?.warn?.(`Skill selection failed: ${error.message}`);
+    return { chosen: [], decidedBy: 'model_failed' };
+  }
+}
+
 /**
  * Selects and loads the skills for one turn.
  *
@@ -243,7 +293,7 @@ async function chooseWithModel({ candidates, message, concern, tenantId, broker,
  * @param {string} input.message      the person's message
  * @param {object} input.situation    understanding of the turn
  * @param {object} [input.previous]   previous case state (activeSkills)
- * @returns {Promise<{skills: object[], active: object[], newlyActivated: object[], trace: object}>}
+ * @returns {Promise<{skills: object[], evidence: object[], active: object[], newlyActivated: object[], trace: object}>}
  */
 async function selectTurnSkills({
   ctx,
@@ -258,10 +308,7 @@ async function selectTurnSkills({
   const started = Date.now();
   const config = settings(env);
   const empty = (status, extra = {}) => ({
-    skills: [],
-    evidence: [],
-    active: [],
-    newlyActivated: [],
+    ...noSkills(status),
     trace: { source: 'skills', status, hitCount: 0, ms: Date.now() - started, ...extra },
   });
   if (!config.enabled) return empty('skipped');
@@ -281,63 +328,32 @@ async function selectTurnSkills({
       call('skills.visibleFor', { tenantId }),
     ]);
   } catch (error) {
-    if (error?.name === 'ServiceNotFoundError' || error?.type === 'SERVICE_NOT_FOUND')
-      return empty('skipped');
-    return empty('unavailable', { error: error.message });
+    return isMissingService(error)
+      ? empty('skipped')
+      : empty('unavailable', { error: error.message });
   }
   if (!visible.length) return empty('missing');
 
   const candidates = applyOverrides(result?.candidates || [], visible);
   const ranked = result?.mode === 'lexical';
   const eligible = ranked ? candidates : candidates.filter((c) => c.score >= config.minScore);
-
-  // Skills active in the case stay while the subject continues, or while the search still finds them.
-  const visibleKeys = new Set(visible.map(keyOf));
-  const candidateKeys = new Set(candidates.map(keyOf));
-  const continues = situation.followupKind && situation.followupKind !== 'none';
-  const kept = (previous?.activeSkills || [])
-    .filter((skill) => visibleKeys.has(keyOf(skill)))
-    .filter((skill) => continues || candidateKeys.has(keyOf(skill)))
-    .slice(0, MAX_ACTIVE);
+  const kept = keptSkills(previous, visible, candidates, situation);
   const keptKeys = new Set(kept.map(keyOf));
-  const fresh = eligible.filter((c) => !keptKeys.has(keyOf(c)));
-  const room = MAX_ACTIVE - kept.length;
+  const { chosen, decidedBy } = await chooseFresh({
+    fresh: eligible.filter((c) => !keptKeys.has(keyOf(c))),
+    room: MAX_ACTIVE - kept.length,
+    ranked,
+    config,
+    message,
+    situation,
+    tenantId,
+    ctx,
+    llm,
+  });
 
-  let chosen = [];
-  let decidedBy = 'none';
-  if (room > 0 && fresh.length) {
-    const [best, second] = fresh;
-    const clear =
-      !ranked &&
-      best.score >= config.directScore &&
-      best.score - (second?.score ?? 0) >= config.directMargin;
-    if (clear) {
-      chosen = [best];
-      decidedBy = 'score';
-    } else {
-      try {
-        chosen = await chooseWithModel({
-          candidates: fresh.slice(0, CANDIDATES),
-          message,
-          concern: situation.concern,
-          tenantId,
-          broker: ctx.broker,
-          llm,
-        });
-        decidedBy = 'model';
-      } catch (error) {
-        decidedBy = 'model_failed';
-        chosen = [];
-        ctx.broker?.logger?.warn?.(`Skill selection failed: ${error.message}`);
-      }
-    }
-    chosen = chosen.slice(0, room);
-  }
-
-  const wanted = [...kept, ...chosen];
   const loaded = (
     await Promise.all(
-      wanted.map((skill) =>
+      [...kept, ...chosen].map((skill) =>
         call('skills.forUse', {
           scope: skill.scope,
           name: skill.name,
@@ -348,11 +364,10 @@ async function selectTurnSkills({
     )
   ).filter(Boolean);
   const newKeys = new Set(chosen.map(keyOf));
-  const active = loaded.map(refOf);
   return {
     skills: loaded.map(promptView),
     evidence: skillEvidence(loaded),
-    active,
+    active: loaded.map(refOf),
     newlyActivated: loaded.filter((skill) => newKeys.has(keyOf(skill))).map(refOf),
     trace: {
       source: 'skills',

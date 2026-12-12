@@ -45,33 +45,34 @@ async function evaluateSelection({
   const idx = index || createSkillIndex({ logger: {}, ...indexOptions });
   await idx.rebuild(skills.map(asIndexSkill));
   const byName = new Map(skills.map((skill) => [skill.name, skill]));
-  const results = [];
-  for (const item of cases) {
-    const started = Date.now();
-    const { mode, candidates } = await idx.search({
-      text: item.query,
-      tenantId: item.tenantId,
-      limit: k,
-    });
-    const ms = Date.now() - started;
-    const leaks = candidates.filter(
-      (c) => c.scope === 'tenant' && c.tenantId !== item.tenantId
-    ).length;
-    const expected = item.expected ? byName.get(item.expected) : null;
-    const rank = expected ? candidates.findIndex((c) => c.id === skillKey(expected)) : -1;
-    const offered = candidates.filter((c) => mode === 'lexical' || c.score >= offerScore);
-    results.push({
-      query: item.query,
-      tenantId: item.tenantId,
-      expected: item.expected,
-      mode,
-      rank: rank === -1 ? null : rank + 1,
-      top: candidates.slice(0, k).map((c) => ({ name: c.name, score: c.score })),
-      offeredForUnrelated: item.expected ? 0 : offered.length,
-      leaks,
-      ms,
-    });
-  }
+  const results = await Promise.all(
+    cases.map(async (item) => {
+      const started = Date.now();
+      const { mode, candidates } = await idx.search({
+        text: item.query,
+        tenantId: item.tenantId,
+        limit: k,
+      });
+      const ms = Date.now() - started;
+      const leaks = candidates.filter(
+        (c) => c.scope === 'tenant' && c.tenantId !== item.tenantId
+      ).length;
+      const expected = item.expected ? byName.get(item.expected) : null;
+      const rank = expected ? candidates.findIndex((c) => c.id === skillKey(expected)) : -1;
+      const offered = candidates.filter((c) => mode === 'lexical' || c.score >= offerScore);
+      return {
+        query: item.query,
+        tenantId: item.tenantId,
+        expected: item.expected,
+        mode,
+        rank: rank === -1 ? null : rank + 1,
+        top: candidates.slice(0, k).map((c) => ({ name: c.name, score: c.score })),
+        offeredForUnrelated: item.expected ? 0 : offered.length,
+        leaks,
+        ms,
+      };
+    })
+  );
   const related = results.filter((r) => r.expected);
   const unrelated = results.filter((r) => !r.expected);
   return {
