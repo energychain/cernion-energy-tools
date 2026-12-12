@@ -59,12 +59,14 @@ function situationView(situation = {}) {
   };
 }
 
+// A chat turn reports its sources as { name, status, hitCount, ms } (sourceMetadata); older
+// shapes carry { source, hits }. Both are read so a transcript names every source.
 function sourceView(row = {}) {
   return {
-    source: row.source || '',
+    source: row.source || row.name || '',
     status: row.status || '',
     ms: Number.isFinite(row.ms) ? row.ms : null,
-    hits: list(row.hits).length,
+    hits: Number.isFinite(row.hitCount) ? row.hitCount : list(row.hits).length,
   };
 }
 

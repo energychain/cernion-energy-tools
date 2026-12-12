@@ -574,6 +574,25 @@ async function runContentTurn(
     understanding.isDraftRequest(envelope.userRequest)
   );
   const phaseTimes = { understandMs: 0, retrieveMs: 0, toolsMs: 0, answerMs: 0 };
+  // Skills (topic playbooks) for this turn: chosen while the knowledge sources run (#176).
+  const workbenchSkills = require('./workbench-skills');
+  let skillJob = null;
+  const startSkillJob = () => {
+    const skillsStarted = performance.now();
+    return workbenchSkills
+      .selectTurnSkills({
+        ctx,
+        meta,
+        tenantId: p.tenantId,
+        message: envelope.userRequest,
+        situation,
+        previous: pending?.caseState || null,
+      })
+      .catch(() => workbenchSkills.noSkills('unavailable'))
+      .finally(() => {
+        phaseTimes.skillsMs = Math.round(performance.now() - skillsStarted);
+      });
+  };
   let situation;
   let understandingFailed = false;
   let understandingFailureReason;
@@ -1372,6 +1391,7 @@ async function runContentTurn(
   );
 
   let retrieval;
+  skillJob = startSkillJob();
   const resolvedCodes = await toolLoop
     .withinToolBudget(() => codeLookup, toolDeadline - performance.now())
     .catch(() => ({ resolutions: [], evidence: [], trace: [] }));
@@ -1825,6 +1845,13 @@ async function runContentTurn(
   });
   caseState = decision.caseState;
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
+  const turnSkills = skillJob ? await skillJob : workbenchSkills.noSkills('skipped');
+  if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
+  workbenchSkills.announceActivations(service.broker, {
+    newlyActivated: turnSkills.newlyActivated,
+    tenantId: p.tenantId,
+    conversationId: envelope.conversationId || null,
+  });
   const answerStarted = performance.now();
   let loopAdmission = null;
   if (loopJob !== null) {
@@ -1950,6 +1977,7 @@ async function runContentTurn(
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
           caseView: caseState ? workbenchCaseState.caseStateView(caseState) : null,
+          skills: turnSkills.skills,
           logger: service.logger,
         });
     if (storageNote) reply = { ...reply, responseText: `${reply.responseText}\n\n${storageNote}` };
@@ -2028,6 +2056,10 @@ async function runContentTurn(
     // case-state block is not appended: the case state does not reliably tell a reported estimate
     // from a reported fact, and the block contradicted the answer in UAT reruns (EVI-002 on
     // 94fd1d16); evidenceOverview stays available for views and the API.
+    // Every skill the answer followed is named with origin and version (contract section 4).
+    const skillNote = workbenchSkills.attributionNote(turnSkills.skills, reply?.responseText);
+    if (skillNote && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${skillNote}` };
     if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
       reply = {
         ...reply,
@@ -2050,8 +2082,9 @@ async function runContentTurn(
   }
   const { sourceMetadata } = require('./workbench-retrieval');
   const sources = sourceMetadata(
-    retrieval.trace.map((entry) =>
-      entry.source === 'capability-read' && entry.name ? { ...entry, source: entry.name } : entry
+    [...retrieval.trace, ...(turnSkills.trace.status === 'skipped' ? [] : [turnSkills.trace])].map(
+      (entry) =>
+        entry.source === 'capability-read' && entry.name ? { ...entry, source: entry.name } : entry
     )
   );
   service.logger.info('Workbench turn phases and sources', { phaseTimes, sources });

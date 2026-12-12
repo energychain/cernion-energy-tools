@@ -141,19 +141,22 @@ function isRealDate(value) {
   return date.toISOString().slice(0, 10) === value;
 }
 
+// Domain Pack ids as the packs announce them at runtime (`pack` field, e.g. `mako`); the pack's
+// file name (`marktkommunikation`) is accepted as an alias and mapped to the id.
 let knownDomainCache = null;
 function knownDomainPacks() {
   if (!knownDomainCache) {
+    knownDomainCache = new Map();
     const dir = path.join(__dirname, '..', 'micro-agents', 'packs');
     try {
-      knownDomainCache = new Set(
-        fs
-          .readdirSync(dir)
-          .filter((file) => file.endsWith('.json'))
-          .map((file) => file.slice(0, -'.json'.length))
-      );
+      for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
+        const alias = file.slice(0, -'.json'.length);
+        const pack = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')).pack || alias;
+        knownDomainCache.set(pack, pack);
+        knownDomainCache.set(alias, pack);
+      }
     } catch {
-      knownDomainCache = new Set();
+      knownDomainCache = new Map();
     }
   }
   return knownDomainCache;
@@ -212,6 +215,7 @@ function validateMetadata(raw, scope, warnings) {
     }
     const known = knownDomainPacks();
     const unknown = domains.filter((domain) => !known.has(domain));
+    domains = [...new Set(domains.map((domain) => known.get(domain) || domain))];
     if (unknown.length) {
       warnings.push({
         code: 'SKILL_UNKNOWN_DOMAIN',

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Skills are used automatically in the chat
+
+- Every content turn asks the skill index for candidates while the knowledge sources run. A
+  clearly best candidate is loaded directly; otherwise the fast model (phase `skill_selection`)
+  picks none, one or a few from name and description. No signal words. Epic #172, issue #176.
+- The answer model receives the chosen skills (procedure and reference files) with rules:
+  follow the procedure where it fits and name the skill; a skill is never evidence of the case;
+  a newer conflicting rule is named. An answer that does not name a used skill gets
+  `Genutzter Skill: <name> v<version> (<origin>)` appended.
+- Chosen skills stay active in the case state (`activeSkills`) while the subject continues;
+  tenant skills take precedence, `cet-overrides` replaces a global skill in its tenant. A newly
+  chosen skill is announced once per conversation as `skills.activated`; the turn's sources list
+  `skills`. `WORKBENCH_SKILLS=off` switches the step off.
+- `cet-domains` takes the runtime Domain Pack ids (`mako`, `asset`, `wissen`, …); file names are
+  mapped to them. Turn transcripts now record source names and hit counts of the current source
+  shape (`name`, `hitCount`), which they recorded as empty before.
+
 ## Unreleased — Skills: the STROMDAO Skill Registry role
 
 - With `SKILLS_ROLE=registry` and an Ed25519 key (`SKILLS_REGISTRY_SIGNING_KEY`,

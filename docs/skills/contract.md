@@ -35,7 +35,7 @@ description: >-
 license: Proprietary. See LICENSE.txt
 metadata:
   version: '3'
-  cet-domains: 'abrechnung,marktkommunikation'
+  cet-domains: 'abrechnung,mako'
   cet-valid-from: '2026-12-01'
   cet-language: 'de'
 ---
@@ -61,13 +61,13 @@ validator `skills-ref validate`.
 
 `metadata` keys read by CET:
 
-| Key              | Required | Rule                                                                                                                                                                                                                                    |
-| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`        | yes      | positive integer as a string (`'1'`, `'2'`, …), strictly increasing per skill                                                                                                                                                           |
-| `cet-domains`    | no       | comma-separated Domain Pack ids (file names in `src/micro-agents/packs/*.json`, e.g. `marktkommunikation`, `abrechnung`, `netzbetrieb`). Unknown ids are accepted and reported as a warning, because the pack list is not fixed in code |
-| `cet-valid-from` | no       | ISO date `YYYY-MM-DD`: the date of the professional basis. CET uses it to flag a skill that is older than a regulatory change it knows about                                                                                            |
-| `cet-language`   | no       | `de` (default) or another language tag such as `en`                                                                                                                                                                                     |
-| `cet-overrides`  | no       | tenant skills only: the `name` of a global skill this skill replaces inside the tenant. The global skill does not need to exist at delivery time                                                                                        |
+| Key              | Required | Rule                                                                                                                                                                                                                                                                                                    |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`        | yes      | positive integer as a string (`'1'`, `'2'`, …), strictly increasing per skill                                                                                                                                                                                                                           |
+| `cet-domains`    | no       | comma-separated Domain Pack ids as the packs announce them (`pack` field of `src/micro-agents/packs/*.json`: `mako`, `abrechnung`, `netzbetrieb`, `asset`, `wissen`, …). A pack's file name (`marktkommunikation`) is accepted and mapped to its id. Unknown ids are accepted and reported as a warning |
+| `cet-valid-from` | no       | ISO date `YYYY-MM-DD`: the date of the professional basis. CET uses it to flag a skill that is older than a regulatory change it knows about                                                                                                                                                            |
+| `cet-language`   | no       | `de` (default) or another language tag such as `en`                                                                                                                                                                                                                                                     |
+| `cet-overrides`  | no       | tenant skills only: the `name` of a global skill this skill replaces inside the tenant. The global skill does not need to exist at delivery time                                                                                                                                                        |
 
 Any other `cet-*` key is rejected, so a typo does not go unnoticed.
 
@@ -223,20 +223,34 @@ message never repeats a detected credential.
 | 422  | `SKILL_SECRET_DETECTED`     | the text contains something that looks like a credential       |
 | 422  | `SKILL_HASH_MISMATCH`       | the sent `contentHash` differs from the computed one           |
 
-## 4. How CET uses a skill in chat (for orientation)
+## 4. How CET uses a skill in chat
 
-- **Selection, per turn:** the best few candidates by meaning of question and conversation
-  (description, optionally `cet-domains`). A clear best match is loaded directly; otherwise the
-  model sees name and description of the candidates and picks none, one or a few (at most 3).
-- **Use:** the body enters the answer context; reference files are loaded only when needed. A
-  loaded skill stays active in the case until the topic changes.
+`src/workbench-skills.js`, called by every content turn alongside the knowledge sources:
+
+- **Selection, per turn:** the skill index proposes the best five candidates by meaning of the
+  question and the understood concern (description; a matching Domain Pack adds a small boost).
+  A clearly best candidate (score ≥ `WORKBENCH_SKILL_DIRECT_SCORE`, default 0.82, and
+  `WORKBENCH_SKILL_DIRECT_MARGIN`, default 0.1, ahead of the next) is loaded directly. Otherwise
+  the fast model (phase `skill_selection`) sees name and description of the candidates above
+  `WORKBENCH_SKILL_MIN_SCORE` (default 0.5; with lexical ranking all hits) and picks none, one
+  or a few (at most 3). No signal words.
+- **Use:** the body (up to 12,000 characters) and the reference files within 8,000 characters
+  reach the answer model as `skills`, with rules: follow the procedure where it fits and name
+  the skill with its version; a skill is procedural knowledge, never evidence of the case; a
+  newer conflicting rule in the evidence is named instead of followed silently.
+- **Staying active:** the chosen skills are stored in the case state (`activeSkills`) and stay
+  while the subject continues (a follow-up of the same case) or while the search still finds
+  them; a retired skill drops out at once.
 - **Precedence:** tenant skill > instance-global skill > registry skill; `cet-overrides`
   replaces a global skill inside the tenant.
-- **Attribution:** the answer names the skill, its origin and version.
+- **Attribution:** the answer names the skill; if it does not, CET appends
+  `Genutzter Skill: <name> v<version> (<origin>)`.
 - **Rule conflicts:** if a skill contradicts current regulatory knowledge, the answer says so
   instead of silently following the outdated rule.
-- **Activation** = a skill was loaded and used in an answer; counted once per conversation and
-  skill.
+- **Activation** = a skill newly chosen in a conversation and used for the answer; announced as
+  `skills.activated` once per conversation and skill. The turn's sources list `skills` with its
+  status and timing.
+- `WORKBENCH_SKILLS=off` switches the step off.
 
 ## 5. STROMDAO Skill Registry (premium)
 

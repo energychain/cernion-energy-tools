@@ -162,6 +162,9 @@ function createCaseState() {
     // Inputs CET could not or only partly read (RFP FR-INT-005), open until a readable version
     // of the same file arrives.
     inputIssues: [],
+    // Skills (topic playbooks) active in the case: scope, tenant, name, version. They stay while
+    // the subject continues (docs/skills/contract.md section 4).
+    activeSkills: [],
     // Background reflection: the turn it last covered and an addendum for the next answer.
     reflectedAtTurn: 0,
     pendingAddendum: '',

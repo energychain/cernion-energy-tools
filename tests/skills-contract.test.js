@@ -65,7 +65,7 @@ describe('skills delivery contract — examples', () => {
       references,
     });
     expect(result.version).toBe(1);
-    expect(result.domains).toEqual(['abrechnung', 'marktkommunikation']);
+    expect(result.domains).toEqual(['abrechnung', 'mako']);
     expect(result.validFrom).toBe('2026-01-01');
     expect(result.language).toBe('en');
     expect(result.references.map((ref) => ref.path)).toEqual(['references/deadlines.md']);
@@ -147,6 +147,11 @@ describe('skills delivery contract — frontmatter rules', () => {
     expect(codeOf(() => deliver({ skill: skillText({ frontmatter: badDate }) }))).toBe(
       'SKILL_FRONTMATTER_INVALID'
     );
+    const alias = `${MINIMAL}\n  cet-domains: 'marktkommunikation, mako, unternehmenswissen'`;
+    expect(deliver({ skill: skillText({ frontmatter: alias }) }).domains).toEqual([
+      'mako',
+      'wissen',
+    ]);
     const unknownPack = `${MINIMAL}\n  cet-domains: 'abrechnung, no-such-pack'`;
     const result = deliver({ skill: skillText({ frontmatter: unknownPack }) });
     expect(result.domains).toEqual(['abrechnung', 'no-such-pack']);

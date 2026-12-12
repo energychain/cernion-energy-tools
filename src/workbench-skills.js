@@ -1,0 +1,363 @@
+'use strict';
+
+/**
+ * Skills in the chat turn (docs/skills/contract.md section 4, epic #172, issue #176).
+ *
+ * Per turn: the skill index proposes candidates by meaning (description, optionally Domain
+ * Packs); a clearly best candidate is loaded directly, otherwise the fast model picks none, one
+ * or a few from name and description. Loaded skills stay active in the case state until the
+ * subject changes, so a follow-up keeps its procedure. Skills are procedural knowledge for the
+ * answer, never evidence of the case; the answer names the skill it follows.
+ *
+ * No signal words: selection rests on graded similarity and the model's judgement.
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const MAX_ACTIVE = 3;
+const CANDIDATES = 5;
+const BODY_CHARS = 12000;
+const REFERENCE_CHARS = 8000;
+const ORIGIN_LABELS = Object.freeze({
+  tenant: 'Vorgabe des Unternehmens',
+  global: 'Skill dieser Instanz',
+  registry: 'STROMDAO Skill',
+});
+
+const SKILL_RULES = Object.freeze([
+  'skills enthält Vorgehensbeschreibungen (Skills), die zu diesem Anliegen ausgewählt wurden. Folge ihrem Vorgehen, ihren Zuständigkeiten und Regeln, soweit sie die Situation der Person treffen, und nenne den Skill dabei mit Namen und Version (zum Beispiel: nach Skill <name> v<version>).',
+  'Ein Skill ist Vorgehenswissen, kein Beleg für den einzelnen Fall: Tatsachen des Falls kommen weiter nur aus evidence, dem Fallstand und den Angaben der Person.',
+  'Widerspricht ein Skill einer Regel aus evidence, die neuer ist als sein validFrom oder ihm sonst entgegensteht, sage das ausdrücklich und folge nicht stillschweigend der älteren Regel.',
+  'Ein Skill mit origin tenant ist die Vorgabe dieses Unternehmens und geht einem allgemeinen Skill zum selben Thema vor.',
+  'Passt ein Skill erkennbar nicht zur Situation, übergehe ihn, statt die Situation an ihn anzupassen.',
+]);
+
+const SELECTION_SCHEMA = {
+  type: 'object',
+  properties: {
+    selected: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          reason: { type: 'string' },
+        },
+        required: ['name'],
+      },
+    },
+  },
+  required: ['selected'],
+};
+
+const SELECTION_INSTRUCTION =
+  'Wähle aus candidates die Skills (Vorgehensbeschreibungen), die für die Bearbeitung des Anliegens der Person tatsächlich anzuwenden sind. Ein Skill passt nur, wenn seine Beschreibung die Situation der Person trifft; gemeinsame Wörter genügen nicht. Wähle keinen, wenn keiner passt, und höchstens maxSelected. Antworte mit den Namen aus candidates.';
+
+function settings(env = process.env) {
+  const number = (value, fallback) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+  return {
+    enabled: String(env.WORKBENCH_SKILLS || 'on').toLowerCase() !== 'off',
+    minScore: number(env.WORKBENCH_SKILL_MIN_SCORE, 0.5),
+    directScore: number(env.WORKBENCH_SKILL_DIRECT_SCORE, 0.82),
+    directMargin: number(env.WORKBENCH_SKILL_DIRECT_MARGIN, 0.1),
+  };
+}
+
+const refOf = (skill) => ({
+  scope: skill.scope,
+  tenantId: skill.tenantId || null,
+  name: skill.name,
+  version: skill.version,
+});
+const keyOf = (skill) =>
+  skill.scope === 'tenant'
+    ? `tenant/${skill.tenantId}/${skill.name}`
+    : `${skill.scope}/${skill.name}`;
+
+// Domain Pack ids whose function domains name one of the turn's domains (spelling-tolerant).
+let packDomains = null;
+function packsByFunctionDomain() {
+  if (!packDomains) {
+    packDomains = [];
+    const dir = path.join(__dirname, 'micro-agents', 'packs');
+    try {
+      for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
+        const pack = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+        packDomains.push({
+          pack: pack.pack || file.slice(0, -5),
+          domains: (pack.functionDomains || []).map(normalizeDomain),
+        });
+      }
+    } catch {
+      packDomains = [];
+    }
+  }
+  return packDomains;
+}
+function normalizeDomain(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+function turnDomains(situation = {}) {
+  const wanted = new Set(
+    [
+      situation.primaryDomain,
+      ...(situation.hypotheses || [])
+        .filter((item) => item?.kind === 'domain')
+        .map((item) => item.id || item.value || item.label),
+    ]
+      .map(normalizeDomain)
+      .filter(Boolean)
+  );
+  if (!wanted.size) return [];
+  return packsByFunctionDomain()
+    .filter((entry) => entry.domains.some((domain) => wanted.has(domain)))
+    .map((entry) => entry.pack);
+}
+
+/** A tenant skill with cet-overrides replaces the named global skill inside its tenant. */
+function applyOverrides(candidates, visible = []) {
+  const overriding = new Map(
+    visible
+      .filter((skill) => skill.scope === 'tenant' && skill.overrides)
+      .map((skill) => [skill.overrides, skill])
+  );
+  const out = [];
+  const seen = new Set();
+  for (const candidate of candidates) {
+    const replacement = candidate.scope !== 'tenant' ? overriding.get(candidate.name) : null;
+    const chosen = replacement ? { ...replacement, score: candidate.score } : candidate;
+    const key = keyOf(chosen);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(chosen);
+  }
+  return out;
+}
+
+function bodyOf(skillMd) {
+  const text = String(skillMd || '');
+  if (!text.startsWith('---\n')) return text;
+  const lines = text.split('\n');
+  const close = lines.indexOf('---', 1);
+  return close === -1 ? text : lines.slice(close + 1).join('\n');
+}
+
+/** The view of a loaded skill the answer model sees. */
+function promptView(skill) {
+  const body = bodyOf(skill.skill).trim().slice(0, BODY_CHARS);
+  let budget = REFERENCE_CHARS;
+  const references = [];
+  for (const ref of skill.references || []) {
+    if (ref.text.length > budget) break;
+    budget -= ref.text.length;
+    references.push({ path: ref.path, text: ref.text });
+  }
+  return {
+    name: skill.name,
+    version: skill.version,
+    origin: skill.scope,
+    originLabel: ORIGIN_LABELS[skill.scope] || skill.scope,
+    description: skill.description,
+    ...(skill.validFrom ? { validFrom: skill.validFrom } : {}),
+    procedure: body,
+    ...(references.length ? { references } : {}),
+  };
+}
+
+async function chooseWithModel({ candidates, message, concern, tenantId, broker, llm }) {
+  const { answerProviderSchema, toFacadeSchema } = require('./workbench-understanding');
+  const raw = await llm.generateStructured(
+    toFacadeSchema(answerProviderSchema(SELECTION_SCHEMA)),
+    JSON.stringify({
+      instruction: SELECTION_INSTRUCTION,
+      maxSelected: MAX_ACTIVE,
+      message: String(message || '').slice(0, 1500),
+      concern: String(concern || '').slice(0, 600),
+      candidates: candidates.map((c) => ({ name: c.name, description: c.description })),
+    }),
+    { phase: 'skill_selection', tenantId, broker, timeoutMs: 4500, maxRetries: 0, temperature: 0 }
+  );
+  const names = new Set(
+    ((raw?.data || raw)?.selected || []).map((item) => String(item?.name || '').trim())
+  );
+  return candidates.filter((candidate) => names.has(candidate.name)).slice(0, MAX_ACTIVE);
+}
+
+/**
+ * Selects and loads the skills for one turn.
+ *
+ * @param {object} input
+ * @param {object} input.ctx          Moleculer context of the turn
+ * @param {object} input.meta         call meta of the turn
+ * @param {string} input.tenantId
+ * @param {string} input.message      the person's message
+ * @param {object} input.situation    understanding of the turn
+ * @param {object} [input.previous]   previous case state (activeSkills)
+ * @returns {Promise<{skills: object[], active: object[], newlyActivated: object[], trace: object}>}
+ */
+async function selectTurnSkills({
+  ctx,
+  meta,
+  tenantId,
+  message,
+  situation = {},
+  previous = null,
+  llm = require('./llm-client'),
+  env = process.env,
+}) {
+  const started = Date.now();
+  const config = settings(env);
+  const empty = (status, extra = {}) => ({
+    skills: [],
+    active: [],
+    newlyActivated: [],
+    trace: { source: 'skills', status, hitCount: 0, ms: Date.now() - started, ...extra },
+  });
+  if (!config.enabled) return empty('skipped');
+  const call = (action, params) => ctx.call(action, params, { meta });
+
+  let result;
+  let visible;
+  const query = [message, situation.concern].filter(Boolean).join('\n').slice(0, 1500);
+  try {
+    [result, visible] = await Promise.all([
+      call('skill-index.search', {
+        text: query,
+        tenantId,
+        domains: turnDomains(situation),
+        limit: CANDIDATES,
+      }),
+      call('skills.visibleFor', { tenantId }),
+    ]);
+  } catch (error) {
+    if (error?.name === 'ServiceNotFoundError' || error?.type === 'SERVICE_NOT_FOUND')
+      return empty('skipped');
+    return empty('unavailable', { error: error.message });
+  }
+  if (!visible.length) return empty('missing');
+
+  const candidates = applyOverrides(result?.candidates || [], visible);
+  const ranked = result?.mode === 'lexical';
+  const eligible = ranked ? candidates : candidates.filter((c) => c.score >= config.minScore);
+
+  // Skills active in the case stay while the subject continues, or while the search still finds them.
+  const visibleKeys = new Set(visible.map(keyOf));
+  const candidateKeys = new Set(candidates.map(keyOf));
+  const continues = situation.followupKind && situation.followupKind !== 'none';
+  const kept = (previous?.activeSkills || [])
+    .filter((skill) => visibleKeys.has(keyOf(skill)))
+    .filter((skill) => continues || candidateKeys.has(keyOf(skill)))
+    .slice(0, MAX_ACTIVE);
+  const keptKeys = new Set(kept.map(keyOf));
+  const fresh = eligible.filter((c) => !keptKeys.has(keyOf(c)));
+  const room = MAX_ACTIVE - kept.length;
+
+  let chosen = [];
+  let decidedBy = 'none';
+  if (room > 0 && fresh.length) {
+    const [best, second] = fresh;
+    const clear =
+      !ranked &&
+      best.score >= config.directScore &&
+      best.score - (second?.score ?? 0) >= config.directMargin;
+    if (clear) {
+      chosen = [best];
+      decidedBy = 'score';
+    } else {
+      try {
+        chosen = await chooseWithModel({
+          candidates: fresh.slice(0, CANDIDATES),
+          message,
+          concern: situation.concern,
+          tenantId,
+          broker: ctx.broker,
+          llm,
+        });
+        decidedBy = 'model';
+      } catch (error) {
+        decidedBy = 'model_failed';
+        chosen = [];
+        ctx.broker?.logger?.warn?.(`Skill selection failed: ${error.message}`);
+      }
+    }
+    chosen = chosen.slice(0, room);
+  }
+
+  const wanted = [...kept, ...chosen];
+  const loaded = (
+    await Promise.all(
+      wanted.map((skill) =>
+        call('skills.forUse', {
+          scope: skill.scope,
+          name: skill.name,
+          ...(skill.tenantId ? { tenantId: skill.tenantId } : {}),
+          forTenantId: tenantId,
+        }).catch(() => null)
+      )
+    )
+  ).filter(Boolean);
+  const newKeys = new Set(chosen.map(keyOf));
+  const active = loaded.map(refOf);
+  return {
+    skills: loaded.map(promptView),
+    active,
+    newlyActivated: loaded.filter((skill) => newKeys.has(keyOf(skill))).map(refOf),
+    trace: {
+      source: 'skills',
+      status: loaded.length ? 'available' : 'missing',
+      hitCount: loaded.length,
+      ms: Date.now() - started,
+      mode: result?.mode || 'none',
+      decidedBy,
+      kept: kept.length,
+      candidates: candidates.map((c) => ({ id: keyOf(c), score: c.score })),
+    },
+  };
+}
+
+/** The result of a turn without skills. */
+function noSkills(status = 'skipped') {
+  return {
+    skills: [],
+    active: [],
+    newlyActivated: [],
+    trace: { source: 'skills', status, hitCount: 0, ms: 0 },
+  };
+}
+
+/** Names every used skill the answer text does not name yet (origin and version). */
+function attributionNote(skills = [], responseText = '') {
+  const text = String(responseText || '');
+  const missing = skills.filter((skill) => !text.includes(skill.name));
+  if (!missing.length) return '';
+  const items = missing.map(
+    (skill) => `${skill.name} v${skill.version} (${ORIGIN_LABELS[skill.origin] || skill.origin})`
+  );
+  return `${items.length === 1 ? 'Genutzter Skill' : 'Genutzte Skills'}: ${items.join('; ')}`;
+}
+
+/** Announces skills that became active in this conversation (counted once per conversation). */
+function announceActivations(broker, { newlyActivated = [], tenantId, conversationId }) {
+  for (const skill of newlyActivated) {
+    broker?.emit?.('skills.activated', { ...skill, forTenantId: tenantId, conversationId });
+  }
+}
+
+module.exports = {
+  SKILL_RULES,
+  applyOverrides,
+  announceActivations,
+  attributionNote,
+  noSkills,
+  promptView,
+  selectTurnSkills,
+  settings,
+  turnDomains,
+};

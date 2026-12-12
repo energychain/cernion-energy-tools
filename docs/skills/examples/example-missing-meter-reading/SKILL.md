@@ -8,7 +8,7 @@ description: >-
 license: CC0-1.0 (synthetic example, no real procedure)
 metadata:
   version: '1'
-  cet-domains: 'abrechnung,marktkommunikation'
+  cet-domains: 'abrechnung,mako'
   cet-valid-from: '2026-01-01'
   cet-language: 'en'
 ---

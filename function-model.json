@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "69c2a0442bb19cea45f0ed37cb43cd5dfc8b87e40b6c2330494911b7dbb54009",
+  "sourceHash": "1be98a573de8de3c6f95bf1a2fa1b0d17cd42283c4b955690c453f2e5434492c",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -10036,6 +10036,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -13968,6 +13972,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -22623,6 +22631,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -33596,6 +33608,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -37854,6 +37870,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -58220,6 +58240,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -68846,6 +68870,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -74785,6 +74813,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -80545,6 +80577,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -86888,6 +86924,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -90138,6 +90178,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -93126,6 +93170,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -102267,6 +102315,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -116327,6 +116379,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -129401,6 +129457,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -132703,6 +132763,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -138164,6 +138228,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -142974,6 +143042,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -147887,6 +147959,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -152863,6 +152939,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -167810,6 +167890,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-store.js"
         },
         {
@@ -177821,6 +177905,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -185309,6 +185397,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
@@ -207989,6 +208081,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-self-knowledge.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-skills.js"
         },
         {
           "kind": "service",
