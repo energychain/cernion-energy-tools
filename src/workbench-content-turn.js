@@ -1748,6 +1748,8 @@ async function runContentTurn(
         broker: service.broker,
         call: (action, params, options = {}) => ctx.call(action, params, { ...options, meta }),
         message: envelope.userRequest,
+        // An analysis assignment gets the packs' analysis rules (Iserlohn run on 202cffc2).
+        analysis: Boolean(situation.analysisRequest?.asked),
         understoodConcern: [situation.concern, ...(situation.retrievalTerms || [])]
           .filter(Boolean)
           .join(' '),
