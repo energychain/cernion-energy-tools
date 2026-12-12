@@ -813,8 +813,15 @@ module.exports = {
         const caseIds = domainStates.map((state) => state.cetCaseId);
         const summaries = await this.eventSummaries(p, caseIds);
         const taskSummaries = await this.taskSummaries(p, caseIds);
-        const items = [];
-        for (const state of domainStates) {
+        // Filter and sort first, then audit and present only the returned page: auditing every
+        // visible case of another person on each list call wrote one audit entry per case and
+        // made the list take over a minute (GET /cases 75 s on 076c5332).
+        const limit = Number(ctx.params.limit || 50);
+        const page = [];
+        const newestFirst = [...domainStates].sort((a, b) =>
+          String(b.updatedAt).localeCompare(String(a.updatedAt))
+        );
+        for (const state of newestFirst) {
           const summary = summaries.get(state.cetCaseId) || this.emptyEventSummary();
           const taskSummary = taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary();
           if (
@@ -828,17 +835,23 @@ module.exports = {
             state.lastClassification?.readinessState !== ctx.params.readinessState
           )
             continue;
+          page.push(state);
+          if (page.length >= limit) break;
+        }
+        const router = this.broker.getLocalService('domain-router');
+        const items = [];
+        for (const state of page) {
+          const summary = summaries.get(state.cetCaseId) || this.emptyEventSummary();
+          const taskSummary = taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary();
           if (rawContentAllowed(p, state) && state.actorId !== p.actorId)
-            await this.broker.getLocalService('domain-router').auditCaseAccess(p, state);
+            await router.auditCaseAccess(p, state);
           items.push(
             rawContentAllowed(p, state)
               ? presentCaseListItem(state, summary, taskSummary)
-              : await this.broker.getLocalService('domain-router').readCaseSummary(p, state)
+              : await router.readCaseSummary(p, state)
           );
         }
-        items.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
-        const limit = Number(ctx.params.limit || 50);
-        return { items: items.slice(0, limit), nextCursor: null };
+        return { items, nextCursor: null };
       },
       {
         status: { type: 'string', optional: true },
