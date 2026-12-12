@@ -8,6 +8,14 @@
 - BM-001 on e96aa564: sub-question 4 of 6 had no section.
 - The insight section no longer counts the classification into a company method (compendium,
   run card, station) as insight (BM-002 on e96aa564).
+## Unreleased — The case list audits and presents only the returned page
+
+- `GET /api/workbench/cases` filtered and presented every visible case and wrote an audit entry
+  for every visible case of another person on each call, before cutting the list to `limit`.
+  It now sorts and filters first and audits and presents only the returned cases. The audit
+  rule is unchanged: every case whose content is shown to someone else is recorded.
+- On 076c5332 the list took 75 s; each call wrote audit entries for all foreign cases into the
+  case event store (160 MB on prod).
 
 ## Unreleased — Regulatory sources are judged by the version in force at the case date
 
