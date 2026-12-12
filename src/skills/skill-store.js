@@ -334,6 +334,85 @@ async function purgeRetired(db, cutoffIso, { now = new Date().toISOString() } = 
   return heads.map((head) => ({ scope: head.scope, tenantId: head.tenantId, name: head.name }));
 }
 
+/**
+ * Applies a verified registry catalog (customer role, issue #178): registry heads hold name,
+ * description, metadata and hashes only; bodies are fetched on activation. A complete catalog
+ * removes every registry skill it does not list; a retired entry is removed at once.
+ *
+ * @returns {Promise<{scope: string, tenantId: null, name: string, version?: number, status: string}[]>}
+ */
+async function syncRegistryCatalog(
+  db,
+  entries,
+  { complete = true, now = new Date().toISOString() } = {}
+) {
+  const { cetMetadata } = require('./skill-format');
+  const changes = [];
+  const listed = new Set();
+  const current = new Map((await listScope(db, 'registry')).map((head) => [head.name, head]));
+  for (const entry of entries) {
+    listed.add(entry.name);
+    const head = current.get(entry.name);
+    if (entry.status === STATUS_RETIRED) {
+      if (head) {
+        await db.remove(head);
+        changes.push({ scope: 'registry', tenantId: null, name: entry.name, status: 'removed' });
+      }
+      continue;
+    }
+    if (head && head.contentHash === entry.contentHash && head.headerHash === entry.headerHash)
+      continue;
+    let cet;
+    try {
+      cet = cetMetadata(entry.header?.metadata);
+    } catch {
+      continue;
+    }
+    await db.put({
+      ...(head || { _id: headId('registry', null, entry.name), type: 'skill', createdAt: now }),
+      scope: 'registry',
+      tenantId: null,
+      name: entry.name,
+      status: STATUS_ACTIVE,
+      origin: 'registry',
+      version: entry.version,
+      contentHash: entry.contentHash,
+      headerHash: entry.headerHash,
+      header: entry.header,
+      description: entry.header?.description,
+      domains: cet.domains,
+      validFrom: cet.validFrom,
+      language: cet.language,
+      overrides: null,
+      signature: entry.signature,
+      keyId: entry.keyId,
+      versions: [{ version: entry.version, contentHash: entry.contentHash, deliveredAt: now }],
+      updatedAt: now,
+      retiredAt: null,
+    });
+    changes.push({
+      scope: 'registry',
+      tenantId: null,
+      name: entry.name,
+      version: entry.version,
+      status: STATUS_ACTIVE,
+    });
+  }
+  if (complete) {
+    for (const [name, head] of current) {
+      if (listed.has(name)) continue;
+      await db.remove(head);
+      changes.push({ scope: 'registry', tenantId: null, name, status: 'removed' });
+    }
+  }
+  return changes;
+}
+
+/** Head of one skill (any scope), or null. */
+async function getHead(db, { scope, tenantId = null, name }) {
+  return getDoc(db, headId(scope, tenantId, name));
+}
+
 async function auditEntries(db, { limit = 100 } = {}) {
   const { rows } = await db.allDocs({
     startkey: `skilla:${HIGH}`,
@@ -352,6 +431,9 @@ module.exports = {
   STATUS_ACTIVE,
   STATUS_RETIRED,
   auditEntries,
+  fullOf,
+  getHead,
+  syncRegistryCatalog,
   deliverSkill,
   getSkill,
   listScope,

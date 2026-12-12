@@ -113,7 +113,12 @@ module.exports = {
       const { scope, tenantId = null, name, status } = ctx.params || {};
       if (!scope || !name) return;
       try {
-        if (status === 'active') {
+        if (status === 'active' && scope === 'registry') {
+          // Registry bodies are fetched only on activation; the index holds the description.
+          const summary = await this.broker.call('skills.summary', { scope, name });
+          if (summary) await this.index.upsert(summary);
+          else await this.index.remove({ scope, tenantId, name });
+        } else if (status === 'active') {
           const skill = await this.broker.call('skills.forUse', {
             scope,
             name,
@@ -182,6 +187,10 @@ module.exports = {
         const summaries = await this.broker.call('skills.allActive');
         const skills = [];
         for (const summary of summaries) {
+          if (summary.scope === 'registry') {
+            skills.push(summary); // description only: bodies are fetched on activation
+            continue;
+          }
           const skill = await this.broker.call('skills.forUse', {
             scope: summary.scope,
             name: summary.name,

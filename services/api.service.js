@@ -2134,6 +2134,8 @@ module.exports = {
           'GET /skills/audit': 'skills.audit',
           'GET /skills/index/status': 'skill-index.status',
           'POST /skills/index/rebuild': 'skill-index.rebuild',
+          'GET /skills/registry/status': 'skill-registry-client.status',
+          'POST /skills/registry/sync': 'skill-registry-client.syncNow',
           // Skill Registry (SKILLS_ROLE=registry): catalog, versions, activation counts
           'GET /registry/catalog': 'skill-registry.catalog',
           'GET /registry/skills/:name/:version': 'skill-registry.version',

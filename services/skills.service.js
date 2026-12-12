@@ -401,8 +401,39 @@ module.exports = {
       async handler(ctx) {
         const { scope, name, tenantId, forTenantId } = ctx.params;
         if (scope === 'tenant' && tenantId !== forTenantId) return null;
+        if (scope === 'registry') return this.registrySkillForUse(ctx, name);
         const skill = await store.getSkill(this.db, { scope, tenantId, name });
         return skill && skill.status === store.STATUS_ACTIVE ? skill : null;
+      },
+    },
+
+    /** Summary of one active skill (for the search index), or null. */
+    summary: {
+      visibility: 'protected',
+      params: {
+        scope: { type: 'enum', values: ['global', 'registry', 'tenant'] },
+        name: { type: 'string' },
+        tenantId: { type: 'string', optional: true },
+      },
+      async handler(ctx) {
+        const head = await store.getHead(this.db, ctx.params);
+        return head && head.status === store.STATUS_ACTIVE ? store.summaryOf(head) : null;
+      },
+    },
+
+    /** Applies a verified Skill Registry catalog (customer role, skill-registry-client). */
+    syncRegistryCatalog: {
+      visibility: 'protected',
+      params: { entries: { type: 'array' }, complete: { type: 'boolean', optional: true } },
+      async handler(ctx) {
+        const changes = await store.syncRegistryCatalog(this.db, ctx.params.entries, {
+          complete: ctx.params.complete !== false,
+        });
+        for (const change of changes) this.announce(change);
+        return {
+          changes: changes.length,
+          skills: (await store.listScope(this.db, 'registry')).length,
+        };
       },
     },
   },
@@ -460,6 +491,30 @@ module.exports = {
       const skill = await store.getSkill(this.db, { scope, tenantId, name, version });
       if (!skill) throw skillError('SKILL_NOT_FOUND', 'Skill not found.', 404);
       return skill;
+    },
+
+    /** A registry skill's body comes from the registry client (fetched on use, cached). */
+    async registrySkillForUse(ctx, name) {
+      const head = await store.getHead(this.db, { scope: 'registry', name });
+      if (!head || head.status !== store.STATUS_ACTIVE) return null;
+      const body = await ctx
+        .call('skill-registry-client.body', {
+          name,
+          version: head.version,
+          contentHash: head.contentHash,
+          headerHash: head.headerHash,
+        })
+        .catch(() => null);
+      if (!body) return null;
+      return store.fullOf(head, {
+        version: head.version,
+        contentHash: head.contentHash,
+        headerHash: head.headerHash,
+        header: head.header,
+        skill: body.skill,
+        references: body.references,
+        deliveredAt: head.updatedAt,
+      });
     },
 
     announce(change) {

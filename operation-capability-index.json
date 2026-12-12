@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "f6eeef5973e2269e26ebc066a1eab64a22856b9d3e6122d71c35b5124b864b81",
+  "sourceOpenApiHash": "6f5b8911dbaf6f6249a0ceb7c18c50a5fcf62a0034a0c6c906473c1c13fed0ee",
   "coverage": {
-    "rawOperationCount": 1342,
-    "operationCount": 1080,
-    "agentableCount": 1078,
+    "rawOperationCount": 1346,
+    "operationCount": 1082,
+    "agentableCount": 1080,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 476,
+      "data_read": 477,
       "admin": 25,
-      "object_store_write": 292,
+      "object_store_write": 293,
       "process_step": 27,
       "process_start": 55,
       "advisory_plan": 49,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1060,
+    "resolvedActionCount": 1062,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -82458,6 +82458,142 @@
       "actionResolutionReason": null,
       "aliases": [
         "GET /api/skill-index/skills/index/status"
+      ]
+    },
+    {
+      "operationId": "skill-registry-client_status",
+      "method": "GET",
+      "path": "/api/skills/registry/status",
+      "service": "skills",
+      "action": "skill-registry-client.status",
+      "summary": "State of the Skill Registry connection (ROLE_ADMIN)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.skill-registry-client_status"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "client",
+          "status",
+          "state",
+          "connection",
+          "(role",
+          "admin)",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me state of the skill registry connection (role_admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-registry-client/skills/registry/status"
+      ]
+    },
+    {
+      "operationId": "skill-registry-client_syncNow",
+      "method": "POST",
+      "path": "/api/skills/registry/sync",
+      "service": "skills",
+      "action": "skill-registry-client.syncNow",
+      "summary": "Synchronise the Skill Registry catalog now and send pending counts (ROLE_ADMIN)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skills.skill-registry-client_sync_now"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skills:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "skills"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "client",
+          "sync",
+          "now",
+          "synchronise",
+          "catalog",
+          "send",
+          "pending",
+          "counts",
+          "(role",
+          "admin)",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please synchronise the skill registry catalog now and send pending counts (role_admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "POST /api/skill-registry-client/skills/registry/sync"
       ]
     },
     {

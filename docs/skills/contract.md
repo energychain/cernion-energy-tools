@@ -350,7 +350,31 @@ cet-skill-v1\n<name>\n<version>\n<headerHash>\n<contentHash>
 - `instanceId` is a random UUID created once per instance; no host names.
 - Idempotent per `(instanceId, day, name, version)`: a resent report replaces the earlier one.
 
-### 5.5 Configuration
+### 5.5 Customer instance
+
+`services/skill-registry-client.service.js` runs when `SKILLS_REGISTRY_URL` and
+`SKILLS_REGISTRY_TOKEN` are set:
+
+- **Catalog sync** at start and every `SKILLS_REGISTRY_SYNC_HOURS`: every entry is checked
+  (header hash recomputed from its fields, Ed25519 signature with `SKILLS_REGISTRY_PUBLIC_KEYS`)
+  before it enters the skill store as a `registry` skill; a failing entry is skipped and listed in
+  the status. A complete catalog removes registry skills it no longer lists.
+- **Body on activation:** the search index holds only name and description of registry skills.
+  When the chat uses one, its body is fetched, its content and header hash are checked against
+  the signed values, and it is cached until the version changes.
+- **Offline:** cached bodies stay usable for `SKILLS_REGISTRY_GRACE_DAYS` after the last
+  successful sync; afterwards registry skills are not used until the registry answers again.
+- **Licence end:** when the registry refuses the token (401/403) for longer than the grace
+  period, the registry catalog and every cached body are removed. Instance-global and tenant
+  skills are not touched.
+- **Activation counts:** a registry skill newly used in a conversation is counted once per
+  conversation; distinct tenants are counted through hashes. Changed day counts are sent hourly
+  and buffered while the registry is unreachable.
+- `GET /api/skills/registry/status` and `POST /api/skills/registry/sync` (`ROLE_ADMIN`).
+- Requests to the registry: catalog, body by name and version, activation counts. Nothing else,
+  in particular no question text and no tenant id.
+
+### 5.6 Configuration
 
 | Variable                                       | Instance | Meaning                                               |
 | ---------------------------------------------- | -------- | ----------------------------------------------------- |

@@ -471,8 +471,16 @@ function parseSkillDelivery({ scope, name, skill, references, contentHash, build
   };
 }
 
+/** CET view of a catalog entry's metadata (version, domains, valid-from, language). */
+function cetMetadata(metadata) {
+  const warnings = [];
+  const { version, domains, validFrom, language } = validateMetadata(metadata, 'global', warnings);
+  return { version, domains, validFrom, language };
+}
+
 module.exports = {
   LIMITS,
+  cetMetadata,
   SCOPES,
   NAME_PATTERN,
   canonicalJson,

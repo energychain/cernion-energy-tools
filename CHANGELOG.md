@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Skills: customer instances use the Skill Registry
+
+- With `SKILLS_REGISTRY_URL`, `SKILLS_REGISTRY_TOKEN` and `SKILLS_REGISTRY_PUBLIC_KEYS` an instance
+  synchronises the registry catalog every `SKILLS_REGISTRY_SYNC_HOURS`; every entry is verified
+  (header hash, Ed25519 signature) before it becomes a `registry` skill. The search index holds
+  only name and description; the body is fetched when the chat uses the skill, verified and
+  cached until the version changes. Epic #172, issue #178.
+- Offline, cached bodies stay usable for `SKILLS_REGISTRY_GRACE_DAYS`; a refused licence removes
+  the registry skills and cache after the same period. Registry skills newly used in a
+  conversation are counted once and reported hourly as day counts, without question text or
+  tenant ids. `GET /api/skills/registry/status`, `POST /api/skills/registry/sync` (ROLE_ADMIN).
+
 ## Unreleased — Skills are used automatically in the chat
 
 - Every content turn asks the skill index for candidates while the knowledge sources run. A

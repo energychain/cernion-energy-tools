@@ -68152,6 +68152,48 @@
         "description": "Requires ROLE_ADMIN."
       }
     },
+    "/api/skill-registry-client/skills/registry/status": {
+      "get": {
+        "operationId": "skill-registry-client_status",
+        "summary": "State of the Skill Registry connection (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/skill-registry-client/skills/registry/sync": {
+      "post": {
+        "operationId": "skill-registry-client_syncNow",
+        "summary": "Synchronise the Skill Registry catalog now and send pending counts (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/skill-registry/registry/catalog": {
       "get": {
         "operationId": "skill-registry_catalog",
@@ -85957,6 +85999,48 @@
           }
         },
         "description": "Requires ROLE_ADMIN."
+      }
+    },
+    "/api/skills/registry/status": {
+      "get": {
+        "operationId": "skill-registry-client_status",
+        "summary": "State of the Skill Registry connection (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/skills/registry/sync": {
+      "post": {
+        "operationId": "skill-registry-client_syncNow",
+        "summary": "Synchronise the Skill Registry catalog now and send pending counts (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/registry/catalog": {
