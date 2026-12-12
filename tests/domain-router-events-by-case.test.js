@@ -46,4 +46,11 @@ describe('events by case', () => {
     ]);
     expect(await methods.eventsForCases.call(service, [])).toEqual([]);
   });
+
+  test('after a restart, an existing index is used from the first chat turn on', async () => {
+    const restarted = { eventsDb: service.eventsDb, logger: { warn: jest.fn() } };
+    const docs = await methods.eventsForCases.call(restarted, ['case-b'], { buildIndex: true });
+    expect(restarted.eventsByCaseReady).toBe(true);
+    expect(ids(docs)).toEqual(['e2']);
+  });
 });

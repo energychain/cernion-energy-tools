@@ -1983,6 +1983,8 @@ async function runContentTurn(
       questions: analysisQuestions,
       // Asked for the case envelope, the system appends it from the case state (FR-INT-003).
       envelopeShown: Boolean(situation.envelopeQuestion?.asked || envelope.envelopeCorrected),
+      // A structure the person ordered gets no appended method blocks.
+      ordered: Boolean(situation.requestedOutput?.requested),
     });
     phaseTimes.reviewMs = Math.round(performance.now() - reviewStarted);
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
