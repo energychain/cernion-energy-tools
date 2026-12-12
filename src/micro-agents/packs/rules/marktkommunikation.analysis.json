@@ -1,9 +1,19 @@
 {
   "name": "CET-Analyseregeln Prozessfälle Marktkommunikation",
-  "version": "mako-analysis-1",
-  "validFrom": "2026-12-09",
+  "version": "mako-analysis-2",
+  "validFrom": "2026-12-12",
   "status": "Fachliche Arbeitsregeln von CET für die Rekonstruktion von Prozessfällen. Sie ersetzen keine Festlegung der Bundesnetzagentur, keine Anwendungshilfe und keine Prozessbeschreibung des Mandanten; Fristen ergeben sich nur aus einer versionierten Regel mit Gültigkeit.",
   "groups": [
+    {
+      "id": "versions",
+      "title": "Prozessfassungen nach Stichtag",
+      "rules": [
+        "Für jede Regel- oder Fristaussage zählt die am Stichtag des Falls gültige Fassung der Prozessbeschreibung, nicht die neueste und nicht eine ältere.",
+        "Lieferantenwechsel in 24 Stunden (LFW24): gilt für Strom seit 06.06.2025 und für Gas seit 01.01.2026 (Angabe aus der fachlichen Praxis, 2026-12-10). Fälle mit Stichtag danach folgen den LFW24-Fassungen der Prozesse.",
+        "Quellen einer früheren Fassung (etwa GPKE 2020) gelten für spätere Fälle nur, soweit die spätere Fassung den Punkt unverändert übernommen hat; ohne diesen Nachweis sind sie ein Hinweis, kein Beleg und kein Gegenindiz.",
+        "Die Fassung einer Quelle ergibt sich aus Dokumentname, Jahr, Version oder Aktenzeichen; ist sie nicht erkennbar, wird das genannt."
+      ]
+    },
     {
       "id": "levels",
       "title": "Ebenen eines Prozessfalls",

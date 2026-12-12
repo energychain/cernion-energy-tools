@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Regulatory sources are judged by the version in force at the case date
+
+- The analysis frame requires every regulatory source to be named with its recognisable version
+  (year, version or file number from the document name). A version that may have been replaced
+  before the case date is only a possibly outdated hint, neither evidence nor counter-evidence;
+  a fitting later version among the sources takes precedence.
+- The market-communication rules (`mako-analysis-2`) add a group on process versions by case
+  date, including the 24-hour supplier switch (LFW24): electricity since 06.06.2025, gas since
+  01.01.2026 (statement from practical use, 2026-12-10).
+- BM-002 on 772e86eb: a passage from GPKE 2020 was used as counter-evidence for a supplier
+  switch in October 2026.
+
 ## Unreleased — The answer review corrects passages instead of rewriting the whole answer
 
 - The review returns, per finding, a replacement for exactly the quoted passage; CET applies
