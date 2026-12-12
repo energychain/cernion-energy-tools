@@ -6,6 +6,8 @@
   CET writes only the missing section(s) from the answer's material and the case state and
   inserts them in order. Replacements of passages could not add a section.
 - BM-001 on e96aa564: sub-question 4 of 6 had no section.
+- The insight section no longer counts the classification into a company method (compendium,
+  run card, station) as insight (BM-002 on e96aa564).
 
 ## Unreleased — Regulatory sources are judged by the version in force at the case date
 
