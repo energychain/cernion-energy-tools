@@ -249,7 +249,17 @@ questions never leave the customer instance. The licence is all or nothing.
 
 A licence is a CET token issued on the registry instance with the extra scope
 `skills-registry` (`read-only` scope suffices). A valid token gets the complete catalog;
-revoking the token ends the licence.
+revoking the token ends the licence. Issue one per customer instance with the local CLI, e.g.
+
+```bash
+npm run token:create -- --support --tenant <licensee> --user svc:skills-licence \
+  --name "Skill licence <customer>" --scope read-only --scopes skills-registry
+```
+
+The read-only token may post activation counts (`POST /api/registry/activations`); this is the
+only write it can reach. Without `SKILLS_ROLE=registry` and a signing key every registry endpoint
+answers `404`. `GET /api/registry/activations/summary` (`ROLE_ADMIN`) sums the reported counts
+per skill and version.
 
 ### 5.2 Registry endpoints
 

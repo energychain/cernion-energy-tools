@@ -27,6 +27,7 @@ const {
   isOperationsRunbookInvocation,
   isDomainRouterAdvisoryInvocation,
   isKnowledgeGatewayRequest,
+  isSkillsRegistryReport,
 } = require('../src/gateway-request-classifiers');
 const { createMcpHttpHandlers } = require('../src/mcp-transport');
 const { createOAuthHttpHandlers } = require('../src/oauth-server');
@@ -1186,7 +1187,9 @@ function enforceRbacForPath(roles, method, requestPath) {
     !isOperationsRunbookInvocation(m, requestPath) &&
     !isDomainRouterAdvisoryInvocation(m, requestPath) &&
     // Knowledge search is a read; the gateway's own ACL decides access.
-    !isKnowledgeGatewayRequest(m, requestPath)
+    !isKnowledgeGatewayRequest(m, requestPath) &&
+    // Skill activation counts of a licensed instance; the registry checks the licence scope.
+    !isSkillsRegistryReport(m, requestPath)
   ) {
     if (!hasRole(roles, 'full-access')) {
       throw new Errors.MoleculerClientError('Role required: full-access.', 403, 'ROLE_REQUIRED');
@@ -2131,6 +2134,11 @@ module.exports = {
           'GET /skills/audit': 'skills.audit',
           'GET /skills/index/status': 'skill-index.status',
           'POST /skills/index/rebuild': 'skill-index.rebuild',
+          // Skill Registry (SKILLS_ROLE=registry): catalog, versions, activation counts
+          'GET /registry/catalog': 'skill-registry.catalog',
+          'GET /registry/skills/:name/:version': 'skill-registry.version',
+          'POST /registry/activations': 'skill-registry.reportActivations',
+          'GET /registry/activations/summary': 'skill-registry.activationSummary',
           'GET /skills/global/:name': 'skills.getGlobal',
           'PUT /skills/global/:name': 'skills.putGlobal',
           'DELETE /skills/global/:name': 'skills.retireGlobal',
@@ -3054,7 +3062,8 @@ module.exports = {
                 !isReadOnlySidecarInvocation(req?.method, requestPath) &&
                 !isChatgptSidecarTicketInvocation(req?.method, requestPath) &&
                 !isOperationsRunbookInvocation(req?.method, requestPath) &&
-                !isKnowledgeGatewayRequest(req?.method, requestPath)
+                !isKnowledgeGatewayRequest(req?.method, requestPath) &&
+                !isSkillsRegistryReport(req?.method, requestPath)
               ) {
                 throw new Errors.MoleculerClientError(
                   'Scope violation: read-only token cannot call write endpoints.',

@@ -371,6 +371,24 @@ module.exports = {
       },
     },
 
+    /** Global skills incl. retired ones, with hashes, for the Skill Registry catalog. */
+    globalHeads: {
+      visibility: 'protected',
+      async handler() {
+        const heads = await store.listScope(this.db, 'global');
+        return heads.map((head) => ({ ...store.summaryOf(head), header: head.header }));
+      },
+    },
+
+    /** One stored version of a global skill (any status), for the Skill Registry. */
+    globalVersion: {
+      visibility: 'protected',
+      params: { name: 'string', version: { type: 'number', integer: true, min: 1 } },
+      async handler(ctx) {
+        return store.getSkill(this.db, { scope: 'global', ...ctx.params });
+      },
+    },
+
     /** Full current version of one skill, for use in chat. Tenant visibility is checked. */
     forUse: {
       visibility: 'protected',

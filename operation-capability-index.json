@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "1a9ef9f62d88367714c2b59cb7c916ff3df55edd1cb3716341f531e3ab923938",
+  "sourceOpenApiHash": "f6eeef5973e2269e26ebc066a1eab64a22856b9d3e6122d71c35b5124b864b81",
   "coverage": {
-    "rawOperationCount": 1334,
-    "operationCount": 1076,
-    "agentableCount": 1074,
+    "rawOperationCount": 1342,
+    "operationCount": 1080,
+    "agentableCount": 1078,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 473,
+      "data_read": 476,
       "admin": 25,
-      "object_store_write": 291,
+      "object_store_write": 292,
       "process_step": 27,
       "process_start": 55,
       "advisory_plan": 49,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1056,
+    "resolvedActionCount": 1060,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -79556,6 +79556,305 @@
       "actionResolutionReason": null,
       "aliases": [
         "GET /api/redispatch-expost/audits/:id"
+      ]
+    },
+    {
+      "operationId": "skill-registry_reportActivations",
+      "method": "POST",
+      "path": "/api/registry/activations",
+      "service": "registry",
+      "action": "skill-registry.reportActivations",
+      "summary": "Daily skill activation counts of a licensed instance",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "registry.skill-registry_report_activations"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "registry:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "registry"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "report",
+          "activations",
+          "daily",
+          "activation",
+          "counts",
+          "licensed",
+          "instance"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please daily skill activation counts of a licensed instance"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "POST /api/skill-registry/registry/activations"
+      ]
+    },
+    {
+      "operationId": "skill-registry_activationSummary",
+      "method": "GET",
+      "path": "/api/registry/activations/summary",
+      "service": "registry",
+      "action": "skill-registry.activationSummary",
+      "summary": "Activation counts per skill and version (ROLE_ADMIN)",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "registry.skill-registry_activation_summary"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "registry:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "from",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": "date_range_start"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": "date_range_end"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "activation",
+          "summary",
+          "counts",
+          "per",
+          "version",
+          "(role",
+          "admin)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me activation counts per skill and version (role_admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-registry/registry/activations/summary"
+      ]
+    },
+    {
+      "operationId": "skill-registry_catalog",
+      "method": "GET",
+      "path": "/api/registry/catalog",
+      "service": "registry",
+      "action": "skill-registry.catalog",
+      "summary": "Skill Registry catalog (licence token with scope skills-registry)",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "registry.skill-registry_catalog"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "registry:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "since",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": "date_range_start"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "catalog",
+          "(licence",
+          "token",
+          "with",
+          "scope",
+          "skills",
+          "registry)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me skill registry catalog (licence token with scope skills-registry)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-registry/registry/catalog"
+      ]
+    },
+    {
+      "operationId": "skill-registry_version",
+      "method": "GET",
+      "path": "/api/registry/skills/:name/:version",
+      "service": "registry",
+      "action": "skill-registry.version",
+      "summary": "Body and reference files of one registry skill version",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "registry.skill-registry_version"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Name",
+        "Version"
+      ],
+      "requiredScopes": [
+        "registry:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "name",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "version",
+          "body",
+          "reference",
+          "files",
+          "one"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me body and reference files of one registry skill version"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/skill-registry/registry/skills/:name/:version"
       ]
     },
     {

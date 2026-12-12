@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Skills: the STROMDAO Skill Registry role
+
+- With `SKILLS_ROLE=registry` and an Ed25519 key (`SKILLS_REGISTRY_SIGNING_KEY`,
+  `SKILLS_REGISTRY_KEY_ID`) the instance serves its global skills as the Skill Registry:
+  `GET /api/registry/catalog` (complete, or changes `since` a cursor) and
+  `GET /api/registry/skills/:name/:version`, each entry signed over name, version, header hash and
+  content hash. Without the role every registry endpoint answers 404. Epic #172, issue #177.
+- A licence is a read-only token with the new extra scope `skills-registry` (all or nothing; revoke
+  the token to end it). It may post daily activation counts (`POST /api/registry/activations`,
+  idempotent per instance, day, skill and version, counts only); this is the only write a read-only
+  token reaches through the new gateway exception `isSkillsRegistryReport`.
+- `GET /api/registry/activations/summary` (ROLE_ADMIN) sums the counts per skill and version.
+
 ## Unreleased — Skills: search index with optional Qdrant
 
 - New service `skill-index` ranks the skills a tenant may see for a question. It follows the skill

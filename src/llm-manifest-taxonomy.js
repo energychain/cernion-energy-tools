@@ -178,6 +178,7 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Tenant Memory Policy': 'platform',
   'Role proposals': 'governance',
   Skills: 'platform',
+  'Skill Registry': 'platform',
   'Self-improvement': 'platform',
   'Actor Personas': 'platform',
   'Agent Manifest': 'platform',
