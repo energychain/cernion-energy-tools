@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Dependency updates close the open npm audit findings
+
+- `npm audit` reports no vulnerabilities any more (before: 5 high, 6 moderate). Direct
+  dependencies get a raised floor so a vulnerable version cannot come back: `zod` ^4.6.7,
+  `@modelcontextprotocol/sdk` ^1.32.2, `nodemailer` ^10.6.1. Transitive packages are updated in
+  the lockfile within their consumers' ranges: `undici` 6.29.1, `body-parser` 2.4.0,
+  `follow-redirects` 1.16.3, `qs` 6.17.1, `hono` 4.13.23, `@hono/node-server` 2.1.11,
+  `fast-uri` 3.1.9, `ip-address` 10.7.7.
+- Each version is the newest patched release published at least 14 days ago, not a release of
+  the last days.
+
 ## Unreleased — Analyses evaluate the process source in force and check dates against each other
 
 - The insight section reproduces, with its source location, what a source in the version in
