@@ -8,6 +8,11 @@
   entries and from the cases already loaded. Task content shown to someone else is still
   audited, now in parallel.
 - After #184 the case list still took 53 s on 2f1c8507.
+## Unreleased — Skills contract: YAML quoting note for the Skill Builder
+
+- `docs/skills/contract.md` explains that frontmatter values containing `: ` or starting with a
+  YAML special character must be quoted or written as a `>-` block (a live check delivered an
+  unquoted description and got `SKILL_FRONTMATTER_INVALID`). Epic #172.
 
 ## Unreleased — Skills: selection evaluated and calibrated
 
