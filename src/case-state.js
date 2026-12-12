@@ -1892,7 +1892,7 @@ async function reviewAnswer(reply, state, options = {}) {
   return { reply: completed, issues, revised: usablePatch || completed !== base };
 }
 
-const numberedHeading = (number) => new RegExp(`^#{2,4}\\s*${number}\\.`, 'mu');
+const numberedHeading = (number) => new RegExp(String.raw`^#{2,4}\s*${number}\.`, 'mu');
 
 // The numbers of listed sub-questions without their own numbered section, when the answer uses
 // numbered sections at all (a format check, not a judgement of content).
