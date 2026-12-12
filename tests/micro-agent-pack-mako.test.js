@@ -330,6 +330,7 @@ describe('micro-agent pack mako', () => {
       value: 'Prozessbeleg negativ, Datenstand zeigt TESTDATEN-Lieferant ab Stichtag',
     });
     expect(finding.facts.map((fact) => fact.provenance.ref)).toEqual([
+      'versions',
       'levels',
       'significance',
       'chains',
@@ -337,11 +338,12 @@ describe('micro-agent pack mako', () => {
     ]);
     for (const fact of finding.facts) {
       expect(fact.basis).toBe('rule');
-      expect(fact.provenance.source).toContain('mako-analysis-1');
+      expect(fact.provenance.source).toContain('mako-analysis-2');
       expect(fact.passage.length).toBeGreaterThan(100);
     }
-    expect(finding.facts[1].passage).toContain('kein Nachweis der Nichtexistenz');
-    expect(finding.facts[3].passage).toContain('als Kandidat kennzeichnen');
+    expect(finding.facts[2].passage).toContain('kein Nachweis der Nichtexistenz');
+    expect(finding.facts[4].passage).toContain('als Kandidat kennzeichnen');
+    expect(finding.facts[0].passage).toContain('LFW24');
   });
 
   test('a process case also gets mechanisms the knowledge base quotes for it', async () => {
@@ -354,7 +356,7 @@ describe('micro-agent pack mako', () => {
     });
     const quoted = finding.facts.filter((fact) => fact.basis !== 'rule');
     expect(quoted[0].provenance.quote).toBe('Danach folgt die Bestätigung.');
-    expect(finding.facts.filter((fact) => fact.basis === 'rule')).toHaveLength(4);
+    expect(finding.facts.filter((fact) => fact.basis === 'rule')).toHaveLength(5);
 
     llm.generateStructured.mockResolvedValue({ picks: [] });
     const none = await expand({ kind: 'mako.process_case', value: 'TESTDATEN ohne Treffer' });
