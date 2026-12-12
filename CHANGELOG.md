@@ -12,6 +12,12 @@
 - `WORKBENCH_SKILL_MIN_SCORE` defaults to 0.65 instead of 0.5: with the configured provider,
   related questions scored 0.69–0.88 and unrelated ones 0.56–0.61, so 0.5 would have sent every
   unrelated question to the selection model.
+- Live check with real models (2026-12-12): the follow-up "what if the customer does not react?"
+  lost the skill's escalation twice, first because the structured answer drops next steps for an
+  orientation question, then because the answer review did not see the skill and struck it as an
+  unsupported rule. Skill sections are now citable evidence classed as company knowledge and read
+  whole (like the company method), and a rule asks for the procedure in the answer text itself;
+  the follow-up now answers with the reminder, its deadline and the estimate.
 
 ## Unreleased — Skills: customer instances use the Skill Registry
 

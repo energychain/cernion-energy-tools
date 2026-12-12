@@ -234,10 +234,15 @@ message never repeats a detected credential.
   the fast model (phase `skill_selection`) sees name and description of the candidates above
   `WORKBENCH_SKILL_MIN_SCORE` (default 0.65; with lexical ranking all hits) and picks none, one
   or a few (at most 3). No signal words.
-- **Use:** the body (up to 12,000 characters) and the reference files within 8,000 characters
-  reach the answer model as `skills`, with rules: follow the procedure where it fits and name
-  the skill with its version; a skill is procedural knowledge, never evidence of the case; a
-  newer conflicting rule in the evidence is named instead of followed silently.
+- **Use:** every `##` section and every reference file (within 8,000 characters) becomes a
+  citable evidence passage titled `Skill <name> v<version>` with the section as its title. Skills
+  count as company knowledge (a delivered procedure, like the company's own method): they back
+  procedural statements such as steps, deadlines and escalation, never a fact of the case. The
+  passages are read whole, so the answer review and the authority gate see what the answer
+  cites. The answer model also gets name, origin, version and section list of each skill with
+  rules: give the fitting steps, deadlines, responsibilities and escalation concretely when the
+  person asks how to proceed, and name the skill; a newer conflicting rule is named instead of
+  followed silently.
 - **Staying active:** the chosen skills are stored in the case state (`activeSkills`) and stay
   while the subject continues (a follow-up of the same case) or while the search still finds
   them; a retired skill drops out at once.

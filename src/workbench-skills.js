@@ -26,8 +26,9 @@ const ORIGIN_LABELS = Object.freeze({
 });
 
 const SKILL_RULES = Object.freeze([
-  'skills enthält Vorgehensbeschreibungen (Skills), die zu diesem Anliegen ausgewählt wurden. Folge ihrem Vorgehen, ihren Zuständigkeiten und Regeln, soweit sie die Situation der Person treffen, und nenne den Skill dabei mit Namen und Version (zum Beispiel: nach Skill <name> v<version>).',
-  'Ein Skill ist Vorgehenswissen, kein Beleg für den einzelnen Fall: Tatsachen des Falls kommen weiter nur aus evidence, dem Fallstand und den Angaben der Person.',
+  'skills nennt die Vorgehensbeschreibungen (Skills), die zu diesem Anliegen ausgewählt wurden; ihre Abschnitte stehen in evidence mit dem Titel Skill <name> v<version>. Folge ihrem Vorgehen, ihren Zuständigkeiten, Fristen und Eskalationen, soweit sie die Situation der Person treffen, stütze diese Aussagen auf die Skill-Abschnitte in evidence und nenne den Skill dabei mit Namen und Version (zum Beispiel: nach Skill <name> v<version>).',
+  'Fragt die Person, wie sie vorgehen soll oder was als Nächstes zu tun ist, ist das passende Vorgehen aus dem Skill der Inhalt der Antwort: gib die zutreffenden Schritte, Fristen, Zuständigkeiten und Eskalationen konkret im Antworttext (interpretation) wieder, nicht nur als nextSteps und nicht als bloßen Verweis auf den Skill.',
+  'Ein Skill ist Vorgehenswissen, kein Beleg für den einzelnen Fall: Tatsachen des Falls kommen weiter nur aus den übrigen Quellen in evidence, dem Fallstand und den Angaben der Person.',
   'Widerspricht ein Skill einer Regel aus evidence, die neuer ist als sein validFrom oder ihm sonst entgegensteht, sage das ausdrücklich und folge nicht stillschweigend der älteren Regel.',
   'Ein Skill mit origin tenant ist die Vorgabe dieses Unternehmens und geht einem allgemeinen Skill zum selben Thema vor.',
   'Passt ein Skill erkennbar nicht zur Situation, übergehe ihn, statt die Situation an ihn anzupassen.',
@@ -152,25 +153,65 @@ function bodyOf(skillMd) {
 }
 
 /** The view of a loaded skill the answer model sees. */
-function promptView(skill) {
-  const body = bodyOf(skill.skill).trim().slice(0, BODY_CHARS);
+const titleOf = (skill) => `Skill ${skill.name} v${skill.version}`;
+
+/** The skill's sections and reference files within the budgets, as titled parts. */
+function partsOf(skill) {
+  const { sectionsOf } = require('./skills/skill-index');
+  const sections = sectionsOf({ name: skill.name, body: bodyOf(skill.skill).slice(0, BODY_CHARS) })
+    .map((section) => ({
+      title: section.heading || 'Vorgehen',
+      text: section.text.slice(section.text.indexOf('\n') + 1).trim(),
+    }))
+    .filter((part) => part.text);
   let budget = REFERENCE_CHARS;
   const references = [];
   for (const ref of skill.references || []) {
     if (ref.text.length > budget) break;
     budget -= ref.text.length;
-    references.push({ path: ref.path, text: ref.text });
+    references.push({ title: ref.path, text: ref.text.trim() });
   }
+  return [...sections, ...references];
+}
+
+/** The view of a loaded skill the answer model sees next to its sections in evidence. */
+function promptView(skill) {
   return {
     name: skill.name,
     version: skill.version,
+    title: titleOf(skill),
     origin: skill.scope,
     originLabel: ORIGIN_LABELS[skill.scope] || skill.scope,
     description: skill.description,
     ...(skill.validFrom ? { validFrom: skill.validFrom } : {}),
-    procedure: body,
-    ...(references.length ? { references } : {}),
+    sections: partsOf(skill).map((part) => part.title),
   };
+}
+
+/**
+ * Evidence hits for the loaded skills: one per section and reference file, citable like other
+ * sources and classed as company knowledge (a delivered procedure, like the company's method).
+ */
+function skillEvidence(loaded = []) {
+  return loaded.flatMap((skill) =>
+    partsOf(skill).map((part, index) => ({
+      source: titleOf(skill),
+      title: titleOf(skill),
+      value: part.text,
+      retrievalSource: 'skills',
+      metadata: {
+        sourceId: `skill:${keyOf(skill)}@${skill.version}`,
+        sectionId: `skill-part-${index + 1}`,
+        sectionTitle: part.title,
+        documentTitle: titleOf(skill),
+        // Read whole like the company method, so the answer review and the authority gate see
+        // the procedure the answer cites (otherwise they struck it as an unsupported rule).
+        keepWhole: true,
+        skillScope: skill.scope,
+        score: 1,
+      },
+    }))
+  );
 }
 
 async function chooseWithModel({ candidates, message, concern, tenantId, broker, llm }) {
@@ -218,6 +259,7 @@ async function selectTurnSkills({
   const config = settings(env);
   const empty = (status, extra = {}) => ({
     skills: [],
+    evidence: [],
     active: [],
     newlyActivated: [],
     trace: { source: 'skills', status, hitCount: 0, ms: Date.now() - started, ...extra },
@@ -309,6 +351,7 @@ async function selectTurnSkills({
   const active = loaded.map(refOf);
   return {
     skills: loaded.map(promptView),
+    evidence: skillEvidence(loaded),
     active,
     newlyActivated: loaded.filter((skill) => newKeys.has(keyOf(skill))).map(refOf),
     trace: {
@@ -328,6 +371,7 @@ async function selectTurnSkills({
 function noSkills(status = 'skipped') {
   return {
     skills: [],
+    evidence: [],
     active: [],
     newlyActivated: [],
     trace: { source: 'skills', status, hitCount: 0, ms: 0 },
@@ -360,6 +404,7 @@ module.exports = {
   noSkills,
   promptView,
   selectTurnSkills,
+  skillEvidence,
   settings,
   turnDomains,
 };

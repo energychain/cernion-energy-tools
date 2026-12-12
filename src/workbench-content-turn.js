@@ -1847,6 +1847,11 @@ async function runContentTurn(
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const turnSkills = skillJob ? await skillJob : workbenchSkills.noSkills('skipped');
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
+  // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
+  retrieval.evidence = [
+    ...turnSkills.evidence,
+    ...(retrieval.evidence || []).filter((hit) => hit.retrievalSource !== 'skills'),
+  ];
   workbenchSkills.announceActivations(service.broker, {
     newlyActivated: turnSkills.newlyActivated,
     tenantId: p.tenantId,

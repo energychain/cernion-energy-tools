@@ -5,6 +5,7 @@ const {
   applyOverrides,
   attributionNote,
   promptView,
+  skillEvidence,
   turnDomains,
   SKILL_RULES,
 } = require('../src/workbench-skills');
@@ -92,10 +93,24 @@ describe('skill selection in a turn', () => {
     });
     expect(result.skills[0]).toMatchObject({
       name: 'demo-a',
+      title: 'Skill demo-a v1',
       origin: 'global',
       validFrom: '2026-01-01',
-      procedure: '## Procedure\n\n1. Step of demo-a.',
+      sections: ['Procedure', 'references/table.md'],
     });
+    // The sections are citable evidence: general knowledge for a global skill.
+    expect(result.evidence).toEqual([
+      expect.objectContaining({
+        source: 'Skill demo-a v1',
+        value: '1. Step of demo-a.',
+        retrievalSource: 'skills',
+        metadata: expect.objectContaining({ sectionTitle: 'Procedure', skillScope: 'global' }),
+      }),
+      expect.objectContaining({
+        value: '| a | b |',
+        metadata: expect.objectContaining({ sectionTitle: 'references/table.md' }),
+      }),
+    ]);
   });
 
   test('otherwise the model picks from name and description; below the minimum nothing is offered', async () => {
@@ -249,15 +264,23 @@ describe('skill selection in a turn', () => {
 });
 
 describe('skill presentation', () => {
-  test('the answer sees procedure, references within budget, origin and rules', () => {
+  test('the answer sees name, origin and sections; the sections are citable evidence', () => {
     const view = promptView(full(R));
     expect(view).toMatchObject({
       name: 'demo-registry',
+      title: 'Skill demo-registry v1',
       origin: 'registry',
       originLabel: 'STROMDAO Skill',
-      references: [{ path: 'references/table.md', text: '| a | b |' }],
+      sections: ['Procedure', 'references/table.md'],
     });
     expect(SKILL_RULES.join(' ')).toContain('kein Beleg');
+    const { evidenceClass, citableSource } = require('../src/workbench-answer-evidence');
+    const [registryHit] = skillEvidence([full(R)]);
+    const [tenantHit] = skillEvidence([full(T)]);
+    expect(evidenceClass(registryHit)).toBe('Unternehmenswissen');
+    expect(evidenceClass(tenantHit)).toBe('Unternehmenswissen');
+    expect(citableSource(registryHit)).toBe(true);
+    expect(citableSource(tenantHit)).toBe(true);
   });
 
   test('the attribution names only skills the answer does not name', () => {
