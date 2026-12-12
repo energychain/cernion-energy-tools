@@ -576,7 +576,6 @@ async function runContentTurn(
   const phaseTimes = { understandMs: 0, retrieveMs: 0, toolsMs: 0, answerMs: 0 };
   // Skills (topic playbooks) for this turn: chosen while the knowledge sources run (#176).
   const workbenchSkills = require('./workbench-skills');
-  let skillJob = Promise.resolve(workbenchSkills.noSkills('skipped'));
   const startSkillJob = () => {
     const skillsStarted = performance.now();
     return workbenchSkills
@@ -1391,7 +1390,7 @@ async function runContentTurn(
   );
 
   let retrieval;
-  skillJob = startSkillJob();
+  const skillJob = startSkillJob();
   const resolvedCodes = await toolLoop
     .withinToolBudget(() => codeLookup, toolDeadline - performance.now())
     .catch(() => ({ resolutions: [], evidence: [], trace: [] }));
