@@ -20,6 +20,8 @@ describe('events by case', () => {
       { _id: 'e1', cetCaseId: 'case-a', tenantId: 't', deliveryState: 'pending' },
       { _id: 'e2', cetCaseId: 'case-b', tenantId: 't', deliveryState: 'pending' },
       { _id: 'e3', cetCaseId: 'case-a', tenantId: 't', deliveryState: 'delivered' },
+      { _id: 'case-audit:x', cetCaseId: 'case-a', tenantId: 't', kind: 'observed' },
+      { _id: 'e4', cetCaseId: 'case-a', tenantId: 't', deliveryState: 'acknowledged' },
     ]);
     service = { eventsDb, logger: { warn: jest.fn() } };
   });
