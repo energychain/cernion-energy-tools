@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The organisation model reports fields it does not know
+
+- Fields the organisation model does not know (for example person handling times) stay out of
+  every version as before and influence neither routing nor priorities (RFP FR-ROU-006). New:
+  `POST /api/org-model/save` names them (never their values) in `ignoredFields` and records the
+  attempt as governance event `org_model_fields_ignored`.
+
 ## Unreleased — Searches without a hit are no answer evidence in an analysis
 
 - In an analysis assignment, targeted searches that found nothing stay in the trace but are not

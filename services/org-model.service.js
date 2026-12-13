@@ -100,7 +100,19 @@ module.exports = {
         const p = principal(ctx, ctx.params);
         manager(p);
         const model = orgModel.normalizeModel(ctx.params.model);
-        return this.append(p, model, reasonOf(ctx.params), null, { draft: ctx.params.draft });
+        const saved = await this.append(p, model, reasonOf(ctx.params), null, {
+          draft: ctx.params.draft,
+        });
+        const ignored = orgModel.ignoredFields(ctx.params.model);
+        if (!ignored.length) return saved;
+        require('../src/security-events').recordGovernanceEvent({
+          kind: 'org_model_fields_ignored',
+          tenantId: p.tenantId,
+          actorId: p.actorId,
+          reason: `version ${saved.version}: ${ignored.join(', ')}`,
+          broker: this.broker,
+        });
+        return { ...saved, ignoredFields: ignored };
       },
     },
     release: {

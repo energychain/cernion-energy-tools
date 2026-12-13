@@ -147,6 +147,42 @@ function normalizeModel(input = {}) {
   return model;
 }
 
+// Fields the model does not know are left out of every version. Their names (never their values)
+// are reported, so an attempt to bring person data such as handling times into routing or
+// priority is visible (RFP FR-ROU-006).
+const KNOWN_FIELDS = {
+  model: new Set(['assignments', 'absences', 'gates', 'escalationPolicy']),
+  assignments: new Set([
+    'id',
+    'processFamily',
+    ...SCOPE_FIELDS,
+    'function',
+    'kind',
+    'rights',
+    'escalation',
+    'allowedActions',
+    'provider',
+    'validFrom',
+    'validTo',
+    'accessRole',
+    'capacity',
+  ]),
+  absences: new Set(['function', 'from', 'to', 'reason']),
+};
+
+const unknownKeys = (row, known) =>
+  row && typeof row === 'object' && !Array.isArray(row)
+    ? Object.keys(row).filter((field) => !known.has(field))
+    : [];
+
+function ignoredFields(input = {}) {
+  const names = new Set(unknownKeys(input, KNOWN_FIELDS.model));
+  for (const part of ['assignments', 'absences'])
+    for (const row of list(input?.[part]))
+      for (const field of unknownKeys(row, KNOWN_FIELDS[part])) names.add(`${part}.${field}`);
+  return [...names].slice(0, LIMITS.list);
+}
+
 const activeAt = (row, at, from = 'validFrom', to = 'validTo') =>
   (!row[from] || row[from] <= at) && (!row[to] || row[to] >= at);
 
@@ -263,4 +299,4 @@ function gaps(model, at = new Date().toISOString()) {
   };
 }
 
-module.exports = { KINDS, PROVIDERS, RIGHTS, gaps, normalizeModel, resolve };
+module.exports = { KINDS, PROVIDERS, RIGHTS, gaps, ignoredFields, normalizeModel, resolve };
