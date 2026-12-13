@@ -16,6 +16,15 @@ const READERS = new Set(['ROLE_SUPPORT_READONLY', 'ROLE_TENANT_ADMIN', 'ROLE_ADM
 const GC_INTERVAL_MS = 60 * 60 * 1000;
 const prefix = (tenantId) => `tt:${encodeURIComponent(tenantId)}:`;
 
+const PROFILERS = new Set(['ROLE_SUPPORT_READONLY', 'ROLE_ADMIN']);
+
+function profiler(ctx) {
+  const p = principal(ctx, ctx.params);
+  if (!p.roles.some((role) => PROFILERS.has(role)))
+    deny('CPU profiles require support or platform administration');
+  return p;
+}
+
 function reader(ctx) {
   const p = principal(ctx, ctx.params);
   if (!p.roles.some((role) => READERS.has(role)))
@@ -111,6 +120,27 @@ module.exports = {
         if (!doc) throw new Errors.MoleculerClientError('Transcript not found', 404, 'NOT_FOUND');
         const { _rev, ...view } = doc;
         return view;
+      },
+    },
+    // A short CPU profile of the process (src/cpu-profile.js) while a turn runs: why a turn is slow.
+    // Code locations and sampled time only. `start` (seconds) begins one when none is running; read
+    // access suffices, as the profile carries no data. Support or platform administration.
+    profile: {
+      params: {
+        start: { type: 'number', min: 1, max: 60, convert: true, optional: true },
+      },
+      openapi: {
+        summary: 'Running or last CPU profile of the process; start=<seconds> begins one',
+        tags: [TAG],
+      },
+      async handler(ctx) {
+        profiler(ctx);
+        const cpu = require('../src/cpu-profile');
+        if (ctx.params.start && !cpu.status().running)
+          cpu
+            .profileFor(ctx.params.start)
+            .catch((error) => this.logger.warn(`CPU profile failed: ${error.message}`));
+        return cpu.status();
       },
     },
   },

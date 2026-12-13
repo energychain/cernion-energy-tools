@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "82bdffcceb58ff1a538e7040d1e621af1d981a6e7c5665d20465e66ea3a9da12",
+  "sourceOpenApiHash": "7cf7d94a13012b664c131f4fe49a81788d9e9690df064700fc0ced14c1cabe1e",
   "coverage": {
-    "rawOperationCount": 1346,
-    "operationCount": 1082,
-    "agentableCount": 1080,
+    "rawOperationCount": 1347,
+    "operationCount": 1083,
+    "agentableCount": 1081,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 477,
+      "data_read": 478,
       "admin": 25,
       "object_store_write": 293,
       "process_step": 27,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1062,
+    "resolvedActionCount": 1063,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -86127,6 +86127,71 @@
         "negativeCues": [],
         "examples": [
           "Show me one turn transcript with message, answer and diagnostics"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "turn-transcript_profile",
+      "method": "GET",
+      "path": "/api/turn-transcripts/profile",
+      "service": "turn-transcripts",
+      "action": "turn-transcript.profile",
+      "summary": "Running or last CPU profile of the process; start=<seconds> begins one",
+      "tags": [
+        "Turn Transcripts"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "turn-transcripts.turn-transcript_profile"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "turn-transcripts:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "turn",
+          "transcript",
+          "profile",
+          "running",
+          "or",
+          "last",
+          "cpu",
+          "process;",
+          "start=<seconds>",
+          "begins",
+          "one",
+          "transcripts"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me running or last cpu profile of the process; start=<seconds> begins one"
         ],
         "synonyms": [
           "agent infrastructure",

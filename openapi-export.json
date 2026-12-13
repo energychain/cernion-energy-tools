@@ -85936,6 +85936,27 @@
         }
       }
     },
+    "/api/turn-transcripts/profile": {
+      "get": {
+        "operationId": "turn-transcript_profile",
+        "summary": "Running or last CPU profile of the process; start=<seconds> begins one",
+        "tags": [
+          "Turn Transcripts"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/turn-transcripts/:id": {
       "get": {
         "operationId": "turn-transcript_get",
