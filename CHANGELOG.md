@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — The answer review sees the person's messages and never cuts a word
+
+- The answer review flags a code or technical name only when neither conversation nor evidence
+  shows it, but it saw no conversation: codes and times from the person's own evidence were marked
+  "nicht verifizierter Kandidat" or "zu prüfende Annahme" (BM-002 T2 on fa2ee92a). It now gets the
+  person's messages of the conversation (at most four, 16,000 characters).
+- A review replacement whose excerpt starts or ends inside a word is widened to the whole word, and
+  an overlap with the surrounding text is dropped only at word boundaries (same run:
+  "… beantwortet wurde.wortcodes …").
+
 ## Unreleased — Case priorities count deadlines in calendar days
 
 - `GET /api/workbench/priorities` counts the days to a deadline in calendar days of the utility's

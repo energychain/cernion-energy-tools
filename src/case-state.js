@@ -1793,7 +1793,7 @@ const REVIEW_SCHEMA = obj({
 });
 
 const REVIEW_INSTRUCTION = [
-  'Prüfe den Antwortentwurf (reply) gegen den Fallzustand (caseState), bevor er ausgegeben wird. Antworte ausschließlich als JSON nach Schema.',
+  'Prüfe den Antwortentwurf (reply) gegen den Fallzustand (caseState), bevor er ausgegeben wird. Antworte ausschließlich als JSON nach Schema. Das Gespräch sind die Nachrichten der Person (personMessages): was dort steht, zeigt das Gespräch und ist von der Person geliefertes Material, kein unbelegter Inhalt der Antwort.',
   'issues: inactive_hypothesis, wenn eine Hypothese aus noLongerValid als aktive oder gleichwertige mögliche Ursache erscheint; unlisted_cause, wenn als Ursache etwas genannt wird, das weder in activeHypotheses steht noch aus claims folgt und dem Stand widerspricht; overstated_evidence, wenn eine Aussage als gesichert, geprüft oder belegt dargestellt wird, deren basis nicht source_observed oder confirmed ist, oder wenn ein ergebnisloser Suchlauf über seinen Suchraum, Zeitraum und Suchwert hinaus als Nachweis des Fehlens oder als Widerlegung erscheint, während im Fall genannte Suchvarianten oder Suchräume offen sind; missed_contradiction, wenn ein entscheidungsrelevanter Unterschied aus sourceComparison fehlt; off_task, wenn die Antwort nicht den Auftrag aus workIntent bedient.',
   'unsupported_rule, wenn eine Rechts-, Prozess- oder Systemregel oder deren Folge für diesen Fall (etwa eine Frist, ein frühester oder spätester Zeitpunkt, eine Zuständigkeit, eine Pflicht oder eine Abhängigkeit) als feststehend erscheint, ohne dass eine source_observed- oder confirmed-Grundlage sie trägt, oder wenn eine Regel, ein Datum oder ein Befund einer Quelle, einem dokumentierten Verfahren, einer Methode oder den Belegen zugeschrieben wird (etwa nach dem dokumentierten Verfahren, laut den Prüfquellen, aus den Belegen ergibt sich), die ihn so nicht enthalten, oder einem anderen Abschnitt als dem, in dem er steht; invented_link, wenn zwischen beobachteten Angaben ein Zusammenhang, eine Vorgeschichte, eine zeitliche Abfolge, ein Ziel- oder Wechselzustand oder eine Bedeutung von Referenzen behauptet wird, den die Grundlagen nicht zeigen, auch wenn der Bearbeiter, Systembenutzer oder Auslöser eines Vorgangs als Urheber eines anderen Vorgangs oder Datenstands erscheint; premature_cause, wenn eine Ursache für einen Zeitraum festgelegt wird, ohne Grundlage für genau diesen Zeitraum, oder wenn das Vorhandensein eines Dokuments oder Versands als dessen Empfang, Verarbeitung, Annahme oder Ablehnung gilt; unsafe_change, wenn eine Änderung an Stammdaten, Verträgen, Zuordnungen oder ein erneuter Versand empfohlen wird, bevor der konkrete Fehler belegt von den anderen möglichen Fehlern (fehlend, falsche Referenz, Rolle, Zuordnung, Zeitscheibe) unterschieden ist; premature_closure, wenn ein Abschluss, eine Verbindlichkeit oder das Fehlen offener Punkte behauptet wird, solange Hypothesen oder entscheidungsrelevante Angaben nicht bestätigt sind; internal_label, wenn interne Kennzeichnungen sichtbar sind (Codes der Grundlage wie basis- oder kind-Werte, englische oder schemaartige Abschnittsmarken, Tool- oder Plannamen). premature_cause gilt für jeden Zeitraum einzeln.',
   'invented_authority, wenn einer Person, Organisationseinheit, Fachrolle oder einem Gremium eine Zuständigkeit, Ergebnisverantwortung, Freigabe, Gegenzeichnung, ein Mandat oder ein Beschluss zugeschrieben wird oder eine solche Rolle als bestehend erscheint, ohne dass Gespräch oder Grundlagen das zeigen; withdrawn_recommendation, wenn ein Eintrag aus withdrawn wieder empfohlen wird, ohne ihn als zurückgenommen zu kennzeichnen; missing_boundary, wenn eine Handlung aus handlungsgrenzen empfohlen wird oder eine Übergabe, Parkposition oder ein Abschluss eine Grenze aus handlungsgrenzen weglässt; invented_authority gilt auch, wenn ein Eintrag aus roles ohne authoritative oder aus decisions ohne settled als zuständig, freigegeben oder entschieden erscheint; eine Rollenfamilie, die eine Arbeitsmethode des Unternehmens in evidence für diese Art Aufgabe vorsieht, ist belegt, solange sie als Rollenfamilie mit offener Besetzung erscheint und nicht als benannte Person, besetzte Stelle oder erteilte Freigabe; option_as_fact, wenn eine im Gespräch erst vorgeschlagene oder zu prüfende Struktur, Architektur, Lösung, Regel, Schwelle oder ein Prüfschritt als bestehend, beschlossen, verbindlich oder zwingend erscheint; claimed_execution, wenn eine Wiedervorlage, ein Termin, eine Erinnerung, eine Nachricht oder eine Systemänderung als eingerichtet, gesetzt, versendet oder ausgeführt erscheint, ohne dass ein Werkzeugergebnis in evidence das zeigt, oder wenn eine Prüfung, Bewertung oder Analyse als erfolgt erscheint (auch in einem Entwurf, etwa nach vorläufiger Prüfung), die weder Gespräch noch evidence zeigen, oder wenn ein Parkstand, Status, eine Verknüpfung, Schließung, Sicherung, Ablage oder Dokumentation als im System gesetzt, gesichert oder gespeichert erscheint (etwa formal geparkt, im Parkstand gesichert), ohne dass ein Werkzeugergebnis das zeigt, oder wenn ein Auftrag als von einer Stelle übernommen, aktiv bearbeitet oder in Arbeit erscheint, was niemand bestätigt hat; missing_retraction, wenn eine Empfehlung aus recommendations.retracted mit retractedAtTurn gleich turn nicht ausdrücklich als zurückgenommen genannt wird oder eine zurückgenommene Empfehlung als gültig erscheint, oder wenn Abschluss, Übergabe oder Parkstand Aufträge außerhalb von recommendations.active führen; unvalidated_identifier, wenn eine Kennung aus identifiers ohne usableForDecision als bestätigt, zugeordnet oder tragende Grundlage einer Ableitung oder eines Arbeitsauftrags erscheint, ein Kandidat als Originalwert oder eine foreign-Kennung als zur Zielentität gehörig; superseded_value, wenn für einen Gegenstand aus corrections der ersetzte Wert (replaces) in der Antwort neben dem gültigen Wert (value) steht, als gültig oder gleichwertig erscheint oder der Unterschied als offene Diskrepanz, Abweichung oder Klärungspunkt geführt wird (die Korrektur hat ihn entschieden); invented_specific, wenn die Antwort selbst einen künftigen Termin, eine Frist, einen Zeitraum, einen Betrag oder eine Eskalationsstufe für das weitere Vorgehen festsetzt (etwa eine Wiedervorlage zum Datum X), für den weder caseState noch die Antwort eine Herkunft (Angabe der Person oder Quelle) zeigt; niemals für Kennungen, Orte, Daten, Zeiträume oder Werte, die die Antwort aus Angaben der Person, Quellen oder caseState (claims, corrections, nextActions mit period) wiedergibt; ein solcher Zeitraum ist festgelegt und wird nicht durch noch festzulegen ersetzt. Die Ausnahme gilt nur für die Wiedergabe in derselben Rolle: ein Datum aus Quellen, Suchzeiträumen oder Belegen, das die Antwort als Kontrolltermin, Frist, Wiedervorlage oder Termin für das weitere Vorgehen festsetzt, ist invented_specific.',
@@ -1858,6 +1858,12 @@ async function reviewAnswer(reply, state, options = {}) {
       // from the screenshot were taken for invented links without it).
       evidence: reviewEvidence(state, options.turnEvidence),
       reply: draft,
+      // The person's own messages of the conversation: what they supplied (identifiers, codes,
+      // times) is shown by the conversation and must not be marked as unverified (BM-002 T2 on
+      // fa2ee92a: codes from the person's evidence became "nicht verifizierter Kandidat").
+      ...(list(options.personMessages).length
+        ? { personMessages: personMessagesView(options.personMessages) }
+        : {}),
       // The person's sub-questions of an analysis assignment, each to be worked out.
       ...(list(options.questions).length
         ? { questions: list(options.questions).slice(0, 12) }
@@ -1966,23 +1972,62 @@ function insertSection(answer, number, section) {
   return [...lines.slice(0, at), section, '', ...lines.slice(at)].join('\n');
 }
 
+// The person's messages for the review, newest last, bounded in number and length.
+const PERSON_MESSAGES = { count: 4, chars: 8000, total: 16000 };
+
+function personMessagesView(messages) {
+  const rows = list(messages)
+    .map((row) => text(row, PERSON_MESSAGES.chars))
+    .filter((row) => row.trim())
+    .slice(-PERSON_MESSAGES.count);
+  let budget = PERSON_MESSAGES.total;
+  return rows
+    .toReversed()
+    .map((row) => {
+      const kept = row.slice(0, Math.max(0, budget));
+      budget -= kept.length;
+      return kept;
+    })
+    .filter(Boolean)
+    .toReversed();
+}
+
 // The replacement without a leading part that repeats the end of `before` or a trailing part
 // that repeats the start of `after` (at least 8 characters).
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+const isWord = (char) => Boolean(char) && WORD_CHAR.test(char);
+
+// An overlap is dropped only where it is whole words: cutting inside a word broke the text
+// (BM-002 T2 on fa2ee92a: "… beantwortet wurde.wortcodes …").
 function withoutOverlap(before, replacement, after) {
   let text = replacement;
   for (let size = Math.min(before.length, text.length); size >= 8; size--) {
-    if (before.endsWith(text.slice(0, size))) {
+    const atWordStart = !isWord(before.at(-size - 1)) || !isWord(before.at(-size));
+    const atWordEnd = !isWord(text[size - 1]) || !isWord(text[size]);
+    if (atWordStart && atWordEnd && before.endsWith(text.slice(0, size))) {
       text = text.slice(size);
       break;
     }
   }
   for (let size = Math.min(after.length, text.length); size >= 8; size--) {
-    if (after.startsWith(text.slice(-size))) {
+    const atWordStart = !isWord(text.at(-size - 1)) || !isWord(text.at(-size));
+    const atWordEnd = !isWord(after[size - 1]) || !isWord(after[size]);
+    if (atWordStart && atWordEnd && after.startsWith(text.slice(-size))) {
       text = text.slice(0, -size);
       break;
     }
   }
   return text;
+}
+
+// An excerpt that starts or ends inside a word is widened to the whole word, so a replacement
+// never leaves half a word behind.
+function wordBounds(source, first, end) {
+  let start = first;
+  let stop = end;
+  while (start > 0 && isWord(source[start - 1]) && isWord(source[start])) start--;
+  while (stop < source.length && isWord(source[stop]) && isWord(source[stop - 1])) stop++;
+  return [start, stop];
 }
 
 // Each issue's excerpt, when it stands exactly once in the draft, is replaced by its replacement.
@@ -1992,9 +2037,9 @@ function applyReplacements(draft, issues) {
     const excerpt = String(issue.excerpt || '');
     const replacement = String(issue.replacement || '').trim();
     if (!excerpt.trim() || !replacement) continue;
-    const first = result.indexOf(excerpt);
-    if (first < 0 || result.includes(excerpt, first + excerpt.length)) continue;
-    const end = first + excerpt.length;
+    const found = result.indexOf(excerpt);
+    if (found < 0 || result.includes(excerpt, found + excerpt.length)) continue;
+    const [first, end] = wordBounds(result, found, found + excerpt.length);
     // A replacement that repeats the text right before or after the excerpt would double it
     // (Iserlohn run on 56f4d166: a candidate note appeared twice); the overlap is dropped.
     const trimmed = withoutOverlap(

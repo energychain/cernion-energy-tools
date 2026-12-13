@@ -2219,3 +2219,45 @@ describe('a replacement does not double the text around its excerpt (Iserlohn ru
     expect(review.reply.match(/als nicht verifizierter Kandidat/g)).toHaveLength(1);
   });
 });
+
+describe('the review sees the person and never cuts a word (BM-002 T2 on fa2ee92a)', () => {
+  const { reviewAnswer } = require('../src/case-state');
+  const state = () =>
+    applyCaseUpdate(createCaseState(), { workIntent: { object: 'Vorgang', task: 'prüfen' } });
+
+  test("an excerpt ending inside a word is widened to the word's end", async () => {
+    const draft =
+      'Die Anfrage wurde am 16.10. beantwortet, mit den Antwortcodes A35 und Z12. Danach offen.';
+    const llm = {
+      generateStructured: jest.fn(async () => ({
+        issues: [
+          {
+            kind: 'unverified_technical_name',
+            excerpt: 'beantwortet, mit den Ant',
+            fix: 'x',
+            replacement: 'beantwortet.',
+          },
+        ],
+        revisedReply: '',
+      })),
+    };
+    const review = await reviewAnswer(draft, state(), { llm });
+    expect(review.reply).not.toMatch(/\bwortcodes/u);
+    expect(review.reply).toContain('beantwortet. A35');
+  });
+
+  test('the person’s own messages go to the review, newest last and bounded', async () => {
+    const llm = {
+      generateStructured: jest.fn(async () => ({ issues: [], revisedReply: '' })),
+    };
+    await reviewAnswer('Antwort mit Code E_0624.', state(), {
+      llm,
+      personMessages: ['Evidenz: Antwortcode E_0624 am 16.10.', 'x'.repeat(20000), 'Prüfe erneut.'],
+    });
+    const input = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+    expect(input.personMessages[0]).toContain('E_0624');
+    expect(input.personMessages.at(-1)).toBe('Prüfe erneut.');
+    expect(input.personMessages.join('').length).toBeLessThanOrEqual(16000);
+    expect(input.instruction).toContain('personMessages');
+  });
+});
