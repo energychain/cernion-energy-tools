@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased — Analysis answers follow the person's own questions, compactly
+
+- When the person lists their own numbered sub-questions, the answer uses a compact frame:
+  interim assessment, insight, the answers per sub-question, limits. Evidence, observations,
+  hypotheses, deadlines and checks are worked into the answers where a sub-question touches
+  them, each content once, without extra sections that repeat it. The full frame stays for an
+  assignment without listed questions.
+- The interim assessment, and a conclusion the person asks for, call the leading explanation a
+  working hypothesis, never an established cause, while no evidence shows it; the review flags
+  such a conclusion (`state_as_cause`).
+- Hypotheses also consider invisible intermediate components between the named systems
+  (adapters, watcher or background services, filters, forwarding).
+- Sources are named (title and version, or "according to the person"); internal numbers of
+  supplied sources (E14, Q3) never appear, since the person cannot see them. General rule or
+  process content from a knowledge source is rule knowledge with its source, not an evidenced
+  fact of the case. The review flags both (`internal_reference`). Iserlohn run on 8444143
+  (device change on a collective document): "Quelle: E14", "E2, E3, E7" and a WiM ruling under
+  "Belegte Tatsachen".
+- Check steps are instructions for the person, who works in their own systems and shows them
+  by screenshot or export: which view (described functionally), which fields, filters and
+  period, what to expect and what the finding distinguishes, and which screenshot or export to
+  send back (with customer and personal data blacked out). Answers no longer ask for access to
+  systems or logs; a screenshot sent along is a source for what it shows. Practice feedback
+  2026-12-13: answers often said that system or log access was needed, while users work with
+  screenshots.
+- Practice test 2026-12-13 (cleaned EDM-response case, two turns): self-correction passed, but
+  ten sections on five questions made the answer long and redundant, the conclusion stated
+  "die Ursache liegt an …", and an adapter/watcher hypothesis was missing.
 ## Unreleased — Case events are read by case and delivery state, without the audit entries
 
 - Event and task summaries count only pending and delivered events. They are now read through an

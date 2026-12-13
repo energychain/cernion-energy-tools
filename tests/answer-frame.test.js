@@ -25,3 +25,35 @@ describe('answer frames', () => {
     expect(requestedOutputFor('unknown')).toBeNull();
   });
 });
+
+describe('the compact analysis frame (practice test 2026-12-13)', () => {
+  test('follows the person’s questions without repeating sections', () => {
+    const output = requestedOutputFor('analysis_compact', { questions: ['A?', 'B?', 'C?'] });
+    expect(output.parts[0].sections).toEqual([
+      'Fachliches Zwischenurteil',
+      'Erkenntnisgewinn',
+      'Antworten auf die Teilfragen',
+      'Grenzen der Aussage',
+    ]);
+    const rules = output.constraints.join(' ');
+    expect(rules).toContain('jeder Inhalt nur einmal');
+    expect(rules).toContain('Arbeitshypothese, nie festgestellte Ursache');
+    expect(rules).toContain('nicht sichtbare Zwischenkomponenten');
+  });
+});
+
+test('sources are named, not numbered, and rule content is no case fact (Iserlohn run on 8444143)', () => {
+  for (const frame of ['analysis', 'analysis_compact']) {
+    const rules = requestedOutputFor(frame, { questions: ['A?', 'B?'] }).constraints.join(' ');
+    expect(rules).toContain('interne Kennungen mitgelieferter Quellen');
+    expect(rules).toContain('keine belegte Tatsache des Falls');
+  }
+});
+
+test('checks guide the person to screenshots instead of asking for system access (practice feedback 2026-12-13)', () => {
+  for (const frame of ['analysis', 'analysis_compact']) {
+    const rules = requestedOutputFor(frame, { questions: ['A?', 'B?'] }).constraints.join(' ');
+    expect(rules).toContain('welches Bildschirmfoto oder welcher Export zurückkommen soll');
+    expect(rules).toContain('Kein Zugriff auf Systeme oder Protokolle verlangen');
+  }
+});
