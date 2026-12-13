@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — The case list logs where its time goes
+
+- `GET /api/workbench/cases` logs per call the time for the visible case states, the event and
+  task summaries and the returned page, with the number of visible and returned cases.
+- After #184/#190 the list still took 47 s on 202cffc2 without a breakdown.
+
 ## Unreleased — Analysis rules on every analysis assignment; no search reports; no actor conflation
 
 - An analysis assignment passes the market-communication pack its analysis rules with the

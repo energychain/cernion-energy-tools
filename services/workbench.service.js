@@ -824,12 +824,22 @@ module.exports = {
       'Return UI-safe Workbench case inbox items',
       async function (ctx) {
         const p = principal(ctx, ctx.params);
+        // Each step is timed in the log, so a slow list shows where its time goes.
+        const timings = {};
+        let mark = performance.now();
+        const lap = (name) => {
+          timings[name] = Math.round(performance.now() - mark);
+          mark = performance.now();
+        };
         const domainStates = await this.visibleDomainStates(p);
+        lap('statesMs');
         const caseIds = domainStates.map((state) => state.cetCaseId);
         const summaries = await this.eventSummaries(p, caseIds);
+        lap('eventsMs');
         const taskSummaries = await this.taskSummaries(p, caseIds, {
           visibleStates: domainStates,
         });
+        lap('tasksMs');
         // Filter and sort first, then audit and present only the returned page: auditing every
         // visible case of another person on each list call wrote one audit entry per case and
         // made the list take over a minute (GET /cases 75 s on 076c5332).
@@ -849,6 +859,12 @@ module.exports = {
             );
           })
         );
+        lap('pageMs');
+        this.logger.info('Workbench case list timings', {
+          ...timings,
+          cases: caseIds.length,
+          returned: items.length,
+        });
         return { items, nextCursor: null };
       },
       {
