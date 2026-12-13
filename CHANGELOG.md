@@ -28,6 +28,15 @@
 - Practice test 2026-12-13 (cleaned EDM-response case, two turns): self-correction passed, but
   ten sections on five questions made the answer long and redundant, the conclusion stated
   "die Ursache liegt an …", and an adapter/watcher hypothesis was missing.
+## Unreleased — Case events are read by case and delivery state, without the audit entries
+
+- Event and task summaries count only pending and delivered events. They are now read through an
+  index on case and delivery state (`events-by-case-state`), so the many audit entries of a case
+  are no longer loaded. The new index is built in the background by the first chat turn after
+  the deploy; until then the scan gives the same result.
+- Case list on 8444143 (165 visible cases): event summary 19.8 s, task summary 20.3 s, case states
+  0.4 s. A local comparison with 300 audit entries per case: 7.0 s by case, 0.3 s by case and
+  delivery state.
 
 ## Unreleased — The case list logs where its time goes
 
