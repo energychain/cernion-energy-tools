@@ -1895,6 +1895,11 @@ async function runContentTurn(
     retrieval.knowledgeLoop = admitted.summary;
     loopAdmission = admitted;
   }
+  // An analysis answers from what the sources say; searches without a hit stay in the trace and
+  // never become answer evidence there (Iserlohn run on 20a3f0e3: the answer reported that a
+  // targeted search had found nothing).
+  if (situation.analysisRequest?.asked)
+    retrieval.evidence = (retrieval.evidence || []).filter((hit) => !hit.metadata?.negative);
   if (microJob !== null) {
     // Findings pass the same final scope, cross-case and data boundary as loop hits.
     const microWaitStarted = performance.now();

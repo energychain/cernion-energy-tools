@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Searches without a hit are no answer evidence in an analysis
+
+- In an analysis assignment, targeted searches that found nothing stay in the trace but are not
+  handed to the answer as evidence; elsewhere they still show the reach of a search.
+- Iserlohn run on 20a3f0e3: the answer reported "Die gezielte Suche in den Mandantenquellen
+  erbrachte … keinen Treffer", taken from such an evidence entry.
 ## Unreleased — Each review gate of a case gets its own human review
 
 - `POST /api/org-model/gates` with `caseId` returns, per required gate, its review status; with
