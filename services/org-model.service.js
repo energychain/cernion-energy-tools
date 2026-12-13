@@ -11,6 +11,7 @@ const { principal, deny } = require('../src/domain-router-policy');
 const orgModel = require('../src/org-model');
 
 const TAG = 'Organisation Model';
+const GATE_REVIEW_KIND = 'review-gate';
 const MANAGERS = new Set(['ROLE_TENANT_ADMIN', 'ROLE_ADMIN', 'ROLE_UTILITY_HQ']);
 const PAD = 8;
 const prefix = (tenantId) => `orgmodel:${encodeURIComponent(tenantId)}:`;
@@ -181,9 +182,13 @@ module.exports = {
         competence: { type: 'string', optional: true },
         at: { type: 'string', optional: true },
         signals: { type: 'object', optional: true },
+        // With a case: each gate's own human review (FR-GAT-001); openReviews creates the missing.
+        caseId: { type: 'string', optional: true },
+        openReviews: { type: 'boolean', optional: true, default: false },
       },
       openapi: {
-        summary: 'Review gates a case must pass, with role, evidence, decisions, deadline',
+        summary:
+          'Review gates a case must pass, with role, evidence, decisions, deadline; with caseId each gate has its own HITL review',
         tags: [TAG],
       },
       async handler(ctx) {
@@ -194,12 +199,25 @@ module.exports = {
         const gates = require('../src/review-gates');
         const resolved = orgModel.resolve(model, ctx.params, at);
         const signals = gates.signalsOf(ctx.params.signals);
+        const required = gates.requiredGates(model.gates || gates.normalizeGates(), signals, {
+          resolved,
+          now: Date.parse(at),
+        });
+        const version = doc?.version || 0;
+        if (!ctx.params.caseId) return { version, gates: required };
+        const reviewed = await this.gateReviews(ctx, {
+          caseId: ctx.params.caseId,
+          gates: required,
+          open: ctx.params.openReviews === true,
+          ruleVersion: `org-model v${version}`,
+          policy: model.escalationPolicy,
+        });
         return {
-          version: doc?.version || 0,
-          gates: gates.requiredGates(model.gates || gates.normalizeGates(), signals, {
-            resolved,
-            now: Date.parse(at),
-          }),
+          version,
+          caseId: ctx.params.caseId,
+          gates: reviewed,
+          // The binding next step is released only when every required gate's review approved it.
+          released: reviewed.every((gate) => gate.review?.status === 'approved'),
         };
       },
     },
@@ -216,6 +234,54 @@ module.exports = {
     },
   },
   methods: {
+    // Each required gate of a case has its own governance review in HITL, created once (FR-GAT-001):
+    // the named role decides with a reason, never an admin bypass; the decision is logged there.
+    async gateReviews(ctx, { caseId, gates, open, ruleVersion, policy }) {
+      const listed = await ctx
+        .call('hitl.list', { kind: GATE_REVIEW_KIND, limit: 200 }, { meta: ctx.meta })
+        .catch(() => ({ items: [] }));
+      const forCase = (listed.items || []).filter((item) => item.payload?.caseId === caseId);
+      const reviewRole = String(process.env.CET_GATE_REVIEW_ROLE || 'ROLE_PROCESS_OWNER').trim();
+      return Promise.all(
+        gates.map(async (gate) => {
+          let item = forCase.find((row) => row.payload?.gate === gate.kind);
+          if (!item && open) {
+            const created = await ctx.call(
+              'hitl.create',
+              {
+                kind: GATE_REVIEW_KIND,
+                governance: true,
+                responsibleRole: reviewRole,
+                requiredResolverRoles: [reviewRole],
+                ...(policy?.role
+                  ? { escalationRole: policy.role, maxEscalations: policy.maxLevels }
+                  : {}),
+                originService: 'org-model',
+                originAction: 'gates',
+                severity: 'warning',
+                dueAt: gate.dueBy,
+                payload: {
+                  caseId,
+                  gate: gate.kind,
+                  reason: gate.reason,
+                  responsibleFunction: gate.responsibleRole,
+                  requiredEvidence: gate.requiredEvidence,
+                  allowedDecisions: gate.allowedDecisions,
+                  ruleVersion,
+                  blockedUntilReview: true,
+                },
+              },
+              { meta: ctx.meta }
+            );
+            item = created?.item || created;
+          }
+          return {
+            ...gate,
+            review: item ? { itemId: item.id, status: item.status, role: reviewRole } : null,
+          };
+        })
+      );
+    },
     view(doc) {
       return { ...summary(doc), model: doc.model };
     },
