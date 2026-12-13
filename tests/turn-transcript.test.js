@@ -156,19 +156,29 @@ describe('turn transcripts', () => {
       {
         nodes: [
           { id: 1, callFrame: { functionName: '(idle)', url: '', lineNumber: -1 } },
-          { id: 2, callFrame: frame('scan', 9) },
+          { id: 2, callFrame: frame('scan', 9), children: [4] },
           { id: 3, callFrame: frame('parse', 19) },
+          {
+            id: 4,
+            callFrame: {
+              functionName: 'decode',
+              url: 'file:///app/node_modules/lib/x.js',
+              lineNumber: 0,
+            },
+          },
         ],
-        samples: [2, 2, 2, 3, 1],
+        samples: [2, 2, 2, 3, 1, 4, 4],
         startTime: 0,
-        endTime: 5000,
+        endTime: 7000,
       },
       { root: '/app' }
     );
     expect(out.top).toEqual([
       { location: 'scan src/x.js:10', ms: 3 },
+      { location: 'decode node_modules/lib/x.js:1', ms: 2 },
       { location: 'parse src/x.js:20', ms: 1 },
     ]);
+    expect(out.callers).toEqual([{ location: 'scan src/x.js:10', ms: 2 }]);
     expect(out.idle).toEqual({ '(idle)': 1 });
   });
 });

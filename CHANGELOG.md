@@ -11,6 +11,22 @@
   between reads; listings return the newest entries first. The earlier indexes are removed once in
   the background (derived data only).
 
+## Unreleased — CPU profiles name the application call behind library time
+
+- `GET /api/turn-transcripts/profile` adds `callers`: time spent in libraries (PouchDB decoding,
+  JSON parsing) attributed to the nearest frame of CET's own code. First profile on 43925692 during
+  a BM-002 turn: 45 s of 60 s idle; the busy time was mainly PouchDB document decoding
+  (level-codec 4.2 s, JSON parse 1.7 s), whose callers were not visible.
+
+## Unreleased — The answer review sees the person's messages and never cuts a word
+
+- The answer review flags a code or technical name only when neither conversation nor evidence
+  shows it, but it saw no conversation: codes and times from the person's own evidence were marked
+  "nicht verifizierter Kandidat" or "zu prüfende Annahme" (BM-002 T2 on fa2ee92a). It now gets the
+  person's messages of the conversation (at most four, 16,000 characters).
+- A review replacement whose excerpt starts or ends inside a word is widened to the whole word, and
+  an overlap with the surrounding text is dropped only at word boundaries (same run:
+  "… beantwortet wurde.wortcodes …").
 ## Unreleased — A short CPU profile of the process on request
 
 - `GET /api/turn-transcripts/profile?start=<seconds>` (support or platform administration) samples

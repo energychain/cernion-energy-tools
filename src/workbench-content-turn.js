@@ -2025,6 +2025,8 @@ async function runContentTurn(
       // A letter to someone outside the conversation is part of this turn's output.
       outbound: Boolean(situation.requestedOutput?.parts?.some((part) => part.letter === true)),
       message: envelope.userRequest,
+      // The earlier messages of the conversation: what the person supplied there is backed.
+      conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
       // The sub-questions of an analysis assignment, so the review checks each is worked out.
       // Every explicitly listed sub-question is checked for an answer, with or without the
       // analysis frame (BM-001 on ddd43370: a method layout answered none of six questions).
