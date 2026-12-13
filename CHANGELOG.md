@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — CPU profiles name the application call behind library time
+
+- `GET /api/turn-transcripts/profile` adds `callers`: time spent in libraries (PouchDB decoding,
+  JSON parsing) attributed to the nearest frame of CET's own code. First profile on 43925692 during
+  a BM-002 turn: 45 s of 60 s idle; the busy time was mainly PouchDB document decoding
+  (level-codec 4.2 s, JSON parse 1.7 s), whose callers were not visible.
+
 ## Unreleased — The answer review sees the person's messages and never cuts a word
 
 - The answer review flags a code or technical name only when neither conversation nor evidence
