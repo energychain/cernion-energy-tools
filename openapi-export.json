@@ -86362,7 +86362,7 @@
     "/api/org-model/gates": {
       "post": {
         "operationId": "org-model_gates",
-        "summary": "Review gates a case must pass, with role, evidence, decisions, deadline",
+        "summary": "Review gates a case must pass, with role, evidence, decisions, deadline; with caseId each gate has its own HITL review",
         "tags": [
           "Organisation Model"
         ],
