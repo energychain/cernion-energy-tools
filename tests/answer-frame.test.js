@@ -41,3 +41,11 @@ describe('the compact analysis frame (practice test 2026-12-13)', () => {
     expect(rules).toContain('nicht sichtbare Zwischenkomponenten');
   });
 });
+
+test('sources are named, not numbered, and rule content is no case fact (Iserlohn run on 8444143)', () => {
+  for (const frame of ['analysis', 'analysis_compact']) {
+    const rules = requestedOutputFor(frame, { questions: ['A?', 'B?'] }).constraints.join(' ');
+    expect(rules).toContain('interne Kennungen mitgelieferter Quellen');
+    expect(rules).toContain('keine belegte Tatsache des Falls');
+  }
+});

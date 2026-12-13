@@ -12,6 +12,12 @@
   such a conclusion (`state_as_cause`).
 - Hypotheses also consider invisible intermediate components between the named systems
   (adapters, watcher or background services, filters, forwarding).
+- Sources are named (title and version, or "according to the person"); internal numbers of
+  supplied sources (E14, Q3) never appear, since the person cannot see them. General rule or
+  process content from a knowledge source is rule knowledge with its source, not an evidenced
+  fact of the case. The review flags both (`internal_reference`). Iserlohn run on 8444143
+  (device change on a collective document): "Quelle: E14", "E2, E3, E7" and a WiM ruling under
+  "Belegte Tatsachen".
 - Practice test 2026-12-13 (cleaned EDM-response case, two turns): self-correction passed, but
   ten sections on five questions made the answer long and redundant, the conclusion stated
   "die Ursache liegt an …", and an adapter/watcher hypothesis was missing.
