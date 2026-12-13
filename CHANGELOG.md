@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Observability logs and metrics without Mango indexes
+
+- Every log entry and action metric is stored in the observability PouchDB. Its retention pruning
+  and the log/metric listings queried five Mango indexes; an index is brought up to date when it is
+  queried, so each query decoded every entry written since the last one on the event loop. On prod
+  the indexes held about 22 GB and PouchDB decoding was the busy time of a chat turn (CPU profile on
+  43925692), while knowledge sources that answer in about 1.7 s timed out after 4–10 s.
+- Pruning and listings now read by the time-ordered ids (`log:<ms>:<uuid>`), in pages that yield
+  between reads; listings return the newest entries first. The earlier indexes are removed once in
+  the background (derived data only).
+
 ## Unreleased — A short CPU profile of the process on request
 
 - `GET /api/turn-transcripts/profile?start=<seconds>` (support or platform administration) samples
