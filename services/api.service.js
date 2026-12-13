@@ -2128,6 +2128,7 @@ module.exports = {
             'interface-placeholder.resolveGap',
           // Turn transcripts for debugging: support and tenant administration only
           'GET /turn-transcripts': 'turn-transcript.list',
+          'GET /turn-transcripts/profile': 'turn-transcript.profile',
           'GET /turn-transcripts/:id': 'turn-transcript.get',
           // Skills (docs/skills/contract.md): SKILL.md deliveries from the Skill Builder
           'GET /skills': 'skills.list',

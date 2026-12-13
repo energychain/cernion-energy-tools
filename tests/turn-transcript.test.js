@@ -119,5 +119,56 @@ describe('turn transcripts', () => {
       const service = broker.getLocalService('turn-transcript');
       expect(await service.removeExpired('2099-01-01T00:00:00.000Z')).toBe(1);
     });
+
+    test('a CPU profile names code locations only, one at a time, for support only', async () => {
+      const cpu = require('../src/cpu-profile');
+      await expect(
+        broker.call('turn-transcript.profile', { start: 1 }, { meta: meta(['ROLE_TENANT_ADMIN']) })
+      ).rejects.toBeTruthy();
+      const started = await broker.call(
+        'turn-transcript.profile',
+        { start: 1 },
+        { meta: meta(['ROLE_SUPPORT_READONLY']) }
+      );
+      expect(started.running).toMatchObject({ seconds: 1 });
+      const busy = () => {
+        const until = Date.now() + 200;
+        while (Date.now() < until) Math.sqrt(Math.random());
+      };
+      busy();
+      await new Promise((resolve) => setTimeout(resolve, 1300));
+      const { running, last } = cpu.status();
+      expect(running).toBeNull();
+      expect(last.samples).toBeGreaterThan(0);
+      expect(last.top.length).toBeGreaterThan(0);
+      expect(Object.keys(last.top[0])).toEqual(['location', 'ms']);
+    });
+  });
+
+  test('a profile summary is self time per function, largest first', () => {
+    const { summarize } = require('../src/cpu-profile');
+    const frame = (functionName, line) => ({
+      functionName,
+      url: 'file:///app/src/x.js',
+      lineNumber: line,
+    });
+    const out = summarize(
+      {
+        nodes: [
+          { id: 1, callFrame: { functionName: '(idle)', url: '', lineNumber: -1 } },
+          { id: 2, callFrame: frame('scan', 9) },
+          { id: 3, callFrame: frame('parse', 19) },
+        ],
+        samples: [2, 2, 2, 3, 1],
+        startTime: 0,
+        endTime: 5000,
+      },
+      { root: '/app' }
+    );
+    expect(out.top).toEqual([
+      { location: 'scan src/x.js:10', ms: 3 },
+      { location: 'parse src/x.js:20', ms: 1 },
+    ]);
+    expect(out.idle).toEqual({ '(idle)': 1 });
   });
 });
