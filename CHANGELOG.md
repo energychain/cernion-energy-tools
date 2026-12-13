@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A short CPU profile of the process on request
+
+- `GET /api/turn-transcripts/profile?start=<seconds>` (support or platform administration) samples
+  the process for up to 60 s in process (node:inspector, no debugging port) and returns the code
+  locations with the most self time; without `start` it returns the running or last profile. No
+  data, only code locations and time.
+- Why: Willi-Mako answers in about 1.7 s directly (6 in parallel 2.7 s), but takes 9–42 s through
+  CET while a chat turn runs; the process sits at full CPU during a turn.
+
 ## Unreleased — Case priorities count deadlines in calendar days
 
 - `GET /api/workbench/priorities` counts the days to a deadline in calendar days of the utility's
