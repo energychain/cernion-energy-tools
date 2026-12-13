@@ -6,6 +6,16 @@
   handed to the answer as evidence; elsewhere they still show the reach of a search.
 - Iserlohn run on 20a3f0e3: the answer reported "Die gezielte Suche in den Mandantenquellen
   erbrachte … keinen Treffer", taken from such an evidence entry.
+## Unreleased — Each review gate of a case gets its own human review
+
+- `POST /api/org-model/gates` with `caseId` returns, per required gate, its review status; with
+  `openReviews: true` it creates the missing reviews: one governance item in HITL per gate
+  (kind `review-gate`, role `CET_GATE_REVIEW_ROLE`, default ROLE_PROCESS_OWNER; reason, trigger,
+  required evidence, allowed decisions, rule version, due date, tenant escalation policy). A
+  gate's review is created once per case. The response says `released: true` only when every
+  required gate's review is approved; the decision is logged with its reason in HITL.
+- RFP FR-GAT-001: the UAT on 2026-12-09 found gates without their own review and no separately
+  logged decision per gate.
 
 ## Unreleased — Analysis answers follow the person's own questions, compactly
 

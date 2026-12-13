@@ -144,6 +144,7 @@ describe('organisation model logic', () => {
 describe('org-model service', () => {
   let broker;
   let dir;
+  const hitlItems = [];
   const meta = (roles = ['ROLE_TENANT_ADMIN'], tenantId = 'tenant-a') => ({
     apiToken: { id: 'actor-a', tenantId, roles, sensitivityFlags: [] },
   });
@@ -152,6 +153,20 @@ describe('org-model service', () => {
     process.env.ORG_MODEL_DB_PATH = path.join(dir, 'org');
     broker = new ServiceBroker({ logger: false, transporter: null });
     broker.createService(require('../services/org-model.service'));
+    // Stub of the HITL service: governance items in memory (synthetic).
+    broker.createService({
+      name: 'hitl',
+      actions: {
+        list(ctx) {
+          return { items: hitlItems.filter((item) => item.kind === ctx.params.kind) };
+        },
+        create(ctx) {
+          const item = { id: `item-${hitlItems.length + 1}`, status: 'pending', ...ctx.params };
+          hitlItems.push(item);
+          return { success: true, item };
+        },
+      },
+    });
     await broker.start();
   });
   afterAll(async () => {
@@ -200,6 +215,34 @@ describe('org-model service', () => {
       }),
     ]);
     await expect(call('save', { model: MODEL, reason: ' ' })).rejects.toMatchObject({ code: 422 });
+  });
+
+  it('each required gate of a case gets its own human review, once (FR-GAT-001)', async () => {
+    const m = meta(['ROLE_TENANT_ADMIN'], 'tenant-d');
+    const call = (action, params) => broker.call(`org-model.${action}`, params, { meta: m });
+    await call('save', { model: MODEL, reason: 'Modell v1' });
+    const params = {
+      processFamily: 'Messwertprüfung',
+      signals: { externalCommunication: true },
+      caseId: 'case-syn-1',
+      openReviews: true,
+    };
+    const first = await call('gates', params);
+    expect(first.released).toBe(false);
+    expect(first.gates[0].review).toMatchObject({ status: 'pending', role: 'ROLE_PROCESS_OWNER' });
+    expect(hitlItems[0]).toMatchObject({
+      kind: 'review-gate',
+      governance: true,
+      payload: {
+        caseId: 'case-syn-1',
+        gate: 'external_communication',
+        ruleVersion: 'org-model v1',
+      },
+    });
+    await call('gates', params);
+    expect(hitlItems).toHaveLength(1);
+    hitlItems[0].status = 'approved';
+    expect((await call('gates', { ...params, openReviews: false })).released).toBe(true);
   });
 
   it('a draft version stays out of routing until a manager releases it (FR-ORG-001)', async () => {

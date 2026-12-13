@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "6f5b8911dbaf6f6249a0ceb7c18c50a5fcf62a0034a0c6c906473c1c13fed0ee",
+  "sourceOpenApiHash": "82bdffcceb58ff1a538e7040d1e621af1d981a6e7c5665d20465e66ea3a9da12",
   "coverage": {
     "rawOperationCount": 1346,
     "operationCount": 1082,
@@ -73337,7 +73337,7 @@
       "path": "/api/org-model/gates",
       "service": "org-model",
       "action": "org-model.gates",
-      "summary": "Review gates a case must pass, with role, evidence, decisions, deadline",
+      "summary": "Review gates a case must pass, with role, evidence, decisions, deadline; with caseId each gate has its own HITL review",
       "tags": [
         "Organisation Model"
       ],
@@ -73385,12 +73385,19 @@
           "role,",
           "evidence,",
           "decisions,",
-          "deadline",
+          "deadline;",
+          "id",
+          "each",
+          "gate",
+          "has",
+          "its",
+          "own",
+          "hitl",
           "organisation"
         ],
         "negativeCues": [],
         "examples": [
-          "Please review gates a case must pass, with role, evidence, decisions, deadline"
+          "Please review gates a case must pass, with role, evidence, decisions, deadline; with caseid each gate has its own hitl review"
         ],
         "synonyms": [
           "VDMI",
