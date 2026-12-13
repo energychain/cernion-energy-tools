@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Analysis answers follow the person's own questions, compactly
+
+- When the person lists their own numbered sub-questions, the answer uses a compact frame:
+  interim assessment, insight, the answers per sub-question, limits. Evidence, observations,
+  hypotheses, deadlines and checks are worked into the answers where a sub-question touches
+  them, each content once, without extra sections that repeat it. The full frame stays for an
+  assignment without listed questions.
+- The interim assessment, and a conclusion the person asks for, call the leading explanation a
+  working hypothesis, never an established cause, while no evidence shows it; the review flags
+  such a conclusion (`state_as_cause`).
+- Hypotheses also consider invisible intermediate components between the named systems
+  (adapters, watcher or background services, filters, forwarding).
+- Practice test 2026-12-13 (cleaned EDM-response case, two turns): self-correction passed, but
+  ten sections on five questions made the answer long and redundant, the conclusion stated
+  "die Ursache liegt an …", and an adapter/watcher hypothesis was missing.
+
 ## Unreleased — The case list logs where its time goes
 
 - `GET /api/workbench/cases` logs per call the time for the visible case states, the event and

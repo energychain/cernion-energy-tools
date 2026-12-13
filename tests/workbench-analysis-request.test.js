@@ -19,7 +19,7 @@ const meta = {
 };
 
 // Practical-use requirement 2026-12-09: the analysis frame reaches the answer generation.
-test('a multi-part analysis assignment asks the answer for the analysis frame', async () => {
+test('a multi-part analysis assignment asks the answer for the compact analysis frame', async () => {
   const { createCaseBroker } = require('./helpers/case-linking-broker');
   const environment = await createCaseBroker();
   llm.generateStructured.mockResolvedValue({
@@ -60,7 +60,11 @@ test('a multi-part analysis assignment asks the answer for the analysis frame', 
       ...llm.generateStructured.mock.calls,
       ...llm.generateChat.mock.calls,
     ]);
-    for (const section of ['Fachliches Zwischenurteil', 'Hypothesen', 'Rein lesender Prüfauftrag'])
+    for (const section of [
+      'Fachliches Zwischenurteil',
+      'Antworten auf die Teilfragen',
+      'Grenzen der Aussage',
+    ])
       expect(prompts).toContain(section);
     expect(prompts).toContain('jede der 2 Teilfragen');
   } finally {

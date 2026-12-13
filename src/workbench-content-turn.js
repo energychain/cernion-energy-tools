@@ -729,11 +729,16 @@ async function runContentTurn(
   // (practical-use requirement 2026-12-09; the reference case got three of six sub-questions).
   const analysisQuestions = (situation.analysisRequest?.questions || []).filter(Boolean);
   if (situation.analysisRequest?.asked && !situation.requestedOutput?.requested)
-    situation.requestedOutput = require('./answer-frame').requestedOutputFor('analysis', {
-      basis: envelope.userRequest,
-      questions: analysisQuestions,
-      forbiddenTerms: situation.conversationPreferences?.forbiddenTerms || [],
-    });
+    // With the person's own numbered sub-questions, the answer follows their outline (compact
+    // frame); the full frame applies to an assignment without listed questions.
+    situation.requestedOutput = require('./answer-frame').requestedOutputFor(
+      analysisQuestions.length > 1 ? 'analysis_compact' : 'analysis',
+      {
+        basis: envelope.userRequest,
+        questions: analysisQuestions,
+        forbiddenTerms: situation.conversationPreferences?.forbiddenTerms || [],
+      }
+    );
   if (situation.evidenceQuestion?.asked && !situation.requestedOutput?.requested)
     situation.requestedOutput = {
       requested: true,

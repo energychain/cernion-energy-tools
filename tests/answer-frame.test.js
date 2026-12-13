@@ -25,3 +25,19 @@ describe('answer frames', () => {
     expect(requestedOutputFor('unknown')).toBeNull();
   });
 });
+
+describe('the compact analysis frame (practice test 2026-12-13)', () => {
+  test('follows the person’s questions without repeating sections', () => {
+    const output = requestedOutputFor('analysis_compact', { questions: ['A?', 'B?', 'C?'] });
+    expect(output.parts[0].sections).toEqual([
+      'Fachliches Zwischenurteil',
+      'Erkenntnisgewinn',
+      'Antworten auf die Teilfragen',
+      'Grenzen der Aussage',
+    ]);
+    const rules = output.constraints.join(' ');
+    expect(rules).toContain('jeder Inhalt nur einmal');
+    expect(rules).toContain('Arbeitshypothese, nie festgestellte Ursache');
+    expect(rules).toContain('nicht sichtbare Zwischenkomponenten');
+  });
+});
