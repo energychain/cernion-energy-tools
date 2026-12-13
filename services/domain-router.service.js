@@ -45,6 +45,10 @@ const KNOWLEDGE_COLLECTIONS = [
   'agentos_stadtwerk_digital_laufkarten_atlas_v1',
 ];
 
+// Index of the case events by case and delivery state; only deliverable events are read.
+const EVENT_INDEX = 'events-by-case-state';
+const EVENT_INDEX_FIELDS = ['cetCaseId', 'deliveryState'];
+const DELIVERABLE_STATES = ['pending', 'delivered'];
 // How long a chat turn waits for an existing event index before scanning instead.
 const INDEX_WAIT_MS = 2000;
 
@@ -382,9 +386,9 @@ module.exports = {
     if (this.jobSweep) await this.jobSweep;
   },
   methods: {
-    // The events of the given cases. Every chat turn asks for its case's events; reading the whole
-    // event store for that took tens of seconds on a large store (BM-001 on 772e86eb: 58 s after
-    // the answer).
+    // The deliverable (pending or delivered) events of the given cases: what event and task
+    // summaries count. Read through an index on case and delivery state, so the many audit entries
+    // of a case are never loaded (case list on 8444143: 20 s per summary for 165 cases).
     async eventsForCases(caseIds = [], { buildIndex = false } = {}) {
       const ids = [...new Set(caseIds.filter(Boolean))];
       if (!ids.length) return [];
@@ -393,32 +397,31 @@ module.exports = {
       // ready, the events are read by a scan.
       if (buildIndex && !this.eventsByCaseIndex)
         this.eventsByCaseIndex = this.eventsDb
-          .createIndex({ index: { fields: ['cetCaseId'], ddoc: 'events-by-case' } })
+          .createIndex({ index: { fields: EVENT_INDEX_FIELDS, ddoc: EVENT_INDEX } })
           .then(() =>
             this.eventsDb.find({
-              selector: { cetCaseId: '' },
+              selector: { cetCaseId: '', deliveryState: 'pending' },
               limit: 1,
-              use_index: 'events-by-case',
+              use_index: EVENT_INDEX,
             })
           )
           .then(() => {
             this.eventsByCaseReady = true;
           })
           .catch((e) => this.logger.warn('Event index unavailable; scanning instead', e.message));
-      // An index that already exists (built before a restart) is ready within milliseconds; only
-      // a first build falls back to the scan (BM-001 on b48d0a5a: 38 s for the first turn after
-      // a deploy, because readiness lives in memory).
       // A read-only request uses an index that already exists (looked up, never created).
       if (!buildIndex && !this.eventsByCaseReady) {
         this.eventsByCaseLookup ||= this.eventsDb
           .getIndexes()
           .then(({ indexes }) => {
-            if (indexes.some((index) => index.ddoc === '_design/events-by-case'))
+            if (indexes.some((index) => index.ddoc === `_design/${EVENT_INDEX}`))
               this.eventsByCaseReady = true;
           })
           .catch(() => null);
         await this.eventsByCaseLookup;
       }
+      // An index that already exists (built before a restart) is ready within milliseconds; only
+      // a first build falls back to the scan.
       if (buildIndex && !this.eventsByCaseReady)
         await Promise.race([
           this.eventsByCaseIndex,
@@ -428,15 +431,20 @@ module.exports = {
         const allowed = new Set(ids);
         return (await this.eventsDb.allDocs({ include_docs: true })).rows
           .map((row) => row.doc)
-          .filter((doc) => doc && allowed.has(doc.cetCaseId));
+          .filter(
+            (doc) =>
+              doc && allowed.has(doc.cetCaseId) && DELIVERABLE_STATES.includes(doc.deliveryState)
+          );
       }
       const pages = await Promise.all(
-        ids.map((cetCaseId) =>
-          this.eventsDb.find({
-            selector: { cetCaseId },
-            use_index: 'events-by-case',
-            limit: 100000,
-          })
+        ids.flatMap((cetCaseId) =>
+          DELIVERABLE_STATES.map((deliveryState) =>
+            this.eventsDb.find({
+              selector: { cetCaseId, deliveryState },
+              use_index: EVENT_INDEX,
+              limit: 100000,
+            })
+          )
         )
       );
       return pages.flatMap((page) => page.docs);
