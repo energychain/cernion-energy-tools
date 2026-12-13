@@ -49,3 +49,11 @@ test('sources are named, not numbered, and rule content is no case fact (Iserloh
     expect(rules).toContain('keine belegte Tatsache des Falls');
   }
 });
+
+test('checks guide the person to screenshots instead of asking for system access (practice feedback 2026-12-13)', () => {
+  for (const frame of ['analysis', 'analysis_compact']) {
+    const rules = requestedOutputFor(frame, { questions: ['A?', 'B?'] }).constraints.join(' ');
+    expect(rules).toContain('welches Bildschirmfoto oder welcher Export zurückkommen soll');
+    expect(rules).toContain('Kein Zugriff auf Systeme oder Protokolle verlangen');
+  }
+});

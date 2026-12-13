@@ -18,6 +18,13 @@
   fact of the case. The review flags both (`internal_reference`). Iserlohn run on 8444143
   (device change on a collective document): "Quelle: E14", "E2, E3, E7" and a WiM ruling under
   "Belegte Tatsachen".
+- Check steps are instructions for the person, who works in their own systems and shows them
+  by screenshot or export: which view (described functionally), which fields, filters and
+  period, what to expect and what the finding distinguishes, and which screenshot or export to
+  send back (with customer and personal data blacked out). Answers no longer ask for access to
+  systems or logs; a screenshot sent along is a source for what it shows. Practice feedback
+  2026-12-13: answers often said that system or log access was needed, while users work with
+  screenshots.
 - Practice test 2026-12-13 (cleaned EDM-response case, two turns): self-correction passed, but
   ten sections on five questions made the answer long and redundant, the conclusion stated
   "die Ursache liegt an …", and an adapter/watcher hypothesis was missing.
