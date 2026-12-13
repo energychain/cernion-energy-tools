@@ -30,6 +30,18 @@ function deadlineDate(value) {
   return Number.isFinite(time) ? time : null;
 }
 
+// Days until a deadline counted in calendar days of the utility's time zone: a deadline today is
+// due today until the day ends, not overdue from its first hour.
+const TIME_ZONE = process.env.CET_TIME_ZONE || 'Europe/Berlin';
+
+function calendarDay(now, timeZone = TIME_ZONE) {
+  const [year, month, day] = new Intl.DateTimeFormat('en-CA', { timeZone })
+    .format(new Date(now))
+    .split('-')
+    .map(Number);
+  return Date.UTC(year, month - 1, day);
+}
+
 // Capacity per function from the model's active assignments (open cases the function can hold).
 function capacities(model, now) {
   const result = new Map();
@@ -71,7 +83,7 @@ function caseRow(doc, now) {
     alternatives: route.alternatives || [],
     urgency: envelope.urgency || 'offen',
     deadline: envelope.deadline || '',
-    daysLeft: due == null ? null : Math.floor((due - now) / DAY_MS),
+    daysLeft: due == null ? null : Math.round((due - calendarDay(now)) / DAY_MS),
     ownerGap: Boolean(route.ownerGap),
     confidence: Number.isFinite(route.confidence) ? route.confidence : null,
     uncertainties: route.uncertainties || [],
@@ -157,4 +169,4 @@ function priorities(docs, { model = null, now = Date.now(), limit = 50 } = {}) {
   };
 }
 
-module.exports = { deadlineDate, priorities };
+module.exports = { calendarDay, deadlineDate, priorities };

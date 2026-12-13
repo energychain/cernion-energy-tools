@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Case priorities count deadlines in calendar days
+
+- `GET /api/workbench/priorities` counts the days to a deadline in calendar days of the utility's
+  time zone (`CET_TIME_ZONE`, default Europe/Berlin). A deadline today was shown as overdue from
+  its first hour and every later deadline one day short (UAT ROU-006 on reg02: deadline 13.12.
+  "Frist überschritten" on 13.12., 18.12. "in 4 Tagen").
+
 ## Unreleased — The organisation model reports fields it does not know
 
 - Fields the organisation model does not know (for example person handling times) stay out of

@@ -42,7 +42,7 @@ describe('prioritised routing (FR-ROU-006)', () => {
       { now: NOW }
     );
     expect(out.cases.map((row) => row.caseId)).toEqual(['c2', 'c3', 'c1']);
-    expect(out.cases[1].reasons).toContain('Frist morgen');
+    expect(out.cases[1].reasons).toContain('Frist in 2 Tagen');
     expect(out.note).toContain('keine Bewertung einzelner Personen');
   });
 
@@ -77,6 +77,25 @@ describe('prioritised routing (FR-ROU-006)', () => {
       ownerGap: true,
       hitl: [{ kind: 'routing-triage', itemId: 'h-1', role: 'ROLE_TENANT_ADMIN' }],
     });
+  });
+
+  test('counts calendar days: a deadline today is due today until the day ends', () => {
+    const late = Date.parse('2026-12-13T16:30:00.000Z');
+    const out = priorities(
+      [doc('a', { deadline: '13.12.2026' }), doc('b', { deadline: '18.12.2026' })],
+      { now: late }
+    );
+    expect(out.cases.map((row) => [row.caseId, row.daysLeft])).toEqual([
+      ['a', 0],
+      ['b', 5],
+    ]);
+    expect(out.cases[0].reasons).toContain('Frist heute');
+    // 23:30 UTC on 13.12. is already 14.12. in the utility's time zone.
+    expect(
+      priorities([doc('a', { deadline: '13.12.2026' })], {
+        now: Date.parse('2026-12-13T23:30:00.000Z'),
+      }).cases[0].reasons
+    ).toContain('Frist überschritten');
   });
 
   test('reads only calendar dates as deadlines', () => {
