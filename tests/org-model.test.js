@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { ServiceBroker } = require('moleculer');
-const { normalizeModel, resolve, gaps } = require('../src/org-model');
+const { normalizeModel, resolve, gaps, ignoredFields } = require('../src/org-model');
 
 const MODEL = {
   assignments: [
@@ -215,6 +215,43 @@ describe('org-model service', () => {
       }),
     ]);
     await expect(call('save', { model: MODEL, reason: ' ' })).rejects.toMatchObject({ code: 422 });
+  });
+
+  it('leaves person data such as handling times out and reports the attempt (FR-ROU-006)', async () => {
+    const m = meta(['ROLE_TENANT_ADMIN'], 'tenant-e');
+    const reported = jest
+      .spyOn(require('../src/security-events'), 'recordGovernanceEvent')
+      .mockReturnValue(null);
+    const withPersonTimes = {
+      ...MODEL,
+      handlingTimes: { 'person-1': 42 },
+      assignments: MODEL.assignments.map((row, index) =>
+        index ? row : { ...row, capacity: 3, avgHandlingMinutesPerPerson: 17 }
+      ),
+    };
+    const saved = await broker.call(
+      'org-model.save',
+      { model: withPersonTimes, reason: 'Import mit Zusatzfeldern' },
+      { meta: m }
+    );
+    expect(saved.ignoredFields).toEqual([
+      'handlingTimes',
+      'assignments.avgHandlingMinutesPerPerson',
+    ]);
+    const current = await broker.call('org-model.current', {}, { meta: m });
+    expect(JSON.stringify(current.model)).not.toMatch(/handling/iu);
+    expect(current.model.assignments[0].capacity).toBe(3);
+    const clean = await broker.call(
+      'org-model.save',
+      { model: MODEL, reason: 'Sauber' },
+      { meta: m }
+    );
+    expect(clean.ignoredFields).toBeUndefined();
+    expect(reported).toHaveBeenCalledTimes(1);
+    reported.mockRestore();
+    expect(ignoredFields({ absences: [{ function: 'X', from: '2026-01-01', rating: 2 }] })).toEqual(
+      ['absences.rating']
+    );
   });
 
   it('each required gate of a case gets its own human review, once (FR-GAT-001)', async () => {

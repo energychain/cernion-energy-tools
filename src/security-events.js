@@ -104,6 +104,7 @@ const GOVERNANCE_KINDS = new Set([
   'gate_blocked',
   'llm_training_blocked',
   'model_activation_unapproved',
+  'org_model_fields_ignored',
 ]);
 
 // Records a governance event in the same chained log (RFP FR-EVI-005, FR-GAT-003, SEC-006, AI-006):
