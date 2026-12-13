@@ -160,6 +160,7 @@ async function reviewTurnReply(
     evidence = [],
     outbound = false,
     message = '',
+    conversation = [],
     envelopeShown = false,
     questions = [],
     ordered = false,
@@ -174,6 +175,12 @@ async function reviewTurnReply(
       unsourced,
       turnEvidence,
       questions,
+      personMessages: [
+        ...(Array.isArray(conversation) ? conversation : [])
+          .filter((turn) => turn?.role === 'user' && turn.content !== message)
+          .map((turn) => turn.content),
+        message,
+      ],
     });
     if (review.issues.length)
       logger?.info?.(
