@@ -33,6 +33,29 @@ function summarize(profile, { top = TOP, root = process.cwd() } = {}) {
     const key = `${frame.functionName || '(anonymous)'} ${url}:${(frame.lineNumber ?? -1) + 1}`;
     byFunction.set(key, (byFunction.get(key) || 0) + count);
   }
+  // The nearest frame of the application's own code above each sampled function: which of its
+  // calls spends the time inside a library (a PouchDB scan, JSON parsing).
+  const parent = new Map();
+  for (const node of profile.nodes)
+    for (const child of node.children || []) parent.set(child, node.id);
+  const own = (url) => /\/(src|services)\//u.test(url) && !url.includes('node_modules');
+  const appCaller = (id) => {
+    for (let at = id; at !== undefined; at = parent.get(at)) {
+      const frame = nodes.get(at)?.callFrame || {};
+      if (own(String(frame.url || '')))
+        return `${frame.functionName || '(anonymous)'} ${String(frame.url)
+          .replace(`file://${root}/`, '')
+          .replace(/^file:\/\/.*?\/(src|services)\//u, '$1/')}:${(frame.lineNumber ?? -1) + 1}`;
+    }
+    return null;
+  };
+  const byCaller = new Map();
+  for (const [id, count] of self) {
+    const frame = nodes.get(id)?.callFrame || {};
+    if (own(String(frame.url || ''))) continue;
+    const caller = appCaller(id);
+    if (caller) byCaller.set(caller, (byCaller.get(caller) || 0) + count);
+  }
   const totalMs = Math.round((profile.endTime - profile.startTime) / 1000);
   const rows = [...byFunction.entries()]
     .map(([location, count]) => ({ location, ms: Math.round(count * interval) }))
@@ -45,6 +68,11 @@ function summarize(profile, { top = TOP, root = process.cwd() } = {}) {
     samples: profile.samples.length,
     idle,
     top: rows.filter((row) => !/^\((idle|program)\)/u.test(row.location)).slice(0, top),
+    // Library time by the application call it serves.
+    callers: [...byCaller.entries()]
+      .map(([location, count]) => ({ location, ms: Math.round(count * interval) }))
+      .toSorted((a, b) => b.ms - a.ms)
+      .slice(0, top),
   };
 }
 
