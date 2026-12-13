@@ -158,7 +158,9 @@ test.each(['preflight', 'map', 'reduce'])(
     });
     try {
       expect((await chat(packed)).documentReview.status).toBe('pending');
-      expect((await chat('Ergebnis bitte.')).responseText).toContain('läuft noch');
+      // "läuft noch" is asserted in its own test with a budget that a chat turn cannot outlast:
+      // with 500 ms, a status turn under full test load took longer than the budget and the
+      // review had rightly timed out already (#197).
       const tasks = [...app.workbench.workbenchDocumentReviews.values()];
       // No provider release is needed to complete the lifecycle/shutdown handle.
       await Promise.all(tasks);
@@ -187,6 +189,36 @@ test.each(['preflight', 'map', 'reduce'])(
     }
   }
 );
+
+test('a running review answers a status request as still running, then completes', async () => {
+  // A budget no status turn can outlast, so the review is certainly still running (#197).
+  process.env.WORKBENCH_REVIEW_TIMEOUT_MS = '60000';
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  llm.generateStructured.mockImplementation(async (schema, raw) => {
+    if (schema.properties?.concern && JSON.parse(raw).message === request) await gate;
+    return model(schema, raw);
+  });
+  try {
+    expect((await chat(packed)).documentReview.status).toBe('pending');
+    const running = await chat('Ergebnis bitte.');
+    expect(running.documentReview.status).toBe('pending');
+    expect(running.responseText).toContain('läuft noch');
+    const tasks = [...app.workbench.workbenchDocumentReviews.values()];
+    release();
+    await Promise.all(tasks);
+    const [job] = await jobs();
+    expect(job.state).not.toBe('running');
+    expect(job.result.status).not.toBe('timeout');
+    const done = await chat('Ergebnis bitte.');
+    expect(done.documentReview.status).not.toBe('pending');
+    expect(done.responseText).not.toContain('läuft noch');
+  } finally {
+    release();
+  }
+});
 
 test.each(['schema', 'quota', 'exception'])(
   'a %s failure reaches a terminal state without blocking normal turns',
