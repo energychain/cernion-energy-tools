@@ -101,12 +101,38 @@ class CernionMCPClient {
    */
   static async _executeCall(toolName, params, token) {
     const client = new CernionMCPClient(token);
+    const times = { started: Date.now() };
     try {
       await client.connect();
-      return await client.callTool(toolName, params);
+      times.connected = Date.now();
+      const result = await client.callTool(toolName, params);
+      times.called = Date.now();
+      return result;
     } finally {
       await client.disconnect();
+      CernionMCPClient._reportSlowCall(toolName, times, Date.now());
     }
+  }
+
+  /**
+   * A call slower than MCP_SLOW_CALL_MS (default 3000) names its phases on stderr: connect, tool
+   * call and disconnect, in milliseconds, without parameters or results. Willi-Mako answers in
+   * about 1.5 s from the host but took 36 s on average inside a chat turn (2026-12-14).
+   * @private
+   */
+  static _reportSlowCall(toolName, times, ended) {
+    const limit = Number(process.env.MCP_SLOW_CALL_MS) || 3000;
+    if (ended - times.started < limit) return;
+    const phase = (from, to) => (Number.isFinite(from) && Number.isFinite(to) ? to - from : null);
+    process.stderr.write(
+      `[mcp-client] slow call ${JSON.stringify({
+        tool: toolName,
+        totalMs: ended - times.started,
+        connectMs: phase(times.started, times.connected),
+        callMs: phase(times.connected, times.called),
+        disconnectMs: phase(times.called ?? times.connected, ended),
+      })}\n`
+    );
   }
 
   // ─── Constructor ────────────────────────────────────────────────────────────
