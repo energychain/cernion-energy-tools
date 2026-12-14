@@ -11,6 +11,16 @@
   with its catalog budget, and none starts after the turn's tool budget (`CET_CODE_LOOKUP_MS`,
   default 8000, when no deadline is given). Codes beyond eight stay unresolved, as before for any
   code without a source.
+## Unreleased — Observability logs and metrics without Mango indexes
+
+- Every log entry and action metric is stored in the observability PouchDB. Its retention pruning
+  and the log/metric listings queried five Mango indexes; an index is brought up to date when it is
+  queried, so each query decoded every entry written since the last one on the event loop. On prod
+  the indexes held about 22 GB and PouchDB decoding was the busy time of a chat turn (CPU profile on
+  43925692), while knowledge sources that answer in about 1.7 s timed out after 4–10 s.
+- Pruning and listings now read by the time-ordered ids (`log:<ms>:<uuid>`), in pages that yield
+  between reads; listings return the newest entries first. The earlier indexes are removed once in
+  the background (derived data only).
 ## Unreleased — A review of an analysis keeps its frame and its open alternatives
 
 - A request to correct or compress the previous analysis without new sub-questions (BM-004 T2:
