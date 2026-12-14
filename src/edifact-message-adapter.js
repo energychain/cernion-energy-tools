@@ -348,7 +348,7 @@ function exactCodeToken(text, code) {
   return false;
 }
 
-async function resolve(ctx, codes) {
+async function resolve(ctx, codes, { timeout = 800 } = {}) {
   const resolutions = [];
   // Bound remote work; every unqueried qualifier stays explicitly unresolved.
   for (let i = 0; i < codes.length; i++) {
@@ -363,7 +363,7 @@ async function resolve(ctx, codes) {
         const result = await ctx.call(
           'willi-mako.resolveStructure',
           { category: 'edifact', query: `${code.tag} Qualifier ${code.value}`, limit: 3 },
-          { timeout: 800 }
+          { timeout }
         );
         sources =
           result?.success === false

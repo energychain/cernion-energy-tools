@@ -19,66 +19,106 @@ function citedSource(source, code) {
     : null;
 }
 
-async function resolveReferencedCodes(ctx, references, access) {
-  const adapter = require('./edifact-message-adapter');
-  const results = [];
-  for (const reference of references.slice(0, 20)) {
-    const code = { ...reference, tag: reference.family };
-    const resolved = await adapter.resolve(
-      {
-        ...ctx,
-        meta: {
-          ...ctx.meta,
-          workbenchEvidenceAccess: access,
-        },
-      },
-      [code]
-    );
-    const sources = (resolved[0]?.sources || [])
-      .map((source) => citedSource(source, code))
-      .filter(Boolean)
-      .map((source) => ({ ...source, source: 'willi-mako' }));
-    const trace = [];
-    for (const id of ['knowledge-rag', 'knowledge-rag-federated']) {
-      const started = performance.now();
-      let status = 'skipped',
-        found = [];
-      if (access[id] !== false) {
-        try {
-          const adapters = require('./personal-agent-knowledge-rag');
-          const query =
-            id === 'knowledge-rag'
-              ? adapters.queryKnowledgeEvidence
-              : adapters.queryFederatedEvidence;
-          const result = await query(ctx, {
-            query: `${reference.family} ${reference.value}`,
-            limit: 5,
-            summaryMaxChars: 1200,
-            timeoutMs: sourceCatalog.sources.find((item) => item.id === id).timeoutMs,
-          });
-          found = (result.hits || []).map((source) => citedSource(source, code)).filter(Boolean);
-          status = found.length ? 'available' : 'empty';
-        } catch {
-          status = 'unavailable';
-        }
-      }
-      sources.push(...found.map((source) => ({ ...source, source: id })));
-      trace.push({
-        source: id,
-        status,
-        hitCount: found.length,
-        called: status !== 'skipped',
-        ms: Math.round(performance.now() - started),
+// Codes named in a message are looked up in Willi-Mako and both knowledge bases, all three at
+// once, at most CODE_LOOKUPS codes and CODE_CONCURRENCY at a time, within one deadline after which
+// no lookup starts; codes beyond them stay unresolved. Looked up one after another with 800 ms for
+// Willi-Mako (which needs about 1.5 s), twenty codes kept up to sixty requests running into the
+// turn's own retrieval, whose sources then timed out (prod 2026-12-13: 30 of 43 Willi timeouts at
+// 799 ms).
+const CODE_LOOKUPS = 8;
+const CODE_CONCURRENCY = 3;
+const CODE_BUDGET_MS = Number(process.env.CET_CODE_LOOKUP_MS) || 8000;
+const MIN_CALL_MS = 500;
+
+const budgetOf = (id) => sourceCatalog.sources.find((item) => item.id === id)?.timeoutMs || 4000;
+
+async function lookupSource(ctx, id, code, reference, access, deadline) {
+  const started = performance.now();
+  const remaining = deadline - started;
+  if (access[id] === false) return { id, status: 'skipped', found: [], ms: 0 };
+  if (remaining < MIN_CALL_MS) return { id, status: 'not_started', found: [], ms: 0 };
+  const timeoutMs = Math.min(budgetOf(id), remaining);
+  try {
+    let hits;
+    if (id === 'willi-mako') {
+      const resolved = await require('./edifact-message-adapter').resolve(
+        { ...ctx, meta: { ...ctx.meta, workbenchEvidenceAccess: access } },
+        [code],
+        { timeout: timeoutMs }
+      );
+      hits = resolved[0]?.sources || [];
+    } else {
+      const adapters = require('./personal-agent-knowledge-rag');
+      const query =
+        id === 'knowledge-rag' ? adapters.queryKnowledgeEvidence : adapters.queryFederatedEvidence;
+      const result = await query(ctx, {
+        query: `${reference.family} ${reference.value}`,
+        limit: 5,
+        summaryMaxChars: 1200,
+        timeoutMs,
       });
+      hits = result.hits || [];
     }
-    results.push({
-      ...reference,
-      kind: reference.family,
-      status: sources.length ? 'resolved' : 'unresolved',
-      sources,
-      trace,
-    });
+    const found = hits.map((source) => citedSource(source, code)).filter(Boolean);
+    return {
+      id,
+      status: found.length ? 'available' : 'empty',
+      found,
+      ms: Math.round(performance.now() - started),
+    };
+  } catch {
+    return { id, status: 'unavailable', found: [], ms: Math.round(performance.now() - started) };
   }
+}
+
+async function resolveReference(ctx, reference, access, deadline) {
+  const code = { ...reference, tag: reference.family };
+  const looked = await Promise.all(
+    ['willi-mako', 'knowledge-rag', 'knowledge-rag-federated'].map((id) =>
+      lookupSource(ctx, id, code, reference, access, deadline)
+    )
+  );
+  const sources = looked.flatMap((row) =>
+    row.found.map((source) => ({ ...source, source: row.id }))
+  );
+  return {
+    ...reference,
+    kind: reference.family,
+    status: sources.length ? 'resolved' : 'unresolved',
+    sources,
+    trace: looked
+      .filter((row) => row.id !== 'willi-mako')
+      .map((row) => ({
+        source: row.id,
+        status: row.status,
+        hitCount: row.found.length,
+        called: !['skipped', 'not_started'].includes(row.status),
+        ms: row.ms,
+      })),
+  };
+}
+
+async function resolveReferencedCodes(ctx, references, access, { deadline } = {}) {
+  const until = Number.isFinite(deadline) ? deadline : performance.now() + CODE_BUDGET_MS;
+  const listed = references.slice(0, 20);
+  const results = new Array(listed.length);
+  let next = 0;
+  // Each worker takes the next code when its current one is done.
+  const worker = async () => {
+    if (next >= Math.min(listed.length, CODE_LOOKUPS)) return;
+    const index = next++;
+    results[index] = await resolveReference(ctx, listed[index], access, until);
+    return worker();
+  };
+  await Promise.all(Array.from({ length: CODE_CONCURRENCY }, worker));
+  for (let index = CODE_LOOKUPS; index < listed.length; index++)
+    results[index] = {
+      ...listed[index],
+      kind: listed[index].family,
+      status: 'unresolved',
+      sources: [],
+      trace: [],
+    };
   return results;
 }
 

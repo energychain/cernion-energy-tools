@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Code lookups no longer crowd out the turn's knowledge sources
+
+- Codes named in a message (for example A35, Z12, E_0624) were looked up one after another: per
+  code Willi-Mako with 800 ms (it needs about 1.5 s, so it always timed out), then the knowledge
+  base (7 s) and the federated base (10 s). With many codes up to sixty requests kept running past
+  the tool budget into the turn's own retrieval, whose sources then timed out (prod 2026-12-13: 30
+  of 43 Willi-Mako timeouts at 799 ms; knowledge-rag and federated timeouts in the same turns).
+- Now at most eight codes are looked up, three at a time, the three sources of a code at once, each
+  with its catalog budget, and none starts after the turn's tool budget (`CET_CODE_LOOKUP_MS`,
+  default 8000, when no deadline is given). Codes beyond eight stay unresolved, as before for any
+  code without a source.
 ## Unreleased — Observability logs and metrics without Mango indexes
 
 - Every log entry and action metric is stored in the observability PouchDB. Its retention pruning

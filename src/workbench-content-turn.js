@@ -1404,7 +1404,10 @@ async function runContentTurn(
     situation,
     access,
     service.settings.workbenchCodeCatalog,
-    service.settings.workbenchKnowledgeSources || sourceDefaults
+    service.settings.workbenchKnowledgeSources || sourceDefaults,
+    // No code lookup starts after the tool budget: one still running would compete with the
+    // turn's own retrieval for the same knowledge sources.
+    { deadline: toolDeadline }
   );
 
   let retrieval;
