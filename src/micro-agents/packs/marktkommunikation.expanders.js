@@ -70,17 +70,68 @@ const unavailable = (searched, scope, error) => ({
 
 // ---- Willi-Mako sources -------------------------------------------------------------------------
 
+// The micro-agents search Willi-Mako once per recognised object (each response code, process,
+// case, concern): about ten searches at once in one turn, next to the turn's own retrieval, on
+// the shared MCP service, which then took 20-60 s per search instead of about 1.5 s (prod
+// 2026-12-14, MCP phases on 2853aa7c). At most WILLI_CONCURRENCY of their searches run at once;
+// waiting counts against a search's budget, and an identical search already running is shared.
+const WILLI_CONCURRENCY = Number(process.env.CET_MICRO_WILLI_CONCURRENCY) || 2;
+const williGate = { running: 0, waiting: [] };
+const williInFlight = new Map();
+
+function releaseWilli() {
+  williGate.running -= 1;
+  const next = williGate.waiting.shift();
+  if (next) next();
+}
+
+// Runs `task(remainingMs)` once a slot is free within `timeoutMs`; otherwise a source timeout.
+async function withWilliSlot(timeoutMs, task) {
+  const started = Date.now();
+  if (williGate.running >= WILLI_CONCURRENCY) {
+    const admitted = await new Promise((resolve) => {
+      const entry = () => {
+        clearTimeout(timer);
+        resolve(true);
+      };
+      const timer = setTimeout(() => {
+        const index = williGate.waiting.indexOf(entry);
+        if (index >= 0) williGate.waiting.splice(index, 1);
+        resolve(false);
+      }, timeoutMs);
+      williGate.waiting.push(entry);
+    });
+    if (!admitted) {
+      const error = new Error('Willi-Mako search waited past its budget');
+      error.name = 'RequestTimeoutError';
+      return { error };
+    }
+  }
+  williGate.running += 1;
+  try {
+    return await task(Math.max(1, timeoutMs - (Date.now() - started)));
+  } finally {
+    releaseWilli();
+  }
+}
+
+function sharedWilliCall(ctx, query, timeoutMs) {
+  const tenant = ctx.meta?.tenantId || ctx.meta?.authUser?.tenantId || '';
+  const key = `${tenant}\u0000${query}`;
+  if (williInFlight.has(key)) return williInFlight.get(key);
+  const call = withWilliSlot(timeoutMs, (remaining) =>
+    safeCall(ctx, WILLI, { query, limit: 5, includeContent: true }, remaining)
+  ).finally(() => williInFlight.delete(key));
+  williInFlight.set(key, call);
+  return call;
+}
+
 /**
  * Searches Willi-Mako and keeps hits that carry a title, a reference and, when `mustContain`
  * is given, every one of those codes as an exact token of the source text.
  */
 async function williSources(ctx, query, { mustContain = [], timeoutMs = CALL_TIMEOUT_MS } = {}) {
-  const call = await safeCall(
-    ctx,
-    WILLI,
-    { query: clip(query), limit: 5, includeContent: true },
-    timeoutMs
-  );
+  const call = await sharedWilliCall(ctx, clip(query), timeoutMs);
   if (call.error) return { hits: [], negative: unavailable(query, WILLI_SCOPE, call.error) };
   const result = call.value;
   if (!result || result.success === false) {
@@ -776,4 +827,5 @@ module.exports = {
   playbooks,
   LLM_PHASE,
   ANALYSIS_RULES,
+  williSources,
 };

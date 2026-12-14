@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Micro-agent Willi-Mako searches limited and shared
+
+- After the code lookups were batched (#213) a first turn still put about fifteen Willi-Mako
+  searches on the shared MCP service at once, ten of them from the market-communication
+  micro-agents (one per recognised response code, process, case and concern); each took 20–60 s
+  instead of about 1.5 s (MCP phases on 2853aa7c).
+- At most two micro-agent searches now run at once (`CET_MICRO_WILLI_CONCURRENCY`); the wait counts
+  against a search's budget and a search that cannot start in time is a source timeout, as before.
+  An identical search already running is shared. The turn's own retrieval is not limited.
+
 ## Unreleased — Codes are looked up together, one search per source
 
 - Slow-call phases on b9788663 showed where Willi-Mako's time goes in a chat turn: connect about
