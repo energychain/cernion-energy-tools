@@ -132,3 +132,50 @@ test('a review of the previous analysis keeps its frame and sub-questions', asyn
     await environment.cleanup();
   }
 });
+
+// Uslar replay on 36760701: four numbered asks, outputKind analysis, analysisRequest not set.
+test('a work turn classified as analysis reaches the micro-agents as an analysis', async () => {
+  jest.resetModules();
+  jest.doMock('../src/workbench-case-state', () => require('./helpers/workbench-case-state-stub'));
+  const runMicroAgents = jest.fn(async () => ({ evidence: [], findings: [], trace: [] }));
+  jest.doMock('../src/micro-agents/orchestrator', () => ({
+    microAgentsEnabled: () => true,
+    runMicroAgents,
+  }));
+  const freshLlm = require('../src/llm-client');
+  freshLlm.generateStructured.mockResolvedValue({
+    concern: 'Rechnungen bleiben aus',
+    situation: 'Zwei Monatsrechnungen fehlen.',
+    participants: [],
+    identifiers: [],
+    deadlines: [],
+    hypotheses: [],
+    missingInformation: [],
+    requestedAction: { description: 'Prüfen', externalEffect: false, draftRequested: false },
+    turnKind: 'work',
+    retrievalTerms: [],
+    dataNeeds: '',
+    outputKind: 'analysis',
+    analysisRequest: { asked: false, basis: '', questions: [] },
+  });
+  freshLlm.generateText.mockResolvedValue(
+    JSON.stringify({ interpretation: [], expectation: [], nextSteps: [], draft: [] })
+  );
+  const { createCaseBroker } = require('./helpers/case-linking-broker');
+  const environment = await createCaseBroker();
+  await environment.broker.start();
+  try {
+    await environment.call(
+      'workbench.chat',
+      {
+        channel: 'open-webui',
+        conversationId: 'synthetic-billing',
+        message: 'Synthetisch: Bitte 1) trenne Tatsachen 2) nenne Prüfungen.',
+      },
+      meta
+    );
+    expect(runMicroAgents).toHaveBeenCalledWith(expect.objectContaining({ analysis: true }));
+  } finally {
+    await environment.cleanup();
+  }
+});

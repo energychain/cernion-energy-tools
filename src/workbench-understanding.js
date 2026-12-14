@@ -600,6 +600,8 @@ async function understand({
               'Bei threadTimeline liefere timeline mit einer Zeile pro Nachricht: belegte Absenderrolle, unverändertes Datum, Kernaussage und berichtete berichtete Aussagen in assertions. Chronologisch ordnen. observations benennt belegte Widersprüche oder unbeantwortete Fragen im Verlauf. Codes nur typisiert erfassen, keine Deutung aus Modellwissen ergänzen.',
             factBasisInstruction:
               'WICHTIG: Ein unveränderter Zustand seit einem Datum belegt keinen früheren Start oder Inbetriebnahmetermin. Diese Angabe beantwortet nur die Frage nach Änderungen. Unbekannte Startzeitpunkte bleiben offen; niemals daraus einen früheren Beginn ableiten. Jede Rückfrage betrifft genau einen unabhängigen Punkt. Startdatum und Leistung sind zwei verschiedene Punkte mit getrennten stabilen keys und getrennten Fragen, niemals mit und zu einer Frage bündeln. Bereits gestellte Fragen nicht unter neuen keys wiederholen. Wenn der unbekannte Punkt schon gefragt wurde, nur bedingt weiterführen; andere unabhängige neue entscheidende Angaben dürfen gefragt werden.',
+            catalogInstruction:
+              'hypotheses ordnet den Fall den Bereichen aus catalog zu. Die domain mit der höchsten confidence ist der Bereich, dem das Arbeitsergebnis gehört, das ausbleibt, falsch ist oder geklärt werden soll (der Gegenstand des Auftrags). Bereiche, in denen nur eine vermutete Erklärung, eine betroffene Vorstufe oder ein Prüfschritt liegt, folgen mit geringerer confidence.',
             catalog: previous
               ? {
                   domains: catalog.domains,
