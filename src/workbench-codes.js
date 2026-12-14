@@ -22,12 +22,14 @@ async function resolveCodes(
   situation,
   access,
   catalog = defaults,
-  sourceCatalog = sourceDefaults
+  sourceCatalog = sourceDefaults,
+  { deadline } = {}
 ) {
   const referenced = await require('./workbench-code-sources').resolveReferencedCodes(
     ctx,
     situation.codeReferences || [],
-    access
+    access,
+    { deadline }
   );
   const evidence = [],
     resolutions = [],
