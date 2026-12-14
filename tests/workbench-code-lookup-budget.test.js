@@ -8,25 +8,35 @@ const references = Array.from({ length: 12 }, (_, index) => ({
 }));
 
 describe('code lookups are bounded and end with the deadline (prod 2026-12-13)', () => {
-  test('at most eight codes, three at a time, all three sources of a code at once', async () => {
-    let running = 0;
-    let peak = 0;
+  test('one search per source for up to eight codes, each hit assigned by exact code', async () => {
     const ctx = {
       meta: {},
-      call: jest.fn(async () => {
-        running += 1;
-        peak = Math.max(peak, running);
-        await new Promise((resolve) => setTimeout(resolve, 30));
-        running -= 1;
-        return { data: { sources: [] }, results: [] };
-      }),
+      call: jest.fn(async (action) =>
+        action === 'willi-mako.resolveStructure'
+          ? {
+              data: {
+                sources: [
+                  {
+                    title: 'Codeliste',
+                    sectionId: 's1',
+                    excerpt: 'Prüfcode Z03 bedeutet Beispiel.',
+                  },
+                ],
+              },
+            }
+          : { results: [] }
+      ),
     };
     const results = await resolveReferencedCodes(ctx, references, {});
     expect(results).toHaveLength(12);
-    expect(results.every((row) => row.status === 'unresolved')).toBe(true);
-    expect(ctx.call).toHaveBeenCalledTimes(8 * 3);
-    expect(peak).toBeLessThanOrEqual(9);
-    expect(peak).toBeGreaterThan(3);
+    expect(ctx.call).toHaveBeenCalledTimes(3);
+    const willi = ctx.call.mock.calls.find(([action]) => action === 'willi-mako.resolveStructure');
+    expect(willi[1].query).toContain('Z00');
+    expect(willi[1].query).toContain('Z07');
+    expect(willi[1].query).not.toContain('Z08');
+    expect(results[3]).toMatchObject({ value: 'Z03', status: 'resolved' });
+    expect(results[3].sources[0]).toMatchObject({ source: 'willi-mako', sectionId: 's1' });
+    expect(results[2].status).toBe('unresolved');
     expect(results[10].trace).toEqual([]);
   });
 

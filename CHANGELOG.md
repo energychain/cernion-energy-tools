@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Codes are looked up together, one search per source
+
+- Slow-call phases on b9788663 showed where Willi-Mako's time goes in a chat turn: connect about
+  0.2 s, disconnect about 0 s, the tool call itself 23–56 s (federated 32–62 s), while the service
+  answers in about 1.5 s on its own. The turn itself loaded it: one search per code in the message
+  put up to 24 requests on the shared MCP service at once.
+- Codes are now looked up together: one search per source (Willi-Mako, knowledge base, federated
+  base) with all codes, at most eight; each hit is assigned to the codes it cites exactly, as
+  before. Three requests instead of up to twenty-four.
+
 ## Unreleased — Slow MCP calls name their phases
 
 - An MCP call slower than `MCP_SLOW_CALL_MS` (default 3000) writes one line to stderr with the tool
