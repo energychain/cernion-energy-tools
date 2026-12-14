@@ -59,25 +59,46 @@ function getConfig() {
   return { ...state.config };
 }
 
+// Logs and metrics are read and pruned by their time-ordered ids (`log:<ms>:<uuid>`), never by a
+// Mango index: an index is brought up to date when it is queried, and that update decoded every
+// entry written since the last query on the event loop (prod 2026-12-13: five indexes of about
+// 4.5 GB each, PouchDB decoding was the busy time of a chat turn while sources timed out).
+const LEGACY_INDEX_FIELDS = [
+  ['docType', 'timestamp'],
+  ['docType', 'service', 'timestamp'],
+  ['docType', 'level', 'timestamp'],
+  ['docType', 'action', 'timestamp'],
+  ['docType', 'status', 'timestamp'],
+];
+
 async function init() {
   state.disabled = false;
   if (state.db) return state.db;
   if (!state.initPromise) {
     state.db = new PouchDB(state.config.dbPath, { auto_compaction: true });
-    state.initPromise = (async () => {
-      await state.db.createIndex({ index: { fields: ['docType', 'timestamp'] } });
-      await state.db.createIndex({ index: { fields: ['docType', 'service', 'timestamp'] } });
-      await state.db.createIndex({ index: { fields: ['docType', 'level', 'timestamp'] } });
-      await state.db.createIndex({ index: { fields: ['docType', 'action', 'timestamp'] } });
-      await state.db.createIndex({ index: { fields: ['docType', 'status', 'timestamp'] } });
-      return state.db;
-    })().catch((err) => {
-      state.initPromise = null;
-      state.db = null;
-      throw err;
+    state.initPromise = Promise.resolve(state.db);
+    // The indexes earlier versions created are derived data only; they are removed in the
+    // background so their files are freed.
+    const db = state.db;
+    setImmediate(() => {
+      dropLegacyIndexes(db).catch(() => null);
     });
   }
   return state.initPromise;
+}
+
+const sameFields = (index, fields) =>
+  JSON.stringify((index.def?.fields || []).map((field) => Object.keys(field)[0])) ===
+  JSON.stringify(fields);
+
+async function dropLegacyIndexes(db) {
+  const { indexes } = await db.getIndexes();
+  const legacy = indexes.filter(
+    (index) => index.ddoc && LEGACY_INDEX_FIELDS.some((fields) => sameFields(index, fields))
+  );
+  await Promise.all(legacy.map((index) => db.deleteIndex(index)));
+  if (legacy.length) await db.viewCleanup();
+  return legacy.length;
 }
 
 async function close() {
@@ -210,18 +231,17 @@ async function maybeRunGc(db) {
   await pruneDocs(db, 'metric', state.config.metricRetentionDays);
 }
 
+const idAt = (docType, millis) => `${docType}:${String(Math.max(0, Math.floor(millis)))}`;
+
 async function pruneDocs(db, docType, retentionDays) {
-  const cutoffIso = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
-  const response = await db.find({
-    selector: {
-      docType,
-      timestamp: { $lt: cutoffIso },
-    },
-    fields: ['_id', '_rev'],
+  const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+  const { rows } = await db.allDocs({
+    startkey: `${docType}:`,
+    endkey: idAt(docType, cutoff),
     limit: MAX_GC_DOCS_PER_RUN,
   });
-  if (!response.docs.length) return;
-  await db.bulkDocs(response.docs.map((doc) => ({ ...doc, _deleted: true })));
+  if (!rows.length) return;
+  await db.bulkDocs(rows.map((row) => ({ _id: row.id, _rev: row.value.rev, _deleted: true })));
 }
 
 async function listLogs(filters = {}) {
@@ -248,7 +268,7 @@ async function listMetrics(filters = {}) {
   const db = await init();
   const limit = clampLimit(filters.limit, 100, 1, 1000);
   const docs = await findDocs(db, 'metric', filters, limit * 5);
-  return docs.sort(sortDescByTimestamp).slice(0, limit).map(toPublicDoc);
+  return docs.toSorted(sortDescByTimestamp).slice(0, limit).map(toPublicDoc);
 }
 
 function clampLimit(value, fallback, min, max) {
@@ -257,23 +277,46 @@ function clampLimit(value, fallback, min, max) {
   return Math.min(max, Math.max(min, parsed));
 }
 
+// Entries of one type, newest first, in the time range, read in pages by id and filtered; at most
+// MAX_SCAN entries are read per request.
+const PAGE = 500;
+const MAX_SCAN = 20000;
+
+function matches(doc, docType, filters) {
+  if (doc?.docType !== docType) return false;
+  if (filters.service && doc.service !== String(filters.service)) return false;
+  if (filters.action && doc.action !== String(filters.action)) return false;
+  if (docType === 'log' && filters.level && doc.level !== String(filters.level).toLowerCase())
+    return false;
+  if (docType === 'metric' && filters.status && doc.status !== String(filters.status).toLowerCase())
+    return false;
+  return true;
+}
+
 async function findDocs(db, docType, filters, limit) {
-  const selector = { docType };
-
-  if (filters.service) selector.service = String(filters.service);
-  if (filters.action) selector.action = String(filters.action);
-  if (docType === 'log' && filters.level) selector.level = String(filters.level).toLowerCase();
-  if (docType === 'metric' && filters.status)
-    selector.status = String(filters.status).toLowerCase();
-
-  const range = buildTimestampSelector(filters.since, filters.until, filters.sinceMinutes);
-  if (range) selector.timestamp = range;
-
-  const response = await db.find({
-    selector,
-    limit: Math.max(limit, 1),
-  });
-  return response.docs || [];
+  const range = buildTimestampSelector(filters.since, filters.until, filters.sinceMinutes) || {};
+  const from = range.$lte ? Date.parse(range.$lte) : Date.now() + 60 * 60 * 1000;
+  const to = range.$gte ? Date.parse(range.$gte) : 0;
+  const endkey = idAt(docType, to);
+  const found = [];
+  // One page after the other, yielding in between so a long listing never holds the event loop.
+  const page = async (startkey, scanned) => {
+    const { rows } = await db.allDocs({
+      startkey,
+      endkey,
+      descending: true,
+      include_docs: true,
+      limit: PAGE,
+      skip: scanned ? 1 : 0,
+    });
+    for (const row of rows) if (matches(row.doc, docType, filters)) found.push(row.doc);
+    const total = scanned + rows.length;
+    if (rows.length < PAGE || total >= MAX_SCAN || found.length >= limit) return;
+    await new Promise((resolve) => setImmediate(resolve));
+    return page(rows.at(-1).id, total);
+  };
+  await page(`${idAt(docType, from)}\uffff`, 0);
+  return found.slice(0, limit);
 }
 
 function buildTimestampSelector(since, until, sinceMinutes) {
@@ -320,4 +363,5 @@ module.exports = {
   captureMetric,
   listLogs,
   listMetrics,
+  dropLegacyIndexes,
 };
