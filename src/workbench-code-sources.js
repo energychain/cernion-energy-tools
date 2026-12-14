@@ -60,6 +60,11 @@ async function lookupSource(ctx, id, query, access, deadline) {
   }
 }
 
+function traceStatus(status, citedCount) {
+  if (status !== 'searched') return status;
+  return citedCount ? 'available' : 'empty';
+}
+
 function resolutionOf(reference, looked) {
   const code = { ...reference, tag: reference.family };
   const found = looked.map((row) => ({
@@ -78,7 +83,7 @@ function resolutionOf(reference, looked) {
       .filter(({ row }) => row.id !== 'willi-mako')
       .map(({ row, sources: cited }) => ({
         source: row.id,
-        status: row.status === 'searched' ? (cited.length ? 'available' : 'empty') : row.status,
+        status: traceStatus(row.status, cited.length),
         hitCount: cited.length,
         called: !['skipped', 'not_started'].includes(row.status),
         ms: row.ms,
