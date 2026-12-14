@@ -1,0 +1,34 @@
+{
+  "name": "CET-Analyseregeln Abrechnungsfälle",
+  "version": "billing-analysis-1",
+  "validFrom": "2026-12-14",
+  "status": "Fachliche Arbeitsregeln von CET für die Klärung ausbleibender oder fehlerhafter Rechnungen (Meter-to-Cash). Sie ersetzen keine Festlegung der Bundesnetzagentur, keine Anwendungshilfe und keine Prozessbeschreibung des Mandanten; Fristen ergeben sich nur aus einer versionierten Regel mit Gültigkeit.",
+  "groups": [
+    {
+      "id": "path",
+      "title": "Prüfpfad einer ausbleibenden Rechnung",
+      "rules": [
+        "Eine ausbleibende oder fehlerhafte Rechnung wird entlang der Abrechnungskette geklärt, Schritt für Schritt und rein lesend: (1) Vertrag, Rechnungseinheit, Abrechnungszeitraum und Abrechnungsstatus vollständig lesen; (2) alle abrechnungsrelevanten Register nach OBIS-Kennzahl, Einheit, Stichtag, Wert, Herkunft und Plausibilitätsstatus prüfen; (3) Lieferschein beziehungsweise Netznutzungsabrechnung und den letzten konsistenten Abrechnungsschritt für jeden betroffenen Zeitraum feststellen; (4) den Ablehnungsgrund einer Messwertanforderung lesen und unterscheiden, ob er Marktlokation, Messlokation oder Register betrifft; (5) Rechnung und Rechnungsnachricht (INVOIC) getrennt verfolgen.",
+        "Die Abrechnungskette hat getrennte Stufen, die einzeln belegt werden: Abrechnungsvoraussetzungen (Vertrag, Rechnungseinheit, Messwerte) → Lieferschein beziehungsweise Netznutzungsabrechnung → Rechnungserzeugung → Rechnungsfreigabe → INVOIC erzeugt → versendet → technisch und fachlich bestätigt oder abgelehnt. Eine Aussage über eine Stufe belegt keine andere.",
+        "Ein Status wie „wartet auf Ablesung“ benennt die Stufe, an der der Vorgang steht, nicht ihre Ursache; die Ursache ist erst mit dem Beleg der fehlenden Voraussetzung festgestellt."
+      ]
+    },
+    {
+      "id": "registers",
+      "title": "Registerarten nicht gleichsetzen",
+      "rules": [
+        "Ein Maximum- beziehungsweise Leistungsregister (Leistung, etwa kW) ist kein Wirkarbeits- oder Energiemengenregister (Arbeit, etwa kWh); Blindarbeitsregister (etwa kvarh) sind wieder eigene Register. Ein Wert in einem Register sagt nichts über ein anderes aus.",
+        "Ein Nullwert in einem Maximumregister ist für sich kein Beleg fehlender oder falscher Arbeitsmengen und keine wahrscheinliche Ursache, solange die abrechnungsrelevanten Arbeitsregister nicht geprüft sind; er ist eine Beobachtung, die mit der Registerprüfung eingeordnet wird.",
+        "Welche Register abrechnungsrelevant sind, ergibt sich aus dem Vertrag beziehungsweise der Abrechnungskonfiguration der Rechnungseinheit, nicht aus dem zuerst geöffneten Register."
+      ]
+    },
+    {
+      "id": "interim",
+      "title": "Zwischenantwort an den Marktpartner",
+      "rules": [
+        "Eine Zwischenantwort an den anfragenden Marktpartner nennt den Gegenstand, den laufenden Prüfstand (was derzeit geprüft wird) und das weitere Vorgehen (Rückmeldung nach Abschluss der Prüfung mit dem Ergebnis oder den noch benötigten Angaben).",
+        "Sie nennt keine Ursache, keinen Rechnungstermin und kein Verschulden, solange die Prüfung sie nicht belegt, und sagt das ausdrücklich, wenn danach gefragt wurde."
+      ]
+    }
+  ]
+}

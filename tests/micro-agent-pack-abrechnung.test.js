@@ -363,6 +363,21 @@ describe('micro-agent pack abrechnung', () => {
     );
   });
 
+  test('an analysis assignment gets the billing analysis rules with the concern', async () => {
+    llm.generateStructured
+      .mockResolvedValueOnce({ picks: [] })
+      .mockResolvedValueOnce({ picks: [] });
+    const finding = await expand(
+      { kind: 'concern', value: 'TESTDATEN Monatsrechnungen bleiben aus' },
+      { analysis: true }
+    );
+    const rules = finding.facts.filter((fact) => fact.basis === 'rule');
+    expect(rules.map((fact) => fact.provenance.ref)).toEqual(['path', 'registers', 'interim']);
+    expect(rules[1].passage).toMatch(/Maximum- beziehungsweise Leistungsregister/u);
+    const plain = await expand({ kind: 'concern', value: 'TESTDATEN Frage' });
+    expect(plain.facts.filter((fact) => fact.basis === 'rule')).toHaveLength(0);
+  });
+
   test('a failing model gives an open question, not a negative', async () => {
     llm.generateStructured.mockRejectedValueOnce(new Error('model down'));
     const finding = await expand({ kind: 'concern', value: 'Welche Umlagen gelten?' });

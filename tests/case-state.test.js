@@ -2261,3 +2261,50 @@ describe('the review sees the person and never cuts a word (BM-002 T2 on fa2ee92
     expect(input.instruction).toContain('personMessages');
   });
 });
+
+describe('a gate rewrite never empties a section (Uslar practice run on 91a5b6be)', () => {
+  const { authorityGate } = require('../src/case-state');
+  test('a rewrite that drops a letter body is not used; the letter stays', async () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: { object: 'Rechnung', task: 'Zwischenantwort' },
+    });
+    const body =
+      'Wir prüfen derzeit die Voraussetzungen und die für beide Zeiträume vorliegenden Angaben. ' +
+      'Eine belastbare Ursache oder ein Termin lässt sich daraus noch nicht ableiten. ' +
+      'Wir melden uns nach Abschluss der Prüfung mit dem Ergebnis oder den noch benötigten Angaben.';
+    const draft = [
+      '## 1) Fakten',
+      '',
+      'Belegt ist der berichtete Stand. '.repeat(60),
+      '',
+      '## 3) Zwischenantwort',
+      '',
+      'Sehr geehrte Damen und Herren,',
+      '',
+      'vielen Dank für Ihre Anfrage.',
+      '',
+      body,
+      '',
+      'Mit freundlichen Grüßen',
+    ].join('\n');
+    const emptied = draft.replace(body, '');
+    const llm = {
+      generateStructured: jest
+        .fn()
+        .mockResolvedValueOnce({
+          statements: [
+            {
+              excerpt:
+                'Wir prüfen derzeit die Voraussetzungen und die für beide Zeiträume vorliegenden Angaben.',
+              subject: 'status',
+              presentedAs: 'existing',
+              backing: '',
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ revisedReply: emptied }),
+    };
+    const result = await authorityGate(draft, state, { llm, outbound: true });
+    expect(result.reply).toContain(body);
+  });
+});
