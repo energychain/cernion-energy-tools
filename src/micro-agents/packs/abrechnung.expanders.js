@@ -329,7 +329,24 @@ async function listedSettlements(ctx, period) {
   return { facts, negatives: [] };
 }
 
-async function expandInvoice(ctx, object) {
+// Versioned analysis rules of the pack (billing chain, register kinds, interim answer), one fact
+// per group whose wording the answer reads as a whole (Uslar practice run on 91a5b6be: the
+// meter-to-cash check path was missing and a zero in a maximum register was weighed as a cause).
+const ANALYSIS_RULES = require('./rules/abrechnung.analysis.json');
+
+function analysisRuleFacts() {
+  const source = `${ANALYSIS_RULES.name} ${ANALYSIS_RULES.version}`;
+  return ANALYSIS_RULES.groups.map((group) => ({
+    statement: `${group.title} (gültig ab ${ANALYSIS_RULES.validFrom}; ${ANALYSIS_RULES.status})`,
+    role: 'explanation',
+    basis: 'rule',
+    validFrom: ANALYSIS_RULES.validFrom,
+    provenance: { source, ref: group.id },
+    passage: group.rules.join('\n'),
+  }));
+}
+
+async function expandInvoice(ctx, object, context = {}) {
   const text = objectText(object);
   const ids = settlementKeys(text)
     .map((hit) => hit.value)
@@ -349,12 +366,13 @@ async function expandInvoice(ctx, object) {
       });
     }
   }
+  const rules = context.analysis ? analysisRuleFacts() : [];
   const facts = parts.flatMap((part) => part.facts).slice(0, MAX_FACTS);
   const negatives = parts.flatMap((part) => part.negatives);
   if (!facts.length)
     openQuestions.push({ question: NO_INVOICE_STORE, resolves: 'Prüfung der Rechnung' });
   return {
-    facts,
+    facts: [...rules, ...facts],
     negatives,
     openQuestions,
     relations: ids
@@ -804,8 +822,11 @@ async function expandConcern(ctx, object, context = {}) {
       ? `Abrechnungs- und Entgeltregeln, die von „${consequence}“ berührt werden`
       : 'Abrechnungs- und Entgeltregeln zum Anliegen'
   );
+  // An analysis assignment gets the analysis rules with the concern, as in the market
+  // communication pack.
+  const rules = context.analysis && !consequence ? analysisRuleFacts() : [];
   return {
-    facts: result.facts.slice(0, MAX_FACTS),
+    facts: [...rules, ...result.facts.slice(0, MAX_FACTS)],
     negatives: result.negatives,
     openQuestions: result.openQuestions || [],
     relations: result.picks.map(({ candidate }) =>
@@ -865,4 +886,5 @@ module.exports = {
     { from: 'concern', next: followUps },
   ],
   READ_ACTIONS,
+  ANALYSIS_RULES,
 };

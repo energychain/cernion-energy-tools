@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — Uslar practice run: interim letter kept, billing case routing and check path
+
+- The interim letter a person asked for came out with salutation and closing only: the authority
+  gate's rewrite dropped every statement about the own working state ("wir prüfen …") from a
+  letter without replacement. Such a statement is now rewritten as an ongoing check without a date,
+  cause or result commitment and never dropped; and a rewrite that shrinks a section below half of
+  its text is not used (a format check on Markdown sections).
+- The understanding ranks first the area the requested result belongs to (a missing invoice), not
+  the area of a suspected explanation (meter readings) — described on the domain hypotheses.
+- New versioned analysis rules of the billing pack (`billing-analysis-1`): the check path of a
+  missing invoice along the billing chain (prerequisites → delivery note / grid usage billing →
+  invoice → release → INVOIC → dispatch → confirmation), register kinds (a maximum/demand register
+  is no energy register; a zero there is no cause before the energy registers are checked) and the
+  content of an interim answer. An analysis assignment gets them with the concern or the invoice.
+
 ## Unreleased — Micro-agent Willi-Mako searches limited and shared
 
 - After the code lookups were batched (#213) a first turn still put about fifteen Willi-Mako

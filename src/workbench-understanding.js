@@ -46,6 +46,10 @@ const SITUATION_SCHEMA = object({
   hypotheses: {
     type: 'array',
     maxItems: 10,
+    // Uslar practice run on 91a5b6be: the case went to the area of a suspected explanation, not
+    // to the area its requested result belongs to.
+    description:
+      'Einordnung des Falls aus catalog. Die domain mit der höchsten confidence ist der Prozessbereich, dem das Ergebnis gehört, das ausbleibt, falsch ist oder geklärt werden soll (der Gegenstand des Auftrags); Bereiche, in denen nur eine vermutete Erklärung oder ein Prüfschritt liegt, folgen mit geringerer confidence.',
     items: object({
       kind: { type: 'string', enum: ['domain', 'function'] },
       id: text,
