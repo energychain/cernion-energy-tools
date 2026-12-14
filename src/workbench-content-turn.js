@@ -1769,8 +1769,13 @@ async function runContentTurn(
         broker: service.broker,
         call: (action, params, options = {}) => ctx.call(action, params, { ...options, meta }),
         message: envelope.userRequest,
-        // An analysis assignment gets the packs' analysis rules (Iserlohn run on 202cffc2).
-        analysis: Boolean(situation.analysisRequest?.asked),
+        // An analysis assignment gets the packs' analysis rules (Iserlohn run on 202cffc2); a work
+        // turn the understanding classifies as analysis counts too (Uslar replay on 36760701: four
+        // numbered asks, outputKind analysis, analysisRequest not set, no rules reached the case).
+        analysis: Boolean(
+          situation.analysisRequest?.asked ||
+          (situation.turnKind === 'work' && situation.outputKind === 'analysis')
+        ),
         understoodConcern: [situation.concern, ...(situation.retrievalTerms || [])]
           .filter(Boolean)
           .join(' '),

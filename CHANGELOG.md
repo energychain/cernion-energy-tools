@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Analysis turns reach the packs; the domain rule stands next to the catalog
+
+- Uslar replay on 36760701: the interim letter now had its body, but the billing pack's analysis
+  rules did not reach the case: the understanding classified the turn as analysis (`outputKind`)
+  without setting `analysisRequest`, and only that flag was passed on. A work turn classified as
+  analysis now counts as an analysis for the micro-agents too.
+- The domain hypothesis was still the area of the suspected explanation (meter data): the rule on
+  which domain ranks first now stands as an explicit instruction next to the catalog, not only in
+  the schema description.
+
 ## Unreleased — Uslar practice run: interim letter kept, billing case routing and check path
 
 - The interim letter a person asked for came out with salutation and closing only: the authority
