@@ -96,7 +96,7 @@ async function dropLegacyIndexes(db) {
   const legacy = indexes.filter(
     (index) => index.ddoc && LEGACY_INDEX_FIELDS.some((fields) => sameFields(index, fields))
   );
-  for (const index of legacy) await db.deleteIndex(index);
+  await Promise.all(legacy.map((index) => db.deleteIndex(index)));
   if (legacy.length) await db.viewCleanup();
   return legacy.length;
 }
@@ -268,7 +268,7 @@ async function listMetrics(filters = {}) {
   const db = await init();
   const limit = clampLimit(filters.limit, 100, 1, 1000);
   const docs = await findDocs(db, 'metric', filters, limit * 5);
-  return docs.sort(sortDescByTimestamp).slice(0, limit).map(toPublicDoc);
+  return docs.toSorted(sortDescByTimestamp).slice(0, limit).map(toPublicDoc);
 }
 
 function clampLimit(value, fallback, min, max) {
@@ -297,10 +297,10 @@ async function findDocs(db, docType, filters, limit) {
   const range = buildTimestampSelector(filters.since, filters.until, filters.sinceMinutes) || {};
   const from = range.$lte ? Date.parse(range.$lte) : Date.now() + 60 * 60 * 1000;
   const to = range.$gte ? Date.parse(range.$gte) : 0;
-  const found = [];
-  let startkey = `${idAt(docType, from)}\uffff`;
   const endkey = idAt(docType, to);
-  for (let scanned = 0; scanned < MAX_SCAN && found.length < limit;) {
+  const found = [];
+  // One page after the other, yielding in between so a long listing never holds the event loop.
+  const page = async (startkey, scanned) => {
     const { rows } = await db.allDocs({
       startkey,
       endkey,
@@ -309,14 +309,13 @@ async function findDocs(db, docType, filters, limit) {
       limit: PAGE,
       skip: scanned ? 1 : 0,
     });
-    if (!rows.length) break;
-    scanned += rows.length;
     for (const row of rows) if (matches(row.doc, docType, filters)) found.push(row.doc);
-    startkey = rows.at(-1).id;
-    if (rows.length < PAGE) break;
-    // Yield between pages so a long listing never holds the event loop.
+    const total = scanned + rows.length;
+    if (rows.length < PAGE || total >= MAX_SCAN || found.length >= limit) return;
     await new Promise((resolve) => setImmediate(resolve));
-  }
+    return page(rows.at(-1).id, total);
+  };
+  await page(`${idAt(docType, from)}\uffff`, 0);
   return found.slice(0, limit);
 }
 
