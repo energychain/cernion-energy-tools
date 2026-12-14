@@ -727,6 +727,19 @@ async function runContentTurn(
   // sub-question worked out on its own, the kinds of statement kept apart, alternative
   // explanations weighed, a deadline only with its basis, a read-only check order and the limits
   // (practical-use requirement 2026-12-09; the reference case got three of six sub-questions).
+  // A review of the previous analysis without new sub-questions (correct, compress, final
+  // version) keeps that analysis's frame and sub-questions; the person's corrections still apply
+  // (BM-004 T2 on 20a3f0e3 and 30c0d28f: own headings, no interim verdict, no limits).
+  if (
+    situation.turnKind === 'review' &&
+    !situation.analysisRequest?.asked &&
+    previous?.analysisRequest?.asked
+  )
+    situation.analysisRequest = {
+      ...previous.analysisRequest,
+      asked: true,
+      fromPreviousTurn: true,
+    };
   const analysisQuestions = (situation.analysisRequest?.questions || []).filter(Boolean);
   if (situation.analysisRequest?.asked && !situation.requestedOutput?.requested)
     // With the person's own numbered sub-questions, the answer follows their outline (compact

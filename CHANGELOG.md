@@ -11,6 +11,15 @@
   with its catalog budget, and none starts after the turn's tool budget (`CET_CODE_LOOKUP_MS`,
   default 8000, when no deadline is given). Codes beyond eight stay unresolved, as before for any
   code without a source.
+## Unreleased — A review of an analysis keeps its frame and its open alternatives
+
+- A request to correct or compress the previous analysis without new sub-questions (BM-004 T2:
+  "korrigiere deine Antwort … kompakte Endfassung") got no frame: own headings, no interim verdict,
+  no limits. Such a review turn now keeps the previous analysis's frame and sub-questions; the
+  person's corrections still apply.
+- New review kind `dropped_hypothesis`: an answer that lists alternatives leaves out an active
+  hypothesis of the case without a reason from conversation or evidence (BM-003 T2: the adapter /
+  watcher explanation vanished from the open alternatives after the correction).
 
 ## Unreleased — CPU profiles name the application call behind library time
 
