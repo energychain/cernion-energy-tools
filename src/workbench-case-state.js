@@ -144,10 +144,20 @@ async function updateTurnCaseState({
 // (conversation pack MICRO-006, CROSS-004); a fallback is never revised.
 // Evidence of the turn the answer read whole (keepWhole, e.g. a company method from the knowledge
 // pack): the review and the authority gate see it, since the case update ran without it.
+// One item per source, its sections in order under their titles: the review and the gate take a
+// few items only, and a skill arrives as one hit per section, so its later sections (procedure,
+// rules, deadlines) never reached them and its steps were struck as unsupported (Uslar UAT skill
+// turns on 36760701, 2026-12-14).
 function wholeTurnEvidence(evidence = []) {
-  return (Array.isArray(evidence) ? evidence : [])
-    .filter((hit) => hit?.metadata?.keepWhole === true && String(hit.value || '').trim())
-    .map((hit) => ({ source: hit.title || hit.source, content: String(hit.value) }));
+  const bySource = new Map();
+  for (const hit of Array.isArray(evidence) ? evidence : []) {
+    if (hit?.metadata?.keepWhole !== true || !String(hit.value || '').trim()) continue;
+    const source = hit.title || hit.source;
+    const section = hit.metadata.sectionTitle;
+    const part = section ? `## ${section}\n${String(hit.value)}` : String(hit.value);
+    bySource.set(source, [...(bySource.get(source) || []), part]);
+  }
+  return [...bySource].map(([source, parts]) => ({ source, content: parts.join('\n\n') }));
 }
 
 async function reviewTurnReply(

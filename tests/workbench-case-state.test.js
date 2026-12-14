@@ -154,6 +154,28 @@ test('review and authority gate read the company method the answer read whole, n
   }
 });
 
+test('a skill reaches review and gate whole, all sections in order (Uslar UAT 2026-12-14)', async () => {
+  const state = applyCaseUpdate(createCaseState(), emptyDelta);
+  const reply = { responseText: 'Freigabe durch die Abteilungsleitung.', draft: '', questions: [] };
+  llm.generateStructured.mockResolvedValueOnce({ issues: [], revisedReply: '' });
+  llm.generateStructured.mockResolvedValueOnce({ statements: [] });
+  const sections = ['Zweck', 'Voraussetzung', 'Rollen', 'Vorgehen', 'Vorgaben', 'Fristen'];
+  await workbenchCaseState.reviewTurnReply(reply, state, {
+    evidence: sections.map((title, index) => ({
+      title: 'Skill test-skill v1',
+      value: `Inhalt ${index + 1}`,
+      metadata: { keepWhole: true, sectionTitle: title },
+    })),
+  });
+  for (const [, prompt] of llm.generateStructured.mock.calls.slice(-2)) {
+    const turn = JSON.parse(prompt).evidence.filter((item) => item.id.startsWith('w'));
+    expect(turn).toHaveLength(1);
+    expect(turn[0].source).toBe('Skill test-skill v1');
+    expect(turn[0].content).toContain('## Vorgaben Inhalt 5');
+    expect(turn[0].content).toContain('## Fristen Inhalt 6');
+  }
+});
+
 test('general domain knowledge enters the case update labelled as such, never as case evidence', async () => {
   llm.generateStructured.mockResolvedValueOnce(emptyDelta);
   await workbenchCaseState.updateTurnCaseState({
