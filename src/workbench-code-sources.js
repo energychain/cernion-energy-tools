@@ -103,11 +103,12 @@ async function resolveReferencedCodes(ctx, references, access, { deadline } = {}
   const listed = references.slice(0, 20);
   const results = new Array(listed.length);
   let next = 0;
+  // Each worker takes the next code when its current one is done.
   const worker = async () => {
-    while (next < Math.min(listed.length, CODE_LOOKUPS)) {
-      const index = next++;
-      results[index] = await resolveReference(ctx, listed[index], access, until);
-    }
+    if (next >= Math.min(listed.length, CODE_LOOKUPS)) return;
+    const index = next++;
+    results[index] = await resolveReference(ctx, listed[index], access, until);
+    return worker();
   };
   await Promise.all(Array.from({ length: CODE_CONCURRENCY }, worker));
   for (let index = CODE_LOOKUPS; index < listed.length; index++)
