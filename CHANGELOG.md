@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Slow MCP calls name their phases
+
+- An MCP call slower than `MCP_SLOW_CALL_MS` (default 3000) writes one line to stderr with the tool
+  and the milliseconds of connect, tool call and disconnect (no parameters, no results).
+- Why: on 0dcaa287 `willi-mako.search` took 36 s on average (max 54 s) inside chat turns, while
+  the same MCP tool answers in about 1.5 s from the host, also with 24 parallel calls; the process
+  was 82 % idle during the turn.
+
 ## Unreleased — Code lookups no longer crowd out the turn's knowledge sources
 
 - Codes named in a message (for example A35, Z12, E_0624) were looked up one after another: per

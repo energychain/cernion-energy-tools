@@ -461,3 +461,19 @@ describe('CernionMCPClient', () => {
     });
   });
 });
+
+describe('slow MCP calls name their phases (2026-12-14)', () => {
+  const CernionMCPClient = require('../src/mcp-client');
+  test('a call over the limit reports connect, call and disconnect times only', () => {
+    const write = jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    CernionMCPClient._reportSlowCall('tool_x', { started: 0, connected: 300, called: 4300 }, 4310);
+    CernionMCPClient._reportSlowCall('tool_y', { started: 0, connected: 10, called: 20 }, 30);
+    expect(write).toHaveBeenCalledTimes(1);
+    const line = write.mock.calls[0][0];
+    expect(line).toContain('"tool":"tool_x"');
+    expect(line).toContain('"connectMs":300');
+    expect(line).toContain('"callMs":4000');
+    expect(line).toContain('"disconnectMs":10');
+    write.mockRestore();
+  });
+});
