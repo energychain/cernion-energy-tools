@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — A skill reaches the answer review and the authority gate whole
+
+- Uslar UAT, 2026-12-14: CET chose the matching skill, cited it, but answered "muss noch ermittelt
+  werden" instead of its click path, approval limit or deadline. The review and the authority gate
+  see at most three items of the evidence an answer read whole, and a skill arrives as one item per
+  section; its later sections (procedure, rules, deadlines) never reached them, so the review struck
+  the skill's steps as `unsupported_rule` / `unverified_technical_name` and the gate the approving
+  role as unbacked.
+- Such evidence is now passed as one item per source with its sections in order under their titles.
+
 ## Unreleased — Analysis turns reach the packs; the domain rule stands next to the catalog
 
 - Uslar replay on 36760701: the interim letter now had its body, but the billing pack's analysis
