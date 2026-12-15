@@ -332,6 +332,15 @@ async function buildToolCallingChatCompletion(ctx, messages, tools, requestedMod
   };
 }
 
+// Fields by which an OpenAI-style client asks for training on or retention of its data.
+const OPT_IN_FIELDS = ['training', 'allow_training', 'allowTraining', 'store'];
+const optedIn = (value) => value === true || String(value).toLowerCase() === 'true';
+
+function trainingOptIn(params = {}) {
+  const metadata = params.metadata && typeof params.metadata === 'object' ? params.metadata : {};
+  return OPT_IN_FIELDS.some((field) => optedIn(params[field]) || optedIn(metadata[field]));
+}
+
 module.exports = {
   name: 'openai-compatible',
   hooks: {
@@ -492,6 +501,19 @@ module.exports = {
       async handler(ctx) {
         if (!ctx.meta?.authUser && !ctx.meta?.apiToken && !ctx.meta?.authSession) {
           throw openAiError('Authentication required.', 401, 'authentication_required');
+        }
+        // RFP SEC-006: a client's opt-in to training or retention on its data is refused before
+        // anything is sent and recorded as a governance event; it was silently ignored before.
+        if (trainingOptIn(ctx.params)) {
+          try {
+            require('../src/llm-training-guard').assertNoTraining('client-request', {
+              training: true,
+              tenantId: ctx.meta.tenantId || ctx.meta.authUser?.tenantId || null,
+              broker: this?.broker,
+            });
+          } catch (error) {
+            throw openAiError(error.message, 403, 'training_not_allowed');
+          }
         }
         // stream is accepted but ignored here: this action always computes the full
         // advisory result and returns a normal chat.completion object. The HTTP

@@ -12,6 +12,37 @@ const llmClient = require('../src/llm-client');
 describe('OpenAI Compatible Service', () => {
   const handler = OpenAICompatibleService.actions.chatCompletions.handler;
 
+  it('refuses a training or retention opt-in before anything is sent and records it (SEC-006)', async () => {
+    const events = require('../src/security-events');
+    const recorded = jest.spyOn(events, 'recordGovernanceEvent').mockReturnValue(null);
+    for (const optIn of [
+      { training: true },
+      { store: true },
+      { metadata: { allow_training: 'true' } },
+    ]) {
+      const ctx = {
+        params: {
+          model: 'cernion-agent-mvp',
+          messages: [{ role: 'user', content: 'Hallo' }],
+          ...optIn,
+        },
+        meta: { tenantId: 'tenant-sec6', authUser: { userId: 'tester', tenantId: 'tenant-sec6' } },
+        call: jest.fn(),
+      };
+      await expect(handler(ctx)).rejects.toMatchObject({ code: 403 });
+      expect(ctx.call).not.toHaveBeenCalled();
+    }
+    expect(recorded).toHaveBeenCalledTimes(3);
+    expect(recorded).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'llm_training_blocked',
+        tenantId: 'tenant-sec6',
+        reason: 'training_requested',
+      })
+    );
+    recorded.mockRestore();
+  });
+
   it('maps a non-streaming OpenAI chat request to personal-agent.chat in consultation mode and returns the finished reply', async () => {
     const ctx = {
       params: {

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A client's training or retention opt-in is refused and recorded
+
+- RFP SEC-006 (UAT negative case "manipuliertes training=true"): the OpenAI-compatible chat
+  endpoint ignored `training`, `allow_training` or `store: true` in a request silently. Such an
+  opt-in (also in `metadata`) is now refused with 403 `training_not_allowed` before anything is sent
+  and recorded as governance event `llm_training_blocked` (reason `training_requested`).
+
 ## Unreleased — A skill reaches the answer review and the authority gate whole
 
 - Uslar UAT, 2026-12-14: CET chose the matching skill, cited it, but answered "muss noch ermittelt
