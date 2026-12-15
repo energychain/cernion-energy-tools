@@ -36,27 +36,48 @@ const strictTenants = (env) =>
       .filter(Boolean)
   );
 
+// The original's receipt time from the leading system; a time without a zone is no time.
+function receivedAtOf(input, clarification) {
+  if (!Object.hasOwn(input, 'receivedAt')) return null;
+  const value = String(input.receivedAt ?? '').trim();
+  if (ZONED_TIME.test(value) && Number.isFinite(Date.parse(value)))
+    return new Date(value).toISOString();
+  clarification.push({
+    field: 'receivedAt',
+    reason: 'Eingangszeit fehlt oder hat keine Zeitzone.',
+  });
+  return null;
+}
+
+// The declared channel and source. A declared channel outside the known list stays visible next
+// to the transport channel; without a declared source (sender or leading system) the channel it
+// came through is its source, marked as such (UAT INT-002 rerun 2026-12-15: no source field).
+function originOf(input, clarification) {
+  const declaresChannel = Object.hasOwn(input, 'channel');
+  const known = require('./file-channel-policy').knownChannel(input.channel);
+  if (declaresChannel && !known)
+    clarification.push({ field: 'channel', reason: 'Eingangskanal ist nicht bekannt.' });
+  const source = Object.hasOwn(input, 'source')
+    ? String(input.source ?? '')
+        .trim()
+        .slice(0, 200)
+    : '';
+  return {
+    source: source || null,
+    sourceOrigin: source ? 'declared' : 'channel',
+    declaredChannel: declaresChannel && !known ? String(input.channel ?? '').slice(0, 60) : null,
+  };
+}
+
 // The intake fields of an upload and the fields that need clarification. Missing or invalid
 // values never yield a regular processing status; each issue names its field.
 function intakeRecord(tenantId, input = {}, env = process.env) {
   const clarification = [];
-  const field = (name) => Object.hasOwn(input, name);
-  const sourceRef = field('sourceRef') ? String(input.sourceRef ?? '').trim() : null;
-  if (field('sourceRef') && !sourceRef)
+  const sourceRef = Object.hasOwn(input, 'sourceRef') ? String(input.sourceRef ?? '').trim() : null;
+  if (sourceRef === '')
     clarification.push({ field: 'sourceRef', reason: 'Originalreferenz ist leer.' });
-  let receivedAt = null;
-  if (field('receivedAt')) {
-    const value = String(input.receivedAt ?? '').trim();
-    if (ZONED_TIME.test(value) && Number.isFinite(Date.parse(value)))
-      receivedAt = new Date(value).toISOString();
-    else
-      clarification.push({
-        field: 'receivedAt',
-        reason: 'Eingangszeit fehlt oder hat keine Zeitzone.',
-      });
-  }
-  if (field('channel') && !require('./file-channel-policy').knownChannel(input.channel))
-    clarification.push({ field: 'channel', reason: 'Eingangskanal ist nicht bekannt.' });
+  const receivedAt = receivedAtOf(input, clarification);
+  const origin = originOf(input, clarification);
   const declared = Boolean(input.sensitivityLevel);
   if (!declared && strictTenants(env).has(tenantId))
     clarification.push({
@@ -64,6 +85,7 @@ function intakeRecord(tenantId, input = {}, env = process.env) {
       reason: 'Vertraulichkeit ist nicht gekennzeichnet.',
     });
   return {
+    ...origin,
     sourceRef: sourceRef || null,
     originalReceivedAt: receivedAt,
     sensitivitySource: declared ? 'declared' : 'default',
