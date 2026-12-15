@@ -118,7 +118,11 @@ async function prepareFileTurn(service, ctx, p, envelope, meta) {
     const intakeLines = (doc) => {
       const ref = doc.original || doc.reference || {};
       return [
-        ['Eingangskanal', ref.channel],
+        ['Quelle', ref.source || (ref.channel ? `Eingang über ${ref.channel}` : '')],
+        [
+          'Eingangskanal',
+          ref.declaredChannel ? `${ref.channel} (angegeben: ${ref.declaredChannel})` : ref.channel,
+        ],
         ['Eingangszeit', ref.originalReceivedAt || ref.receivedAt],
         ['Originalreferenz', ref.sourceRef || ref.fileId],
         ['Vertraulichkeit', ref.sensitivityLevel],
