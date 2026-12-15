@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Every intake carries its source; an unknown declared channel stays visible
+
+- UAT INT-002 rerun on reg01 (2026-12-15): channel `email` is known, an unclear intake and an unknown
+  channel go to clarification, an invalid sensitivity is refused. Two gaps remained: an intake had
+  no source, and a declared unknown channel (e.g. `fax`) was stored as `api` with only the
+  clarification naming it.
+- Uploads take `source` (sender or leading system); without one the channel is the source,
+  marked `sourceOrigin: channel`. An unknown declared channel stays as `declaredChannel` next to the
+  transport channel. The case export names the source and the declared channel.
+
 ## Unreleased — A skill reaches the answer review and the authority gate whole
 
 - Uslar UAT, 2026-12-14: CET chose the matching skill, cited it, but answered "muss noch ermittelt

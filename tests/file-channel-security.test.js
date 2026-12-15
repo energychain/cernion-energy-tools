@@ -295,6 +295,23 @@ test('intake record: released channels, zoned receipt time, original reference, 
       { field: 'channel', reason: 'Eingangskanal ist nicht bekannt.' },
     ]);
     expect(intakeRecord('tenant-x', { channel: 'email' }, {}).clarification).toEqual([]);
+    // The declared channel and the source stay visible (UAT INT-002 rerun 2026-12-15).
+    expect(intakeRecord('tenant-x', { channel: 'telefax' }, {})).toMatchObject({
+      declaredChannel: 'telefax',
+      source: null,
+      sourceOrigin: 'channel',
+    });
+    expect(
+      intakeRecord('tenant-x', { channel: 'email', source: 'Synthetischer Absender' }, {})
+    ).toMatchObject({
+      declaredChannel: null,
+      source: 'Synthetischer Absender',
+      sourceOrigin: 'declared',
+    });
+    expect(read.reference).toMatchObject({
+      source: 'Eingang über open-webui',
+      sourceOrigin: 'channel',
+    });
   } finally {
     process.env = env;
     await app.cleanup();

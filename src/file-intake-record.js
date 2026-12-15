@@ -55,8 +55,16 @@ function intakeRecord(tenantId, input = {}, env = process.env) {
         reason: 'Eingangszeit fehlt oder hat keine Zeitzone.',
       });
   }
-  if (field('channel') && !require('./file-channel-policy').knownChannel(input.channel))
+  const knownChannel = require('./file-channel-policy').knownChannel(input.channel);
+  if (field('channel') && !knownChannel)
     clarification.push({ field: 'channel', reason: 'Eingangskanal ist nicht bekannt.' });
+  // The source of an intake (sender or leading system) as declared; without one, the channel it
+  // came through is its source, marked as such (UAT INT-002 rerun 2026-12-15: no source field).
+  const source = field('source')
+    ? String(input.source ?? '')
+        .trim()
+        .slice(0, 200)
+    : '';
   const declared = Boolean(input.sensitivityLevel);
   if (!declared && strictTenants(env).has(tenantId))
     clarification.push({
@@ -64,6 +72,11 @@ function intakeRecord(tenantId, input = {}, env = process.env) {
       reason: 'Vertraulichkeit ist nicht gekennzeichnet.',
     });
   return {
+    source: source || null,
+    sourceOrigin: source ? 'declared' : 'channel',
+    // A declared channel outside the known list stays visible next to the transport channel.
+    declaredChannel:
+      field('channel') && !knownChannel ? String(input.channel ?? '').slice(0, 60) : null,
     sourceRef: sourceRef || null,
     originalReceivedAt: receivedAt,
     sensitivitySource: declared ? 'declared' : 'default',
