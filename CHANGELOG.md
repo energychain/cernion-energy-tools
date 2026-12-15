@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — A client's training or retention opt-in is refused and recorded
+
+- RFP SEC-006 (UAT negative case "manipuliertes training=true"): the OpenAI-compatible chat
+  endpoint ignored `training`, `allow_training` or `store: true` in a request silently. Such an
+  opt-in (also in `metadata`) is now refused with 403 `training_not_allowed` before anything is sent
+  and recorded as governance event `llm_training_blocked` (reason `training_requested`).
 ## Unreleased — Every intake carries its source; an unknown declared channel stays visible
 
 - UAT INT-002 rerun on reg01 (2026-12-15): channel `email` is known, an unclear intake and an unknown
