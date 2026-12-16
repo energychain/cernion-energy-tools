@@ -595,6 +595,7 @@ function recordTenantHeaderMismatch(service, req, meta) {
     url: req?.originalUrl || req?.url,
     meta,
     remoteAddress: req?.socket?.remoteAddress || req?.connection?.remoteAddress || '',
+    requestId: req?.headers?.['x-request-id'] || null,
     broker: service?.broker,
   });
 }
@@ -607,7 +608,25 @@ function recordRefusal(service, req, err) {
     url: req?.originalUrl || req?.url,
     meta: req?.$ctx?.meta || {},
     remoteAddress: req?.socket?.remoteAddress || req?.connection?.remoteAddress || '',
+    requestId: req?.headers?.['x-request-id'] || null,
     broker: service?.broker,
+  });
+}
+
+// A served request in the operations log (RFP IR-001): time, request id, method, route without its
+// query, result, tenant and a hashed client; never parameters or content.
+function recordServed(service, ctx, req) {
+  service?.logger?.info?.('Request served', {
+    requestId: req?.headers?.['x-request-id'] || null,
+    method: req?.method || '',
+    route: String(req?.originalUrl || req?.url || '')
+      .split('?')[0]
+      .slice(0, 200),
+    status: 200,
+    tenantId: ctx?.meta?.tenantId || ctx?.meta?.authUser?.tenantId || null,
+    client: require('../src/security-events').clientRef(
+      req?.socket?.remoteAddress || req?.connection?.remoteAddress || ''
+    ),
   });
 }
 
@@ -3371,7 +3390,8 @@ module.exports = {
           tracing.attachSpanToMeta(ctx.meta, httpSpan);
         },
 
-        onAfterCall(ctx, _route, _req, _res, data) {
+        onAfterCall(ctx, _route, req, _res, data) {
+          recordServed(this, ctx, req);
           if (ctx?.meta?.$httpSpan) {
             tracing.setOk(ctx.meta.$httpSpan);
             ctx.meta.$httpSpan.end();

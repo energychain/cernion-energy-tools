@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Requests and refusals carry the request id in the log (RFP IR-001)
+
+- UAT IR-001 on reg01: a documented endpoint answered with the referenced synthetic case only;
+  without token 403, tampered token 401, undocumented path 404, foreign tenant 404. Refusals were
+  logged as security events and successes as access lines, but neither carried the `x-request-id`
+  the client received. Security events now keep it (`requestId`), and a served API request logs one
+  line with request id, method, route without query, status, tenant and a hashed client.
 ## Unreleased — Open WebUI's RAG template and query task no longer replace the person's message
 
 - Iserlohn T5 practice run (2026-12-16, 14 files): the answers the person saw were written on Open
