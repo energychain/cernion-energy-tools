@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Regression runs at temperature 0; routing changes counted apart
+
+- After the first approval (run-20261216192211767-e497bb, 6/6 passed) a second run of the same
+  configuration on prod changed 5 of 6 cases and missed the contradiction once: the spread of
+  single samples, not a model change. Regression calls now run at temperature 0, and each delta is
+  classed as `routing` (primary route, owner gap, provisional) or `detail` (open points,
+  uncertainties, alternatives); the summary counts routing changes apart (`routingChanged`).
+
 ## Unreleased — Case continuation logs cases hidden by sensitivity (diagnosis)
 
 - After #233 the new case stored its Vorgangsnummer, but the lookup still saw 47 cases, the same

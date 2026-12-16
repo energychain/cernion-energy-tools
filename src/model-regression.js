@@ -26,7 +26,14 @@ function regressionLlm(llm = require('./llm-client')) {
   return {
     ...llm,
     generateStructured: (schema, prompt, options = {}) =>
-      llm.generateStructured(schema, prompt, { ...options, phase: PHASE, modelRegression: true }),
+      // Temperature 0: a run measures the configuration, not the spread of a single sample (a second
+      // run of the same configuration on prod changed 5 of 6 cases, 2026-12-16).
+      llm.generateStructured(schema, prompt, {
+        ...options,
+        phase: PHASE,
+        modelRegression: true,
+        temperature: 0,
+      }),
   };
 }
 
@@ -127,11 +134,20 @@ const COMPARED = [
 
 // Every change against the baseline run is listed, also one in an alternative route or an
 // uncertainty with the same primary route (UAT AI-006 negative case).
+// A change of the route itself is a routing change; counts of open points and uncertainties are
+// details. Both are listed; the summary counts them apart.
+const ROUTING_FIELDS = new Set(['primary', 'ownerGap', 'provisional']);
+
 function compare(observed, baseline) {
   if (!baseline) return null;
   return COMPARED.filter(
     (field) => JSON.stringify(observed[field]) !== JSON.stringify(baseline[field])
-  ).map((field) => ({ field, from: baseline[field], to: observed[field] }));
+  ).map((field) => ({
+    field,
+    from: baseline[field],
+    to: observed[field],
+    kind: ROUTING_FIELDS.has(field) ? 'routing' : 'detail',
+  }));
 }
 
 async function mapLimited(items, limit, task) {
@@ -185,6 +201,9 @@ async function runRegression({ tenantId, baseline = null, llm, reference = REFER
       failed: cases.filter((row) => !row.passed).length,
       zeroTolerance: cases.reduce((sum, row) => sum + row.zeroTolerance.length, 0),
       changed: baseline ? cases.filter((row) => row.deltas?.length).length : null,
+      routingChanged: baseline
+        ? cases.filter((row) => row.deltas?.some((delta) => delta.kind === 'routing')).length
+        : null,
     },
     cases,
   };

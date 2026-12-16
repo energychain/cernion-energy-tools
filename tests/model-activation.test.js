@@ -116,7 +116,10 @@ describe('server-side regression (RFP AI-006)', () => {
   test('every change against the baseline is listed, also one in an alternative route only', () => {
     expect(regression.compare(base, base)).toEqual([]);
     expect(regression.compare({ ...base, alternatives: ['SYN Zählerwesen'] }, base)).toEqual([
-      { field: 'alternatives', from: [], to: ['SYN Zählerwesen'] },
+      { field: 'alternatives', from: [], to: ['SYN Zählerwesen'], kind: 'detail' },
+    ]);
+    expect(regression.compare({ ...base, provisional: true }, base)).toEqual([
+      { field: 'provisional', from: false, to: true, kind: 'routing' },
     ]);
     expect(regression.compare(base, null)).toBeNull();
   });
@@ -133,6 +136,7 @@ describe('server-side regression (RFP AI-006)', () => {
     expect(llm.generateStructured.mock.calls[0][2]).toMatchObject({
       phase: 'model_regression',
       modelRegression: true,
+      temperature: 0,
     });
   });
 });
