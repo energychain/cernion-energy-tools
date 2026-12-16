@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Case continuation logs cases hidden by sensitivity (diagnosis)
+
+- After #233 the new case stored its Vorgangsnummer, but the lookup still saw 47 cases, the same
+  number as before newer cases existed. The lookup now logs the tenant's case count, how many the
+  sensitivity check hides from the person, the hiding levels and the person's clearance (names and
+  counts only).
+
 ## Unreleased — Model activation needs a server-side regression run (RFP AI-006)
 
 - UAT AI-006 on d616b630: an approval trusted the gate result stated in the request, so a worse

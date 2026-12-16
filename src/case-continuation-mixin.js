@@ -24,8 +24,24 @@ module.exports = {
         const visible = await this.visibleStates(p);
         // Diagnosis (UAT COR-003/004 on d616b630: a second chat with the same reference opened a
         // new case): counts only, never identifier values.
+        // Cases of the tenant the visibility check hides from this person, and the sensitivity
+        // levels that hide them (level names and counts only).
+        const tenantStates = (await this.db.allDocs({ include_docs: true })).rows
+          .map((row) => row.doc)
+          .filter((state) => state?.cetCaseId && state.tenantId === p.tenantId);
+        const hidden = tenantStates.filter(
+          (state) =>
+            !(state.sensitivityFlags || []).every((flag) => (p.clearance || []).includes(flag))
+        );
         this.logger?.info?.('Case continuation lookup', {
           tenantId: p.tenantId,
+          tenantCases: tenantStates.length,
+          hiddenBySensitivity: hidden.length,
+          hidingLevels: [...new Set(hidden.flatMap((state) => state.sensitivityFlags || []))].slice(
+            0,
+            10
+          ),
+          clearance: (p.clearance || []).slice(0, 10),
           visible: visible.length,
           open: visible.filter(openCase).length,
           withStrongIdentifiers: visible.filter(
