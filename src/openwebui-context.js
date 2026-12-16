@@ -59,11 +59,11 @@ function parseOpenWebUIContext(input) {
   // Without a user_query tag the person's message follows the context; a task template Open WebUI
   // puts in front of the context is transport markup, never the question (Iserlohn T5 run,
   // 2026-12-16: the correction request was lost and the template was answered instead).
-  const ownPrefix = /^### Task:/u.test(prefix) ? '' : prefix;
-  return {
-    question: (query ? query[1] : prefixQuery ? prefixQuery[1] : tail.trim() || ownPrefix).trim(),
-    documents,
-  };
+  const ownPrefix = prefix.startsWith('### Task:') ? '' : prefix;
+  let question = tail.trim() || ownPrefix;
+  if (prefixQuery) question = prefixQuery[1];
+  if (query) question = query[1];
+  return { question: question.trim(), documents };
 }
 
 module.exports = { parseOpenWebUIContext, withoutAttachedFiles };

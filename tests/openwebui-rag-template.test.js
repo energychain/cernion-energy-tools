@@ -30,7 +30,7 @@ describe('Open WebUI RAG template and background tasks', () => {
 
   test('the retrieval query task gets no queries, without a model call or a turn', async () => {
     const message =
-      '### Task:\nAnalyze the chat history to determine the necessity of generating search queries, in the given language.\n<chat_history>\nUSER: Synthetische Frage\n</chat_history>';
+      '### Task:\nAnalyze the chat history to determine the necessity of generating search queries, in the given language.\n### Output:\nJSON format: { "queries": ["query1", "query2"] }\n<chat_history>\nUSER: Synthetische Frage\n</chat_history>';
     expect(backgroundTask(message)).toBe('queries');
     expect(await answerBackgroundTask(message, 'tenant-x')).toEqual({
       state: 'background_task',

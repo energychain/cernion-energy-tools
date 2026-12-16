@@ -8,18 +8,15 @@ function backgroundTask(message) {
     !/(?:<chat_history>|### Chat History:|### Chat history:)/.test(value)
   )
     return null;
-  if (/\btitle\b/i.test(value.split(/<chat_history>|### Chat [Hh]istory:/)[0])) return 'title';
-  if (/\btags\b/i.test(value.split(/<chat_history>|### Chat [Hh]istory:/)[0])) return 'tags';
-  if (/follow.up|follow_up/i.test(value.split(/<chat_history>|### Chat [Hh]istory:/)[0]))
-    return 'followups';
-  // Open WebUI's retrieval query generation: CET retrieves the files itself, and a full turn on
-  // this prompt answered the whole assignment without the files (Iserlohn T5 run, 2026-12-16).
-  if (
-    /\bsearch quer(?:y|ies)\b|\bqueries\b/i.test(
-      value.split(/<chat_history>|### Chat [Hh]istory:/)[0]
-    )
-  )
-    return 'queries';
+  // The task text in front of the chat history names the task.
+  const header = value.split(/<chat_history>|### Chat [Hh]istory:/)[0];
+  if (/\btitle\b/i.test(header)) return 'title';
+  if (/\btags\b/i.test(header)) return 'tags';
+  if (/follow.up|follow_up/i.test(header)) return 'followups';
+  // Open WebUI's retrieval query generation, known by the JSON key its output format asks for: CET
+  // retrieves the files itself, and a full turn on this prompt answered the whole assignment
+  // without the files (Iserlohn T5 run, 2026-12-16).
+  if (header.includes('"queries"')) return 'queries';
   return null;
 }
 
