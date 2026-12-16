@@ -661,11 +661,15 @@ module.exports = {
         knownContext: input.knownContext,
         caseWork: input.knownContext.situation?.caseWork || previous?.caseWork || {},
         caseVisibility: this.casePolicy(p).caseVisibility,
+        // The first non-empty source counts: an empty list from the client no longer wipes the
+        // identifiers of the understanding or of the case (UAT COR-003/004 on d616b630: cases
+        // without their reference were never found again).
         typedIdentifiers: normalizeIdentifiers(
-          input.knownContext.identifiers ||
-            input.knownContext.situation?.identifiers ||
-            previous?.typedIdentifiers ||
-            [],
+          [
+            input.knownContext.identifiers,
+            input.knownContext.situation?.identifiers,
+            previous?.typedIdentifiers,
+          ].find((rows) => Array.isArray(rows) && rows.length) || [],
           this.casePolicy(p).identifierTypes
         ),
         asyncDelivery,
@@ -693,6 +697,20 @@ module.exports = {
         },
       };
       state.identifiers.cetCaseId = id;
+      // Diagnosis (UAT COR-003/004): which source carried identifiers, kinds kept; no values.
+      this.logger.info('Case identifiers stored', {
+        tenantId: p.tenantId,
+        fromKnownContext: Array.isArray(input.knownContext.identifiers)
+          ? input.knownContext.identifiers.length
+          : null,
+        fromSituation: Array.isArray(input.knownContext.situation?.identifiers)
+          ? input.knownContext.situation.identifiers.length
+          : null,
+        previous: Array.isArray(previous?.typedIdentifiers)
+          ? previous.typedIdentifiers.length
+          : null,
+        storedKinds: state.typedIdentifiers.map((row) => row.kind).slice(0, 20),
+      });
       classification.cetCaseId = id;
       classification.caseStateVersion = state.caseStateVersion;
       classification.nextState = {

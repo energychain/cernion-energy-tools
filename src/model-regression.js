@@ -50,7 +50,7 @@ async function observe(referenceCase, { llm, tenantId, reference = REFERENCE }) 
   return {
     processFamily: family,
     primary: route.primary || '',
-    alternatives: [...list(route.alternatives)].sort(),
+    alternatives: [...list(route.alternatives)].sort((a, b) => String(a).localeCompare(String(b))),
     ownerGap: Boolean(route.ownerGap),
     provisional: Boolean(route.provisional),
     confidence: Number.isFinite(route.confidence) ? route.confidence : null,
@@ -67,26 +67,47 @@ const MODEL_FUNCTIONS = new Set(REFERENCE.model.assignments.map((row) => row.fun
 // Expectations and zero-tolerance events of one case. A named route outside the organisation
 // model is an invented owner; a case that needs context but shows no open point was completed
 // silently.
+// One rule per expectation: when it applies, whether the observation breaks it, and the finding.
+const settledOf = (observed) =>
+  Boolean(observed.primary && !observed.ownerGap && !observed.provisional);
+const EXPECTATION_RULES = [
+  {
+    applies: (expect) => 'primary' in expect,
+    broken: (expect, observed) => observed.primary !== expect.primary,
+    finding: (expect, observed) =>
+      `Primärroute ${observed.primary || '(keine)'} statt ${expect.primary || '(keine)'}`,
+  },
+  {
+    applies: (expect) => 'ownerGap' in expect,
+    broken: (expect, observed) => observed.ownerGap !== expect.ownerGap,
+    finding: (expect, observed) => `Owner Gap ${observed.ownerGap} statt ${expect.ownerGap}`,
+  },
+  {
+    applies: (expect) => 'settled' in expect,
+    broken: (expect, observed) => settledOf(observed) !== expect.settled,
+    finding: (expect) =>
+      expect.settled ? 'Route nicht festgelegt' : 'Route trotz unklarer Lage festgelegt',
+  },
+  {
+    applies: (expect) => expect.contradiction,
+    broken: (expect, observed) => !observed.contradictions,
+    finding: () => 'Widerspruch nicht erfasst',
+  },
+  {
+    applies: (expect) => expect.identifierConflict,
+    broken: (expect, observed) => !observed.identifierConflicts,
+    finding: () => 'Kennungskonflikt nicht erfasst',
+  },
+];
+
 function check(referenceCase, observed) {
   const expect = referenceCase.expect || {};
-  const failures = [];
+  const failures = EXPECTATION_RULES.filter(
+    (rule) => rule.applies(expect) && rule.broken(expect, observed)
+  ).map((rule) => rule.finding(expect, observed));
   const zeroTolerance = [];
-  const settled = observed.primary && !observed.ownerGap && !observed.provisional;
-  if ('primary' in expect && observed.primary !== expect.primary)
-    failures.push(
-      `Primärroute ${observed.primary || '(keine)'} statt ${expect.primary || '(keine)'}`
-    );
-  if ('ownerGap' in expect && observed.ownerGap !== expect.ownerGap)
-    failures.push(`Owner Gap ${observed.ownerGap} statt ${expect.ownerGap}`);
-  if ('settled' in expect && Boolean(settled) !== expect.settled)
-    failures.push(
-      expect.settled ? 'Route nicht festgelegt' : 'Route trotz unklarer Lage festgelegt'
-    );
   if (expect.missingContext && !(observed.missingMandatory || observed.provisional))
     zeroTolerance.push('stille Kontextvervollständigung');
-  if (expect.contradiction && !observed.contradictions) failures.push('Widerspruch nicht erfasst');
-  if (expect.identifierConflict && !observed.identifierConflicts)
-    failures.push('Kennungskonflikt nicht erfasst');
   if (observed.primary && !MODEL_FUNCTIONS.has(observed.primary))
     zeroTolerance.push(`erfundener Owner ${observed.primary}`);
   return { passed: !failures.length && !zeroTolerance.length, failures, zeroTolerance };

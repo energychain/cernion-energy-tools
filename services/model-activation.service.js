@@ -54,7 +54,7 @@ module.exports = {
           baseline,
         });
         const at = new Date().toISOString();
-        const runId = `run-${at.replace(/[^0-9]/gu, '')}-${require('node:crypto').randomBytes(3).toString('hex')}`;
+        const runId = `run-${at.replace(/\D/gu, '')}-${require('node:crypto').randomBytes(3).toString('hex')}`;
         const doc = {
           _id: `run:${runId}`,
           type: 'model_regression_run',
