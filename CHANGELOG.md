@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Case continuation logs cases hidden by sensitivity (diagnosis)
+
+- After #233 the new case stored its Vorgangsnummer, but the lookup still saw 47 cases, the same
+  number as before newer cases existed. The lookup now logs the tenant's case count, how many the
+  sensitivity check hides from the person, the hiding levels and the person's clearance (names and
+  counts only).
+
 ## Unreleased — An empty identifier list no longer wipes a case's identifiers
 
 - UAT COR-003/004 on reg02: of 47 open cases only 6 carried a strong identifier, and a second chat
