@@ -32,6 +32,11 @@ module.exports = {
             (state) => strongIdentifiers(state.typedIdentifiers || [], types).length
           ).length,
           strongQuery: strongIdentifiers(identifiers, types).length,
+          sameKind: visible.filter((state) =>
+            strongIdentifiers(state.typedIdentifiers || [], types).some((row) =>
+              identifiers.some((query) => query.kind === row.kind)
+            )
+          ).length,
         });
         const states = visible
           .filter(
