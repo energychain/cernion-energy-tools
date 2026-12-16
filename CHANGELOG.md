@@ -11,6 +11,13 @@
 - Open WebUI's retrieval query generation ("determine the necessity of generating search queries")
   ran as a full analysis turn twice, answered "0 of 14 files" and fed the conversation. It is now a
   background task answered with `{"queries": []}`, without a model call or case update.
+## Unreleased — Regression runs at temperature 0; routing changes counted apart
+
+- After the first approval (run-20261216192211767-e497bb, 6/6 passed) a second run of the same
+  configuration on prod changed 5 of 6 cases and missed the contradiction once: the spread of
+  single samples, not a model change. Regression calls now run at temperature 0, and each delta is
+  classed as `routing` (primary route, owner gap, provisional) or `detail` (open points,
+  uncertainties, alternatives); the summary counts routing changes apart (`routingChanged`).
 
 ## Unreleased — Case continuation logs cases hidden by sensitivity (diagnosis)
 
