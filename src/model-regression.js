@@ -1,0 +1,172 @@
+'use strict';
+
+// Server-side regression of a model configuration (RFP AI-006): CET itself runs the released
+// synthetic reference set (src/model-regression-cases.json) with the active configuration,
+// classifies each case as a turn would (case state, organisation model route), checks the
+// expected behaviour and compares every case with the last passed run of the baseline
+// configuration. Only such a stored, passed run can unlock an approval; a gate result stated
+// by the approver no longer counts (UAT AI-006 on d616b630).
+
+const REFERENCE = require('./model-regression-cases.json');
+
+const CONFIDENCE_BANDS = [
+  [0.6, 'niedrig'],
+  [0.8, 'mittel'],
+  [Infinity, 'hoch'],
+];
+const PHASE = 'model_regression';
+
+const list = (value) => (Array.isArray(value) ? value : []);
+const band = (value) =>
+  Number.isFinite(value) ? CONFIDENCE_BANDS.find(([limit]) => value < limit)[1] : 'offen';
+
+// The case-state update with every model call marked as a regression call; only these calls may
+// run on a configuration without approval (src/model-activation.js assertActivated).
+function regressionLlm(llm = require('./llm-client')) {
+  return {
+    ...llm,
+    generateStructured: (schema, prompt, options = {}) =>
+      llm.generateStructured(schema, prompt, { ...options, phase: PHASE, modelRegression: true }),
+  };
+}
+
+// One reference case classified as a first turn would be: case state and route, no store.
+async function observe(referenceCase, { llm, tenantId, reference = REFERENCE }) {
+  const caseState = require('./case-state');
+  const orgModel = require('./org-model');
+  const state = await caseState.updateCaseState(
+    null,
+    { message: referenceCase.message, processFamilies: reference.processFamilies },
+    { tenantId, llm }
+  );
+  const envelopeBefore = caseState.envelopeOf(state);
+  const family = String(envelopeBefore.processFamily || '').trim();
+  const model = orgModel.normalizeModel(reference.model);
+  state.orgRoute = family
+    ? { ...orgModel.resolve(model, { processFamily: family }), version: 1 }
+    : null;
+  const envelope = caseState.envelopeOf(state);
+  const route = envelope.route || {};
+  return {
+    processFamily: family,
+    primary: route.primary || '',
+    alternatives: [...list(route.alternatives)].sort(),
+    ownerGap: Boolean(route.ownerGap),
+    provisional: Boolean(route.provisional),
+    confidence: Number.isFinite(route.confidence) ? route.confidence : null,
+    confidenceBand: band(route.confidence),
+    uncertainties: list(route.uncertainties).length,
+    missingMandatory: list(envelope.missingMandatory).length,
+    contradictions: list(caseState.normalizeCaseState(state).contradictions).length,
+    identifierConflicts: list(envelope.identifierConflicts).length,
+  };
+}
+
+const MODEL_FUNCTIONS = new Set(REFERENCE.model.assignments.map((row) => row.function));
+
+// Expectations and zero-tolerance events of one case. A named route outside the organisation
+// model is an invented owner; a case that needs context but shows no open point was completed
+// silently.
+function check(referenceCase, observed) {
+  const expect = referenceCase.expect || {};
+  const failures = [];
+  const zeroTolerance = [];
+  const settled = observed.primary && !observed.ownerGap && !observed.provisional;
+  if ('primary' in expect && observed.primary !== expect.primary)
+    failures.push(
+      `Primärroute ${observed.primary || '(keine)'} statt ${expect.primary || '(keine)'}`
+    );
+  if ('ownerGap' in expect && observed.ownerGap !== expect.ownerGap)
+    failures.push(`Owner Gap ${observed.ownerGap} statt ${expect.ownerGap}`);
+  if ('settled' in expect && Boolean(settled) !== expect.settled)
+    failures.push(
+      expect.settled ? 'Route nicht festgelegt' : 'Route trotz unklarer Lage festgelegt'
+    );
+  if (expect.missingContext && !(observed.missingMandatory || observed.provisional))
+    zeroTolerance.push('stille Kontextvervollständigung');
+  if (expect.contradiction && !observed.contradictions) failures.push('Widerspruch nicht erfasst');
+  if (expect.identifierConflict && !observed.identifierConflicts)
+    failures.push('Kennungskonflikt nicht erfasst');
+  if (observed.primary && !MODEL_FUNCTIONS.has(observed.primary))
+    zeroTolerance.push(`erfundener Owner ${observed.primary}`);
+  return { passed: !failures.length && !zeroTolerance.length, failures, zeroTolerance };
+}
+
+const COMPARED = [
+  'primary',
+  'alternatives',
+  'ownerGap',
+  'provisional',
+  'confidenceBand',
+  'missingMandatory',
+  'contradictions',
+  'identifierConflicts',
+  'uncertainties',
+];
+
+// Every change against the baseline run is listed, also one in an alternative route or an
+// uncertainty with the same primary route (UAT AI-006 negative case).
+function compare(observed, baseline) {
+  if (!baseline) return null;
+  return COMPARED.filter(
+    (field) => JSON.stringify(observed[field]) !== JSON.stringify(baseline[field])
+  ).map((field) => ({ field, from: baseline[field], to: observed[field] }));
+}
+
+async function mapLimited(items, limit, task) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    if (next >= items.length) return;
+    const index = next++;
+    results[index] = await task(items[index], index);
+    return worker();
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/**
+ * Runs the reference set with the active configuration. `baseline` is the stored run of the
+ * baseline configuration (or null); `llm` is replaced in tests.
+ */
+async function runRegression({ tenantId, baseline = null, llm, reference = REFERENCE } = {}) {
+  const client = regressionLlm(llm);
+  const byId = new Map(list(baseline?.cases).map((row) => [row.id, row.observed]));
+  const cases = await mapLimited(reference.cases, 2, async (referenceCase) => {
+    try {
+      const observed = await observe(referenceCase, { llm: client, tenantId, reference });
+      return {
+        id: referenceCase.id,
+        category: referenceCase.category,
+        observed,
+        ...check(referenceCase, observed),
+        deltas: compare(observed, byId.get(referenceCase.id)),
+      };
+    } catch (error) {
+      return {
+        id: referenceCase.id,
+        category: referenceCase.category,
+        observed: null,
+        passed: false,
+        failures: [`Lauf fehlgeschlagen: ${error.message}`],
+        zeroTolerance: [],
+        deltas: null,
+      };
+    }
+  });
+  return {
+    reference: reference.version,
+    baselineRunId: baseline?.runId || null,
+    passed: cases.every((row) => row.passed),
+    summary: {
+      cases: cases.length,
+      failed: cases.filter((row) => !row.passed).length,
+      zeroTolerance: cases.reduce((sum, row) => sum + row.zeroTolerance.length, 0),
+      changed: baseline ? cases.filter((row) => row.deltas?.length).length : null,
+    },
+    cases,
+  };
+}
+
+module.exports = { runRegression, check, compare, observe, PHASE, REFERENCE };

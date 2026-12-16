@@ -341,7 +341,10 @@ async function observeLlmCall(adapter, operation, options, usageInput, task) {
         });
         span?.setAttribute?.('cernion.training_exclusion', exclusion.mode);
         // RFP AI-006: in strict mode no call with a model configuration lacking a gate approval.
-        require('./model-activation').assertActivated();
+        // A regression run of the configuration itself is the way to its approval (AI-006).
+        require('./model-activation').assertActivated(process.env, {
+          regression: options.modelRegression === true,
+        });
         await enforceLlmQuota(options, usageInput);
         const result = await task();
         const elapsedMs = Date.now() - startedAt;
