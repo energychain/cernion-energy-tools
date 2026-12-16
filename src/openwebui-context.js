@@ -56,8 +56,12 @@ function parseOpenWebUIContext(input) {
   const tail = raw.slice(end).replace(/^<\/context\s*>/i, '');
   const query = tail.match(/<user_query\b[^>]*>([\s\S]*?)(?:<\/user_query\s*>|$)/i);
   const prefixQuery = prefix.match(/<user_query\b[^>]*>([\s\S]*?)(?:<\/user_query\s*>|$)/i);
+  // Without a user_query tag the person's message follows the context; a task template Open WebUI
+  // puts in front of the context is transport markup, never the question (Iserlohn T5 run,
+  // 2026-12-16: the correction request was lost and the template was answered instead).
+  const ownPrefix = /^### Task:/u.test(prefix) ? '' : prefix;
   return {
-    question: (query ? query[1] : prefixQuery ? prefixQuery[1] : prefix || tail).trim(),
+    question: (query ? query[1] : prefixQuery ? prefixQuery[1] : tail.trim() || ownPrefix).trim(),
     documents,
   };
 }

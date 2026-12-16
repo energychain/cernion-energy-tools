@@ -12,11 +12,22 @@ function backgroundTask(message) {
   if (/\btags\b/i.test(value.split(/<chat_history>|### Chat [Hh]istory:/)[0])) return 'tags';
   if (/follow.up|follow_up/i.test(value.split(/<chat_history>|### Chat [Hh]istory:/)[0]))
     return 'followups';
+  // Open WebUI's retrieval query generation: CET retrieves the files itself, and a full turn on
+  // this prompt answered the whole assignment without the files (Iserlohn T5 run, 2026-12-16).
+  if (
+    /\bsearch quer(?:y|ies)\b|\bqueries\b/i.test(
+      value.split(/<chat_history>|### Chat [Hh]istory:/)[0]
+    )
+  )
+    return 'queries';
   return null;
 }
 
 async function answerBackgroundTask(message, tenantId, logger) {
   const kind = backgroundTask(message);
+  // No search queries: CET reads the conversation's files itself; no model call, no case.
+  if (kind === 'queries')
+    return { state: 'background_task', responseText: JSON.stringify({ queries: [] }) };
   const key = { title: 'title', tags: 'tags', followups: 'follow_ups' }[kind];
   let output = key === 'title' ? '' : [];
   try {
