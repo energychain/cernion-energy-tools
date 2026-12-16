@@ -5,6 +5,7 @@ const { normalizeIdentifiers, rawContentAllowed } = require('./case-linking');
 const {
   sameStrongSubject,
   openCase,
+  strongIdentifiers,
   mergeRefusal,
   MERGE_REFUSALS,
 } = require('./case-continuation');
@@ -20,7 +21,19 @@ module.exports = {
         const p = principal(ctx, ctx.params);
         const types = this.casePolicy(p).identifierTypes;
         const identifiers = normalizeIdentifiers(ctx.params.identifiers, types);
-        const states = (await this.visibleStates(p))
+        const visible = await this.visibleStates(p);
+        // Diagnosis (UAT COR-003/004 on d616b630: a second chat with the same reference opened a
+        // new case): counts only, never identifier values.
+        this.logger?.info?.('Case continuation lookup', {
+          tenantId: p.tenantId,
+          visible: visible.length,
+          open: visible.filter(openCase).length,
+          withStrongIdentifiers: visible.filter(
+            (state) => strongIdentifiers(state.typedIdentifiers || [], types).length
+          ).length,
+          strongQuery: strongIdentifiers(identifiers, types).length,
+        });
+        const states = visible
           .filter(
             (state) =>
               openCase(state) && sameStrongSubject(identifiers, state.typedIdentifiers, types)
