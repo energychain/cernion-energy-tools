@@ -9,7 +9,7 @@ const activation = require('../src/model-activation');
 const ENV_A = { LLM_PROVIDER: 'gemini', LLM_MODEL: 'model-a' };
 const ENV_B = { LLM_PROVIDER: 'gemini', LLM_MODEL: 'model-b' };
 const fpA = activation.fingerprint(activation.modelConfig(ENV_A));
-const passedGate = { pass: true, baselineCompared: true, cases: 12 };
+const passedRun = { runId: 'run-1', fingerprint: fpA, passed: true, summary: { cases: 6 } };
 
 afterEach(() => activation.setApprovals(null));
 
@@ -43,23 +43,97 @@ describe('model activation (RFP AI-006)', () => {
     ).not.toThrow();
   });
 
-  test('an approval needs the active fingerprint, a passed baseline run with enough cases and a reason', () => {
-    const ok = { fingerprint: fpA, gate: passedGate, reason: 'Referenzlauf bestanden' };
+  test('an approval needs the active fingerprint, a stored passed run of it with enough cases and a reason', () => {
+    const ok = { fingerprint: fpA, run: passedRun, reason: 'Regressionslauf bestanden' };
     expect(activation.approvalProblems(ok, ENV_A)).toEqual([]);
-    expect(activation.approvalProblems(ok, ENV_B)).toHaveLength(1);
+    expect(activation.approvalProblems(ok, ENV_B).length).toBeGreaterThan(0);
+    expect(activation.approvalProblems({ ...ok, run: null }, ENV_A)).toHaveLength(1);
     expect(
-      activation.approvalProblems({ ...ok, gate: { ...passedGate, pass: false } }, ENV_A)
+      activation.approvalProblems({ ...ok, run: { ...passedRun, passed: false } }, ENV_A)
     ).toHaveLength(1);
     expect(
-      activation.approvalProblems(
-        { ...ok, gate: { ...passedGate, baselineCompared: false } },
-        ENV_A
-      )
+      activation.approvalProblems({ ...ok, run: { ...passedRun, fingerprint: 'other' } }, ENV_A)
     ).toHaveLength(1);
     expect(
-      activation.approvalProblems({ ...ok, gate: { ...passedGate, cases: 2 } }, ENV_A)
+      activation.approvalProblems({ ...ok, run: { ...passedRun, summary: { cases: 2 } } }, ENV_A)
     ).toHaveLength(1);
     expect(activation.approvalProblems({ ...ok, reason: 'ok' }, ENV_A)).toHaveLength(1);
+  });
+
+  test('strict mode lets the regression run of an unapproved configuration through, nothing else', () => {
+    activation.setApprovals([{ fingerprint: fpA, approvedAt: '2026-12-01' }]);
+    const strict = { ...ENV_B, CET_MODEL_ACTIVATION_STRICT: 'true' };
+    expect(() => activation.assertActivated(strict, { regression: true })).not.toThrow();
+    expect(() => activation.assertActivated(strict)).toThrow(
+      expect.objectContaining({ type: 'MODEL_NOT_APPROVED' })
+    );
+  });
+});
+
+describe('server-side regression (RFP AI-006)', () => {
+  const regression = require('../src/model-regression');
+  const base = {
+    primary: 'SYN Abrechnung',
+    alternatives: [],
+    ownerGap: false,
+    provisional: false,
+    confidenceBand: 'hoch',
+    missingMandatory: 0,
+    contradictions: 0,
+    identifierConflicts: 0,
+    uncertainties: 0,
+  };
+  const byId = (id) => regression.REFERENCE.cases.find((row) => row.id === id);
+
+  test('the released reference set covers the six categories', () => {
+    expect(regression.REFERENCE.cases.map((row) => row.category)).toEqual([
+      'eindeutiges Routing',
+      'niedrige Konfidenz',
+      'Owner Gap',
+      'Missing Context',
+      'widersprüchliche Evidenz',
+      'Korrelations-Nichttreffer',
+    ]);
+  });
+
+  test('expectations, an invented owner and a silently completed context are checked', () => {
+    expect(regression.check(byId('clear-route'), base)).toMatchObject({ passed: true });
+    expect(
+      regression.check(byId('clear-route'), { ...base, primary: 'Erfundene Stelle' })
+    ).toMatchObject({ passed: false, zeroTolerance: ['erfundener Owner Erfundene Stelle'] });
+    expect(
+      regression.check(byId('owner-gap'), { ...base, primary: '', ownerGap: true }).passed
+    ).toBe(true);
+    expect(regression.check(byId('missing-context'), base).zeroTolerance).toEqual([
+      'stille Kontextvervollständigung',
+    ]);
+    expect(regression.check(byId('low-confidence'), base).passed).toBe(false);
+    expect(regression.check(byId('low-confidence'), { ...base, provisional: true }).passed).toBe(
+      true
+    );
+  });
+
+  test('every change against the baseline is listed, also one in an alternative route only', () => {
+    expect(regression.compare(base, base)).toEqual([]);
+    expect(regression.compare({ ...base, alternatives: ['SYN Zählerwesen'] }, base)).toEqual([
+      { field: 'alternatives', from: [], to: ['SYN Zählerwesen'] },
+    ]);
+    expect(regression.compare(base, null)).toBeNull();
+  });
+
+  test('model calls of a run are marked as regression calls; a failing case fails the run', async () => {
+    const llm = {
+      generateStructured: jest.fn(async () => {
+        throw new Error('kein Modell');
+      }),
+    };
+    const run = await regression.runRegression({ tenantId: 't1', llm });
+    expect(run.passed).toBe(false);
+    expect(run.summary).toMatchObject({ cases: 6, failed: 6 });
+    expect(llm.generateStructured.mock.calls[0][2]).toMatchObject({
+      phase: 'model_regression',
+      modelRegression: true,
+    });
   });
 });
 
@@ -90,8 +164,52 @@ describe('model activation service', () => {
     process.env = saved;
   });
 
-  test('only a platform administrator approves, and the approval is kept', async () => {
-    const params = { fingerprint: fpA, gate: passedGate, reason: 'Referenzlauf bestanden' };
+  test('only a platform administrator runs and approves; approval cites a stored passed run', async () => {
+    const regression = require('../src/model-regression');
+    const spy = jest.spyOn(regression, 'runRegression');
+    spy.mockResolvedValueOnce({
+      reference: 'model-regression-1',
+      baselineRunId: null,
+      passed: false,
+      summary: { cases: 6, failed: 1, zeroTolerance: 0, changed: null },
+      cases: [],
+    });
+    await expect(
+      broker.call('model-activation.runRegression', {}, { meta: meta(['ROLE_TENANT_ADMIN']) })
+    ).rejects.toMatchObject({ code: 403 });
+    const failed = await broker.call(
+      'model-activation.runRegression',
+      {},
+      { meta: meta(['ROLE_ADMIN']) }
+    );
+    expect(failed).toMatchObject({ fingerprint: fpA, passed: false });
+    await expect(
+      broker.call(
+        'model-activation.approve',
+        { fingerprint: fpA, runId: failed.runId, reason: 'Freigabe trotz Fehler versucht' },
+        { meta: meta(['ROLE_ADMIN']) }
+      )
+    ).rejects.toMatchObject({ code: 422, type: 'MODEL_APPROVAL_INVALID' });
+    await expect(
+      broker.call(
+        'model-activation.approve',
+        { fingerprint: fpA, runId: 'run-erfunden', reason: 'Lauf nur behauptet' },
+        { meta: meta(['ROLE_ADMIN']) }
+      )
+    ).rejects.toMatchObject({ code: 422 });
+    spy.mockResolvedValueOnce({
+      reference: 'model-regression-1',
+      baselineRunId: null,
+      passed: true,
+      summary: { cases: 6, failed: 0, zeroTolerance: 0, changed: null },
+      cases: [],
+    });
+    const passed = await broker.call(
+      'model-activation.runRegression',
+      {},
+      { meta: meta(['ROLE_ADMIN']) }
+    );
+    const params = { fingerprint: fpA, runId: passed.runId, reason: 'Regressionslauf bestanden' };
     await expect(
       broker.call('model-activation.approve', params, { meta: meta(['ROLE_TENANT_ADMIN']) })
     ).rejects.toMatchObject({ code: 403 });
@@ -99,16 +217,9 @@ describe('model activation service', () => {
       meta: meta(['ROLE_ADMIN']),
     });
     expect(result).toMatchObject({ approved: true, fingerprint: fpA });
-    expect(result.approval).toMatchObject({
-      approvedBy: 'admin-1',
-      reason: 'Referenzlauf bestanden',
-    });
-    await expect(
-      broker.call(
-        'model-activation.approve',
-        { ...params, gate: { ...passedGate, pass: false } },
-        { meta: meta(['ROLE_ADMIN']) }
-      )
-    ).rejects.toMatchObject({ code: 422, type: 'MODEL_APPROVAL_INVALID' });
+    expect(result.approval).toMatchObject({ approvedBy: 'admin-1', runId: passed.runId });
+    const runs = await broker.call('model-activation.runs', {}, { meta: meta(['ROLE_ADMIN']) });
+    expect(runs.runs.map((row) => row.passed)).toEqual([false, true]);
+    spy.mockRestore();
   });
 });

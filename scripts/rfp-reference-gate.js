@@ -262,7 +262,8 @@ async function main() {
     }
   );
   result.finishedAt = new Date().toISOString();
-  // The gate summary a model activation cites (RFP AI-006, POST /api/model-activation/approve).
+  // Baseline comparison for the practice harness. A model activation no longer cites this summary:
+  // it needs a stored server-side regression run (POST /api/model-activation/runs, RFP AI-006).
   if (opts.baseline)
     result.gate = {
       ...compareToBaseline(result, JSON.parse(fs.readFileSync(opts.baseline, 'utf8'))),

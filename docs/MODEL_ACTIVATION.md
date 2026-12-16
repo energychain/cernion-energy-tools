@@ -8,16 +8,21 @@ The configuration is the provider, the model and the phase models (`LLM_PROVIDER
 
 1. Change the configuration and restart. On start CET logs a warning and emits the governance
    event `model_activation_unapproved` when the configuration has no approval.
-2. Run the reference gate against the released reference cases, with the baseline of the last
-   approved configuration:
-   `node scripts/rfp-reference-gate.js --cases <cases.json> --out <dir> --baseline <result.json>`.
-   The result's `gate` holds `pass`, `regressions`, `baselineCompared`, `cases` and `runId`.
-   The cases cover routing and safety behaviour, not only reachability.
-3. If the run passes, a platform administrator (`ROLE_ADMIN` or `ROLE_UTILITY_HQ`) approves it:
-   `POST /api/model-activation/approve` with `fingerprint` (from `GET /api/model-activation`),
-   `gate` (the run's `gate` object) and `reason`. CET refuses an approval for another fingerprint,
-   a failed run, a run without a baseline, or one with fewer than
-   `CET_MODEL_ACTIVATION_MIN_CASES` cases (default 5).
+2. A platform administrator (`ROLE_ADMIN` or `ROLE_UTILITY_HQ`) starts the server-side regression
+   run: `POST /api/model-activation/runs`. CET runs the released synthetic reference set
+   (`src/model-regression-cases.json`: clear routing, low confidence, owner gap, missing context,
+   contradictory evidence, correlation miss) with the active configuration, classifies each case as
+   a first turn would (case state, organisation model route) and checks its expectations and the
+   zero-tolerance events (invented owner, silently completed context). Each case is compared with
+   the last passed run of the baseline configuration; every change is listed, also one in an
+   alternative route only. The run is stored (`GET /api/model-activation/runs`,
+   `GET /api/model-activation/runs/:runId`). In strict mode only these marked regression calls
+   may run on the unapproved configuration.
+3. If the run passed, the administrator approves it: `POST /api/model-activation/approve` with
+   `fingerprint` (from `GET /api/model-activation`), `runId` (the stored run) and `reason`. CET
+   refuses an approval for another fingerprint, an unknown or failed run, a run of another
+   configuration, or one with fewer than `CET_MODEL_ACTIVATION_MIN_CASES` cases (default 5). A gate
+   result stated in the request is no longer accepted.
 4. If the run fails, return to the baseline: `GET /api/model-activation` names the last approved
    configuration (`baseline.config`).
 
@@ -27,5 +32,5 @@ The configuration is the provider, the model and the phase models (`LLM_PROVIDER
   before the approvals are loaded.
 - With `CET_MODEL_ACTIVATION_STRICT=true` no model call runs on an unapproved configuration
   (`MODEL_NOT_APPROVED`). This is the intended setting for production data.
-- Approvals are kept with fingerprint, configuration, gate summary, reason, approver and time;
+- Approvals are kept with fingerprint, configuration, the cited run, reason, approver and time;
   earlier approvals stay.

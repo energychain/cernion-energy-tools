@@ -86425,7 +86425,68 @@
     "/api/model-activation/approve": {
       "post": {
         "operationId": "model-activation_approve",
-        "summary": "Approve the active model configuration after a passed reference gate run",
+        "summary": "Approve the active model configuration citing a stored, passed regression run",
+        "tags": [
+          "Model Activation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model-activation/runs": {
+      "post": {
+        "operationId": "model-activation_runRegression",
+        "summary": "Run the released reference set with the active model configuration and store the run",
+        "tags": [
+          "Model Activation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "model-activation_runs",
+        "summary": "Stored regression runs (summaries)",
+        "tags": [
+          "Model Activation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model-activation/runs/:runId": {
+      "get": {
+        "operationId": "model-activation_run",
+        "summary": "One stored regression run with its cases and deltas",
         "tags": [
           "Model Activation"
         ],

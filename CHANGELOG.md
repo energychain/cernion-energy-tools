@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Model activation needs a server-side regression run (RFP AI-006)
+
+- UAT AI-006 on d616b630: an approval trusted the gate result stated in the request, so a worse
+  candidate could be approved with `pass: true`. Decision 2026-12-16: CET runs the reference set
+  itself.
+- `POST /api/model-activation/runs` (platform administration) runs the released synthetic reference
+  set with the active configuration, checks expectations and zero-tolerance events per case,
+  compares each case with the last passed run of the baseline configuration and stores the run.
+  `POST /api/model-activation/approve` now takes `runId` instead of `gate` and accepts only a stored,
+  passed run of the active fingerprint. In strict mode only these marked regression calls run on an
+  unapproved configuration.
 ## Unreleased — An empty identifier list no longer wipes a case's identifiers
 
 - UAT COR-003/004 on reg02: of 47 open cases only 6 carried a strong identifier, and a second chat
