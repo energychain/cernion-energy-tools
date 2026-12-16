@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `b275ec4bf9e3398211ae7f9347cd58a71df367052512531dcd514e4574cd15ee`
+Source SHA-256: `928eab9a4078d45080763d9e0edb29d5cf4bf524f10df974c27ec6896f0b4fc0`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1083.
+Operation index entries without action: 20/1086.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.
@@ -483,7 +483,7 @@ None.
 - fn-vdmi-portfolio-gatekeeping
 - fn-vnb-100-tage-assessment
 
-## unresolvedStaticEvents (116)
+## unresolvedStaticEvents (118)
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:228: dynamic emission"}
@@ -545,6 +545,8 @@ None.
 - {"service":"knowledge-rag","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"mastr-monitor","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"mastr-quality","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"model-activation","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"model-activation","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"nova","ref":"services/nova.service.js:1079: dynamic emission"}
 - {"service":"nova","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"object-store","ref":"src/job-store.js:67: dynamic emission"}

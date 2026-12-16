@@ -2161,6 +2161,9 @@ module.exports = {
           'POST /org-model/gates': 'org-model.gates',
           'GET /model-activation': 'model-activation.status',
           'POST /model-activation/approve': 'model-activation.approve',
+          'POST /model-activation/runs': 'model-activation.runRegression',
+          'GET /model-activation/runs': 'model-activation.runs',
+          'GET /model-activation/runs/:runId': 'model-activation.run',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',
           'GET /hitl/items': 'hitl.list',

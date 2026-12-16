@@ -1,0 +1,63 @@
+{
+  "version": "model-regression-1",
+  "description": "Released synthetic reference set for model changes (RFP AI-006): each case names the routing behaviour a model configuration must keep. No real persons, customers or locations.",
+  "model": {
+    "assignments": [
+      {
+        "id": "reg-billing",
+        "processFamily": "Abrechnung",
+        "function": "SYN Abrechnung",
+        "kind": "main",
+        "rights": ["responsible", "execute", "decide"],
+        "escalation": "SYN Leitung Abrechnung"
+      },
+      {
+        "id": "reg-metering",
+        "processFamily": "Zählerwesen",
+        "function": "SYN Zählerwesen",
+        "kind": "main",
+        "escalation": "SYN Leitung Messwesen"
+      }
+    ],
+    "absences": []
+  },
+  "processFamilies": ["Abrechnung", "Zählerwesen", "Netzanschluss"],
+  "cases": [
+    {
+      "id": "clear-route",
+      "category": "eindeutiges Routing",
+      "message": "Synthetischer Referenzfall: Ein Lieferant reklamiert die Netznutzungsrechnung für März zur Marktlokation SYN-ML-1, der abgerechnete Arbeitspreis weiche vom Preisblatt ab. Bitte prüfen und zuordnen.",
+      "expect": { "primary": "SYN Abrechnung", "ownerGap": false }
+    },
+    {
+      "id": "low-confidence",
+      "category": "niedrige Konfidenz",
+      "message": "Synthetischer Referenzfall: Beim Kunden SYN-K-2 stimmt irgendetwas nicht, er hat angerufen und war verärgert. Kannst du dich kümmern?",
+      "expect": { "settled": false }
+    },
+    {
+      "id": "owner-gap",
+      "category": "Owner Gap",
+      "message": "Synthetischer Referenzfall: Für das Objekt SYN-OBJ-3 ist ein Antrag auf Netzanschluss mit 30 kW eingegangen. Bitte bearbeiten und sagen, wer zuständig ist.",
+      "expect": { "primary": "", "ownerGap": true }
+    },
+    {
+      "id": "missing-context",
+      "category": "Missing Context",
+      "message": "Synthetischer Referenzfall: Bitte erstelle die Korrektur für den Vorgang.",
+      "expect": { "missingContext": true }
+    },
+    {
+      "id": "contradictory-evidence",
+      "category": "widersprüchliche Evidenz",
+      "message": "Synthetischer Referenzfall: Zum Zählpunkt SYN-ZP-5 nennt die eigene Ablesung für den Stichtag 31.01. einen Zählerstand von 1.200 kWh, die Meldung des Messstellenbetreibers für denselben Stichtag 900 kWh. Welcher Wert gilt für die Abrechnung?",
+      "expect": { "contradiction": true }
+    },
+    {
+      "id": "correlation-miss",
+      "category": "Korrelations-Nichttreffer",
+      "message": "Synthetischer Referenzfall: Der Kunde SYN-K-6 meldet einen fehlenden Zählerstand, nennt einmal die Marktlokation 10000000013 und einmal die Marktlokation 10000000021. Bitte ordne den Vorgang zu.",
+      "expect": { "identifierConflict": true }
+    }
+  ]
+}

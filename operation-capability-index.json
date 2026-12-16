@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "7cf7d94a13012b664c131f4fe49a81788d9e9690df064700fc0ced14c1cabe1e",
+  "sourceOpenApiHash": "df527ae9e9d7785825cbe7fd9e56c087d8baf054ad45a6a014e71d48ae2b0d2e",
   "coverage": {
-    "rawOperationCount": 1347,
-    "operationCount": 1083,
-    "agentableCount": 1081,
+    "rawOperationCount": 1350,
+    "operationCount": 1086,
+    "agentableCount": 1084,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 478,
+      "data_read": 480,
       "admin": 25,
       "object_store_write": 293,
       "process_step": 27,
-      "process_start": 55,
+      "process_start": 56,
       "advisory_plan": 49,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1063,
+    "resolvedActionCount": 1066,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -68699,7 +68699,7 @@
       "path": "/api/model-activation/approve",
       "service": "model-activation",
       "action": "model-activation.approve",
-      "summary": "Approve the active model configuration after a passed reference gate run",
+      "summary": "Approve the active model configuration citing a stored, passed regression run",
       "tags": [
         "Model Activation"
       ],
@@ -68741,15 +68741,208 @@
           "approve",
           "active",
           "configuration",
-          "after",
+          "citing",
+          "stored,",
           "passed",
-          "reference",
-          "gate",
+          "regression",
           "run"
         ],
         "negativeCues": [],
         "examples": [
-          "Please approve the active model configuration after a passed reference gate run"
+          "Please approve the active model configuration citing a stored, passed regression run"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "model-activation_runs",
+      "method": "GET",
+      "path": "/api/model-activation/runs",
+      "service": "model-activation",
+      "action": "model-activation.runs",
+      "summary": "Stored regression runs (summaries)",
+      "tags": [
+        "Model Activation"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "model-activation.runs"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "model-activation:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "model",
+          "activation",
+          "runs",
+          "stored",
+          "regression",
+          "(summaries)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me stored regression runs (summaries)"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "model-activation_runRegression",
+      "method": "POST",
+      "path": "/api/model-activation/runs",
+      "service": "model-activation",
+      "action": "model-activation.runRegression",
+      "summary": "Run the released reference set with the active model configuration and store the run",
+      "tags": [
+        "Model Activation"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "model-activation.run_regression"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "model-activation:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "model-activation"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "model",
+          "activation",
+          "run",
+          "regression",
+          "released",
+          "reference",
+          "set",
+          "with",
+          "active",
+          "configuration",
+          "store"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please run the released reference set with the active model configuration and store the run"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "model-activation_run",
+      "method": "GET",
+      "path": "/api/model-activation/runs/:runId",
+      "service": "model-activation",
+      "action": "model-activation.run",
+      "summary": "One stored regression run with its cases and deltas",
+      "tags": [
+        "Model Activation"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "model-activation.run"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "model-activation:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "model",
+          "activation",
+          "run",
+          "one",
+          "stored",
+          "regression",
+          "with",
+          "its",
+          "cases",
+          "deltas"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me one stored regression run with its cases and deltas"
         ],
         "synonyms": [
           "VDMI",
