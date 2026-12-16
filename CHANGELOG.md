@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Requests and refusals carry the request id in the log (RFP IR-001)
+
+- UAT IR-001 on reg01: a documented endpoint answered with the referenced synthetic case only;
+  without token 403, tampered token 401, undocumented path 404, foreign tenant 404. Refusals were
+  logged as security events and successes as access lines, but neither carried the `x-request-id`
+  the client received. Security events now keep it (`requestId`), and a served API request logs one
+  line with request id, method, route without query, status, tenant and a hashed client.
+
 ## Unreleased — Case continuation logs cases hidden by sensitivity (diagnosis)
 
 - After #233 the new case stored its Vorgangsnummer, but the lookup still saw 47 cases, the same

@@ -67,7 +67,16 @@ function append(build) {
 }
 
 // Records one refused request; never throws, a failing log must not change the response.
-function recordSecurityEvent({ status, code, method, url, meta = {}, remoteAddress = '', broker }) {
+function recordSecurityEvent({
+  status,
+  code,
+  method,
+  url,
+  meta = {},
+  remoteAddress = '',
+  requestId = null,
+  broker,
+}) {
   if (!RECORDED.has(status)) return null;
   try {
     const event = append(() => ({
@@ -81,6 +90,8 @@ function recordSecurityEvent({ status, code, method, url, meta = {}, remoteAddre
       tenantId: meta.tenantId || meta.authUser?.tenantId || meta.apiToken?.tenantId || null,
       actorId: meta.authUser?.userId || meta.apiToken?.id || null,
       client: remoteAddress ? sha(remoteAddress).slice(0, 16) : null,
+      // The request id the client received, so an audit finds the refusal (RFP IR-001).
+      requestId: requestId ? String(requestId).slice(0, 80) : null,
     }));
     if (!event) return null;
     broker?.emit?.('security.event', event);
@@ -92,6 +103,7 @@ function recordSecurityEvent({ status, code, method, url, meta = {}, remoteAddre
       status: event.status,
       route: event.route,
       tenantId: event.tenantId,
+      requestId: event.requestId,
       hash: event.hash,
     });
     return event;
@@ -162,4 +174,13 @@ function resetForTests() {
   });
 }
 
-module.exports = { recordSecurityEvent, recordGovernanceEvent, verifyDay, resetForTests };
+// A client address as a stable pseudonym, never the address itself.
+const clientRef = (remoteAddress) => (remoteAddress ? sha(remoteAddress).slice(0, 16) : null);
+
+module.exports = {
+  recordSecurityEvent,
+  recordGovernanceEvent,
+  verifyDay,
+  resetForTests,
+  clientRef,
+};

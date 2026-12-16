@@ -100,6 +100,20 @@ describe('security event log', () => {
     events.recordSecurityEvent({ status: 401 });
     expect(fs.existsSync(path.join(dir, '2000-01-01.jsonl'))).toBe(false);
   });
+  // RFP IR-001: the request id the client received is kept, so an audit finds the refusal.
+  test('a refusal keeps the request id; the client stays a pseudonym', () => {
+    const event = events.recordSecurityEvent({
+      status: 401,
+      code: 'INVALID_API_TOKEN',
+      method: 'GET',
+      url: '/api/x?y=1',
+      remoteAddress: '198.51.100.7',
+      requestId: 'req-synthetic-1',
+    });
+    expect(event).toMatchObject({ requestId: 'req-synthetic-1', route: '/api/x', status: 401 });
+    expect(event.client).toBe(events.clientRef('198.51.100.7'));
+    expect(JSON.stringify(event)).not.toContain('198.51.100.7');
+  });
 });
 
 describe('tenant header naming another tenant (SEC-002)', () => {
