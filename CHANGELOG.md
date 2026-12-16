@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Open WebUI's RAG template and query task no longer replace the person's message
+
+- Iserlohn T5 practice run (2026-12-16, 14 files): the answers the person saw were written on Open
+  WebUI's RAG task template, not on the person's message. Open WebUI put the template in front of
+  the file context and the message after it, without a `<user_query>` tag; the parser took the text
+  before the context as the question. The correction turn then listed files that were never
+  uploaded. Without the tag the text after the context is now the question; a leading `### Task:`
+  template is never the question.
+- Open WebUI's retrieval query generation ("determine the necessity of generating search queries")
+  ran as a full analysis turn twice, answered "0 of 14 files" and fed the conversation. It is now a
+  background task answered with `{"queries": []}`, without a model call or case update.
 ## Unreleased — Regression runs at temperature 0; routing changes counted apart
 
 - After the first approval (run-20261216192211767-e497bb, 6/6 passed) a second run of the same
