@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Case continuation logs its lookup (diagnosis)
+
+- UAT COR-003/004 on reg02 (d616b630): a second chat with the same reference (Vorgangsnummer) as an
+  open case opened a new case instead of continuing it; locally the same flow continues. The
+  continuation lookup now logs counts only (visible, open and strongly identified cases, strong
+  identifiers in the request, candidates found) to find where it drops out in production.
+
 ## Unreleased — A client's training or retention opt-in is refused and recorded
 
 - RFP SEC-006 (UAT negative case "manipuliertes training=true"): the OpenAI-compatible chat

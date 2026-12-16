@@ -10,6 +10,13 @@ async function candidates(service, ctx, p, situation, meta) {
     { identifiers: situation.identifiers || [] },
     { meta }
   );
+  // Diagnosis of case continuation (UAT COR-003/004 on d616b630: a second chat with the same
+  // reference opened a new case): identifier kinds and candidate count only, never values.
+  service.logger?.info?.('Case continuation candidates', {
+    tenantId: p.tenantId,
+    identifierKinds: (situation.identifiers || []).map((row) => row?.kind).slice(0, 20),
+    candidates: items.length,
+  });
   for (const item of items)
     item.displayRef = await service.store.caseDisplayRef({
       tenantId: p.tenantId,
