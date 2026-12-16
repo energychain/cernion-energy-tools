@@ -764,3 +764,24 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     ).toBe(true);
   });
 });
+
+describe('stored case identifiers (UAT COR-003/004 on d616b630)', () => {
+  test('an empty identifier list from the client does not wipe the understood identifiers', async () => {
+    const app = await createCaseBroker();
+    await app.broker.start();
+    try {
+      const created = await app.call('domain-router.classify', {
+        userRequest: 'Synthetischer Vorgang',
+        disableKnowledgeRouting: true,
+        knownContext: {
+          identifiers: [],
+          situation: { situation: 'Synthetisch.', identifiers: ids },
+        },
+      });
+      const state = await app.router.loadCase(principal({ meta: auth() }), created.cetCaseId);
+      expect(state.typedIdentifiers.map((row) => row.kind)).toEqual(['reference-a', 'reference-b']);
+    } finally {
+      await app.cleanup();
+    }
+  });
+});

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — An empty identifier list no longer wipes a case's identifiers
+
+- UAT COR-003/004 on reg02: of 47 open cases only 6 carried a strong identifier, and a second chat
+  with the same Vorgangsnummer found no candidate. The router took the first truthy identifier
+  source, so an empty list from the client won over the understood identifiers and the case's own.
+  Now the first non-empty source counts. The write logs counts and kinds only, to confirm the fix in
+  production.
+
 ## Unreleased — Case continuation logs its lookup (diagnosis)
 
 - UAT COR-003/004 on reg02 (d616b630): a second chat with the same reference (Vorgangsnummer) as an
