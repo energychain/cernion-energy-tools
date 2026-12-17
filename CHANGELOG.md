@@ -8,6 +8,14 @@
   effective model and thinking level of every phase (defaults with overrides applied), and the
   fingerprint covers them (decision of 2026-12-17). The active configuration gets a new
   fingerprint and needs one new regression run and approval after the deploy.
+## Unreleased — Every refused API request is in the operations log (RFP IR-001)
+
+- UAT IR-001 rerun on reg01 (2026-12-17): the served request and the refusals without or with a
+  tampered token were logged with the request id the client received, but the undocumented path
+  (404) and the case of another tenant (answered as not found, 404) left no log line at all; the
+  security events keep only 401 and 403. The gateway now logs every refused request as
+  `Request refused` with request id, method, route without query, status, error code, tenant and
+  a hashed client, next to `Request served` for answered ones.
 
 ## Unreleased — The model regression runs on the models the turns use (RFP AI-006)
 
