@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — A separation asks where material added after the merge belongs (RFP COR-004)
+
+- A merge now records how far the joined case had progressed (`targetCaseTurn`). When the
+  person separates the cases again, CET lists the notes, documents and tasks that were added
+  since then and asks for each one whether it stays with the joint case, moves to the
+  separated case or goes to both. The separation is carried out only once every item is
+  assigned; until then the merge stays in place.
+- Moved items stay in the joint case's record (marked as separated, hidden from its claims);
+  copies carry their origin (`copiedFrom`). The assignment is part of the audited correction,
+  so nothing is lost or duplicated silently. Merges recorded before this change are
+  separated with a note that their post-merge material stays with the joint case.
+- The reply names the separated case by its display number, not its internal id.
+
 ## Unreleased — The model fingerprint covers the model of every phase (RFP AI-006)
 
 - The fingerprint of a model configuration took provider, model and the `LLM_PHASE_MODELS`

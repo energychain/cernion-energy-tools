@@ -83,6 +83,9 @@ module.exports = {
         confirmed: { type: 'boolean' },
         // Every merge and separation states its reason (RFP FR-COR-004).
         reason: { type: 'string', trim: true, min: 3, max: 500 },
+        // The case-state turn of the target at the merge: what came later is assigned on a
+        // separation (FR-COR-004).
+        targetCaseTurn: { type: 'number', integer: true, min: 0, optional: true },
       },
       async handler(ctx) {
         const p = principal(ctx, ctx.params);
@@ -131,6 +134,9 @@ module.exports = {
               entryId,
               reason: ctx.params.reason,
               mergedAt: new Date().toISOString(),
+              ...(Number.isInteger(ctx.params.targetCaseTurn)
+                ? { targetCaseTurn: ctx.params.targetCaseTurn }
+                : {}),
             },
           ];
           target.sensitivityFlags = [
@@ -159,6 +165,21 @@ module.exports = {
         sourceCaseId: { type: 'string', optional: true },
         confirmed: { type: 'boolean' },
         reason: { type: 'string', trim: true, min: 3, max: 500 },
+        // Where each item added after the merge went: current, separated or both (FR-COR-004).
+        assignment: {
+          type: 'array',
+          optional: true,
+          max: 100,
+          items: {
+            type: 'object',
+            props: {
+              kind: { type: 'enum', values: ['evidence', 'task'] },
+              id: { type: 'string', max: 20 },
+              to: { type: 'enum', values: ['current', 'separated', 'both'] },
+            },
+            strict: 'remove',
+          },
+        },
       },
       async handler(ctx) {
         const p = principal(ctx, ctx.params);
@@ -175,6 +196,7 @@ module.exports = {
           decision: 'unmerge_confirmed',
           mergeEntryId: entry.entryId,
           reason: ctx.params.reason,
+          ...(ctx.params.assignment ? { assignment: ctx.params.assignment } : {}),
         });
         target.mergedCases = merged.filter((item) => item.cetCaseId !== source.cetCaseId);
         target.caseStateVersion++;
