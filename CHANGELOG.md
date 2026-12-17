@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — A contradiction within one message or document is kept (RFP AI-006)
+
+- Two prod regression runs of the same configuration (2026-12-17) disagreed on the reference case
+  with two meter readings for the same day: the understanding model named the contradiction every
+  time, but when the person relayed both sources in one message it compared the message with
+  itself, and the case state dropped every comparison without two distinct evidence items. A
+  difference marked `contradicts` or `unresolved` with a named difference is now kept with its
+  single evidence item; a comparison without a difference or with `agrees` still is not. Locally
+  the case went from 0 of 8 to 6 of 6 runs with the contradiction recorded.
+
 ## Unreleased — Requests and refusals carry the request id in the log (RFP IR-001)
 
 - UAT IR-001 on reg01: a documented endpoint answered with the referenced synthetic case only;

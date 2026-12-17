@@ -211,6 +211,9 @@ function relatedStatement(left, right) {
 }
 
 // Refs in the delta are either existing ids or references to evidence added in the same delta.
+// Relations that still mark a difference when both sides lie in the same evidence item.
+const WITHIN_ONE = new Set(['contradicts', 'unresolved']);
+
 function resolveRefs(refs, idByRef, known) {
   return [
     ...new Set(
@@ -616,10 +619,15 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
 
   for (const row of list(delta.crossEvidence)) {
     const ids = resolveRefs([row.leftRef, row.rightRef], idByRef, evidenceIds);
-    if (ids.length < 2) continue;
+    const relation = oneOf(row.relation, RELATIONS, 'unresolved');
+    // Two values in one evidence item (a message relaying an own reading and a third party's
+    // report, a document with conflicting figures) are still a contradiction; it was dropped when
+    // both sides named the same evidence (UAT AI-006 reference case, 2026-12-17).
+    const withinOne = ids.length === 1 && WITHIN_ONE.has(relation) && text(row.difference);
+    if (ids.length < 2 && !withinOne) continue;
     state.contradictions.push({
       evidenceIds: ids,
-      relation: oneOf(row.relation, RELATIONS, 'unresolved'),
+      relation,
       difference: text(row.difference),
       consequence: text(row.consequence),
       clarification: text(row.clarification),
