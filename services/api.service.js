@@ -1252,7 +1252,7 @@ module.exports = {
 
     ip: '0.0.0.0',
 
-    use: [restrictGatewayTransport],
+    use: [require('../src/request-id').assignRequestId, restrictGatewayTransport],
 
     // OpenAPI settings
     openapi: {
