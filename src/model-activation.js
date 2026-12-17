@@ -21,7 +21,9 @@ function effectivePhases(env = process.env) {
     .split(',')
     .map((entry) => entry.split('=')[0].trim())
     .filter(Boolean);
-  const names = [...new Set([...Object.keys(phases.DEFAULTS[provider] || {}), ...named])].sort();
+  const names = [...new Set([...Object.keys(phases.DEFAULTS[provider] || {}), ...named])].sort(
+    (a, b) => a.localeCompare(b)
+  );
   return Object.fromEntries(
     names.map((name) => {
       const { model = '', thinking = '' } = phases.phaseSettings(name, env);
