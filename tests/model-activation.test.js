@@ -25,6 +25,24 @@ describe('model activation (RFP AI-006)', () => {
     expect(activation.activationState(ENV_B)).toBe('unapproved');
   });
 
+  test('the fingerprint covers the model each phase runs on, also a default in code', () => {
+    const phases = require('../src/llm-phases');
+    const config = activation.modelConfig(ENV_A);
+    expect(config.phases.case_update).toBe(
+      `${phases.DEFAULTS.gemini.case_update.model}:${phases.DEFAULTS.gemini.case_update.thinking}`
+    );
+    const overridden = { ...ENV_A, LLM_PHASE_MODELS: 'case_update=model-x:low' };
+    expect(activation.modelConfig(overridden).phases.case_update).toBe('model-x:low');
+    expect(activation.fingerprint(activation.modelConfig(overridden))).not.toBe(fpA);
+    // Another default in code gives other effective phases and so another fingerprint.
+    expect(
+      activation.fingerprint({
+        ...config,
+        phases: { ...config.phases, case_update: 'model-y:low' },
+      })
+    ).not.toBe(fpA);
+  });
+
   test('before the approvals are loaded the state is unknown and nothing is refused', () => {
     expect(activation.activationState(ENV_B)).toBe('unknown');
     expect(() =>

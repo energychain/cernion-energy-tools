@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — The model fingerprint covers the model of every phase (RFP AI-006)
+
+- The fingerprint of a model configuration took provider, model and the `LLM_PHASE_MODELS`
+  override string, but not the phase defaults in `src/llm-phases.js`; a changed default (the case
+  update moving to another fast model) kept the approval. The configuration now lists the
+  effective model and thinking level of every phase (defaults with overrides applied), and the
+  fingerprint covers them (decision of 2026-12-17). The active configuration gets a new
+  fingerprint and needs one new regression run and approval after the deploy.
 ## Unreleased — Every refused API request is in the operations log (RFP IR-001)
 
 - UAT IR-001 rerun on reg01 (2026-12-17): the served request and the refusals without or with a
