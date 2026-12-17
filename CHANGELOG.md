@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A request without its own id is logged with the id the client received (RFP IR-001)
+
+- Prod log check (2026-12-17): a request that sent `x-request-id` was logged with it, but a request
+  without one was logged with `requestId: null` while the response carried a generated id. The
+  gateway now assigns the id before any handler: the client's own id when it is usable (letters,
+  digits, `. _ : -`, at most 128 characters), else a generated UUID. It is written back to the
+  request for every log line and answered in the `X-Request-Id` response header. An unusable id
+  (line breaks, oversize) is replaced rather than logged.
+
 ## Unreleased — A contradiction within one message or document is kept (RFP AI-006)
 
 - Two prod regression runs of the same configuration (2026-12-17) disagreed on the reference case
