@@ -2308,3 +2308,34 @@ describe('a gate rewrite never empties a section (Uslar practice run on 91a5b6be
     expect(result.reply).toContain(body);
   });
 });
+
+describe('a contradiction within one evidence item', () => {
+  const relayed = {
+    ref: 'n1',
+    kind: 'user_reported',
+    source: 'Nachricht der Person',
+    content: 'Eigene Ablesung 1.200 kWh, Meldung des Messstellenbetreibers 900 kWh zum 31.01.',
+  };
+  const compare = (relation, difference = '1.200 kWh gegen 900 kWh') =>
+    applyCaseUpdate(createCaseState(), {
+      evidence: [relayed],
+      crossEvidence: [
+        { leftRef: 'n1', rightRef: 'n1', relation, difference, consequence: '', clarification: '' },
+      ],
+    });
+
+  test('is kept when both sides lie in the same evidence item', () => {
+    const state = compare('contradicts');
+    expect(state.contradictions).toHaveLength(1);
+    expect(state.contradictions[0].evidenceIds).toHaveLength(1);
+    expect(caseStateView(state).sourceComparison[0]).toMatchObject({
+      sources: ['Nachricht der Person'],
+      relation: 'contradicts',
+    });
+  });
+
+  test('is not kept without a named difference or for a relation that marks none', () => {
+    expect(compare('contradicts', '').contradictions).toHaveLength(0);
+    expect(compare('agrees').contradictions).toHaveLength(0);
+  });
+});
