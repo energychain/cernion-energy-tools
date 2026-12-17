@@ -2182,6 +2182,33 @@ describe('API Gateway Service', () => {
       expect(payload.message).not.toContain('querySecret');
     });
 
+    it('logs a refused request with its request id, also a not found the security events skip', () => {
+      const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
+      const res = { setHeader: jest.fn(), writeHead: jest.fn(), end: jest.fn() };
+      const logger = { warn: jest.fn(), info: jest.fn() };
+      apiRoute.onError.call(
+        { logger },
+        {
+          method: 'GET',
+          originalUrl: '/api/workbench/cases/SYN-1/state?x=1',
+          headers: { 'x-request-id': 'ir001-test' },
+          $ctx: { meta: { tenantId: 'syn-tenant' } },
+        },
+        res,
+        { code: 404, message: 'missing' }
+      );
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Request refused',
+        expect.objectContaining({
+          requestId: 'ir001-test',
+          method: 'GET',
+          route: '/api/workbench/cases/SYN-1/state',
+          status: 404,
+          tenantId: 'syn-tenant',
+        })
+      );
+    });
+
     it('should use numeric status for onError when error code is symbolic', () => {
       const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
       const res = {
