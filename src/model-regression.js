@@ -28,9 +28,12 @@ function regressionLlm(llm = require('./llm-client')) {
     generateStructured: (schema, prompt, options = {}) =>
       // Temperature 0: a run measures the configuration, not the spread of a single sample (a second
       // run of the same configuration on prod changed 5 of 6 cases, 2026-12-16).
+      // The call keeps its own phase, so it runs on the model a turn uses for that phase (the case
+      // update on its fast phase model); a fixed regression phase sent every call to the provider
+      // default and measured another model than the turns (2026-12-17).
       llm.generateStructured(schema, prompt, {
         ...options,
-        phase: PHASE,
+        phase: options.phase || PHASE,
         modelRegression: true,
         temperature: 0,
       }),
