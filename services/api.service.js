@@ -611,19 +611,27 @@ function recordRefusal(service, req, err) {
     requestId: req?.headers?.['x-request-id'] || null,
     broker: service?.broker,
   });
+  // Every refused request is in the operations log, also one the security events do not keep
+  // (an undocumented path, a case of another tenant answered as not found; UAT IR-001 2026-12-17).
+  recordRequest(service, req?.$ctx?.meta, req, {
+    status: resolveHttpStatus(err),
+    code: err?.type || err?.code || null,
+  });
 }
 
-// A served request in the operations log (RFP IR-001): time, request id, method, route without its
-// query, result, tenant and a hashed client; never parameters or content.
-function recordServed(service, ctx, req) {
-  service?.logger?.info?.('Request served', {
+// A request in the operations log (RFP IR-001): time, request id, method, route without its query,
+// result, tenant and a hashed client; never parameters or content.
+function recordRequest(service, meta, req, { status, code = null }) {
+  const served = status < 400;
+  service?.logger?.[served ? 'info' : 'warn']?.(served ? 'Request served' : 'Request refused', {
     requestId: req?.headers?.['x-request-id'] || null,
     method: req?.method || '',
     route: String(req?.originalUrl || req?.url || '')
       .split('?')[0]
       .slice(0, 200),
-    status: 200,
-    tenantId: ctx?.meta?.tenantId || ctx?.meta?.authUser?.tenantId || null,
+    status,
+    ...(served ? {} : { code }),
+    tenantId: meta?.tenantId || meta?.authUser?.tenantId || null,
     client: require('../src/security-events').clientRef(
       req?.socket?.remoteAddress || req?.connection?.remoteAddress || ''
     ),
@@ -3391,7 +3399,7 @@ module.exports = {
         },
 
         onAfterCall(ctx, _route, req, _res, data) {
-          recordServed(this, ctx, req);
+          recordRequest(this, ctx?.meta, req, { status: 200 });
           if (ctx?.meta?.$httpSpan) {
             tracing.setOk(ctx.meta.$httpSpan);
             ctx.meta.$httpSpan.end();
