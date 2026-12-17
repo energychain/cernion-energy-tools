@@ -134,10 +134,20 @@ describe('server-side regression (RFP AI-006)', () => {
     expect(run.passed).toBe(false);
     expect(run.summary).toMatchObject({ cases: 6, failed: 6 });
     expect(llm.generateStructured.mock.calls[0][2]).toMatchObject({
-      phase: 'model_regression',
+      phase: 'case_update',
       modelRegression: true,
       temperature: 0,
     });
+  });
+
+  test("a regression call keeps the call's own phase and with it the turn's phase model", async () => {
+    const llm = { generateStructured: jest.fn(async () => ({})) };
+    const { withPhase } = require('../src/llm-phases');
+    await regression.runRegression({ tenantId: 't1', llm }).catch(() => null);
+    const options = llm.generateStructured.mock.calls[0][2];
+    expect(withPhase(options, { LLM_PROVIDER: 'gemini' }).model).toBe(
+      withPhase({ phase: 'case_update' }, { LLM_PROVIDER: 'gemini' }).model
+    );
   });
 });
 

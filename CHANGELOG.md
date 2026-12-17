@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — The model regression runs on the models the turns use (RFP AI-006)
+
+- Two prod runs of the same configuration still disagreed after the contradiction fix
+  (2026-12-17). Every regression call was sent with the fixed phase `model_regression`, which has no
+  phase model, so the case update ran on the provider's default model instead of the fast
+  `case_update` phase model a turn uses: the run measured another model than the turns. A
+  regression call now keeps its own phase (still marked `modelRegression`, temperature 0). Locally
+  a run took 15-27 s instead of 60-80 s on prod, and four consecutive runs met every expectation;
+  counts of open points and uncertainties still vary and are listed as details.
+
 ## Unreleased — A contradiction within one message or document is kept (RFP AI-006)
 
 - Two prod regression runs of the same configuration (2026-12-17) disagreed on the reference case
