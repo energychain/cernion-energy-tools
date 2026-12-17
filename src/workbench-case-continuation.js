@@ -212,15 +212,13 @@ async function unmergeCommand(service, ctx, p, envelope, meta, command) {
   };
 }
 
+// The case number a person knows (F-…), from the same store every other case mention uses; the
+// router summary has none, so a separated case was named by its internal id (UAT COR-004).
 async function caseDisplayRef(service, p, cetCaseId) {
   try {
-    const summary = await service.broker
-      .getLocalService('domain-router')
-      .readCaseSummary(
-        p,
-        await service.broker.getLocalService('domain-router').loadCase(p, cetCaseId)
-      );
-    return summary?.displayRef || cetCaseId;
+    return (
+      (await service.store.caseDisplayRef({ tenantId: p.tenantId, caseId: cetCaseId })) || cetCaseId
+    );
   } catch {
     return cetCaseId;
   }

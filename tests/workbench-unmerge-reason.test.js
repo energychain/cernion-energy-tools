@@ -6,10 +6,14 @@ const { unmergeCommand } = require('../src/workbench-case-continuation');
 describe('separating a merged case in the chat', () => {
   const router = {
     loadCase: async (p, id) => ({ cetCaseId: id, mergedCases: [{ cetCaseId: 'src-1' }] }),
-    readCaseSummary: async () => ({ displayRef: 'F-7' }),
+    // The router summary carries no case number (prod, UAT COR-004 2026-12-17).
+    readCaseSummary: async () => ({}),
   };
   const service = {
-    store: { resolveConversation: async () => ({ cetCaseId: 'target-1' }) },
+    store: {
+      resolveConversation: async () => ({ cetCaseId: 'target-1' }),
+      caseDisplayRef: async ({ caseId }) => (caseId === 'src-1' ? 'F-7' : 'F-8'),
+    },
     broker: { getLocalService: () => router },
   };
   const p = { tenantId: 't1' };
