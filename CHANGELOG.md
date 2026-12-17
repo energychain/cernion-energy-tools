@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — The model fingerprint covers the model of every phase (RFP AI-006)
+
+- The fingerprint of a model configuration took provider, model and the `LLM_PHASE_MODELS`
+  override string, but not the phase defaults in `src/llm-phases.js`; a changed default (the case
+  update moving to another fast model) kept the approval. The configuration now lists the
+  effective model and thinking level of every phase (defaults with overrides applied), and the
+  fingerprint covers them (decision of 2026-12-17). The active configuration gets a new
+  fingerprint and needs one new regression run and approval after the deploy.
+
 ## Unreleased — The model regression runs on the models the turns use (RFP AI-006)
 
 - Two prod runs of the same configuration still disagreed after the contradiction fix

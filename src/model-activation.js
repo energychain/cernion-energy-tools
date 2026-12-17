@@ -11,18 +11,38 @@
 const crypto = require('node:crypto');
 const { MoleculerError } = require('moleculer').Errors;
 
+// The model each phase actually runs on: the code defaults of src/llm-phases.js with the
+// LLM_PHASE_MODELS overrides applied. A change of a default in code is a model change too and
+// needs its own approval (user decision 2026-12-17); before, only the override string counted.
+function effectivePhases(env = process.env) {
+  const phases = require('./llm-phases');
+  const provider = (env.LLM_PROVIDER || 'gemini').trim().toLowerCase();
+  const named = String(env.LLM_PHASE_MODELS || '')
+    .split(',')
+    .map((entry) => entry.split('=')[0].trim())
+    .filter(Boolean);
+  const names = [...new Set([...Object.keys(phases.DEFAULTS[provider] || {}), ...named])].sort();
+  return Object.fromEntries(
+    names.map((name) => {
+      const { model = '', thinking = '' } = phases.phaseSettings(name, env);
+      return [name, `${model || ''}:${thinking || ''}`];
+    })
+  );
+}
+
 function modelConfig(env = process.env) {
   return {
     provider: (env.LLM_PROVIDER || 'gemini').trim().toLowerCase(),
     model: (env.WORKBENCH_LLM_MODEL || env.LLM_MODEL || env.GEMINI_MODEL || '').trim(),
     phaseModels: (env.LLM_PHASE_MODELS || '').trim(),
+    phases: effectivePhases(env),
   };
 }
 
 function fingerprint(config) {
   return crypto
     .createHash('sha256')
-    .update(JSON.stringify([config.provider, config.model, config.phaseModels]))
+    .update(JSON.stringify([config.provider, config.model, config.phaseModels, config.phases]))
     .digest('hex')
     .slice(0, 16);
 }
