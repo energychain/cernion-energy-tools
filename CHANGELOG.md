@@ -11,7 +11,14 @@
   copies carry their origin (`copiedFrom`). The assignment is part of the audited correction,
   so nothing is lost or duplicated silently. Merges recorded before this change are
   separated with a note that their post-merge material stays with the joint case.
-- The reply names the separated case by its display number, not its internal id.
+
+## Unreleased — A separated case is named by its case number (RFP FR-COR-004)
+
+- UAT COR-004 on reg02 (2026-12-17): after "Bitte mach die Zusammenführung rückgängig" CET answered
+  "Die Zusammenführung ist rückgängig gemacht: a43b1fd1-… ist wieder ein eigenständiger Fall",
+  with the internal id instead of F-359. The case numbers of merged cases came from the router
+  summary, which carries none. They now come from the same store as every other case mention; the
+  list of merged cases and the question for the reason name F-… too.
 
 ## Unreleased — The model fingerprint covers the model of every phase (RFP AI-006)
 
