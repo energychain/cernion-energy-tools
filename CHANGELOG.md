@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — "Gib nur Teil E und F aus" is an ordered output
+
+- T5 re-consultation replay (synthetic, 18.12.): after a correction, "Gib anschließend nur aus:
+  E Widersprüche, F Lücken" was not recognised as the ordered output in 7 of 8 runs; the rule
+  "Keine alte Ausgabeform übernehmen" read the two named parts of the earlier result as an old
+  form. Without an ordered output the analysis frame applied: nine sections instead of two, and
+  F Lücken was missing.
+- The output-form instruction now says that a request restricting the output to named parts
+  (also parts of an earlier result) orders exactly those parts, while a question or explanation
+  about a part and a revision followed by the whole version do not restrict the output. Replay
+  with the live model: 8/8 recognised (before 1/8); questions, thanks, "Bitte kürzer", a revision
+  of one section and the usual orders (table, mail, two versions, checklist, summary, work order)
+  unchanged.
+
 ## Unreleased — Prose attachments stay documents; attached tables are files of the case
 
 - T5 validation with fifteen synthetic attachments (18.12.): eleven prose files with one
