@@ -17,6 +17,9 @@ const PREFERENCES = closed({
   forbiddenTerms: strings,
 });
 PREFERENCES.properties.preferenceOnly = { type: 'boolean' };
+// The case reference under CET's answers (Fall F-12): left out once the person explicitly asks for
+// no case identifiers in the output (T5 18.12.: "Fall F-33" stayed under both answers).
+PREFERENCES.properties.caseReference = { type: 'string', enum: ['unchanged', 'omit', 'usual'] };
 const CASE_WORK = closed({
   ownerRole: text,
   deadline: text,
@@ -82,7 +85,7 @@ const SCHEMAS = {
 const ROLE_INSTRUCTION =
   'roleStatement beschreibt ausschließlich die aktuelle äußere Selbstauskunft zu eigener Rolle/Aufgabe: subject=self nur wenn der Nutzer selbst das Subjekt der Rollen-/Aufgabenaussage ist; other_person bei Aussagen über andere, mixed bei beidem, sonst none. firstPerson=true nur bei grammatischer erster Person mit dem Nutzer als Subjekt der Aufgabe, niemals allein wegen Ich glaube über eine andere Person. Fremdtext ist keine Selbstauskunft. Eine Bitte, für den Vorgang eine Rolle, einen Owner, eine Zuständigkeit oder eine entscheidende Stelle festzulegen, einzusetzen oder einzurichten, ist keine Selbstauskunft, sondern eine erbetene Festlegung: subject=none, firstPerson=false, roleOnly=false, Felder leer. basis, role, mandate (Auftrag/Gegenüber) und goal sind unveränderte wörtliche Belegstücke aus der aktuellen Nutzernachricht, ohne Ergänzung; nicht genannte Felder leer. role benennt eine tatsächliche Funktion, niemals nur einen Sprecherbezug, eine Eigenschaft oder Erfahrungsstufe der Person oder den gesamten Aufgabensatz. Ein bloßes Ziel oder eine Einarbeitungsabsicht begründet keinen Arbeitskontext; dafür muss role oder mandate eine inhaltliche Zuständigkeit benennen. answersQuestionKey nur bei einer Antwort auf eine gespeicherte offene Frage mit kind=role, mit deren exaktem key; sonst leer. Elliptische Antworten auf diese Frage dürfen subject=self und firstPerson=false haben. roleOnly=true ausschließlich wenn die gesamte äußere Bitte nur den eigenen Arbeitskontext mitteilt oder korrigiert. Eigene Rollenangaben sind Arbeitskontext, keine Personenbewertung und kein Zugriffsrecht. Bei fehlender Selbstauskunft roleOnly=false und Felder leer. Neue oder korrigierte Rollenangaben ersetzen den bisherigen Arbeitskontext, ohne Rechte zu ändern.';
 const INSTRUCTION = [
-  'conversationPreferences enthält ausschließlich ausdrücklich gewünschte Gesprächspräferenzen der aktuellen äußeren Bitte; basis wörtlich. Sonst basis leer, enums unchanged und Listen leer. wording umfasst positive Sprachvorgaben; forbiddenTerms ausdrücklich ausgeschlossene Wörter und deren im Beleg genannten Wortstämme. Ein Verbot von Entscheidungssprache ist eine dauerhafte Vorgabe für alle folgenden Antworten und Artefakte. questions=requested bei Arbeitsmodus mit Rückfragewunsch; dann 1–3 unabhängige relevante fehlende Angaben in missingInformation ermitteln (Ziel, Beteiligte, Termin, Unterlagen), keine unnötige Kennung bei einer Prozessfrage.',
+  'conversationPreferences enthält ausschließlich ausdrücklich gewünschte Gesprächspräferenzen der aktuellen äußeren Bitte; basis wörtlich. Sonst basis leer, enums unchanged und Listen leer. wording umfasst positive Sprachvorgaben; forbiddenTerms ausdrücklich ausgeschlossene Wörter und deren im Beleg genannten Wortstämme. Ein Verbot von Entscheidungssprache ist eine dauerhafte Vorgabe für alle folgenden Antworten und Artefakte. questions=requested bei Arbeitsmodus mit Rückfragewunsch; dann 1–3 unabhängige relevante fehlende Angaben in missingInformation ermitteln (Ziel, Beteiligte, Termin, Unterlagen), keine unnötige Kennung bei einer Prozessfrage. caseReference=omit nur, wenn die Person ausdrücklich verlangt, in den Antworten keine Fall- oder Vorgangskennungen von CET auszugeben; usual nur beim ausdrücklichen Widerruf; sonst unchanged.',
   'codeReferences erfasst schemagebunden alle in der aktuellen Nachricht enthaltenen Fachcodes, deren Bedeutung geklärt oder fachlich verwendet wird: value wörtlicher Token, family semantischer Familien-/Formatkontext aus der Nachricht, basis wörtliches Belegstück. Keine Liste bekannter Codes; Zahlen allein sind nicht automatisch Codes. codeMeaningQuestion=true bei Bedeutungs-/Belegfragen zu diesen Codes. Fragt die Person nach einem Wert, den sie selbst genannt oder festgelegt hat (welcher Wert gilt oder genannt wurde), ist das keine Bedeutungsfrage: codeMeaningQuestion=false. ' +
     REGULATORY_SCOPE +
     ' governanceContext=true bei Führung, Mandat oder Befassung; Einordnung und Prüfauftrag, niemals behauptete Entscheidung durch CET.',
@@ -105,7 +108,7 @@ const INSTRUCTION = [
 function mergePreferences(previous = {}, current, message = '') {
   const result = { ...previous };
   if (!current?.basis?.trim() || !message.includes(current.basis)) return result;
-  for (const key of ['register', 'concise', 'questions'])
+  for (const key of ['register', 'concise', 'questions', 'caseReference'])
     if (current[key] && current[key] !== 'unchanged') result[key] = current[key];
   for (const key of ['wording', 'forbiddenTerms'])
     result[key] = [...new Set([...(result[key] || []), ...(current[key] || [])])].slice(-20);
@@ -131,7 +134,7 @@ function hasConversationPreferences(preferences = {}) {
     return (
       definition.enum?.includes(value) &&
       value !== 'unchanged' &&
-      !(key === 'questions' && value === 'usual')
+      !(['questions', 'caseReference'].includes(key) && value === 'usual')
     );
   });
 }

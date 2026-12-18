@@ -125,14 +125,16 @@ function mappedDisplayName(mapping, meta = {}) {
 // The case reference under an answer. Around an output the person ordered it is no part of that
 // output: shown, labelled as CET's reference, only in the turn that opened the case, and left out
 // in later turns (Iserlohn reviewer run F-31: "Fall F-31" under "Gib anschließend nur aus").
+// The person may forbid case identifiers in the output; then no reference is shown at all.
 function caseReferenceLine({
   displayRef,
   ordered = false,
   opened = false,
   hint = false,
   register,
+  omitted = false,
 }) {
-  if (!displayRef) return '';
+  if (!displayRef || omitted) return '';
   let discard = '';
   if (hint)
     discard =

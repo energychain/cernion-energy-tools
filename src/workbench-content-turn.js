@@ -979,6 +979,7 @@ async function runContentTurn(
       {
         conversationId: envelope.conversationId,
         caseId: envelope.cetCaseId || conversation?.cetCaseId,
+        conversationCaseId: conversation?.cetCaseId,
         previousReads: pending?.retrieval?.evidence || [],
         newDatasetIds: envelope.datasetIds || [],
       }
@@ -2210,6 +2211,7 @@ async function runContentTurn(
             opened: operation === 'classify',
             hint: firstAutoCase,
             register: situation.conversationPreferences?.register,
+            omitted: situation.conversationPreferences?.caseReference === 'omit',
           }),
     ]
       .concat(assignment?.question || '')

@@ -7,7 +7,7 @@ const {
   isReviewRequest,
   documentDraftRequested,
 } = require('./workbench-document-input');
-const { attachDocuments, loadDocuments, documentSections } = require('./workbench-document');
+const { attachDocuments, loadCaseDocuments, documentSections } = require('./workbench-document');
 const { reviewDocuments, reviewOptions, beforeDeadline } = require('./workbench-review');
 const { understand } = require('./workbench-understanding');
 const { sourceLine } = require('./workbench-answer-evidence');
@@ -450,6 +450,26 @@ async function launchReview(
   };
 }
 
+// Fail-safe: when the access check of some case files could not run, the turn is not answered
+// from the remaining files or from other sources; the person learns which files are affected.
+function documentsUnavailableReply(documents, unavailable, storageNote = '') {
+  const names = unavailable.map((doc) => doc.name || doc.evidenceId).filter(Boolean);
+  const total = documents.length + unavailable.length;
+  const list = names.length ? ` (${names.join(', ')})` : '';
+  const text = [
+    storageNote,
+    `Die Dateien dieses Falls lassen sich gerade nicht vollständig prüfen: ${unavailable.length} von ${total} Datei(en) sind im Moment nicht erreichbar${list}.`,
+    'Ich beantworte die Anfrage deshalb weder aus einem Teil der Dateien noch aus anderen Quellen.',
+    'Bitte die Anfrage in einigen Minuten erneut senden; die Dateien bleiben im Fall gespeichert.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    responseText: text,
+    metadata: { degraded: true, documentsUnavailable: unavailable.length },
+  };
+}
+
 async function documentReply(
   service,
   ctx,
@@ -492,10 +512,11 @@ async function documentReply(
     ? `${added} Anlage(n) als Beleg dieses Falls gespeichert; an Beständen wurde nichts geändert.`
     : '';
   if (envelope.documentKnowledgeReceipt) return { responseText: envelope.documentKnowledgeReceipt };
-  const documents = await loadDocuments(service.store, identity, {
+  const { documents, unavailable } = await loadCaseDocuments(service.store, identity, {
     broker: service.broker,
     roles: p.roles,
   });
+  if (unavailable.length) return documentsUnavailableReply(documents, unavailable, storageNote);
   if (!documents.length) return null;
   const question = envelope.userRequest;
   // Conversation core: the understanding decides whether a review of the documents is ordered (a
@@ -801,10 +822,12 @@ async function caseDocumentDigests(service, p, documents) {
 async function documentFollowup(service, { p, envelope, caseId, access }) {
   if (!caseId || envelope.documents?.length || documentDraftRequested(envelope.userRequest))
     return null;
-  const documents = await loadDocuments(service.store, documentIdentity(p, caseId), {
-    broker: service.broker,
-    roles: p.roles,
-  });
+  const { documents, unavailable } = await loadCaseDocuments(
+    service.store,
+    documentIdentity(p, caseId),
+    { broker: service.broker, roles: p.roles }
+  );
+  if (unavailable.length) return documentsUnavailableReply(documents, unavailable);
   if (!documents.length) return null;
   const passage = storedPassage(documents, envelope.userRequest);
   if (passage) return { responseText: passage };

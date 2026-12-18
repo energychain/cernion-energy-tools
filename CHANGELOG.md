@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Unreachable case files are no silent gap; the own case is no search hit; case reference on request left out
+
+- T5 re-consultation, correction turn: the case files' access check could not run (documents
+  source unavailable) and every file was dropped silently, so the answer came from other sources;
+  naming the own case number (to forbid it) loaded the own case as a case-search hit, with the
+  answer the person had just withdrawn as "Letzte Einordnung"; "Fall F-…" stayed under both answers
+  although the person had asked for no case identifiers.
+- Case files are loaded with their access check (`loadCaseDocuments` in
+  `src/workbench-document.js`): a refused or withdrawn document stays out, a check that could not
+  run is tried once more and otherwise reported. A turn in a case with such files is answered
+  with a fixed notice naming them, neither from the remaining files nor from other sources
+  (fail-safe, no fail-open).
+- The case search leaves out the case the conversation already works in; its state and history
+  are the conversation itself. Its documents stay searchable.
+- New conversation preference `caseReference` (understanding, literal basis required, revocable):
+  with `omit` no case reference is shown under the answer, with or without an ordered output.
+
 ## Unreleased — Every attachment of a case reaches the answer; cited files must exist
 
 - T5 re-consultation (practice run, fifteen attachments, ~426,000 characters): the answer got the

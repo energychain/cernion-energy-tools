@@ -128,7 +128,37 @@ async function attachDocuments(store, identity, documents, options = {}) {
   return saved;
 }
 
-async function loadDocuments(store, identity, options = {}) {
+// A refused or withdrawn knowledge document is left out; a check that could not run (the knowledge
+// service unreachable, a timeout) is tried once more and otherwise reported as unavailable, so a
+// caller never answers from a silently shortened set of case files (T5 18.12.: an unreachable
+// documents source dropped every file of the case and the answer came from other sources).
+async function documentAccess(broker, doc, identity, roles) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const row = await broker.call(
+        'knowledge-rag.documentGet',
+        { id: doc.knowledgeDocumentId },
+        {
+          meta: {
+            tenantId: identity.tenantId,
+            authUser: {
+              userId: identity.actorId,
+              tenantId: identity.tenantId,
+              roles,
+              sensitivityFlags: identity.clearance || [],
+            },
+          },
+        }
+      );
+      return row?.status === 'active' ? 'allowed' : 'excluded';
+    } catch (error) {
+      if ([401, 403, 404].includes(Number(error?.code))) return 'excluded';
+    }
+  }
+  return 'unavailable';
+}
+
+async function loadCaseDocuments(store, identity, options = {}) {
   if (!identity.tenantId || !identity.caseId) throw new Error('Document scope required');
   const documents = (await store.listEvidence(identity))
     .filter(
@@ -146,33 +176,22 @@ async function loadDocuments(store, identity, options = {}) {
       evidenceId: entry.evidenceId,
       hash: entry.fileHash,
     }));
-  if (!options.broker) return documents;
-  const allowed = await Promise.all(
-    documents.map(async (doc) => {
-      if (!doc.knowledgeDocumentId) return true;
-      try {
-        const row = await options.broker.call(
-          'knowledge-rag.documentGet',
-          { id: doc.knowledgeDocumentId },
-          {
-            meta: {
-              tenantId: identity.tenantId,
-              authUser: {
-                userId: identity.actorId,
-                tenantId: identity.tenantId,
-                roles: options.roles,
-                sensitivityFlags: identity.clearance || [],
-              },
-            },
-          }
-        );
-        return row.status === 'active';
-      } catch (_error) {
-        return false;
-      }
-    })
+  if (!options.broker) return { documents, unavailable: [] };
+  const access = await Promise.all(
+    documents.map((doc) =>
+      doc.knowledgeDocumentId
+        ? documentAccess(options.broker, doc, identity, options.roles)
+        : 'allowed'
+    )
   );
-  return documents.filter((_doc, index) => allowed[index]);
+  return {
+    documents: documents.filter((_doc, index) => access[index] === 'allowed'),
+    unavailable: documents.filter((_doc, index) => access[index] === 'unavailable'),
+  };
 }
 
-module.exports = { documentSections, attachDocuments, loadDocuments };
+async function loadDocuments(store, identity, options = {}) {
+  return (await loadCaseDocuments(store, identity, options)).documents;
+}
+
+module.exports = { documentSections, attachDocuments, loadDocuments, loadCaseDocuments };

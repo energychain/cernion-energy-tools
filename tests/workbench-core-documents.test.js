@@ -1,17 +1,21 @@
 'use strict';
 
-jest.mock('../src/workbench-document', () => ({
-  ...jest.requireActual('../src/workbench-document'),
-  attachDocuments: jest.fn(async () => []),
-  loadDocuments: jest.fn(async () => [
+jest.mock('../src/workbench-document', () => {
+  const documents = () => [
     {
       id: 'doc-1',
       name: 'archiv.png',
       text: `# Treffer\n${'Zeile mit Referenz REQ-1. '.repeat(90)}`,
     },
     { id: 'doc-2', name: 'leer.pdf', text: '   ' },
-  ]),
-}));
+  ];
+  return {
+    ...jest.requireActual('../src/workbench-document'),
+    attachDocuments: jest.fn(async () => []),
+    loadDocuments: jest.fn(async () => documents()),
+    loadCaseDocuments: jest.fn(async () => ({ documents: documents(), unavailable: [] })),
+  };
+});
 jest.mock('../src/workbench-document-question', () => ({
   ...jest.requireActual('../src/workbench-document-question'),
   documentQuestion: jest.fn(async () => ({ responseText: 'Dokumentantwort' })),
