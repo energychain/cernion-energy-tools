@@ -25,6 +25,10 @@ Generative Schritte laufen ausschließlich über `src/llm-client.js`.
 | Nutzung von Material aus anderen Fällen | generativ | `src/foreign-context-gate.js` | Nur verknüpftes Material mit Herkunft; sonst nur die übertragbare Lehre ohne Kennungen |
 | Wissensschleife vor der Antwort | generativ (Abfrageplanung) | `src/workbench-knowledge-loop.js` | Abfragen laufen über die reguläre Evidenzsammlung mit Zugriffsregeln |
 | Mandantengedächtnis | generativ | `src/tenant-memory.js` | Nur Aussagen mit Anker im eigenen Text der Person |
+| Wissensbedarfe abgleichen | generativ | `src/knowledge-need-recognition.js` | Nur wörtliche Belegstücke aus gespeicherten Aussagen; ohne Treffer keine Zuordnung |
+| Antwort auf Rollenrückfrage | generativ | `src/role-signals.js` | Wirkt nur mit wörtlicher Basis aus der Nachricht; keine Rolle ohne Antwort |
+| Arbeitskontext erkennen (Rolle, Auftrag, Ziel) | generativ | `src/workbench-role-context.js` | Nur unveränderte Belegstücke aus der Nachricht |
+| Fallsuche nach Inhalt | generativ | `src/workbench-case-search.js` | Auswahl nur aus sichtbaren Fällen des Mandanten; keine erfundenen Treffer |
 | Fachliche Muster (Micro-Agents) | generativ | `src/micro-agents/recognizer.js`, `src/micro-agents/orchestrator.js` | Erwähnung nur mit wörtlichem Zitat; Mandantendaten nur im Gesprächsumfang |
 | Fallanlage und Domänenzuordnung | regelbasiert | `src/domain-router.js` | Fallregeln und Kennungen des Mandanten |
 | Vektorsuche (Embeddings) | statistisch | `src/llm-client.js` (`embeddings`) | Ähnlichkeit mit Schwelle; kein generierter Text |

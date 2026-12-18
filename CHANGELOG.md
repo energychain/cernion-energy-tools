@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Every model call of a turn names its function in the processing record
+
+- UAT AI-001 rerun: one of 29 processing steps still read "Generativer Schritt
+  (generate_structured)". Four model calls carried no phase: knowledge-need matching, the answer
+  to a role question, working-context recognition and the content case search. They now name
+  their phase, the processing record and the function register list them. The model each call
+  uses is unchanged (set explicitly by the caller).
+
 ## Unreleased — A case named by its case number is continued (RFP FR-COR-004)
 
 - UAT COR-004 on reg02 (2026-12-18): after the separation, "Ergänze in F-361 die Aufgabe …" in a
