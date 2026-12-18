@@ -147,6 +147,53 @@ function caseWorkForAnswer(situation, hits) {
     .join('\n');
 }
 
+// Notes, documents and tasks a case keeps in its case state (RFP FR-COR-004): a case shown by its
+// number lists them, including those taken over from a case it was merged with or separated from.
+// A note moved to the separated case stays out (it is shown there).
+const RECORD_ITEMS = 10;
+function caseRecord(caseState) {
+  if (!caseState) return null;
+  const state = require('./case-state').normalizeCaseState(caseState);
+  const notes = state.evidence
+    .filter((item) => !item.separatedTo && item.content)
+    .slice(-RECORD_ITEMS)
+    .map((item) => ({
+      id: item.id,
+      content: item.content,
+      source: item.source || '',
+      copiedFrom: item.copiedFrom?.case || '',
+    }));
+  const tasks = state.nextActions
+    .filter((row) => row.action)
+    .slice(0, RECORD_ITEMS)
+    .map((row) => ({
+      id: row.actionId,
+      action: row.action,
+      copiedFrom: row.copiedFrom?.case || '',
+    }));
+  return notes.length || tasks.length ? { notes, tasks } : null;
+}
+
+function recordLines(record, safeText) {
+  if (!record) return [];
+  const origin = (item) => (item.copiedFrom ? ` (übernommen aus ${item.copiedFrom})` : '');
+  return [
+    record.notes?.length
+      ? `Notizen und Belege:\n${record.notes
+          .map(
+            (item) =>
+              `- ${safeText(item.content)}${item.source ? ` — Quelle: ${safeText(item.source)}` : ''}${origin(item)}`
+          )
+          .join('\n')}`
+      : '',
+    record.tasks?.length
+      ? `Aufgaben:\n${record.tasks
+          .map((item) => `- ${safeText(item.action)}${origin(item)}`)
+          .join('\n')}`
+      : '',
+  ].filter(Boolean);
+}
+
 function renderCaseMemory(candidate, displayRef, part, preferences = {}) {
   const m = safeTurnMemory(candidate.memory) || {};
   const safeText = (value) =>
@@ -189,6 +236,7 @@ function renderCaseMemory(candidate, displayRef, part, preferences = {}) {
         return `### ${heading}\n\n${values[index]}`;
       }),
       ...caseWorkLines(m, part.sections, preferences),
+      ...recordLines(candidate.record, safeText),
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -201,6 +249,7 @@ function renderCaseMemory(candidate, displayRef, part, preferences = {}) {
     m.lastSafeConclusion && m.lastSafeConclusion !== values[2]
       ? `Letzte Einordnung (Arbeitsstand): ${safeText(m.lastSafeConclusion)}`
       : '',
+    ...recordLines(candidate.record, safeText),
   ]
     .filter(Boolean)
     .join('\n');
@@ -211,6 +260,7 @@ module.exports = {
   namedDisplayRefs,
   selectSemanticCases,
   renderCaseMemory,
+  caseRecord,
   canRenderCaseRequest,
   caseWorkLines,
   caseWorkForAnswer,
