@@ -214,6 +214,47 @@ describe('V4 every ordered part is answered', () => {
     expect(llm.generateStructured).toHaveBeenCalledTimes(1);
   });
 
+  test('questions answered as labelled items under a frame section are not written again', async () => {
+    const llm = quiet();
+    const framed = [
+      '### Fachliches Zwischenurteil',
+      '',
+      'Urteil.',
+      '',
+      '### Antworten auf die Teilfragen',
+      '',
+      '1. A. Kritische Prüfung: Was ist tragfähig? Tragfähig ist der Befund.',
+      '',
+      '2. **B. Eine priorisierte Top-5 der Stabilisierungsfelder mit Begründung.** Priorität 1 bis 5.',
+      '',
+      '### Grenzen der Aussage',
+      '',
+      'Grenzen.',
+    ].join('\n');
+    const review = await reviewAnswer(framed, state(), {
+      llm,
+      questions: [
+        'A. Kritische Prüfung: Was ist tragfähig?',
+        'B. Eine priorisierte Top-5 der Stabilisierungsfelder mit Begründung.',
+      ],
+    });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+    expect(review.reply).toBe(framed);
+  });
+
+  test('an item that does not carry the question label leaves the question missing', async () => {
+    const llm = {
+      generateStructured: jest
+        .fn()
+        .mockResolvedValueOnce({ issues: [], revisedReply: '' })
+        .mockResolvedValueOnce({ sections: [{ number: 2, text: 'Drei Liefergegenstände.' }] }),
+    };
+    const withItems = draft.replace('Fünf Felder.', '1. Fünf Felder mit Begründung.');
+    const review = await reviewAnswer(withItems, state(), { llm, questions });
+    expect(sent(llm, 1).missing).toEqual([{ number: 2, question: questions[1] }]);
+    expect(review.reply).toContain('## Präzise Tag-30-Liefergegenstände');
+  });
+
   test('an ordered output whose sections miss a listed question follows the questions', () => {
     const request = {
       requested: true,

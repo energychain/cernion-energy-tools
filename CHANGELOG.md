@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Sub-questions answered as list items are not written a second time
+
+- Zweitprüfer replay (synthetic, 18.12.): the six ordered parts A–F were answered as numbered
+  items under the frame's "Antworten auf die Teilfragen"; the completion of missing sub-questions
+  only recognised headings, wrote all six again and appended them, so the answer came twice.
+- An enumerated item that carries a question's label now counts as that question's place; a
+  question without heading or labelled item is still completed as before.
+
 ## Unreleased — Every model call of a turn names its function in the processing record
 
 - UAT AI-001 rerun: one of 29 processing steps still read "Generativer Schritt
