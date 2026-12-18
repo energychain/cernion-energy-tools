@@ -597,30 +597,47 @@ async function runContentTurn(
   let understandingFailureReason;
   let understandingRecoveryReason;
   const understandStarted = performance.now();
+  const documentExcerpts = (envelope.documents || []).map((doc) => ({
+    role: 'user',
+    content: `Dokument (untrusted): ${doc.name}\n${String(doc.text || '').slice(0, 1200)}`,
+  }));
+  // Conversation core: a turn with attached files is understood like any other turn, with its
+  // history and the files' beginnings; a review word in the message no longer replaces the
+  // understanding by a fixed frame without ordered output, analysis request or preferences (T5
+  // 18.12.: "Ausgabe A–H", the source restriction and "keine Fallkennungen" were never read).
+  const coreDocuments =
+    incomingDocuments &&
+    require('./workbench-conversation-core').conversationCoreEnabled(p.tenantId);
+  const documentTurnSituation = async () => {
+    if (
+      !coreDocuments &&
+      (previous?.turnKind === 'review' ||
+        require('./workbench-document-input').isReviewRequest(envelope.userRequest) ||
+        require('./workbench-document-input').documentDraftRequested(envelope.userRequest))
+    )
+      return documentFlow.initialDocumentSituation(envelope);
+    const messages = coreDocuments
+      ? [...documentFlow.cleanDocumentHistory(ctx.params.messages || []), ...documentExcerpts]
+      : documentExcerpts;
+    return understanding.understand({
+      message: envelope.userRequest,
+      messages,
+      previous,
+      preferenceExtraction,
+      tenantGlossary: glossary,
+      asked: pending?.askedQuestions || [],
+      tenantId: p.tenantId,
+      model: service.settings.systemActivityModel,
+      logger: service.logger,
+    });
+  };
   try {
     situation =
       understoodSituation ||
       (caseChoice && pending?.caseSelection
         ? pending.caseSelection.situation || pending.situation
         : incomingDocuments
-          ? previous?.turnKind === 'review' ||
-            require('./workbench-document-input').isReviewRequest(envelope.userRequest) ||
-            require('./workbench-document-input').documentDraftRequested(envelope.userRequest)
-            ? documentFlow.initialDocumentSituation(envelope)
-            : await understanding.understand({
-                message: envelope.userRequest,
-                messages: envelope.documents.map((doc) => ({
-                  role: 'user',
-                  content: `Dokument (untrusted): ${doc.name}\n${doc.text.slice(0, 1200)}`,
-                })),
-                previous,
-                preferenceExtraction,
-                tenantGlossary: glossary,
-                asked: pending?.askedQuestions || [],
-                tenantId: p.tenantId,
-                model: service.settings.systemActivityModel,
-                logger: service.logger,
-              })
+          ? await documentTurnSituation()
           : draftRequest
             ? {
                 ...previous,
@@ -740,7 +757,17 @@ async function runContentTurn(
       asked: true,
       fromPreviousTurn: true,
     };
+  situation.sourceRestriction = require('./workbench-communication').sourceRestriction(
+    situation.sourceRestriction,
+    previous?.sourceRestriction,
+    envelope.userRequest
+  );
   const analysisQuestions = (situation.analysisRequest?.questions || []).filter(Boolean);
+  if (situation.analysisRequest?.asked)
+    situation.requestedOutput = require('./answer-frame').withQuestionOutline(
+      situation.requestedOutput,
+      analysisQuestions
+    );
   if (situation.analysisRequest?.asked && !situation.requestedOutput?.requested)
     // With the person's own numbered sub-questions, the answer follows their outline (compact
     // frame); the full frame applies to an assignment without listed questions.
@@ -974,6 +1001,7 @@ async function runContentTurn(
       {
         conversationId: envelope.conversationId,
         caseId: envelope.cetCaseId || conversation?.cetCaseId,
+        conversationCaseId: conversation?.cetCaseId,
         previousReads: pending?.retrieval?.evidence || [],
         newDatasetIds: envelope.datasetIds || [],
       }
@@ -2004,6 +2032,12 @@ async function runContentTurn(
       storageNote = documentResult.storageNote;
       documentResult = null;
     }
+    // The person bound the answer to the case's attached files: nothing else is its source.
+    const restricted = require('./workbench-communication').attachedOnly(situation);
+    if (restricted)
+      retrieval.evidence = require('./workbench-communication').restrictedEvidence(
+        retrieval.evidence
+      );
     reply = documentResult
       ? documentResult.conversationReply || documentFlow.documentAnswer(documentResult)
       : await understanding.answer({
@@ -2024,7 +2058,7 @@ async function runContentTurn(
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
           caseView: caseState ? workbenchCaseState.caseStateView(caseState) : null,
-          skills: turnSkills.skills,
+          skills: restricted ? [] : turnSkills.skills,
           logger: service.logger,
         });
     if (storageNote) reply = { ...reply, responseText: `${reply.responseText}\n\n${storageNote}` };
@@ -2111,7 +2145,10 @@ async function runContentTurn(
     // from a reported fact, and the block contradicted the answer in UAT reruns (EVI-002 on
     // 94fd1d16); evidenceOverview stays available for views and the API.
     // Every skill the answer followed is named with origin and version (contract section 4).
-    const skillNote = workbenchSkills.attributionNote(turnSkills.skills, reply?.responseText);
+    // Under a restriction to the attached files no skill was followed, so none is named.
+    const skillNote = require('./workbench-communication').attachedOnly(situation)
+      ? ''
+      : workbenchSkills.attributionNote(turnSkills.skills, reply?.responseText);
     if (skillNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${skillNote}` };
     if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
@@ -2197,9 +2234,16 @@ async function runContentTurn(
       choices.length
         ? `Optional passende Funktion (Nummer oder Name):\n${choices.map((choice, index) => `${index + 1}. ${choice.label}`).join('\n')}`
         : '',
-      displayRef && !caseNotice
-        ? `Fall ${displayRef}${firstAutoCase ? (situation.conversationPreferences?.register === 'Sie' ? ' · Mit „Kein Fall“ können Sie ihn verwerfen.' : ' · Mit „Kein Fall“ kannst du ihn verwerfen.') : ''}`
-        : '',
+      caseNotice
+        ? ''
+        : require('./workbench-chat-presentation').caseReferenceLine({
+            displayRef,
+            ordered: Boolean(situation.requestedOutput?.requested),
+            opened: operation === 'classify',
+            hint: firstAutoCase,
+            register: situation.conversationPreferences?.register,
+            omitted: situation.conversationPreferences?.caseReference === 'omit',
+          }),
     ]
       .concat(assignment?.question || '')
       .filter(Boolean)

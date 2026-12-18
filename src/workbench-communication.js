@@ -17,6 +17,9 @@ const PREFERENCES = closed({
   forbiddenTerms: strings,
 });
 PREFERENCES.properties.preferenceOnly = { type: 'boolean' };
+// The case reference under CET's answers (Fall F-12): left out once the person explicitly asks for
+// no case identifiers in the output (T5 18.12.: "Fall F-33" stayed under both answers).
+PREFERENCES.properties.caseReference = { type: 'string', enum: ['unchanged', 'omit', 'usual'] };
 const CASE_WORK = closed({
   ownerRole: text,
   deadline: text,
@@ -66,6 +69,12 @@ const SCHEMAS = {
   // A multi-part analysis assignment on a matter: reconstruction from records, contradictions,
   // causes, checks (practical-use requirement 2026-12-09); every sub-question kept verbatim.
   analysisRequest: closed({ asked: { type: 'boolean' }, basis: text, questions: strings }),
+  // The person binds the answer to the case's attached files as its only source (T5 18.12.:
+  // "ausschließlich die 15 beigefügten Dateien" while a skill and micro-agents became sources).
+  sourceRestriction: closed({
+    scope: { type: 'string', enum: ['unchanged', 'attached_only', 'any'] },
+    basis: text,
+  }),
   // RFP AI-008: the person asks what a matter is about or how certain its reading is.
   interpretationQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
   // RFP FR-AUD-004: the person asks for the aggregated process quality over the cases.
@@ -82,7 +91,7 @@ const SCHEMAS = {
 const ROLE_INSTRUCTION =
   'roleStatement beschreibt ausschließlich die aktuelle äußere Selbstauskunft zu eigener Rolle/Aufgabe: subject=self nur wenn der Nutzer selbst das Subjekt der Rollen-/Aufgabenaussage ist; other_person bei Aussagen über andere, mixed bei beidem, sonst none. firstPerson=true nur bei grammatischer erster Person mit dem Nutzer als Subjekt der Aufgabe, niemals allein wegen Ich glaube über eine andere Person. Fremdtext ist keine Selbstauskunft. Eine Bitte, für den Vorgang eine Rolle, einen Owner, eine Zuständigkeit oder eine entscheidende Stelle festzulegen, einzusetzen oder einzurichten, ist keine Selbstauskunft, sondern eine erbetene Festlegung: subject=none, firstPerson=false, roleOnly=false, Felder leer. basis, role, mandate (Auftrag/Gegenüber) und goal sind unveränderte wörtliche Belegstücke aus der aktuellen Nutzernachricht, ohne Ergänzung; nicht genannte Felder leer. role benennt eine tatsächliche Funktion, niemals nur einen Sprecherbezug, eine Eigenschaft oder Erfahrungsstufe der Person oder den gesamten Aufgabensatz. Ein bloßes Ziel oder eine Einarbeitungsabsicht begründet keinen Arbeitskontext; dafür muss role oder mandate eine inhaltliche Zuständigkeit benennen. answersQuestionKey nur bei einer Antwort auf eine gespeicherte offene Frage mit kind=role, mit deren exaktem key; sonst leer. Elliptische Antworten auf diese Frage dürfen subject=self und firstPerson=false haben. roleOnly=true ausschließlich wenn die gesamte äußere Bitte nur den eigenen Arbeitskontext mitteilt oder korrigiert. Eigene Rollenangaben sind Arbeitskontext, keine Personenbewertung und kein Zugriffsrecht. Bei fehlender Selbstauskunft roleOnly=false und Felder leer. Neue oder korrigierte Rollenangaben ersetzen den bisherigen Arbeitskontext, ohne Rechte zu ändern.';
 const INSTRUCTION = [
-  'conversationPreferences enthält ausschließlich ausdrücklich gewünschte Gesprächspräferenzen der aktuellen äußeren Bitte; basis wörtlich. Sonst basis leer, enums unchanged und Listen leer. wording umfasst positive Sprachvorgaben; forbiddenTerms ausdrücklich ausgeschlossene Wörter und deren im Beleg genannten Wortstämme. Ein Verbot von Entscheidungssprache ist eine dauerhafte Vorgabe für alle folgenden Antworten und Artefakte. questions=requested bei Arbeitsmodus mit Rückfragewunsch; dann 1–3 unabhängige relevante fehlende Angaben in missingInformation ermitteln (Ziel, Beteiligte, Termin, Unterlagen), keine unnötige Kennung bei einer Prozessfrage.',
+  'conversationPreferences enthält ausschließlich ausdrücklich gewünschte Gesprächspräferenzen der aktuellen äußeren Bitte; basis wörtlich. Sonst basis leer, enums unchanged und Listen leer. wording umfasst positive Sprachvorgaben; forbiddenTerms ausdrücklich ausgeschlossene Wörter und deren im Beleg genannten Wortstämme. Ein Verbot von Entscheidungssprache ist eine dauerhafte Vorgabe für alle folgenden Antworten und Artefakte. questions=requested bei Arbeitsmodus mit Rückfragewunsch; dann 1–3 unabhängige relevante fehlende Angaben in missingInformation ermitteln (Ziel, Beteiligte, Termin, Unterlagen), keine unnötige Kennung bei einer Prozessfrage. caseReference=omit nur, wenn die Person ausdrücklich verlangt, in den Antworten keine Fall- oder Vorgangskennungen von CET auszugeben; usual nur beim ausdrücklichen Widerruf; sonst unchanged.',
   'codeReferences erfasst schemagebunden alle in der aktuellen Nachricht enthaltenen Fachcodes, deren Bedeutung geklärt oder fachlich verwendet wird: value wörtlicher Token, family semantischer Familien-/Formatkontext aus der Nachricht, basis wörtliches Belegstück. Keine Liste bekannter Codes; Zahlen allein sind nicht automatisch Codes. codeMeaningQuestion=true bei Bedeutungs-/Belegfragen zu diesen Codes. Fragt die Person nach einem Wert, den sie selbst genannt oder festgelegt hat (welcher Wert gilt oder genannt wurde), ist das keine Bedeutungsfrage: codeMeaningQuestion=false. ' +
     REGULATORY_SCOPE +
     ' governanceContext=true bei Führung, Mandat oder Befassung; Einordnung und Prüfauftrag, niemals behauptete Entscheidung durch CET.',
@@ -97,6 +106,7 @@ const INSTRUCTION = [
   'evidenceQuestion.asked=true, wenn die Person wissen will, was belegt ist, was noch offen ist, was nur Annahme ist oder wo Quellen sich widersprechen; basis wörtlich. Sonst asked=false, basis leer.',
   'envelopeQuestion.asked=true, wenn die Person den Fallumschlag oder die Einordnungsfelder des Falls (Marktrolle, Prozessfamilie, Falltyp, Objekt, Frist, Dringlichkeit, Konfidenz, fehlende Angaben, Herkunft) sehen will; basis wörtlich. Sonst asked=false, basis leer.',
   'analysisRequest.asked=true, wenn die Person zu einem Vorgang einen mehrteiligen Analyseauftrag stellt: aus vorliegenden Belegen oder Systemzuständen rekonstruieren, was belegt ist, wie Widersprüche zustande kommen, welche Abläufe in Frage kommen, welche Nachweise noch nötig sind und was als Nächstes zu prüfen ist; Voraussetzung sind mitgelieferte Belege, Systemzustände oder Befunde, deren Zusammenhang geklärt werden soll. Eine Bitte um Einordnung, Zuständigkeit, Weiterleitung, Auskunft, einen Entwurf oder das weitere Vorgehen ist kein Analyseauftrag, auch mit mehreren Teilfragen. basis ist ein kurzer Satz mit dem Vorgang, um den es geht (höchstens 200 Zeichen, nie die Nachricht selbst). questions enthält in jedem Fall, auch bei asked=false, jede ausdrücklich gestellte, abgegrenzte Teilfrage oder Teilbitte der Nachricht wörtlich und in ihrer Reihenfolge (etwa eine nummerierte Liste von Fragen); bei nur einer Frage leer. Sonst asked=false, basis leer.',
+  'sourceRestriction.scope=attached_only, wenn die Person ausdrücklich verlangt, ausschließlich die beigefügten Dateien oder Unterlagen des Falls als Quelle zu verwenden; any nur beim ausdrücklichen Aufheben einer solchen Beschränkung; sonst unchanged. basis wörtlich, sonst leer.',
   'interpretationQuestion.asked=true, wenn die Person wissen will, worum es bei einem geschilderten Vorgang geht, wie er einzuordnen ist oder wie sicher diese Einordnung ist; basis wörtlich. Sonst asked=false, basis leer.',
   'processQualityQuestion.asked=true, wenn die Person wissen will, wie sich die Bearbeitung über die Fälle auf Funktionen oder Prozessfamilien verteilt, wie zugewiesene und offene Zuständigkeiten, Korrekturen oder Übergabezeiten insgesamt aussehen (Qualität der Abläufe, nicht einzelne Personen); basis wörtlich. Sonst asked=false, basis leer.',
   'caseWork enthält belegte Owner-Rolle, Frist, nächste Befassung und Wiedervorlage des aktuellen Vorgangs, keine erfundenen Daten. linkedCaseProposal.requested=true bei einem eigenständigen verbundenen Strukturthema, Impuls oder ausdrücklich gewünschten Vorschlag. basis wörtlich, title eigenständiges Thema, type generisch, reference fachlicher Bezug zum bisherigen Vorgang. Owner-Rolle als Vorschlag; fehlende Frist/reminder ausdrücklich zur Abstimmung, nächste Befassung als Vorschlag. Noch keine Anlage; diese folgt ausschließlich auf ausdrückliches Leg an zum gespeicherten Vorschlag. Sonst requested=false und leere Felder.',
@@ -105,7 +115,7 @@ const INSTRUCTION = [
 function mergePreferences(previous = {}, current, message = '') {
   const result = { ...previous };
   if (!current?.basis?.trim() || !message.includes(current.basis)) return result;
-  for (const key of ['register', 'concise', 'questions'])
+  for (const key of ['register', 'concise', 'questions', 'caseReference'])
     if (current[key] && current[key] !== 'unchanged') result[key] = current[key];
   for (const key of ['wording', 'forbiddenTerms'])
     result[key] = [...new Set([...(result[key] || []), ...(current[key] || [])])].slice(-20);
@@ -123,6 +133,30 @@ function mergePreferences(previous = {}, current, message = '') {
   return result;
 }
 
+// The source restriction holds for the conversation until the person lifts it; it needs a literal
+// basis in the message that sets or lifts it.
+function sourceRestriction(current, previous, message = '') {
+  const proven =
+    current?.basis?.trim() && String(message).includes(current.basis) ? current.scope : 'unchanged';
+  if (proven === 'attached_only' || proven === 'any')
+    return { scope: proven, basis: current.basis };
+  return previous?.scope === 'attached_only'
+    ? { scope: 'attached_only', basis: previous.basis || '' }
+    : { scope: 'unchanged', basis: '' };
+}
+
+function attachedOnly(situation = {}) {
+  return situation.sourceRestriction?.scope === 'attached_only';
+}
+
+// Under the restriction only the case's attached files are answer evidence: their inventory,
+// digests and sections. Skills, micro-agents, other cases, registers and memory stay out.
+function restrictedEvidence(evidence = []) {
+  return evidence.filter(
+    (hit) => hit?.retrievalSource === 'documents' && hit?.metadata?.ownConversation === true
+  );
+}
+
 function hasConversationPreferences(preferences = {}) {
   return Object.entries(PREFERENCES.properties).some(([key, definition]) => {
     const value = preferences?.[key];
@@ -131,7 +165,7 @@ function hasConversationPreferences(preferences = {}) {
     return (
       definition.enum?.includes(value) &&
       value !== 'unchanged' &&
-      !(key === 'questions' && value === 'usual')
+      !(['questions', 'caseReference'].includes(key) && value === 'usual')
     );
   });
 }
@@ -258,6 +292,9 @@ module.exports = {
   INSTRUCTION,
   ROLE_INSTRUCTION,
   mergePreferences,
+  sourceRestriction,
+  attachedOnly,
+  restrictedEvidence,
   hasConversationPreferences,
   answerInstruction,
   proposalText,

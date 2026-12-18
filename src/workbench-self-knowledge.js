@@ -59,17 +59,23 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
   await read('cases', async () => {
     if (!router) throw new Error('Cases unavailable');
     states = (await router.visibleStates(p)).filter((state) => rawContentAllowed(p, state));
+    // The case this conversation already works in is no search result: its state and history are
+    // the conversation itself, and as a hit its memory brought back an answer the person had just
+    // withdrawn (T5 18.12.: naming the own case number to forbid it loaded the case as evidence).
+    const searchable = states.filter(
+      (state) => !(scope.conversationCaseId && state.cetCaseId === scope.conversationCaseId)
+    );
     const hits = [];
     const candidates = [];
     // The case number the person sees (F-12): a named number binds the case directly.
     const displayRefs = service.store?.existingDisplayRef
       ? await Promise.all(
-          states.map((state) =>
+          searchable.map((state) =>
             service.store.existingDisplayRef({ tenantId: p.tenantId, caseId: state.cetCaseId })
           )
         )
       : [];
-    for (const [index, state] of states.entries()) {
+    for (const [index, state] of searchable.entries()) {
       const summary = await router.readCaseSummary(p, state);
       const turnMemory = service.loadTurnMemory
         ? await service.loadTurnMemory(p, state.cetCaseId)

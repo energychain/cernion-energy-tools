@@ -7,7 +7,7 @@ const {
   isReviewRequest,
   documentDraftRequested,
 } = require('./workbench-document-input');
-const { attachDocuments, loadDocuments, documentSections } = require('./workbench-document');
+const { attachDocuments, loadCaseDocuments, documentSections } = require('./workbench-document');
 const { reviewDocuments, reviewOptions, beforeDeadline } = require('./workbench-review');
 const { understand } = require('./workbench-understanding');
 const { sourceLine } = require('./workbench-answer-evidence');
@@ -450,6 +450,39 @@ async function launchReview(
   };
 }
 
+function multiPartAssignment(situation = {}) {
+  const output = situation.requestedOutput?.requested ? situation.requestedOutput : {};
+  const parts = (output.parts || []).reduce(
+    (count, part) => count + Math.max(1, (part?.sections || []).length),
+    0
+  );
+  return (
+    Boolean(situation.analysisRequest?.asked) ||
+    (situation.analysisRequest?.questions || []).filter(Boolean).length > 1 ||
+    parts > 1
+  );
+}
+
+// Fail-safe: when the access check of some case files could not run, the turn is not answered
+// from the remaining files or from other sources; the person learns which files are affected.
+function documentsUnavailableReply(documents, unavailable, storageNote = '') {
+  const names = unavailable.map((doc) => doc.name || doc.evidenceId).filter(Boolean);
+  const total = documents.length + unavailable.length;
+  const list = names.length ? ` (${names.join(', ')})` : '';
+  const text = [
+    storageNote,
+    `Die Dateien dieses Falls lassen sich gerade nicht vollständig prüfen: ${unavailable.length} von ${total} Datei(en) sind im Moment nicht erreichbar${list}.`,
+    'Ich beantworte die Anfrage deshalb weder aus einem Teil der Dateien noch aus anderen Quellen.',
+    'Bitte die Anfrage in einigen Minuten erneut senden; die Dateien bleiben im Fall gespeichert.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    responseText: text,
+    metadata: { degraded: true, documentsUnavailable: unavailable.length },
+  };
+}
+
 async function documentReply(
   service,
   ctx,
@@ -492,10 +525,11 @@ async function documentReply(
     ? `${added} Anlage(n) als Beleg dieses Falls gespeichert; an Beständen wurde nichts geändert.`
     : '';
   if (envelope.documentKnowledgeReceipt) return { responseText: envelope.documentKnowledgeReceipt };
-  const documents = await loadDocuments(service.store, identity, {
+  const { documents, unavailable } = await loadCaseDocuments(service.store, identity, {
     broker: service.broker,
     roles: p.roles,
   });
+  if (unavailable.length) return documentsUnavailableReply(documents, unavailable, storageNote);
   if (!documents.length) return null;
   const question = envelope.userRequest;
   // Conversation core: the understanding decides whether a review of the documents is ordered (a
@@ -503,8 +537,12 @@ async function documentReply(
   // naming a missing check started the asynchronous review, and every later attachment, T12, was
   // then answered only as an update of that review).
   const core = require('./workbench-conversation-core').conversationCoreEnabled(p.tenantId);
+  // A multi-part assignment over the case files (an analysis, several ordered parts or sub-
+  // questions) is answered by the regular answer with the case documents, which keeps the ordered
+  // outline; the asynchronous review returns its own fixed form (T5 18.12.: "Ausgabe A–H").
+  const multiPart = core && multiPartAssignment(situation);
   const reviewOrdered = core
-    ? situation.turnKind === 'review' && Boolean(situation.requestedOutput?.requested)
+    ? situation.turnKind === 'review' && Boolean(situation.requestedOutput?.requested) && !multiPart
     : isReviewRequest(question);
   if (envelope.documents?.length && !core) {
     const previousJob = await readJob(service, reviewKey(p, envelope, caseId));
@@ -532,8 +570,18 @@ async function documentReply(
     reviewResultRequested(question) &&
     (!core ||
       Boolean(service.conversationsDb && (await readJob(service, reviewKey(p, envelope, caseId)))));
-  if (core && !reviewOrdered && !documentDraftRequested(question) && !reviewStateAsked)
-    return { caseDocuments: caseDocumentEvidence(documents), storageNote };
+  if (
+    core &&
+    (multiPart || (!reviewOrdered && !documentDraftRequested(question))) &&
+    !reviewStateAsked
+  )
+    return {
+      caseDocuments: caseDocumentEvidence(
+        documents,
+        await caseDocumentDigests(service, p, documents)
+      ),
+      storageNote,
+    };
   // A statement for the working context is not answered from document excerpts as if it were a
   // question about them; with a question in the same turn, the regular path answers.
   if (
@@ -684,35 +732,125 @@ async function documentReply(
   return null;
 }
 
-// Sections of the case documents as evidence of this conversation, bounded in number.
+// The case documents as evidence of this conversation (T5 re-consultation 2026-12-18: of fifteen
+// attachments the answer got the first 24 sections of four files and invented the rest).
+// First an inventory of every attachment with what this turn read of it; then each document's
+// digest (read whole, see src/case-document-digest.js) or, without one, its sections taken in
+// turns across all documents so that no file is left out for another's tail.
 const MAX_DOCUMENT_SECTIONS = 24;
-function caseDocumentEvidence(documents) {
-  return documents
-    .flatMap((document) => {
-      const text = String(document.text || '');
-      return documentSections(text, 1500).map((section, index) => ({
-        source: document.name,
-        retrievalSource: 'documents',
-        value: text.slice(section.start, section.end),
-        metadata: {
-          name: document.name,
-          sourceId: document.id || document.name,
-          sectionId: String(index),
-          ownConversation: true,
-        },
-      }));
-    })
-    .filter((hit) => hit.value.trim())
-    .slice(0, MAX_DOCUMENT_SECTIONS);
+const DOCUMENT_INVENTORY_SOURCE = 'Anlagenverzeichnis des Falls';
+// Below this size the sections of all documents fit the answer whole and stay verbatim.
+const DIGEST_ABOVE_CHARS = 15000;
+
+function documentSectionsOf(document) {
+  const text = String(document.text || '');
+  return documentSections(text, 1500)
+    .map((section, index) => ({
+      source: document.name,
+      retrievalSource: 'documents',
+      value: text.slice(section.start, section.end),
+      metadata: {
+        name: document.name,
+        sourceId: document.id || document.name,
+        sectionId: String(index),
+        ownConversation: true,
+      },
+    }))
+    .filter((hit) => hit.value.trim());
+}
+
+function readingStatus(document, sections, taken, digested) {
+  if (digested) return 'ganz gelesen, als Verdichtung beigefügt';
+  if (!sections) return 'kein lesbarer Text';
+  if (taken === sections) return `ganz gelesen (${sections} Abschnitt(e))`;
+  if (!taken) return `in diesem Schritt nicht gelesen (0 von ${sections} Abschnitten)`;
+  return `teilweise gelesen (${taken} von ${sections} Abschnitten)`;
+}
+
+function caseDocumentEvidence(documents, digests = new Map()) {
+  const { documentHash } = require('./case-document-digest');
+  const ordered = [...documents].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''), 'de')
+  );
+  const rows = ordered.map((document) => {
+    const digest = digests.get(documentHash(document));
+    return { document, digest, sections: digest ? [] : documentSectionsOf(document), taken: 0 };
+  });
+  const digestHits = rows
+    .filter((row) => row.digest)
+    .map(({ document, digest }) => ({
+      source: document.name,
+      retrievalSource: 'documents',
+      value: `Verdichtung des ganzen Dokuments ${document.name} (${String(document.text || '').length} Zeichen):\n${digest}`,
+      metadata: {
+        name: document.name,
+        sourceId: document.id || document.name,
+        sectionId: 'digest',
+        ownConversation: true,
+        documentDigest: true,
+      },
+    }));
+  // Sections in turns: the first section of every document, then the second, and so on.
+  const sectionHits = [];
+  let round = 0;
+  while (sectionHits.length < MAX_DOCUMENT_SECTIONS) {
+    const next = rows.filter((row) => row.sections[round]);
+    if (!next.length) break;
+    for (const row of next) {
+      if (sectionHits.length >= MAX_DOCUMENT_SECTIONS) break;
+      sectionHits.push(row.sections[round]);
+      row.taken += 1;
+    }
+    round += 1;
+  }
+  const total = (row) => (row.digest ? 0 : row.sections.length);
+  const inventory = {
+    source: DOCUMENT_INVENTORY_SOURCE,
+    retrievalSource: 'documents',
+    value: [
+      `Beigefügte Dateien dieses Falls, vollständige Liste (${rows.length} Datei(en)); andere Dateien gibt es in diesem Fall nicht:`,
+      ...rows.map(
+        (row, index) =>
+          `${index + 1}. ${row.document.name} – ${String(row.document.text || '').length} Zeichen, ${readingStatus(row.document, total(row), row.taken, Boolean(row.digest))}${row.document.completeness && row.document.completeness !== 'full' ? ', Textübernahme nicht als vollständig bestätigt' : ''}`
+      ),
+    ].join('\n'),
+    metadata: {
+      name: DOCUMENT_INVENTORY_SOURCE,
+      sourceId: 'case-document-inventory',
+      sectionId: 'inventory',
+      ownConversation: true,
+      documentInventory: true,
+      files: rows.map((row) => row.document.name),
+    },
+  };
+  return [inventory, ...digestHits, ...sectionHits];
+}
+
+// Digests are made when the documents together exceed what the answer can take verbatim.
+async function caseDocumentDigests(service, p, documents) {
+  const chars = documents.reduce((sum, document) => sum + String(document.text || '').length, 0);
+  if (chars <= DIGEST_ABOVE_CHARS) return new Map();
+  try {
+    return await require('./case-document-digest').documentDigests(documents, {
+      tenantId: p.tenantId,
+      db: service.conversationsDb,
+      logger: service.logger,
+    });
+  } catch (error) {
+    service.logger?.warn?.('Case document digests unavailable', { error: error.message });
+    return new Map();
+  }
 }
 
 async function documentFollowup(service, { p, envelope, caseId, access }) {
   if (!caseId || envelope.documents?.length || documentDraftRequested(envelope.userRequest))
     return null;
-  const documents = await loadDocuments(service.store, documentIdentity(p, caseId), {
-    broker: service.broker,
-    roles: p.roles,
-  });
+  const { documents, unavailable } = await loadCaseDocuments(
+    service.store,
+    documentIdentity(p, caseId),
+    { broker: service.broker, roles: p.roles }
+  );
+  if (unavailable.length) return documentsUnavailableReply(documents, unavailable);
   if (!documents.length) return null;
   const passage = storedPassage(documents, envelope.userRequest);
   if (passage) return { responseText: passage };
@@ -802,6 +940,7 @@ async function documentFollowupResponse(
 module.exports = {
   reviewCapabilities,
   initialDocumentSituation,
+  multiPartAssignment,
   documentFollowupResponse,
   documentResponseFields,
   documentAnswer,
@@ -809,6 +948,7 @@ module.exports = {
   documentReply,
   documentFollowup,
   caseDocumentEvidence,
+  DOCUMENT_INVENTORY_SOURCE,
   renderReview,
   storedPassage,
   cleanDocumentHistory,

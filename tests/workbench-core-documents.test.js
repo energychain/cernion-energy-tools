@@ -1,17 +1,21 @@
 'use strict';
 
-jest.mock('../src/workbench-document', () => ({
-  ...jest.requireActual('../src/workbench-document'),
-  attachDocuments: jest.fn(async () => []),
-  loadDocuments: jest.fn(async () => [
+jest.mock('../src/workbench-document', () => {
+  const documents = () => [
     {
       id: 'doc-1',
       name: 'archiv.png',
       text: `# Treffer\n${'Zeile mit Referenz REQ-1. '.repeat(90)}`,
     },
     { id: 'doc-2', name: 'leer.pdf', text: '   ' },
-  ]),
-}));
+  ];
+  return {
+    ...jest.requireActual('../src/workbench-document'),
+    attachDocuments: jest.fn(async () => []),
+    loadDocuments: jest.fn(async () => documents()),
+    loadCaseDocuments: jest.fn(async () => ({ documents: documents(), unavailable: [] })),
+  };
+});
 jest.mock('../src/workbench-document-question', () => ({
   ...jest.requireActual('../src/workbench-document-question'),
   documentQuestion: jest.fn(async () => ({ responseText: 'Dokumentantwort' })),
@@ -42,7 +46,9 @@ test('conversation core: case documents become evidence of the regular answer', 
   const result = await run('Was ändert die negative Suche an der Einordnung?');
   expect(documentQuestion).not.toHaveBeenCalled();
   expect(result.caseDocuments.length).toBeGreaterThan(1);
-  expect(result.caseDocuments[0]).toMatchObject({
+  // First the inventory of every attachment, then the sections.
+  expect(result.caseDocuments[0].metadata).toMatchObject({ documentInventory: true });
+  expect(result.caseDocuments[1]).toMatchObject({
     source: 'archiv.png',
     retrievalSource: 'documents',
     metadata: { ownConversation: true, sourceId: 'doc-1', sectionId: '0' },
@@ -72,6 +78,22 @@ test('conversation core: an ordered review work product leaves the case-document
   expect(result?.caseDocuments).toBeUndefined();
 });
 
+test('conversation core: an ordered multi-part review over the files stays with the regular answer', async () => {
+  process.env.WORKBENCH_CONVERSATION_CORE = 'tenant-core';
+  // T5 18.12. (synthetic): a review with an ordered output A–H and a draft word goes to the
+  // regular answer with the case documents, not to the asynchronous review form.
+  const result = await run('Prüfe die Unterlagen und erstelle einen Entwurf. Ausgabe: A bis C.', {
+    turnKind: 'review',
+    requestedOutput: {
+      requested: true,
+      kind: 'internal',
+      parts: [{ heading: 'Ausgabe', sections: ['A', 'B', 'C'] }],
+    },
+  });
+  expect(result.caseDocuments[0].metadata).toMatchObject({ documentInventory: true });
+  expect(documentQuestion).not.toHaveBeenCalled();
+});
+
 test('without the core the document question path answers as before', async () => {
   const result = await run('Was ändert die negative Suche an der Einordnung?');
   expect(documentQuestion).toHaveBeenCalled();
@@ -84,5 +106,6 @@ test('the number of document sections is bounded', () => {
     name: `d${index}`,
     text: 'Inhalt',
   }));
-  expect(caseDocumentEvidence(many)).toHaveLength(24);
+  // The inventory of all attachments plus at most 24 sections.
+  expect(caseDocumentEvidence(many)).toHaveLength(25);
 });

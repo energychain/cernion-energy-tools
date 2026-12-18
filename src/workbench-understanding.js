@@ -355,6 +355,9 @@ function clampToSchema(value, schema) {
   return value;
 }
 
+// The person bound the answer to the attached files (T5 18.12.).
+const SOURCE_RESTRICTION_RULE =
+  'Die Person hat ausschließlich die beigefügten Dateien des Falls als Quelle zugelassen. evidence enthält nur diese Dateien. Stütze jede Aussage über den Gegenstand auf sie und nenne als Herkunft nur sie; Allgemeinwissen, frühere Antworten und andere Fälle sind keine Herkunft. Steht etwas Gefragtes nicht in den Dateien, sage genau das, statt es zu ergänzen.';
 const ajv = new Ajv({ allErrors: true });
 Object.assign(SITUATION_SCHEMA.properties, require('./workbench-communication').SCHEMAS);
 const validateSituation = ajv.compile(SITUATION_SCHEMA);
@@ -1579,14 +1582,25 @@ async function generateAnswerResult({
           : {}),
         // Consolidated case state of the conversation (BK-01..04); the answer follows it.
         ...(caseView
-          ? { caseState: caseView, caseStateRules: require('./case-state').CASE_VIEW_RULES }
+          ? {
+              caseState: caseView,
+              caseStateRules: require('./case-state').CASE_VIEW_RULES,
+              // An ordered output gets no blocks around its parts (Iserlohn reviewer run).
+              ...(situation.requestedOutput?.requested ? { orderedOutput: true } : {}),
+            }
           : {}),
         // Skills chosen for this turn: procedure for the answer, never evidence (#176).
         ...(skills.length ? { skills, skillRules: require('./workbench-skills').SKILL_RULES } : {}),
+        ...(require('./workbench-communication').attachedOnly(situation)
+          ? { sourceRule: SOURCE_RESTRICTION_RULE }
+          : {}),
       });
       safe.value.evidence = safe.value.evidence.map((hit) => ({
         ...hit,
-        value: hit.value.slice(0, ['dataset.query', 'cases'].includes(hit.source) ? 12000 : 2000),
+        value: hit.value.slice(
+          0,
+          hit.whole || ['dataset.query', 'cases'].includes(hit.source) ? 12000 : 2000
+        ),
       }));
       const metadata = {};
       attemptOptions.onResponseMetadata = (value) => Object.assign(metadata, value);
