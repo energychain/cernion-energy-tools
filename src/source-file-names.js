@@ -13,7 +13,7 @@ const FILE_NAME = new RegExp(
 );
 
 function fileNamesIn(text) {
-  return [...new Set(String(text || '').match(FILE_NAME) || [])];
+  return [...new Set([...String(text || '').matchAll(FILE_NAME)].map((match) => match[0]))];
 }
 
 // The file names of the answer that occur in none of the known texts (case-insensitive).

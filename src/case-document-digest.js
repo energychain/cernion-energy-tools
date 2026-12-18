@@ -61,9 +61,9 @@ function render(result) {
     if (!text) continue;
     const quote = String(row.quote || '').trim();
     const location = String(row.location || '').trim();
-    lines.push(
-      `- (${row.kind}) ${text}${quote ? ` – „${quote}“` : ''}${location ? ` [${location}]` : ''}`
-    );
+    const quoted = quote ? ` – „${quote}“` : '';
+    const located = location ? ` [${location}]` : '';
+    lines.push(`- (${row.kind}) ${text}${quoted}${located}`);
   }
   return lines.join('\n');
 }
