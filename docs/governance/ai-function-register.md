@@ -28,6 +28,8 @@ Generative Schritte laufen ausschließlich über `src/llm-client.js`.
 | Fachliche Muster (Micro-Agents) | generativ | `src/micro-agents/recognizer.js`, `src/micro-agents/orchestrator.js` | Erwähnung nur mit wörtlichem Zitat; Mandantendaten nur im Gesprächsumfang |
 | Fallanlage und Domänenzuordnung | regelbasiert | `src/domain-router.js` | Fallregeln und Kennungen des Mandanten |
 | Vektorsuche (Embeddings) | statistisch | `src/llm-client.js` (`embeddings`) | Ähnlichkeit mit Schwelle; kein generierter Text |
+| Verlangte Ausgabeform, Rolle von Kennungen, Gesprächsvorlieben, Rückfrage | generativ | `src/workbench-output-contract.js`, `src/workbench-code-classification.js`, `src/workbench-preference-extraction.js`, `src/workbench-clarification.js` | Geschlossene Schemata; Werte nur mit wörtlichem Beleg aus der Nachricht |
+| Fachagenten der Domain Packs | generativ | `src/micro-agents/packs/` (`<pack>.expanders.js`) | Nur für erkannte Muster des Packs; Ergebnis geht in die Prüfung der Antwort |
 
 ## Verarbeitungsnachweis je Fall
 
@@ -39,4 +41,6 @@ Fallzustand gefolgt von seiner Regelprüfung. Der Nachweis steht im Fallzustand 
 (die letzten 20 Gesprächsschritte) und ist über `GET /api/workbench/cases/:caseId/state` abrufbar.
 Jede Phase im Nachweis ist in der Tabelle oben einer Funktion zugeordnet; ein Modellaufruf ohne
 bekannte Phase erscheint als generativer Schritt mit seiner Phase, eine Vektorsuche als
-statistischer Schritt.
+statistischer Schritt. Modellaufrufe über die Ausgabereparatur (`src/workbench-llm-repair.js`)
+tragen die Phase ihres Aufrufers; sie dient nur dem Nachweis und ändert weder Modell noch
+Aufrufoptionen.

@@ -38,20 +38,63 @@ const PHASES = Object.freeze({
     step: 'Folgen fachlicher Muster',
     component: 'src/micro-agents/orchestrator.js',
   },
+  memory_assessment: {
+    step: 'Bewertung einer Mitteilung gegen das Mandantengedächtnis',
+    component: 'src/tenant-memory.js',
+  },
+  'output-contract': {
+    step: 'Verlangte Ausgabeform erkennen',
+    component: 'src/workbench-output-contract.js',
+  },
+  'token-roles': {
+    step: 'Rolle von Kennungen erkennen',
+    component: 'src/workbench-code-classification.js',
+  },
+  'turn-contract': {
+    step: 'Rolle von Kennungen erkennen',
+    component: 'src/workbench-code-classification.js',
+  },
+  'conversation-preferences': {
+    step: 'Gesprächsvorlieben erkennen',
+    component: 'src/workbench-preference-extraction.js',
+  },
+  'requested-clarification': {
+    step: 'Rückfrage formulieren',
+    component: 'src/workbench-clarification.js',
+  },
 });
+
+// Domain agents of the micro-agent packs: phase micro_agent_<name>, file of the pack.
+const PACK_FILES = Object.freeze({ mako: 'marktkommunikation' });
+function packPhase(phase) {
+  const name = /^micro_agent_([a-z]+)$/u.exec(String(phase || ''))?.[1];
+  if (!name) return null;
+  return {
+    step: `Fachagent ${PACK_FILES[name] || name}`,
+    component: `src/micro-agents/packs/${PACK_FILES[name] || name}.expanders.js`,
+  };
+}
 
 const storage = new AsyncLocalStorage();
 
 // Runs fn with an empty record; steps of everything it awaits land in that record.
 function withProcessingRecord(fn) {
-  return storage.run({ steps: [], omitted: 0 }, fn);
+  return storage.run({ steps: [], counts: { omitted: 0 }, phase: null }, fn);
+}
+
+// Model calls inside fn that carry no phase of their own count for this phase. Only the record
+// reads it; the call options (and with them the phase model) stay as they are.
+function withPhase(phase, fn) {
+  const record = storage.getStore();
+  if (!record || !phase) return fn();
+  return storage.run({ ...record, phase }, fn);
 }
 
 function recordStep({ step, method, component, detail } = {}) {
   const record = storage.getStore();
   if (!record || !step || !METHODS.includes(method)) return;
   if (record.steps.length >= STEP_LIMIT) {
-    record.omitted += 1;
+    record.counts.omitted += 1;
     return;
   }
   record.steps.push({
@@ -64,8 +107,10 @@ function recordStep({ step, method, component, detail } = {}) {
 
 // An LLM call: embeddings are statistical, every other operation is generative.
 function recordLlmCall({ phase, operation, model } = {}) {
-  if (!storage.getStore()) return;
-  const known = PHASES[phase];
+  const record = storage.getStore();
+  if (!record) return;
+  phase = phase || record.phase;
+  const known = PHASES[phase] || packPhase(phase);
   const statistical = operation === 'embeddings';
   recordStep({
     step:
@@ -79,7 +124,7 @@ function recordLlmCall({ phase, operation, model } = {}) {
 function stepsSoFar() {
   const record = storage.getStore();
   if (!record) return null;
-  return { steps: record.steps.slice(), omitted: record.omitted };
+  return { steps: record.steps.slice(), omitted: record.counts.omitted };
 }
 
 // Adds the record of this turn to the case state; the oldest turns drop out past the limit.
@@ -101,6 +146,8 @@ module.exports = {
   METHODS,
   PHASES,
   withProcessingRecord,
+  withPhase,
+  packPhase,
   recordStep,
   recordLlmCall,
   stepsSoFar,
