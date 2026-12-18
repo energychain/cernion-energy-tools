@@ -4,10 +4,25 @@ const { randomUUID } = require('node:crypto');
 const conversationAssistance = require('./workbench-conversation');
 const { caseLabel, sameStrongSubject } = require('./case-continuation');
 
-async function candidates(service, ctx, p, situation, meta) {
+// Case numbers CET issues (F-<n>, workbench-store caseDisplayRef): a format, not wording.
+const CASE_NUMBER = /\bF-(\d{1,7})\b/gu;
+
+// The cases a message names by their case number (UAT COR-004 on e5fbb8a8: "Ergänze in F-361 die
+// Aufgabe …" in a new conversation opened a new case instead of continuing F-361).
+async function namedCaseIds(service, p, message) {
+  const refs = [...new Set([...String(message || '').matchAll(CASE_NUMBER)].map((m) => m[0]))];
+  if (!refs.length || refs.length > 5 || !service.store.caseIdsForDisplayRef) return [];
+  const ids = [];
+  for (const ref of refs)
+    ids.push(...(await service.store.caseIdsForDisplayRef({ tenantId: p.tenantId, ref })));
+  return [...new Set(ids)].slice(0, 5);
+}
+
+async function candidates(service, ctx, p, situation, meta, message) {
+  const cetCaseIds = await namedCaseIds(service, p, message);
   const { items } = await ctx.call(
     'domain-router.cases.continuationCandidates',
-    { identifiers: situation.identifiers || [] },
+    { identifiers: situation.identifiers || [], ...(cetCaseIds.length ? { cetCaseIds } : {}) },
     { meta }
   );
   // Diagnosis of case continuation (UAT COR-003/004 on d616b630: a second chat with the same
@@ -67,9 +82,21 @@ async function assignCase(service, ctx, p, envelope, situation, pending, meta) {
   const choice = selection(pending, envelope.userRequest);
   if (pending?.caseSelection && !choice)
     return { deferred: true, caseSelection: advanceSelection(pending).caseSelection };
-  const items = await candidates(service, ctx, p, situation, meta);
+  const items = await candidates(service, ctx, p, situation, meta, envelope.userRequest);
+  const named = items.filter((item) => item.named);
   let selected;
-  if (choice?.caseId) {
+  if (!choice && named.length === 1) {
+    // A case named by its number is the one to continue, whatever else the identifiers match.
+    if (!named[0].canContinue)
+      return {
+        response: {
+          state: 'case_selection',
+          nonBinding: true,
+          responseText: `Du kannst ${caseLabel(named[0])} sehen, hast aber keine Freigabe zur Bearbeitung. Wähle „neu“, um dein Material in einem eigenen Fall zu bearbeiten.`,
+        },
+      };
+    selected = named[0];
+  } else if (choice?.caseId) {
     selected = items.find((item) => item.cetCaseId === choice.caseId);
     if (!selected)
       return {
