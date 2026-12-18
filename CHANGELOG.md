@@ -12,6 +12,15 @@
   files of the case, so the list of attachments names them and later turns read them; a table
   uploaded on its own keeps the dataset answer, and a table beyond the document budget stays a
   dataset only, as before.
+## Unreleased — A case shown by its number lists its notes and tasks
+
+- UAT COR-004 (18.12.): after separating a merged case with "Alle Einträge gehören in beide
+  Fälle", the separated case F-361 was shown without the note it had received ("Notizen … nicht
+  als belegter Datensatz enthalten"). A case found by the knowledge search was rendered from its
+  turn memory only; notes, documents and tasks live in the case state.
+- A case hit now also lists the notes and evidence of its case state (without those moved to a
+  separated case) and its open tasks, each with the case it was taken over from. Internal ids
+  stay out; forbidden wording of the conversation stays masked.
 
 ## Unreleased — Every model call of a turn names its function in the processing record
 
