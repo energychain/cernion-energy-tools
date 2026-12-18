@@ -294,3 +294,30 @@ describe('V5 a correction keeps its own error', () => {
     );
   });
 });
+
+describe('ordered parts keep one heading each', () => {
+  const { renderArtifact } = require('../src/workbench-artifact');
+  const claim = (text) => ({ text, origin: 'input' });
+
+  test('a leading section heading that repeats the part title is dropped', () => {
+    const output = renderArtifact([
+      { title: 'Korrigierte Top-5', content: [claim('1. Schnittstellen.')] },
+      {
+        title: 'Präzise Tag-30-Liefergegenstände',
+        content: [claim('### Liefergegenstände'), claim('1. Schnittstellenvereinbarung.')],
+      },
+    ]);
+    expect(output).toContain(
+      '## Präzise Tag-30-Liefergegenstände\n\n1. Schnittstellenvereinbarung.'
+    );
+    expect(output).not.toMatch(/^#{1,6} Liefergegenstände$/mu);
+  });
+
+  test('a heading with words of its own stays', () => {
+    const output = renderArtifact([
+      { title: 'RPA-Prüfgate', content: [claim('### Prüfkriterien'), claim('Vier Kriterien.')] },
+      { title: 'Blinde Flecken', content: [claim('Drei Punkte.')] },
+    ]);
+    expect(output).toContain('## RPA-Prüfgate\n\n### Prüfkriterien');
+  });
+});

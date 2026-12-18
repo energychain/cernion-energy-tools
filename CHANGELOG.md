@@ -7,6 +7,9 @@
   only recognised headings, wrote all six again and appended them, so the answer came twice.
 - An enumerated item that carries a question's label now counts as that question's place; a
   question without heading or labelled item is still completed as before.
+- The same replay's correction showed each ordered part twice-headed ("Präzise
+  Tag-30-Liefergegenstände" with "Liefergegenstände" right below). A part's leading heading whose
+  words all appear in the part title is now dropped under that title.
 
 ## Unreleased — Every model call of a turn names its function in the processing record
 
