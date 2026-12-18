@@ -771,7 +771,8 @@ function caseDocumentEvidence(documents, digests = new Map()) {
     }));
   // Sections in turns: the first section of every document, then the second, and so on.
   const sectionHits = [];
-  for (let round = 0; sectionHits.length < MAX_DOCUMENT_SECTIONS; round++) {
+  let round = 0;
+  while (sectionHits.length < MAX_DOCUMENT_SECTIONS) {
     const next = rows.filter((row) => row.sections[round]);
     if (!next.length) break;
     for (const row of next) {
@@ -779,6 +780,7 @@ function caseDocumentEvidence(documents, digests = new Map()) {
       sectionHits.push(row.sections[round]);
       row.taken += 1;
     }
+    round += 1;
   }
   const total = (row) => (row.digest ? 0 : row.sections.length);
   const inventory = {
