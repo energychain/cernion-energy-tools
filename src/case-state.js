@@ -149,6 +149,8 @@ function createCaseState() {
     closedTasks: [],
     // Versions in force per turn (RFP FR-ROU-007, AI-002): a new entry when one of them changes.
     versions: [],
+    // Steps per turn with method class and component (RFP AI-001, src/processing-record.js).
+    processing: [],
     // Routing resolved in the tenant's organisation model (RFP FR-ROU-005): version, responsible
     // and acting function, deputies, competences, escalation, gaps.
     orgRoute: null,
@@ -613,6 +615,13 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
       turn: now,
     };
 
+  // RFP AI-001: the generated update passes the rules of the case state (cited evidence, card,
+  // station that never falls back) before it is kept.
+  require('./processing-record').recordStep({
+    step: 'Regelprüfung des Fallzustands',
+    method: 'regelbasiert',
+    component: 'src/case-state.js',
+  });
   keepMethod(state, delta.methodUpdate, now);
   keepArtifact(state, delta.artifactUpdate, now);
   keepResolution(state, delta.resolutionValue, now);
@@ -2198,6 +2207,11 @@ async function authorityGate(reply, state, options = {}) {
     }),
     call
   );
+  require('./processing-record').recordStep({
+    step: 'Zuständigkeiten gegen Belege halten',
+    method: 'regelbasiert',
+    component: 'src/case-state.js',
+  });
   const backing = authorityBacking(s, options.turnEvidence);
   if (routeEvidence(s).length) backing.add('case-route');
   // A position towards a third party counts in every form (a reservation phrased as a note is

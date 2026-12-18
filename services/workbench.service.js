@@ -655,6 +655,8 @@ module.exports = {
           envelope: caseState.envelopeOf(state),
           readiness: { ...caseState.readinessOf(state), computedAt: new Date().toISOString() },
           versions: state.versions || [],
+          // RFP AI-001: the steps per turn with method class and component.
+          processing: state.processing || [],
           decisions: (state.decisions || []).map(({ statement, status }) => ({
             statement,
             status,

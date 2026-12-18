@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "a6b9315a1d5b9fae450900dcc7002f4e92f1f2f54c171b37383dd01649d1b02c",
+  "sourceHash": "6475bd5b7a2f1b053f9503ba5920a44186c76d0e4b664d49b64dc0c25d63ffce",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -5604,6 +5604,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/prompt-scrubber.js"
         },
         {
@@ -9648,6 +9652,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -13600,6 +13608,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -20669,6 +20681,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/prompt-scrubber.js"
         },
         {
@@ -22259,6 +22275,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -33236,6 +33256,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -37502,6 +37526,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -42576,6 +42604,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -52165,6 +52197,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/prompt-scrubber.js"
         },
         {
@@ -57881,6 +57917,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -68510,6 +68550,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -74465,6 +74509,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -80229,6 +80277,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -86576,6 +86628,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -89838,6 +89894,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -92830,6 +92890,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -96776,6 +96840,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -101975,6 +102043,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -110816,6 +110888,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/prompt-scrubber.js"
         },
         {
@@ -116036,6 +116112,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -129109,6 +129189,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -132442,6 +132526,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -134528,6 +134616,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -137908,6 +138000,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -140258,6 +140354,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -142726,6 +142826,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -147651,6 +147755,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -152635,6 +152743,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -158980,6 +159092,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -167467,6 +167583,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -177617,6 +177737,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -185108,6 +185232,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/processing-record.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/project-dataset-catalog.js"
         },
         {
@@ -188286,6 +188414,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",
@@ -207789,6 +207921,10 @@
         {
           "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/processing-record.js"
         },
         {
           "kind": "service",

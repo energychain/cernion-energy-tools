@@ -1302,6 +1302,12 @@ async function runContentTurn(
         },
         { meta }
       );
+      require('./processing-record').recordStep({
+        step: 'Fallanlage und Domänenzuordnung',
+        method: 'regelbasiert',
+        component: 'src/domain-router.js',
+        detail: operation,
+      });
       caseId = result.cetCaseId;
       if (assignment?.selected)
         await continuation.recordContribution(service, p, envelope, caseId, situation);
@@ -2034,6 +2040,11 @@ async function runContentTurn(
         evidence: [...(retrieval.evidence || []), ...(envelope.tableEvidence || [])],
         caseView: caseState ? workbenchCaseState.caseStateView(caseState) : null,
       }).unsourced;
+      require('./processing-record').recordStep({
+        step: 'Herkunftsprüfung von Einzelangaben',
+        method: 'regelbasiert',
+        component: 'src/micro-agents/provenance.js',
+      });
       if (unsourced.length)
         service.logger.info('Micro-agent provenance check', { unsourced: unsourced.length });
     }
@@ -2287,6 +2298,8 @@ async function runContentTurn(
     });
   }
   phaseTimes.routerMs = Math.round(performance.now() - routerStarted);
+  // RFP AI-001: the steps of this turn are part of the stored case state.
+  if (caseState) require('./processing-record').keepProcessing(caseState, caseState.turn);
   const saveStarted = performance.now();
   const savedTurn = await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
     ...(assignment?.deferred
@@ -2544,12 +2557,15 @@ async function queuedContentTurn(service, ctx, input) {
       },
       { optional: true }
     );
-    const response = await runContentTurn(service, ctx, {
-      ...input,
-      pending,
-      conversation,
-      capabilityDiagnostics,
-    });
+    // RFP AI-001: the steps of the turn, with their method class, are kept on the case state.
+    const response = await require('./processing-record').withProcessingRecord(() =>
+      runContentTurn(service, ctx, {
+        ...input,
+        pending,
+        conversation,
+        capabilityDiagnostics,
+      })
+    );
     const displayName = require('./workbench-chat-presentation').mappedDisplayName(
       input.mapping,
       ctx.meta

@@ -348,6 +348,8 @@ async function observeLlmCall(adapter, operation, options, usageInput, task) {
         await enforceLlmQuota(options, usageInput);
         const result = await task();
         const elapsedMs = Date.now() - startedAt;
+        // RFP AI-001: the call is a step of the processing record of the running turn, if any.
+        require('./processing-record').recordLlmCall({ phase: options?.phase, operation, model });
 
         // Log LLM call success if jobId provided
         if (jobId) {

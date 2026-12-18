@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Each case shows which steps ran rule-based, statistical or generative (RFP AI-001)
+
+- The function register declared the method class of every function, but a case had no record of
+  the steps that actually worked on it. Every turn now keeps a processing record: each step in the
+  order it ran, with its method class (`regelbasiert`, `statistisch`, `generativ`, `menschlich`),
+  its component and, for model calls, phase and model (`src/processing-record.js`). Mixed chains
+  appear step by step, e.g. the generated case update followed by its rule check.
+- Model calls are recorded by `src/llm-client.js` (embeddings as statistical); the deterministic
+  steps of the turn (case creation and domain assignment, rule check of the case state, authority
+  gate, provenance check, duplicate check) record themselves. Outside a turn nothing is recorded.
+- The record of the last 20 turns is part of the case state and of
+  `GET /api/workbench/cases/:caseId/state` (`processing`). The function register lists every
+  component the record can name; a test keeps both in step.
 ## Unreleased — A separation asks where material added after the merge belongs (RFP COR-004)
 
 - A merge now records how far the joined case had progressed (`targetCaseTurn`). When the

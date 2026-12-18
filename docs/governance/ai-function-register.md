@@ -19,3 +19,24 @@ Generative Schritte laufen ausschließlich über `src/llm-client.js`.
 | Wissenssuche | statistisch (Embeddings) | `services/knowledge-gateway.service.js`, `services/knowledge-rag.service.js` | Mandantengebunden, mit Zitat |
 | Prognosen | statistisch | Forecast-Dienste | Nur Daten des Mandanten |
 | Referenz-Gate | regelbasiert und generativ | `scripts/rfp-reference-checks.js`, `scripts/rfp-reference-gate.js` | Prüft Rückfälle vor jedem Release |
+| Art der Eingabe (Befehl, Antwort auf Rückfrage, Inhalt) | generativ | `src/workbench-turn-action.js` | Befehle wirken nur über deterministische Prüfungen (Bestätigung, Rechte, sichtbare Ziele); ein Fehler ändert keinen Zustand |
+| Offenlegung an Empfänger außerhalb des Gesprächs | generativ | `src/workbench-disclosure-review.js` | Strukturierte Ausgabe; unvollständige Prüfung gilt als Fehler |
+| Auswahl der Fachanleitungen (Skills) | statistisch, bei Unklarheit generativ | `src/workbench-skills.js` | Eindeutig bester Kandidat direkt, sonst Auswahl durch das schnelle Modell |
+| Nutzung von Material aus anderen Fällen | generativ | `src/foreign-context-gate.js` | Nur verknüpftes Material mit Herkunft; sonst nur die übertragbare Lehre ohne Kennungen |
+| Wissensschleife vor der Antwort | generativ (Abfrageplanung) | `src/workbench-knowledge-loop.js` | Abfragen laufen über die reguläre Evidenzsammlung mit Zugriffsregeln |
+| Mandantengedächtnis | generativ | `src/tenant-memory.js` | Nur Aussagen mit Anker im eigenen Text der Person |
+| Fachliche Muster (Micro-Agents) | generativ | `src/micro-agents/recognizer.js`, `src/micro-agents/orchestrator.js` | Erwähnung nur mit wörtlichem Zitat; Mandantendaten nur im Gesprächsumfang |
+| Fallanlage und Domänenzuordnung | regelbasiert | `src/domain-router.js` | Fallregeln und Kennungen des Mandanten |
+| Vektorsuche (Embeddings) | statistisch | `src/llm-client.js` (`embeddings`) | Ähnlichkeit mit Schwelle; kein generierter Text |
+
+## Verarbeitungsnachweis je Fall
+
+Jeder Gesprächsschritt eines Falls hält fest, welche Schritte am Fall gearbeitet haben, in der
+Reihenfolge ihrer Ausführung: Schritt, Verfahrensklasse (`regelbasiert`, `statistisch`,
+`generativ`, `menschlich`), Komponente und bei Modellaufrufen Phase und Modell
+(`src/processing-record.js`). Mischketten erscheinen als einzelne Schritte, etwa der generierte
+Fallzustand gefolgt von seiner Regelprüfung. Der Nachweis steht im Fallzustand unter `processing`
+(die letzten 20 Gesprächsschritte) und ist über `GET /api/workbench/cases/:caseId/state` abrufbar.
+Jede Phase im Nachweis ist in der Tabelle oben einer Funktion zugeordnet; ein Modellaufruf ohne
+bekannte Phase erscheint als generativer Schritt mit seiner Phase, eine Vektorsuche als
+statistischer Schritt.
