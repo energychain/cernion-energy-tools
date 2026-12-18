@@ -74,11 +74,14 @@ async function repairOutput({ options, logger, phase, generate, maxAttempts = 2 
       const remaining = deadline - performance.now();
       if (remaining <= 0) throw new Error('Workbench budget exceeded');
       return await Promise.race([
-        generate({
-          attempt,
-          repairInstruction,
-          attemptOptions: { ...options, timeoutMs: remaining },
-        }),
+        // RFP AI-001: the processing record names the function of these model calls.
+        require('./processing-record').withPhase(phase, () =>
+          generate({
+            attempt,
+            repairInstruction,
+            attemptOptions: { ...options, timeoutMs: remaining },
+          })
+        ),
         new Promise((_, reject) => {
           timer = setTimeout(() => reject(new Error('Workbench budget exceeded')), remaining);
         }),
