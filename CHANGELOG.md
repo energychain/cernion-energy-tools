@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Prose attachments stay documents; attached tables are files of the case
+
+- T5 validation with fifteen synthetic attachments (18.12.): eleven prose files with one
+  semicolon per paragraph were stored as two-column tables, whose "column names" were whole
+  sentences. They left the case documents, and the case's list of attachments named four files,
+  so "use only the attached files" found the others missing.
+- A delimited table needs label-like column names: a candidate whose header cell is longer than a
+  label (over 80 characters or 10 words) is not a table. Real CSV exports are unaffected.
+- Attached tables stay in the dataset store and are also stored as files of the case, so the
+  list of attachments names them and later turns read them; a table beyond the document budget
+  stays a dataset only, as before.
+
 ## Unreleased — Case evidence is read by key range; the documents search keeps its budget
 
 - UAT reruns and the T5 re-consultation showed "Dokumente (gerade nicht erreichbar)" in nearly

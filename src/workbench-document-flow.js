@@ -518,6 +518,21 @@ async function documentReply(
     attached = await attachDocuments(service.store, identity, envelope.documents, {
       logger: service.logger,
     });
+  // Attached tables are files of the case as well (their rows stay in the dataset store); one too
+  // large for the document budget stays a dataset only, as before.
+  if (envelope.caseTableFiles?.length)
+    try {
+      attached.push(
+        ...(await attachDocuments(service.store, identity, envelope.caseTableFiles, {
+          logger: service.logger,
+        }))
+      );
+    } catch (error) {
+      if (error.type !== 'WORKBENCH_DOCUMENT_LIMIT') throw error;
+      service.logger?.info?.('Attached tables kept as datasets only', {
+        tables: envelope.caseTableFiles.length,
+      });
+    }
   const added = attached.filter((entry) => !entry.duplicate).length;
   // A case attachment is evidence of this case, not a change to any record (REG-01 T01: "gespeichert"
   // under a no-change instruction read as an executed action).
