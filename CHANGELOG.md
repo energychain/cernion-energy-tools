@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Case evidence is read by key range; the documents search keeps its budget
+
+- UAT reruns and the T5 re-consultation showed "Dokumente (gerade nicht erreichbar)" in nearly
+  every turn: `listEvidence` scanned the whole evidence store (every tenant, every case) and the
+  documents source of the knowledge search did that once per visible case, one after another,
+  plus an access check per document, so it ran out of its 2-second budget.
+- A case's evidence is now one key range (`evidence:<tenant>:<case>:`), also for the duplicate
+  check by source fingerprint. The documents search matches the stored documents of all visible
+  cases in parallel and checks access only for cases with a match.
+
 ## Unreleased — Attached files are understood like any turn; a source restriction to them holds
 
 - T5 re-consultation: with fifteen attached files and "Prüfe …" in the message the understanding
