@@ -265,9 +265,10 @@ async function assignAddedMaterial(service, p, envelope, { target, separated, re
     refs,
   });
   const moved = applied.record.filter((row) => row.to !== 'current').length;
+  const movedText = moved === 1 ? 'ist 1' : 'sind ' + moved;
   return {
     record: applied.record.map(({ kind, id, to }) => ({ kind, id, to })),
-    summary: ` Von ${items.length} seit der Zusammenführung hinzugekommenen Einträgen ${moved === 1 ? 'ist 1' : `sind ${moved}`} wie von dir angegeben in ${separated.displayRef} übernommen; nichts ist gelöscht.`,
+    summary: ` Von ${items.length} seit der Zusammenführung hinzugekommenen Einträgen ${movedText} wie von dir angegeben in ${separated.displayRef} übernommen; nichts ist gelöscht.`,
     save: async () => {
       await service.store.saveCaseState({
         tenantId: p.tenantId,
