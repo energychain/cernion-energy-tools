@@ -30,6 +30,16 @@ const PHASES = Object.freeze({
   context_gate: { step: 'Nutzung fremden Kontexts', component: 'src/foreign-context-gate.js' },
   knowledge_loop: { step: 'Wissenssuche', component: 'src/workbench-knowledge-loop.js' },
   memory_scope: { step: 'Mandantengedächtnis', component: 'src/tenant-memory.js' },
+  knowledge_need: {
+    step: 'Wissensbedarfe abgleichen',
+    component: 'src/knowledge-need-recognition.js',
+  },
+  role_answer: { step: 'Antwort auf Rollenrückfrage', component: 'src/role-signals.js' },
+  working_context: {
+    step: 'Arbeitskontext erkennen',
+    component: 'src/workbench-role-context.js',
+  },
+  case_search: { step: 'Fallsuche nach Inhalt', component: 'src/workbench-case-search.js' },
   micro_agent_recognition: {
     step: 'Erkennung fachlicher Muster',
     component: 'src/micro-agents/recognizer.js',
