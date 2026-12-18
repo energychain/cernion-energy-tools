@@ -131,3 +131,34 @@ test('an envelope supplement with a further request keeps that request (UAT INT-
   });
   expect(normalize({ ...base, positive: false }).envelopeCorrection.alsoContent).toBe(false);
 });
+
+test('the answer where items added after a merge belong is read as assignments (UAT COR-004)', () => {
+  const { normalize } = require('../src/workbench-turn-action');
+  const base = {
+    action: 'case_unmerge',
+    target: 'none',
+    positive: true,
+    agentKind: 'none',
+    phrase: '',
+    neighborPhrase: '',
+    identifier: '',
+    description: '',
+    preference: 'none',
+    envelopeField: 'none',
+    value: '',
+  };
+  expect(
+    normalize({
+      ...base,
+      assignments: [
+        { item: 1, to: 'separated' },
+        { item: 2, to: 'both' },
+      ],
+    }).assignments
+  ).toEqual([
+    { item: 1, to: 'separated' },
+    { item: 2, to: 'both' },
+  ]);
+  expect(normalize(base).assignments).toEqual([]);
+  expect(normalize({ ...base, action: 'content' }).assignments).toBeUndefined();
+});

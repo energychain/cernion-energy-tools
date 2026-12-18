@@ -192,28 +192,100 @@ async function unmergeCommand(service, ctx, p, envelope, meta, command) {
         ? `Zusammengeführt sind: ${refs.map((item) => item.displayRef).join(', ')}. Welchen Fall soll ich wieder abtrennen?`
         : 'In diesen Fall wurde kein anderer Fall zusammengeführt.',
     };
+  // An open question about the material added after the merge keeps its case and reason.
+  const pending = (await conversationAssistance.readTurn(service.conversationsDb, p, envelope))
+    ?.pendingUnmerge;
+  const separated =
+    named || refs.find((item) => item.cetCaseId === pending?.sourceCaseId) || refs.at(-1);
   // A separation states its reason (RFP FR-COR-004); without one CET asks and separates nothing.
-  const reason = String(command.reason || '').trim();
+  const reason = String(command.reason || pending?.reason || '').trim();
   if (reason.length < 3)
     return {
       mode: 'correction',
-      responseText: `Aus welchem Grund soll ich ${named?.displayRef || refs.at(-1).displayRef} wieder abtrennen? Der Grund wird mit der Trennung auditiert; bis dahin bleibt die Zusammenführung bestehen.`,
+      responseText: `Aus welchem Grund soll ich ${separated.displayRef} wieder abtrennen? Der Grund wird mit der Trennung auditiert; bis dahin bleibt die Zusammenführung bestehen.`,
     };
+  const assigned = await assignAddedMaterial(service, p, envelope, {
+    target,
+    separated,
+    reason,
+    rows: command.assignments,
+  });
+  if (assigned.question) return { mode: 'correction', responseText: assigned.question };
   const result = await ctx.call(
     'domain-router.cases.unmergeConfirmed',
     {
       cetCaseId: target.cetCaseId,
-      ...(named ? { sourceCaseId: named.cetCaseId } : {}),
+      sourceCaseId: separated.cetCaseId,
       confirmed: true,
       reason,
+      ...(assigned.record ? { assignment: assigned.record } : {}),
     },
     { meta }
   );
+  await assigned.save?.();
+  await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
+    pendingUnmerge: null,
+  });
   const restored = refs.find((item) => item.cetCaseId === result.restored);
   return {
     ...result,
     mode: 'correction',
-    responseText: `Die Zusammenführung ist rückgängig gemacht: ${restored?.displayRef || 'der Fall'} ist wieder ein eigenständiger, offener Fall mit seinem Inhalt und Journal. Der Vorgang ist auditiert.`,
+    responseText: `Die Zusammenführung ist rückgängig gemacht: ${restored?.displayRef || 'der Fall'} ist wieder ein eigenständiger, offener Fall mit seinem Inhalt und Journal.${assigned.summary || ''} Der Vorgang ist auditiert.`,
+  };
+}
+
+// What reached the joint case after the merge is assigned before the separation (FR-COR-004):
+// CET lists it and asks until every item has a place; a merge without its recorded case turn
+// (before this change) cannot tell new from old, and its material stays with the joint case.
+async function assignAddedMaterial(service, p, envelope, { target, separated, reason, rows }) {
+  const assignment = require('./case-unmerge-assignment');
+  const entry = (target.mergedCases || []).find((item) => item.cetCaseId === separated.cetCaseId);
+  const currentRef = await caseDisplayRef(service, p, target.cetCaseId);
+  const refs = { currentRef, separatedRef: separated.displayRef };
+  const current = await service.store.getCaseState({
+    tenantId: p.tenantId,
+    caseId: target.cetCaseId,
+  });
+  const items = assignment.addedSince(current, entry?.targetCaseTurn);
+  if (items === null)
+    return {
+      summary: ` Was nach der Zusammenführung hinzukam, bleibt bei ${currentRef}; für diese Zusammenführung ist der Stand beim Zusammenführen nicht erfasst.`,
+    };
+  if (!items.length) return {};
+  const { complete, targetOf } = assignment.assignmentOf(items, rows);
+  if (!complete) {
+    await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
+      pendingUnmerge: { sourceCaseId: separated.cetCaseId, reason },
+    });
+    return { question: assignment.question(items, refs) };
+  }
+  const applied = assignment.applyAssignment({
+    current,
+    separated: await service.store.getCaseState({
+      tenantId: p.tenantId,
+      caseId: separated.cetCaseId,
+    }),
+    items,
+    targetOf,
+    refs,
+  });
+  const moved = applied.record.filter((row) => row.to !== 'current').length;
+  const movedText = moved === 1 ? 'ist 1' : 'sind ' + moved;
+  return {
+    record: applied.record.map(({ kind, id, to }) => ({ kind, id, to })),
+    summary: ` Von ${items.length} seit der Zusammenführung hinzugekommenen Einträgen ${movedText} wie von dir angegeben in ${separated.displayRef} übernommen; nichts ist gelöscht.`,
+    save: async () => {
+      await service.store.saveCaseState({
+        tenantId: p.tenantId,
+        caseId: target.cetCaseId,
+        caseState: applied.current,
+      });
+      await service.store.saveCaseState({
+        tenantId: p.tenantId,
+        caseId: separated.cetCaseId,
+        caseState: applied.separated,
+      });
+    },
   };
 }
 
@@ -245,13 +317,23 @@ async function mergeCommand(service, ctx, p, envelope, meta, command) {
     };
   let result;
   try {
+    // The case-state turn of the joint case at the merge, so a separation can tell what came
+    // later (FR-COR-004).
+    const targetCaseTurn = (
+      await service.store.getCaseState?.({ tenantId: p.tenantId, caseId: proposal.cetCaseId })
+    )?.turn;
     // The person's reason, else the proposal's own basis that the person confirmed (FR-COR-004).
     const reason =
       String(command?.reason || '').trim() ||
       'Vorschlag wegen gleicher starker Kennungen, von der Person ausdrücklich bestätigt';
     result = await ctx.call(
       'domain-router.cases.mergeConfirmed',
-      { ...proposal, confirmed: true, reason },
+      {
+        ...proposal,
+        confirmed: true,
+        reason,
+        ...(Number.isInteger(targetCaseTurn) ? { targetCaseTurn } : {}),
+      },
       { meta }
     );
   } catch (error) {

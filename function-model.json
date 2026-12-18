@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "9433b71fd1e57a0a1e62b514dcf77682c26e149ab7875f4d10c0033be436b303",
+  "sourceHash": "0f1d07ddfa4419a01d74d97edc111c97ceb11eccc727225826eb3e13463fdba2",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -167219,6 +167219,10 @@
         {
           "kind": "service",
           "ref": "src/case-state.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-unmerge-assignment.js"
         },
         {
           "kind": "service",

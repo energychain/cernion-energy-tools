@@ -1040,15 +1040,22 @@ function caseStateView(state) {
   const lastChange = (item) => item.history[item.history.length - 1] || {};
   return {
     workIntent: s.workIntent,
-    claims: currentClaims(s).map((claim) => ({
-      id: claim.id,
-      statement: claim.statement,
-      basis: claim.basis,
-      sources: claim.evidenceIds.map((id) => evidence.get(id)?.source).filter(Boolean),
-      scope: claim.scope || undefined,
-      timeRef: claim.timeRef || undefined,
-      central: claim.central || undefined,
-    })),
+    // A note moved to a separated case no longer carries a claim of this case (FR-COR-004).
+    claims: currentClaims(s)
+      .filter(
+        (claim) =>
+          !claim.evidenceIds.length ||
+          claim.evidenceIds.some((id) => !evidence.get(id)?.separatedTo)
+      )
+      .map((claim) => ({
+        id: claim.id,
+        statement: claim.statement,
+        basis: claim.basis,
+        sources: claim.evidenceIds.map((id) => evidence.get(id)?.source).filter(Boolean),
+        scope: claim.scope || undefined,
+        timeRef: claim.timeRef || undefined,
+        central: claim.central || undefined,
+      })),
     activeHypotheses: activeHypotheses(s).map((item) => ({
       id: item.id,
       statement: item.statement,
