@@ -608,33 +608,36 @@ async function runContentTurn(
   const coreDocuments =
     incomingDocuments &&
     require('./workbench-conversation-core').conversationCoreEnabled(p.tenantId);
+  const documentTurnSituation = async () => {
+    if (
+      !coreDocuments &&
+      (previous?.turnKind === 'review' ||
+        require('./workbench-document-input').isReviewRequest(envelope.userRequest) ||
+        require('./workbench-document-input').documentDraftRequested(envelope.userRequest))
+    )
+      return documentFlow.initialDocumentSituation(envelope);
+    const messages = coreDocuments
+      ? [...documentFlow.cleanDocumentHistory(ctx.params.messages || []), ...documentExcerpts]
+      : documentExcerpts;
+    return understanding.understand({
+      message: envelope.userRequest,
+      messages,
+      previous,
+      preferenceExtraction,
+      tenantGlossary: glossary,
+      asked: pending?.askedQuestions || [],
+      tenantId: p.tenantId,
+      model: service.settings.systemActivityModel,
+      logger: service.logger,
+    });
+  };
   try {
     situation =
       understoodSituation ||
       (caseChoice && pending?.caseSelection
         ? pending.caseSelection.situation || pending.situation
         : incomingDocuments
-          ? !coreDocuments &&
-            (previous?.turnKind === 'review' ||
-              require('./workbench-document-input').isReviewRequest(envelope.userRequest) ||
-              require('./workbench-document-input').documentDraftRequested(envelope.userRequest))
-            ? documentFlow.initialDocumentSituation(envelope)
-            : await understanding.understand({
-                message: envelope.userRequest,
-                messages: coreDocuments
-                  ? [
-                      ...documentFlow.cleanDocumentHistory(ctx.params.messages || []),
-                      ...documentExcerpts,
-                    ]
-                  : documentExcerpts,
-                previous,
-                preferenceExtraction,
-                tenantGlossary: glossary,
-                asked: pending?.askedQuestions || [],
-                tenantId: p.tenantId,
-                model: service.settings.systemActivityModel,
-                logger: service.logger,
-              })
+          ? await documentTurnSituation()
           : draftRequest
             ? {
                 ...previous,
