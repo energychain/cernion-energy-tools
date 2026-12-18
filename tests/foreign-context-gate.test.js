@@ -188,6 +188,46 @@ describe('foreign context gate', () => {
     expect(prompt.foreign[0].content).toContain('Vertragszuordnung');
   });
 
+  test('a case-search hit named by its number is linked without a judgement', async () => {
+    // Shape of a hit from the case search (workbench-self-knowledge): the number is displayRef.
+    const searched = {
+      source: 'cases',
+      retrievalSource: 'cases',
+      value:
+        'Fall F-361: Rechnungsklärung SYN-VG-8830. Notizen und Belege: Lieferschein anfordern.',
+      metadata: {
+        scopeOrigin: 'aus anderem Fall',
+        name: 'Fall F-361',
+        caseId: 'case-syn-361',
+        displayRef: 'F-361',
+        requestedSearch: true,
+      },
+    };
+    const llm = llmReturning([]);
+    const result = await gateForeignEvidence([own, searched], {
+      llm,
+      message: 'Zeig mir alle Notizen und Originalreferenzen von Fall F-361.',
+    });
+    expect(result.evidence).toEqual([own, searched]);
+    expect(result.decisions).toEqual(['linked']);
+    expect(llm.generateStructured).not.toHaveBeenCalled();
+  });
+
+  test('a case-search hit whose number is not in the message is still judged', async () => {
+    const searched = {
+      source: 'cases',
+      value: 'Fall F-362: Gutschrift SYN-GS-7.',
+      metadata: { scopeOrigin: 'aus anderem Fall', displayRef: 'F-362', requestedSearch: true },
+    };
+    const llm = llmReturning([{ index: 0, decision: 'unrelated', lesson: '' }]);
+    const result = await gateForeignEvidence([own, searched], {
+      llm,
+      message: 'Welche Angaben liegen dir zu diesem Fall vor?',
+    });
+    expect(result.evidence).toEqual([own]);
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  });
+
   test('other identifiers reach the model as hints with their role; its decision applies', async () => {
     const session = {
       source: 'Sitzung: Abrechnung',

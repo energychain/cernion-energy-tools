@@ -123,7 +123,9 @@ const values = (list) =>
 function namedCase(hit, named, message = '') {
   const { exactToken } = require('./workbench-codes');
   // Short display references (F-29) are no reference candidates; an exact token still names them.
-  return values([hit?.metadata?.caseRef]).some(
+  // Case-search hits carry the reference as displayRef (COR-004 rerun: "Zeig mir alle Notizen …
+  // von Fall F-361" was left to the judgement and dropped as unrelated in one of three runs).
+  return values([hit?.metadata?.caseRef, hit?.metadata?.displayRef]).some(
     (ref) => named.has(ref) || exactToken(String(message), ref)
   );
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — A case named by its number reaches the answer every time
+
+- COR-004 rerun after the notes fix (18.12.): "Zeig mir alle Notizen und Originalreferenzen von
+  Fall F-361" was answered correctly in one of three runs. Twice the case did not reach the
+  answer: the cross-case gate recognised a named case only by `caseRef`, while a case-search hit
+  carries its number as `displayRef`, so the model judged it and once dropped it as unrelated;
+  and once the turn was read as a catalog document request and answered "Die Unterlage ist nicht
+  vorhanden".
+- A case-search hit whose own number is in the message is now linked without a judgement, like
+  any other named case. A document read without a named reference that the catalog does not know
+  at all is left to the regular turn, which looks at every source; a named but unknown reference
+  and a document with only obsolete versions still get the catalog answer.
+
 ## Unreleased — A case shown by its number lists its notes and tasks
 
 - UAT COR-004 (18.12.): after separating a merged case with "Alle Einträge gehören in beide

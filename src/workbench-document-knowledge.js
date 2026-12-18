@@ -280,12 +280,16 @@ async function command(service, ctx, { p, envelope, situation }) {
         : 'Dazu liegen keine sichtbaren Unterlagen vor.',
     };
   const current = request.version ? matches : matches.filter((row) => row.status === 'active');
+  // A read without a named reference that the catalog does not know at all is answered by the
+  // regular turn, which looks at every source (COR-004 rerun: "Zeig mir alle Notizen und
+  // Originalreferenzen von Fall F-361" was read as a document request and answered "nicht
+  // vorhanden" although the case holds them).
   if (
     request.action === 'read' &&
     !request.id &&
     !request.version &&
     !current.length &&
-    (await conversationDocument(service, p, envelope, request.query))
+    (!matches.length || (await conversationDocument(service, p, envelope, request.query)))
   )
     return null;
   if (current.length !== 1)
