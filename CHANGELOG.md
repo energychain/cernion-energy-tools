@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Sub-questions answered as list items are not written a second time
+
+- Zweitprüfer replay (synthetic, 18.12.): the six ordered parts A–F were answered as numbered
+  items under the frame's "Antworten auf die Teilfragen"; the completion of missing sub-questions
+  only recognised headings, wrote all six again and appended them, so the answer came twice.
+- An enumerated item that carries a question's label now counts as that question's place; a
+  question without heading or labelled item is still completed as before.
+- The same replay's correction showed each ordered part twice-headed ("Präzise
+  Tag-30-Liefergegenstände" with "Liefergegenstände" right below). A part's leading heading whose
+  words all appear in the part title is now dropped under that title.
 ## Unreleased — Prose attachments stay documents; attached tables are files of the case
 
 - T5 validation with fifteen synthetic attachments (18.12.): eleven prose files with one
