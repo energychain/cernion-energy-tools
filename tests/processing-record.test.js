@@ -51,6 +51,58 @@ describe('processing record', () => {
     expect(steps.every((row) => record.METHODS.includes(row.method))).toBe(true);
   });
 
+  test('a call without own phase takes the phase of its caller, only in the record', async () => {
+    const { repairOutput } = require('../src/workbench-llm-repair');
+    let seenOptions;
+    const steps = await record.withProcessingRecord(async () => {
+      await repairOutput({
+        options: { timeoutMs: 1000 },
+        phase: 'understanding',
+        generate: async ({ attemptOptions }) => {
+          seenOptions = attemptOptions;
+          record.recordLlmCall({ operation: 'generate_structured', model: 'm1' });
+          return {};
+        },
+      });
+      record.recordLlmCall({ phase: 'micro_agent_mako', operation: 'generate_structured' });
+      record.recordLlmCall({ operation: 'generate_text' });
+      return record.stepsSoFar().steps;
+    });
+    expect(seenOptions).not.toHaveProperty('phase');
+    expect(steps.map((row) => [row.step, row.component])).toEqual([
+      ['Verständnis des Anliegens', 'src/workbench-understanding.js'],
+      ['Fachagent marktkommunikation', 'src/micro-agents/packs/marktkommunikation.expanders.js'],
+      ['Generativer Schritt (generate_text)', 'src/llm-client.js'],
+    ]);
+  });
+
+  test('every repair phase and pack agent phase names a declared component', () => {
+    const root = path.join(__dirname, '..');
+    const doc = fs.readFileSync(path.join(root, 'docs/governance/ai-function-register.md'), 'utf8');
+    const phases = new Set();
+    for (const file of fs.readdirSync(path.join(root, 'src'))) {
+      if (!file.endsWith('.js')) continue;
+      const source = fs.readFileSync(path.join(root, 'src', file), 'utf8');
+      for (const match of source.matchAll(/repairOutput\(\{[^}]*?phase: '([^']+)'/gs))
+        phases.add(match[1]);
+    }
+    const packs = path.join(root, 'src/micro-agents/packs');
+    for (const file of fs.readdirSync(packs).filter((name) => name.endsWith('.expanders.js'))) {
+      const source = fs.readFileSync(path.join(packs, file), 'utf8');
+      for (const match of source.matchAll(/PHASE = '([^']+)'/g)) phases.add(match[1]);
+    }
+    expect(phases.size).toBeGreaterThan(10);
+    for (const phase of phases) {
+      const known = record.PHASES[phase] || record.packPhase(phase);
+      expect([phase, Boolean(known)]).toEqual([phase, true]);
+      expect(fs.existsSync(path.join(root, known.component))).toBe(true);
+      const declared = known.component.startsWith('src/micro-agents/packs/')
+        ? 'src/micro-agents/packs/'
+        : known.component;
+      expect(doc).toContain(`\`${declared}`);
+    }
+  });
+
   test('the authority gate records its rule step after the generated check', async () => {
     const llm = { generateStructured: async () => ({ unbacked: [], revisedReply: '' }) };
     const steps = await record.withProcessingRecord(async () => {
