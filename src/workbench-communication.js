@@ -69,6 +69,12 @@ const SCHEMAS = {
   // A multi-part analysis assignment on a matter: reconstruction from records, contradictions,
   // causes, checks (practical-use requirement 2026-12-09); every sub-question kept verbatim.
   analysisRequest: closed({ asked: { type: 'boolean' }, basis: text, questions: strings }),
+  // The person binds the answer to the case's attached files as its only source (T5 18.12.:
+  // "ausschließlich die 15 beigefügten Dateien" while a skill and micro-agents became sources).
+  sourceRestriction: closed({
+    scope: { type: 'string', enum: ['unchanged', 'attached_only', 'any'] },
+    basis: text,
+  }),
   // RFP AI-008: the person asks what a matter is about or how certain its reading is.
   interpretationQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
   // RFP FR-AUD-004: the person asks for the aggregated process quality over the cases.
@@ -100,6 +106,7 @@ const INSTRUCTION = [
   'evidenceQuestion.asked=true, wenn die Person wissen will, was belegt ist, was noch offen ist, was nur Annahme ist oder wo Quellen sich widersprechen; basis wörtlich. Sonst asked=false, basis leer.',
   'envelopeQuestion.asked=true, wenn die Person den Fallumschlag oder die Einordnungsfelder des Falls (Marktrolle, Prozessfamilie, Falltyp, Objekt, Frist, Dringlichkeit, Konfidenz, fehlende Angaben, Herkunft) sehen will; basis wörtlich. Sonst asked=false, basis leer.',
   'analysisRequest.asked=true, wenn die Person zu einem Vorgang einen mehrteiligen Analyseauftrag stellt: aus vorliegenden Belegen oder Systemzuständen rekonstruieren, was belegt ist, wie Widersprüche zustande kommen, welche Abläufe in Frage kommen, welche Nachweise noch nötig sind und was als Nächstes zu prüfen ist; Voraussetzung sind mitgelieferte Belege, Systemzustände oder Befunde, deren Zusammenhang geklärt werden soll. Eine Bitte um Einordnung, Zuständigkeit, Weiterleitung, Auskunft, einen Entwurf oder das weitere Vorgehen ist kein Analyseauftrag, auch mit mehreren Teilfragen. basis ist ein kurzer Satz mit dem Vorgang, um den es geht (höchstens 200 Zeichen, nie die Nachricht selbst). questions enthält in jedem Fall, auch bei asked=false, jede ausdrücklich gestellte, abgegrenzte Teilfrage oder Teilbitte der Nachricht wörtlich und in ihrer Reihenfolge (etwa eine nummerierte Liste von Fragen); bei nur einer Frage leer. Sonst asked=false, basis leer.',
+  'sourceRestriction.scope=attached_only, wenn die Person ausdrücklich verlangt, ausschließlich die beigefügten Dateien oder Unterlagen des Falls als Quelle zu verwenden; any nur beim ausdrücklichen Aufheben einer solchen Beschränkung; sonst unchanged. basis wörtlich, sonst leer.',
   'interpretationQuestion.asked=true, wenn die Person wissen will, worum es bei einem geschilderten Vorgang geht, wie er einzuordnen ist oder wie sicher diese Einordnung ist; basis wörtlich. Sonst asked=false, basis leer.',
   'processQualityQuestion.asked=true, wenn die Person wissen will, wie sich die Bearbeitung über die Fälle auf Funktionen oder Prozessfamilien verteilt, wie zugewiesene und offene Zuständigkeiten, Korrekturen oder Übergabezeiten insgesamt aussehen (Qualität der Abläufe, nicht einzelne Personen); basis wörtlich. Sonst asked=false, basis leer.',
   'caseWork enthält belegte Owner-Rolle, Frist, nächste Befassung und Wiedervorlage des aktuellen Vorgangs, keine erfundenen Daten. linkedCaseProposal.requested=true bei einem eigenständigen verbundenen Strukturthema, Impuls oder ausdrücklich gewünschten Vorschlag. basis wörtlich, title eigenständiges Thema, type generisch, reference fachlicher Bezug zum bisherigen Vorgang. Owner-Rolle als Vorschlag; fehlende Frist/reminder ausdrücklich zur Abstimmung, nächste Befassung als Vorschlag. Noch keine Anlage; diese folgt ausschließlich auf ausdrückliches Leg an zum gespeicherten Vorschlag. Sonst requested=false und leere Felder.',
@@ -124,6 +131,30 @@ function mergePreferences(previous = {}, current, message = '') {
       )
   );
   return result;
+}
+
+// The source restriction holds for the conversation until the person lifts it; it needs a literal
+// basis in the message that sets or lifts it.
+function sourceRestriction(current, previous, message = '') {
+  const proven =
+    current?.basis?.trim() && String(message).includes(current.basis) ? current.scope : 'unchanged';
+  if (proven === 'attached_only' || proven === 'any')
+    return { scope: proven, basis: current.basis };
+  return previous?.scope === 'attached_only'
+    ? { scope: 'attached_only', basis: previous.basis || '' }
+    : { scope: 'unchanged', basis: '' };
+}
+
+function attachedOnly(situation = {}) {
+  return situation.sourceRestriction?.scope === 'attached_only';
+}
+
+// Under the restriction only the case's attached files are answer evidence: their inventory,
+// digests and sections. Skills, micro-agents, other cases, registers and memory stay out.
+function restrictedEvidence(evidence = []) {
+  return evidence.filter(
+    (hit) => hit?.retrievalSource === 'documents' && hit?.metadata?.ownConversation === true
+  );
 }
 
 function hasConversationPreferences(preferences = {}) {
@@ -261,6 +292,9 @@ module.exports = {
   INSTRUCTION,
   ROLE_INSTRUCTION,
   mergePreferences,
+  sourceRestriction,
+  attachedOnly,
+  restrictedEvidence,
   hasConversationPreferences,
   answerInstruction,
   proposalText,

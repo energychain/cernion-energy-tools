@@ -450,6 +450,19 @@ async function launchReview(
   };
 }
 
+function multiPartAssignment(situation = {}) {
+  const output = situation.requestedOutput?.requested ? situation.requestedOutput : {};
+  const parts = (output.parts || []).reduce(
+    (count, part) => count + Math.max(1, (part?.sections || []).length),
+    0
+  );
+  return (
+    Boolean(situation.analysisRequest?.asked) ||
+    (situation.analysisRequest?.questions || []).filter(Boolean).length > 1 ||
+    parts > 1
+  );
+}
+
 // Fail-safe: when the access check of some case files could not run, the turn is not answered
 // from the remaining files or from other sources; the person learns which files are affected.
 function documentsUnavailableReply(documents, unavailable, storageNote = '') {
@@ -524,8 +537,12 @@ async function documentReply(
   // naming a missing check started the asynchronous review, and every later attachment, T12, was
   // then answered only as an update of that review).
   const core = require('./workbench-conversation-core').conversationCoreEnabled(p.tenantId);
+  // A multi-part assignment over the case files (an analysis, several ordered parts or sub-
+  // questions) is answered by the regular answer with the case documents, which keeps the ordered
+  // outline; the asynchronous review returns its own fixed form (T5 18.12.: "Ausgabe A–H").
+  const multiPart = core && multiPartAssignment(situation);
   const reviewOrdered = core
-    ? situation.turnKind === 'review' && Boolean(situation.requestedOutput?.requested)
+    ? situation.turnKind === 'review' && Boolean(situation.requestedOutput?.requested) && !multiPart
     : isReviewRequest(question);
   if (envelope.documents?.length && !core) {
     const previousJob = await readJob(service, reviewKey(p, envelope, caseId));
@@ -553,7 +570,11 @@ async function documentReply(
     reviewResultRequested(question) &&
     (!core ||
       Boolean(service.conversationsDb && (await readJob(service, reviewKey(p, envelope, caseId)))));
-  if (core && !reviewOrdered && !documentDraftRequested(question) && !reviewStateAsked)
+  if (
+    core &&
+    (multiPart || (!reviewOrdered && !documentDraftRequested(question))) &&
+    !reviewStateAsked
+  )
     return {
       caseDocuments: caseDocumentEvidence(
         documents,
@@ -917,6 +938,7 @@ async function documentFollowupResponse(
 module.exports = {
   reviewCapabilities,
   initialDocumentSituation,
+  multiPartAssignment,
   documentFollowupResponse,
   documentResponseFields,
   documentAnswer,

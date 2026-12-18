@@ -78,6 +78,22 @@ test('conversation core: an ordered review work product leaves the case-document
   expect(result?.caseDocuments).toBeUndefined();
 });
 
+test('conversation core: an ordered multi-part review over the files stays with the regular answer', async () => {
+  process.env.WORKBENCH_CONVERSATION_CORE = 'tenant-core';
+  // T5 18.12. (synthetic): a review with an ordered output A–H and a draft word goes to the
+  // regular answer with the case documents, not to the asynchronous review form.
+  const result = await run('Prüfe die Unterlagen und erstelle einen Entwurf. Ausgabe: A bis C.', {
+    turnKind: 'review',
+    requestedOutput: {
+      requested: true,
+      kind: 'internal',
+      parts: [{ heading: 'Ausgabe', sections: ['A', 'B', 'C'] }],
+    },
+  });
+  expect(result.caseDocuments[0].metadata).toMatchObject({ documentInventory: true });
+  expect(documentQuestion).not.toHaveBeenCalled();
+});
+
 test('without the core the document question path answers as before', async () => {
   const result = await run('Was ändert die negative Suche an der Einordnung?');
   expect(documentQuestion).toHaveBeenCalled();

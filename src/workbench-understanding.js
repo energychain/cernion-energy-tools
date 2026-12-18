@@ -355,6 +355,9 @@ function clampToSchema(value, schema) {
   return value;
 }
 
+// The person bound the answer to the attached files (T5 18.12.).
+const SOURCE_RESTRICTION_RULE =
+  'Die Person hat ausschließlich die beigefügten Dateien des Falls als Quelle zugelassen. evidence enthält nur diese Dateien. Stütze jede Aussage über den Gegenstand auf sie und nenne als Herkunft nur sie; Allgemeinwissen, frühere Antworten und andere Fälle sind keine Herkunft. Steht etwas Gefragtes nicht in den Dateien, sage genau das, statt es zu ergänzen.';
 const ajv = new Ajv({ allErrors: true });
 Object.assign(SITUATION_SCHEMA.properties, require('./workbench-communication').SCHEMAS);
 const validateSituation = ajv.compile(SITUATION_SCHEMA);
@@ -1588,6 +1591,9 @@ async function generateAnswerResult({
           : {}),
         // Skills chosen for this turn: procedure for the answer, never evidence (#176).
         ...(skills.length ? { skills, skillRules: require('./workbench-skills').SKILL_RULES } : {}),
+        ...(require('./workbench-communication').attachedOnly(situation)
+          ? { sourceRule: SOURCE_RESTRICTION_RULE }
+          : {}),
       });
       safe.value.evidence = safe.value.evidence.map((hit) => ({
         ...hit,

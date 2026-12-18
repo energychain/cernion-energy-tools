@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Attached files are understood like any turn; a source restriction to them holds
+
+- T5 re-consultation: with fifteen attached files and "Prüfe …" in the message the understanding
+  was skipped and a fixed frame took its place (review words decided). The output order "Ausgabe
+  A–H", the numbered tasks, "ausschließlich die 15 beigefügten Dateien" and "keine Fallkennungen"
+  were therefore never read; a skill and three micro-agents became sources of the answer.
+- Conversation core: a turn with attached files runs the regular understanding with its history
+  and the files' beginnings; the fixed frame remains for tenants without the core.
+- An ordered multi-part assignment over the case files (analysis request, several sub-questions
+  or several ordered parts) is answered by the regular answer with the case documents and its
+  outline check, not by the asynchronous review's fixed form.
+- New understanding field `sourceRestriction` (`attached_only`/`any`, literal basis, holds for the
+  conversation until lifted): under it only the case's attached files are answer evidence; skills,
+  micro-agents, other cases, registers and memory stay out, no skill note is appended, and the
+  answer names only the files as origin and says what they do not contain. The turn transcript
+  shows the restriction and the case-reference preference.
+
 ## Unreleased — Unreachable case files are no silent gap; the own case is no search hit; case reference on request left out
 
 - T5 re-consultation, correction turn: the case files' access check could not run (documents
