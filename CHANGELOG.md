@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — An ordered output stays as ordered; the review checks parts, ids, prohibitions and corrections
+
+- Practice run of a reviewer reflection (synthetic replay pending): under "only output …" the answer
+  still opened with a method note, closed with a work-step block and the case number, named an
+  internal case-state id, turned the person's order "stability first" into a prohibition, left out
+  an ordered part and blamed the person's material for an error of its own previous answer.
+- Ordered output (`orderedOutput` next to the case-view rules): no method note, no appended work
+  step, follow-up date or limits block; the "no company method" note is said once per
+  conversation. The review removes such a block whole (`unrequested_block`), only before the
+  first or after the last ordered part, never a heading. The case reference is labelled
+  "CET-Referenz (nicht Teil der Ausgabe)" in the turn that opened the case and left out in later
+  turns of an ordered output (`caseReferenceLine`).
+- Case-state ids (R2, H1 …) the person never wrote are found against the state's own ids and
+  named to the review (`internal_reference`); a labelled parenthesis such as "(Auftrag R2)" is
+  dropped.
+- "Gesperrt/verboten" only for CET's own actions: an order, condition or gate for the organisation
+  stays a criterion, a stop the person rejected is not reintroduced (case-view rule, review kind
+  `imposed_prohibition`).
+- Listed sub-questions are checked against unnumbered headings too, and a missing part is written
+  and inserted in order; an ordered single-part output whose sections do not name each listed
+  question follows the questions (`withQuestionOutline`).
+- A correction turn gets the previous answer in the review: its error is not attributed to the
+  person's source (`misattributed_correction`).
+
 ## Unreleased — Each case shows which steps ran rule-based, statistical or generative (RFP AI-001)
 
 - The function register declared the method class of every function, but a case had no record of

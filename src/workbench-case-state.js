@@ -180,13 +180,18 @@ async function reviewTurnReply(
   if (!caseState || !reply?.responseText || reply.answerStatus === 'fallback') return reply;
   const turnEvidence = wholeTurnEvidence(evidence);
   try {
+    const history = Array.isArray(conversation) ? conversation : [];
+    const previousAnswer = history.findLast((turn) => turn?.role === 'assistant')?.content;
     const review = await reviewAnswer(reply.responseText, caseState, {
       tenantId,
       unsourced,
       turnEvidence,
       questions,
+      orderedOutput: ordered,
+      // The previous answer, so a correction turn does not blame the person's material for it.
+      previousAnswer: typeof previousAnswer === 'string' ? previousAnswer : '',
       personMessages: [
-        ...(Array.isArray(conversation) ? conversation : [])
+        ...history
           .filter((turn) => turn?.role === 'user' && turn.content !== message)
           .map((turn) => turn.content),
         message,

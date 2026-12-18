@@ -741,6 +741,11 @@ async function runContentTurn(
       fromPreviousTurn: true,
     };
   const analysisQuestions = (situation.analysisRequest?.questions || []).filter(Boolean);
+  if (situation.analysisRequest?.asked)
+    situation.requestedOutput = require('./answer-frame').withQuestionOutline(
+      situation.requestedOutput,
+      analysisQuestions
+    );
   if (situation.analysisRequest?.asked && !situation.requestedOutput?.requested)
     // With the person's own numbered sub-questions, the answer follows their outline (compact
     // frame); the full frame applies to an assignment without listed questions.
@@ -2197,9 +2202,15 @@ async function runContentTurn(
       choices.length
         ? `Optional passende Funktion (Nummer oder Name):\n${choices.map((choice, index) => `${index + 1}. ${choice.label}`).join('\n')}`
         : '',
-      displayRef && !caseNotice
-        ? `Fall ${displayRef}${firstAutoCase ? (situation.conversationPreferences?.register === 'Sie' ? ' · Mit „Kein Fall“ können Sie ihn verwerfen.' : ' · Mit „Kein Fall“ kannst du ihn verwerfen.') : ''}`
-        : '',
+      caseNotice
+        ? ''
+        : require('./workbench-chat-presentation').caseReferenceLine({
+            displayRef,
+            ordered: Boolean(situation.requestedOutput?.requested),
+            opened: operation === 'classify',
+            hint: firstAutoCase,
+            register: situation.conversationPreferences?.register,
+          }),
     ]
       .concat(assignment?.question || '')
       .filter(Boolean)

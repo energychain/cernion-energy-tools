@@ -122,7 +122,29 @@ function mappedDisplayName(mapping, meta = {}) {
   return auth.displayName || auth.name || '';
 }
 
+// The case reference under an answer. Around an output the person ordered it is no part of that
+// output: shown, labelled as CET's reference, only in the turn that opened the case, and left out
+// in later turns (Iserlohn reviewer run F-31: "Fall F-31" under "Gib anschließend nur aus").
+function caseReferenceLine({
+  displayRef,
+  ordered = false,
+  opened = false,
+  hint = false,
+  register,
+}) {
+  if (!displayRef) return '';
+  let discard = '';
+  if (hint)
+    discard =
+      register === 'Sie'
+        ? ' · Mit „Kein Fall“ können Sie ihn verwerfen.'
+        : ' · Mit „Kein Fall“ kannst du ihn verwerfen.';
+  if (!ordered) return `Fall ${displayRef}${discard}`;
+  return opened ? `---\nCET-Referenz (nicht Teil der Ausgabe): Fall ${displayRef}${discard}` : '';
+}
+
 module.exports = {
+  caseReferenceLine,
   humanNoticeText,
   needsFunctionChoices,
   requestsQueryDetails,

@@ -1579,7 +1579,12 @@ async function generateAnswerResult({
           : {}),
         // Consolidated case state of the conversation (BK-01..04); the answer follows it.
         ...(caseView
-          ? { caseState: caseView, caseStateRules: require('./case-state').CASE_VIEW_RULES }
+          ? {
+              caseState: caseView,
+              caseStateRules: require('./case-state').CASE_VIEW_RULES,
+              // An ordered output gets no blocks around its parts (Iserlohn reviewer run).
+              ...(situation.requestedOutput?.requested ? { orderedOutput: true } : {}),
+            }
           : {}),
         // Skills chosen for this turn: procedure for the answer, never evidence (#176).
         ...(skills.length ? { skills, skillRules: require('./workbench-skills').SKILL_RULES } : {}),
