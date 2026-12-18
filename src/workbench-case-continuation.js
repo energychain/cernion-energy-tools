@@ -142,6 +142,11 @@ async function recordContribution(service, p, envelope, caseId, situation) {
 
 async function duplicateProposal(service, p, selected, items) {
   if (!selected) return { items: [], text: '' };
+  require('./processing-record').recordStep({
+    step: 'Dublettenprüfung über starke Kennungen',
+    method: 'regelbasiert',
+    component: 'src/workbench-case-continuation.js',
+  });
   const router = service.broker.getLocalService('domain-router');
   const types = router.casePolicy(p).identifierTypes;
   const duplicates = items

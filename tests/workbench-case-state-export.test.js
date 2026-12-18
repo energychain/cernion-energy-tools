@@ -27,12 +27,23 @@ describe('GET /api/workbench/cases/:caseId/state', () => {
       roles: ['ROLE_ALPHA'],
       at: '2026-12-09T08:00:00.000Z',
     });
+    // RFP AI-001: the processing record of the turn is part of the export.
+    require('../src/processing-record').keepProcessing(state, 1, {
+      steps: [{ step: 'Regelprüfung', method: 'regelbasiert', component: 'src/case-state.js' }],
+      omitted: 0,
+    });
     await app.workbench.store.saveCaseState({
       tenantId: 'tenant-a',
       caseId: created.cetCaseId,
       caseState: state,
     });
     const result = await app.call('workbench.cases.state', { caseId: created.cetCaseId });
+    expect(result.processing).toEqual([
+      {
+        turn: 1,
+        steps: [{ step: 'Regelprüfung', method: 'regelbasiert', component: 'src/case-state.js' }],
+      },
+    ]);
     expect(result.envelope).toMatchObject({
       organisationRole: 'Messstellenbetreiber',
       origin: expect.objectContaining({ organisationRole: 'human' }),
