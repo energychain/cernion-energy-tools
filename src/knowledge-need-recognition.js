@@ -49,6 +49,7 @@ async function matchFacts(facts, needs, { tenantId, broker }) {
     }),
     {
       ...require('./workbench-understanding').llmOptions(tenantId),
+      phase: 'knowledge_need',
       broker,
       timeoutMs: 15000,
       maxRetries: 0,

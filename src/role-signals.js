@@ -105,6 +105,7 @@ async function readAnswer({ message, question, proposedRole, tenantId, broker })
     }),
     {
       ...require('./workbench-understanding').llmOptions(tenantId),
+      phase: 'role_answer',
       broker,
       timeoutMs: 12000,
       maxRetries: 0,
