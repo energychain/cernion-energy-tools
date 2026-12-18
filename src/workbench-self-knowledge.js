@@ -221,12 +221,22 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
       )
         throw new Error('Documents unavailable');
       const hits = [];
-      for (const state of states.filter((state) => rawContentAllowed(p, state))) {
-        const docs = await loadDocuments(
-          service.store,
-          { ...p, caseId: state.cetCaseId },
-          { broker: service.broker, roles: p.roles }
-        );
+      // The stored documents are matched first; the access check against the knowledge service
+      // runs only for cases with a match, not for every document of every visible case.
+      const found = await Promise.all(
+        states
+          .filter((state) => rawContentAllowed(p, state))
+          .map(async (state) => {
+            const identity = { ...p, caseId: state.cetCaseId };
+            const stored = await loadDocuments(service.store, identity);
+            if (!stored.some((doc) => matches(doc.name + '\n' + doc.text, terms))) return [];
+            return loadDocuments(service.store, identity, {
+              broker: service.broker,
+              roles: p.roles,
+            });
+          })
+      );
+      for (const docs of found)
         for (const doc of docs)
           if (matches(doc.name + '\n' + doc.text, terms)) {
             const term = terms.find((value) => matches(doc.text, [value]));
@@ -240,7 +250,6 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
               )
             );
           }
-      }
       return hits;
     }),
     // Cold start (#997): what CET knows about the organisation, what is disputed, what is open.

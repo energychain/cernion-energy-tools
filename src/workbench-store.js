@@ -558,17 +558,27 @@ class WorkbenchStore {
     }
   }
 
+  // Evidence ids start with evidence:<tenant>:<case>: (see evidenceId); a case's evidence is one
+  // key range, not a scan of every tenant's evidence (the documents source of the knowledge search
+  // scanned the whole store once per visible case and ran out of its budget).
+  async caseEvidenceDocs(tenantId, caseId) {
+    const prefix = `${key('evidence', tenantId, caseId)}:`;
+    const rows = await this.evidenceDb.allDocs({
+      include_docs: true,
+      startkey: prefix,
+      endkey: `${prefix}\ufff0`,
+    });
+    return rows.rows.map((r) => r.doc).filter(Boolean);
+  }
+
   async findEvidenceByFingerprint(input) {
-    const rows = await this.evidenceDb.allDocs({ include_docs: true });
-    return rows.rows
-      .map((r) => r.doc)
-      .find(
-        (doc) =>
-          doc.tenantId === input.tenantId &&
-          doc.caseId === input.caseId &&
-          doc.sourceFingerprint &&
-          doc.sourceFingerprint === input.sourceFingerprint
-      );
+    return (await this.caseEvidenceDocs(input.tenantId, input.caseId)).find(
+      (doc) =>
+        doc.tenantId === input.tenantId &&
+        doc.caseId === input.caseId &&
+        doc.sourceFingerprint &&
+        doc.sourceFingerprint === input.sourceFingerprint
+    );
   }
 
   async saveEvidence(input) {
@@ -611,9 +621,7 @@ class WorkbenchStore {
   }
 
   async listEvidence(input) {
-    const rows = await this.evidenceDb.allDocs({ include_docs: true });
-    return rows.rows
-      .map((r) => r.doc)
+    return (await this.caseEvidenceDocs(input.tenantId, input.caseId))
       .filter((doc) => doc.tenantId === input.tenantId && doc.caseId === input.caseId)
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   }
