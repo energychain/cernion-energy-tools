@@ -518,8 +518,8 @@ async function documentReply(
     attached = await attachDocuments(service.store, identity, envelope.documents, {
       logger: service.logger,
     });
-  // Attached tables are files of the case as well (their rows stay in the dataset store); one too
-  // large for the document budget stays a dataset only, as before.
+  // Tables attached together with documents are files of the case as well (their rows stay in
+  // the dataset store); one too large for the document budget stays a dataset only, as before.
   if (envelope.caseTableFiles?.length)
     try {
       attached.push(

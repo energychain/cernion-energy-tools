@@ -2074,10 +2074,11 @@ module.exports = {
               (doc) => typeof doc?.text === 'string' && doc.text.trim() && !kept.has(doc.text)
             );
             envelope.attachedTables = tables.slice(0, 3);
-            // Every attached table is also a file of the case: the case's list of attachments
-            // names it and later turns read it (T5 validation 18.12.: "only the attached files"
-            // saw the documents, not the tables).
-            envelope.caseTableFiles = tables;
+            // Tables attached together with documents are files of the case as well: the case's
+            // list of attachments names them and later turns read them (T5 validation 18.12.:
+            // "only the attached files" saw the documents, not the tables). A table on its own
+            // stays with the dataset answer.
+            if (datasetTurn.documents.length) envelope.caseTableFiles = tables;
             envelope.documents = datasetTurn.documents;
           }
           envelope.datasetConfirmations = datasetTurn.confirmations || [];

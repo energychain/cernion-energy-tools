@@ -8,9 +8,10 @@
   so "use only the attached files" found the others missing.
 - A delimited table needs label-like column names: a candidate whose header cell is longer than a
   label (over 80 characters or 10 words) is not a table. Real CSV exports are unaffected.
-- Attached tables stay in the dataset store and are also stored as files of the case, so the
-  list of attachments names them and later turns read them; a table beyond the document budget
-  stays a dataset only, as before.
+- Tables attached together with documents stay in the dataset store and are also stored as
+  files of the case, so the list of attachments names them and later turns read them; a table
+  uploaded on its own keeps the dataset answer, and a table beyond the document budget stays a
+  dataset only, as before.
 
 ## Unreleased — Every model call of a turn names its function in the processing record
 
