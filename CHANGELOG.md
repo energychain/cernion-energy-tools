@@ -59,6 +59,14 @@
 - A correction turn gets the previous answer in the review: its error is not attributed to the
   person's source (`misattributed_correction`).
 
+## Unreleased — A case named by its case number is continued (RFP FR-COR-004)
+
+- UAT COR-004 on reg02 (2026-12-18): after the separation, "Ergänze in F-361 die Aufgabe …" in a
+  new conversation opened a new case instead of continuing F-361; a case was found only through
+  shared identifiers, and its case number is not one. A work turn in a new conversation that
+  names exactly one case number (the `F-<n>` format CET issues) now continues that case if the
+  person may see and edit it; without edit permission CET says so, and a case the person may not
+  see is neither continued nor mentioned. Several named cases go through the existing choice.
 ## Unreleased — The processing record names the function of every model call (RFP AI-001)
 
 - UAT AI-001 on reg02 (2026-12-18): the processing record of SYN-AI-001 classified every step, but
