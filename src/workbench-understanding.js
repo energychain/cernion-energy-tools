@@ -2259,6 +2259,7 @@ async function answer({
                 topic: hit.metadata?.caseTopic,
                 situation: hit.metadata?.caseSituation,
                 summary: hit.metadata?.caseSummary,
+                record: hit.metadata?.caseRecord,
               },
               hit.metadata.displayRef,
               part,
