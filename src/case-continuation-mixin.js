@@ -16,11 +16,16 @@ module.exports = {
   actions: {
     'cases.continuationCandidates': {
       visibility: 'protected',
-      params: { identifiers: { type: 'array', max: 20, items: 'object' } },
+      params: {
+        identifiers: { type: 'array', max: 20, items: 'object' },
+        // Cases the person named by their case number (UAT COR-004): visible open ones come first.
+        cetCaseIds: { type: 'array', max: 5, items: 'string', optional: true },
+      },
       async handler(ctx) {
         const p = principal(ctx, ctx.params);
         const types = this.casePolicy(p).identifierTypes;
         const identifiers = normalizeIdentifiers(ctx.params.identifiers, types);
+        const named = new Set(ctx.params.cetCaseIds || []);
         const visible = await this.visibleStates(p);
         // Diagnosis (UAT COR-003/004 on d616b630: a second chat with the same reference opened a
         // new case): counts only, never identifier values.
@@ -57,10 +62,13 @@ module.exports = {
         const states = visible
           .filter(
             (state) =>
-              openCase(state) && sameStrongSubject(identifiers, state.typedIdentifiers, types)
+              openCase(state) &&
+              (named.has(state.cetCaseId) ||
+                sameStrongSubject(identifiers, state.typedIdentifiers, types))
           )
           .sort(
             (a, b) =>
+              Number(named.has(b.cetCaseId)) - Number(named.has(a.cetCaseId)) ||
               String(b.updatedAt).localeCompare(String(a.updatedAt)) ||
               a.cetCaseId.localeCompare(b.cetCaseId)
           );
@@ -71,6 +79,7 @@ module.exports = {
             own: state.actorId === p.actorId,
             canContinue: rawContentAllowed(p, state),
             updatedAt: state.updatedAt,
+            ...(named.has(state.cetCaseId) ? { named: true } : {}),
           });
         return { items };
       },
