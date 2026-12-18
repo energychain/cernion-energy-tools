@@ -52,6 +52,8 @@ function situationView(situation = {}) {
           sections: list(output.parts).flatMap((part) => list(part.sections)),
         }
       : null,
+    sourceRestriction: situation.sourceRestriction?.scope || '',
+    caseReference: situation.conversationPreferences?.caseReference || '',
     retrievalTerms: list(situation.retrievalTerms).slice(0, 20),
     hypotheses: list(situation.hypotheses)
       .map((row) => row?.id || row)

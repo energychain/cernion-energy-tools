@@ -1,5 +1,81 @@
 # Changelog
 
+## Unreleased — Attached files are understood like any turn; a source restriction to them holds
+
+- T5 re-consultation: with fifteen attached files and "Prüfe …" in the message the understanding
+  was skipped and a fixed frame took its place (review words decided). The output order "Ausgabe
+  A–H", the numbered tasks, "ausschließlich die 15 beigefügten Dateien" and "keine Fallkennungen"
+  were therefore never read; a skill and three micro-agents became sources of the answer.
+- Conversation core: a turn with attached files runs the regular understanding with its history
+  and the files' beginnings; the fixed frame remains for tenants without the core.
+- An ordered multi-part assignment over the case files (analysis request, several sub-questions
+  or several ordered parts) is answered by the regular answer with the case documents and its
+  outline check, not by the asynchronous review's fixed form.
+- New understanding field `sourceRestriction` (`attached_only`/`any`, literal basis, holds for the
+  conversation until lifted): under it only the case's attached files are answer evidence; skills,
+  micro-agents, other cases, registers and memory stay out, no skill note is appended, and the
+  answer names only the files as origin and says what they do not contain. The turn transcript
+  shows the restriction and the case-reference preference.
+
+## Unreleased — Unreachable case files are no silent gap; the own case is no search hit; case reference on request left out
+
+- T5 re-consultation, correction turn: the case files' access check could not run (documents
+  source unavailable) and every file was dropped silently, so the answer came from other sources;
+  naming the own case number (to forbid it) loaded the own case as a case-search hit, with the
+  answer the person had just withdrawn as "Letzte Einordnung"; "Fall F-…" stayed under both answers
+  although the person had asked for no case identifiers.
+- Case files are loaded with their access check (`loadCaseDocuments` in
+  `src/workbench-document.js`): a refused or withdrawn document stays out, a check that could not
+  run is tried once more and otherwise reported. A turn in a case with such files is answered
+  with a fixed notice naming them, neither from the remaining files nor from other sources
+  (fail-safe, no fail-open).
+- The case search leaves out the case the conversation already works in; its state and history
+  are the conversation itself. Its documents stay searchable.
+- New conversation preference `caseReference` (understanding, literal basis required, revocable):
+  with `omit` no case reference is shown under the answer, with or without an ordered output.
+
+## Unreleased — Every attachment of a case reaches the answer; cited files must exist
+
+- T5 re-consultation (practice run, fifteen attachments, ~426,000 characters): the answer got the
+  first 24 sections of four files (one of them an attendance grid), never saw the other eleven and
+  cited ten files that were never attached, with findings built on them. The run of 16 Dec. had
+  the same four files.
+- The case documents now reach the answer as an inventory of every attachment with its reading
+  state (read whole, partly, not read) and, when the package exceeds what the answer takes
+  verbatim, a digest of each whole document: statements, figures, roles, dates, contradictions and
+  open points with short quotes and locations (`src/case-document-digest.js`, phase
+  `document_digest`, cached by document hash so a later turn reuses it). Without a digest the
+  sections are taken in turns across all files instead of the first files' tails. Inventory and
+  digests pass the answer's passage budget whole.
+- A case-view rule binds file names to the inventory; a status list of attachments follows it.
+- Cited file names are checked against the turn's attachments, sources and the person's messages
+  (`src/source-file-names.js`): unknown ones go to the review (`invented_source`) and any left are
+  replaced by "[nicht beigefügte Datei]".
+
+## Unreleased — An ordered output stays as ordered; the review checks parts, ids, prohibitions and corrections
+
+- Practice run of a reviewer reflection (synthetic replay pending): under "only output …" the answer
+  still opened with a method note, closed with a work-step block and the case number, named an
+  internal case-state id, turned the person's order "stability first" into a prohibition, left out
+  an ordered part and blamed the person's material for an error of its own previous answer.
+- Ordered output (`orderedOutput` next to the case-view rules): no method note, no appended work
+  step, follow-up date or limits block; the "no company method" note is said once per
+  conversation. The review removes such a block whole (`unrequested_block`), only before the
+  first or after the last ordered part, never a heading. The case reference is labelled
+  "CET-Referenz (nicht Teil der Ausgabe)" in the turn that opened the case and left out in later
+  turns of an ordered output (`caseReferenceLine`).
+- Case-state ids (R2, H1 …) the person never wrote are found against the state's own ids and
+  named to the review (`internal_reference`); a labelled parenthesis such as "(Auftrag R2)" is
+  dropped.
+- "Gesperrt/verboten" only for CET's own actions: an order, condition or gate for the organisation
+  stays a criterion, a stop the person rejected is not reintroduced (case-view rule, review kind
+  `imposed_prohibition`).
+- Listed sub-questions are checked against unnumbered headings too, and a missing part is written
+  and inserted in order; an ordered single-part output whose sections do not name each listed
+  question follows the questions (`withQuestionOutline`).
+- A correction turn gets the previous answer in the review: its error is not attributed to the
+  person's source (`misattributed_correction`).
+
 ## Unreleased — A case named by its case number is continued (RFP FR-COR-004)
 
 - UAT COR-004 on reg02 (2026-12-18): after the separation, "Ergänze in F-361 die Aufgabe …" in a

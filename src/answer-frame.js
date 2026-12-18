@@ -31,4 +31,36 @@ function requestedOutputFor(name, { basis = '', questions = [], forbiddenTerms =
   };
 }
 
-module.exports = { requestedOutputFor, FRAMES };
+// An ordered single-part output for an analysis assignment with listed sub-questions follows the
+// person's questions when its sections do not name each of them: generic sub-headings taken from
+// the wording ("Begründung", "Rollen") or a left-out part became the outline (Iserlohn reviewer
+// run F-31: empty headings in T1, the ordered "Tag-30-Liefergegenstände" missing in T2).
+function withQuestionOutline(request, questions = []) {
+  const asked = questions.map(String).filter((question) => question.trim());
+  if (!request?.requested || asked.length < 2 || request.parts?.length !== 1) return request;
+  const [part] = request.parts;
+  if (['table', 'steps'].includes(part.layout) || part.letter || part.audience === 'external')
+    return request;
+  const { questionLabel, outlineTokens } = require('./case-state');
+  const named = (question) => {
+    const label = outlineTokens(questionLabel(question));
+    return (part.sections || []).some((section) => {
+      const own = outlineTokens(section);
+      return label.length > 0 && label.every((token) => own.includes(token));
+    });
+  };
+  if (asked.every(named)) return request;
+  return {
+    ...request,
+    parts: [
+      {
+        ...part,
+        sections: asked.map((question) => questionLabel(question)),
+        sectionsExplicit: true,
+        layout: 'sections',
+      },
+    ],
+  };
+}
+
+module.exports = { requestedOutputFor, withQuestionOutline, FRAMES };

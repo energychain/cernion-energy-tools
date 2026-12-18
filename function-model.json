@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "e240e5f49366fc0aeef1c6b7ba108e8a84f7de42b228e22be54ab3c35f767d09",
+  "sourceHash": "b9cbd4e3b4498310708e62e0111b68143f3bf716497c623ee9c37cc5a649877c",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -167206,6 +167206,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-document-digest.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -167739,6 +167743,10 @@
         {
           "kind": "service",
           "ref": "src/skills/skill-index.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/source-file-names.js"
         },
         {
           "kind": "service",

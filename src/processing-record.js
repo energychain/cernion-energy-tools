@@ -38,6 +38,10 @@ const PHASES = Object.freeze({
     step: 'Folgen fachlicher Muster',
     component: 'src/micro-agents/orchestrator.js',
   },
+  document_digest: {
+    step: 'Verdichtung der Falldokumente',
+    component: 'src/case-document-digest.js',
+  },
   memory_assessment: {
     step: 'Bewertung einer Mitteilung gegen das Mandantengedächtnis',
     component: 'src/tenant-memory.js',
