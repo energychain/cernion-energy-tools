@@ -2028,7 +2028,9 @@ function questionLabel(question) {
   const value = String(question || '').trim();
   const colon = value.indexOf(':');
   const label = colon > 0 && colon <= 80 ? value.slice(0, colon) : value.slice(0, 120);
-  return label.replace(/[\s?.!]+$/u, '');
+  let end = label.length;
+  while (end > 0 && /[\s?.!]/u.test(label[end - 1])) end -= 1;
+  return label.slice(0, end);
 }
 
 const markdownHeadings = (answer) =>
@@ -2073,8 +2075,7 @@ function insertOutlineSection(answer, number, questions, body) {
   const earlier = questions
     .slice(0, number - 1)
     .map(headingOf)
-    .filter(Boolean)
-    .at(-1);
+    .findLast(Boolean);
   const level = (later || earlier || { level: '##' }).level;
   let at = lines.length;
   if (later) at = later.index;
