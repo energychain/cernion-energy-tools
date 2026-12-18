@@ -12,6 +12,13 @@
   list of attachments names them and later turns read them; a table beyond the document budget
   stays a dataset only, as before.
 
+## Unreleased — Every model call of a turn names its function in the processing record
+
+- UAT AI-001 rerun: one of 29 processing steps still read "Generativer Schritt
+  (generate_structured)". Four model calls carried no phase: knowledge-need matching, the answer
+  to a role question, working-context recognition and the content case search. They now name
+  their phase, the processing record and the function register list them. The model each call
+  uses is unchanged (set explicitly by the caller).
 ## Unreleased — Case evidence is read by key range; the documents search keeps its budget
 
 - UAT reruns and the T5 re-consultation showed "Dokumente (gerade nicht erreichbar)" in nearly
