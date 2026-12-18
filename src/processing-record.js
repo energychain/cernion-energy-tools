@@ -6,7 +6,7 @@
 // evidence for one case and turn. Mixed chains (a generated proposal held by a rule) show up as
 // separate steps in the order they ran.
 
-const { AsyncLocalStorage } = require('async_hooks');
+const { AsyncLocalStorage } = require('node:async_hooks');
 
 const METHODS = Object.freeze(['regelbasiert', 'statistisch', 'generativ', 'menschlich']);
 const STEP_LIMIT = 60;
