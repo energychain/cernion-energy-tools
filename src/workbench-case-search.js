@@ -177,20 +177,14 @@ function caseRecord(caseState) {
 function recordLines(record, safeText) {
   if (!record) return [];
   const origin = (item) => (item.copiedFrom ? ` (übernommen aus ${item.copiedFrom})` : '');
+  const source = (item) => (item.source ? ` — Quelle: ${safeText(item.source)}` : '');
+  const notes = (record.notes || []).map(
+    (item) => `- ${safeText(item.content)}${source(item)}${origin(item)}`
+  );
+  const tasks = (record.tasks || []).map((item) => `- ${safeText(item.action)}${origin(item)}`);
   return [
-    record.notes?.length
-      ? `Notizen und Belege:\n${record.notes
-          .map(
-            (item) =>
-              `- ${safeText(item.content)}${item.source ? ` — Quelle: ${safeText(item.source)}` : ''}${origin(item)}`
-          )
-          .join('\n')}`
-      : '',
-    record.tasks?.length
-      ? `Aufgaben:\n${record.tasks
-          .map((item) => `- ${safeText(item.action)}${origin(item)}`)
-          .join('\n')}`
-      : '',
+    notes.length ? ['Notizen und Belege:', ...notes].join('\n') : '',
+    tasks.length ? ['Aufgaben:', ...tasks].join('\n') : '',
   ].filter(Boolean);
 }
 
