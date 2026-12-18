@@ -101,6 +101,49 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     expect(state.knownContext.situation.identifiers).toEqual(ids);
   });
 
+  // UAT COR-004 on e5fbb8a8: a case named by its case number in a fresh conversation was not
+  // continued; the turn opened a new case.
+  const otherIds = [{ kind: 'reference-a', value: 'ANON-OTHER-COR4' }];
+
+  test('a case named by its number in a fresh chat is continued without shared identifiers', async () => {
+    const first = await chat('named-first');
+    const ref = await app.workbench.store.caseDisplayRef({
+      tenantId: 'tenant-a',
+      caseId: first.cetCaseId,
+    });
+    const value = await llm.generateStructured();
+    llm.generateStructured.mockResolvedValue({ ...value, identifiers: otherIds });
+    const next = await chat(
+      'named-second',
+      `Ergänze in ${ref} die Aufgabe: Lieferschein anfordern.`
+    );
+    expect(next.cetCaseId).toBe(first.cetCaseId);
+    expect(next.responseText).toMatch(new RegExp(`^Das gehört zu ${ref} \\(`, 'u'));
+    const unknown = await chat(
+      'named-unknown',
+      'Ergänze in F-9999 die Aufgabe: Lieferschein anfordern.'
+    );
+    expect(unknown.cetCaseId).not.toBe(first.cetCaseId);
+  });
+
+  test('a named case without clearance is neither continued nor disclosed', async () => {
+    const cleared = auth('actor-a', ['ROLE_ALPHA'], 'tenant-a', ['restricted']);
+    const existing = await app.create(ids, cleared, { sensitivityFlags: ['restricted'] });
+    const ref = await app.workbench.store.caseDisplayRef({
+      tenantId: 'tenant-a',
+      caseId: existing.cetCaseId,
+    });
+    const value = await llm.generateStructured();
+    llm.generateStructured.mockResolvedValue({ ...value, identifiers: otherIds });
+    const next = await chat(
+      'named-hidden',
+      `Ergänze in ${ref} die Aufgabe: Lieferschein anfordern.`,
+      auth('actor-b', ['ROLE_OTHER'])
+    );
+    expect(next.cetCaseId).not.toBe(existing.cetCaseId);
+    expect(next.responseText).not.toMatch(/Das gehört zu|keine Freigabe/u);
+  });
+
   test('AC06: identical duplicates continue newest, propose once and merge only on explicit confirmation', async () => {
     const first = await app.create(ids);
     const second = await app.create(ids);
