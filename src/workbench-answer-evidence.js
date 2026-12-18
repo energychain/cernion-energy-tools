@@ -14,14 +14,23 @@ const TOTAL_CHARS = 12000;
 // Material whose structure carries the meaning (a company method with stations, roles and
 // artefacts; marked keepWhole by its producer) is passed whole up to this cap, outside the budget.
 const WHOLE_CHARS = 11000;
+// The case's attachment inventory and the digests of whole case documents always reach the answer
+// whole: without them the answer cannot say which files exist and what they contain (T5
+// re-consultation 2026-12-18). Bounded in number by their producer.
+const caseDocumentWhole = (hit) =>
+  hit?.metadata?.documentInventory === true || hit?.metadata?.documentDigest === true;
+const MAX_DOCUMENT_WHOLE = 41;
 const keptWhole = (hit) =>
-  ['dataset.query', 'cases'].includes(hit.source) || hit.metadata?.keepWhole === true;
+  ['dataset.query', 'cases'].includes(hit.source) ||
+  hit.metadata?.keepWhole === true ||
+  caseDocumentWhole(hit);
 
 // Dataset and case results keep their own cap, material marked whole its cap; every other
 // passage is the best-matching window.
 function passageValue(hit, value, best, limit) {
   if (['dataset.query', 'cases'].includes(hit.source)) return value.slice(0, 12000);
-  if (hit.metadata?.keepWhole === true) return value.slice(0, WHOLE_CHARS);
+  if (hit.metadata?.keepWhole === true || caseDocumentWhole(hit))
+    return value.slice(0, WHOLE_CHARS);
   return value.slice(best, best + limit);
 }
 
@@ -76,7 +85,9 @@ function prepareAnswerEvidence(evidence, situation, limit = 1500) {
   const wanted = new Set(words([situation.concern, ...(situation.retrievalTerms || [])].join(' ')));
   const documents = new Set(),
     texts = new Set();
-  return evidence
+  const documentsWhole = evidence.filter(caseDocumentWhole).slice(0, MAX_DOCUMENT_WHOLE);
+  const passages = evidence
+    .filter((hit) => !caseDocumentWhole(hit))
     .map((hit, index) => {
       const value = String(hit.value || hit.summary || '');
       const tokens = words(value);
@@ -97,7 +108,11 @@ function prepareAnswerEvidence(evidence, situation, limit = 1500) {
       if (key) documents.add(key);
       return true;
     })
-    .slice(0, MAX_PASSAGES)
+    .slice(0, MAX_PASSAGES);
+  return [
+    ...documentsWhole.map((hit, index) => ({ hit, value: String(hit.value || ''), index })),
+    ...passages,
+  ]
     .filter(({ hit }) => {
       // The budget bounds ordinary passages; dataset and case results keep their own cap.
       if (keptWhole(hit)) return true;
@@ -123,6 +138,7 @@ function prepareAnswerEvidence(evidence, situation, limit = 1500) {
         ...(evidenceClass(hit) ? { basis: evidenceClass(hit) } : {}),
         // Material from another conversation or case (conversation scope) names its origin.
         ...(hit.metadata?.scopeOrigin ? { origin: hit.metadata.scopeOrigin } : {}),
+        ...(caseDocumentWhole(hit) ? { whole: true } : {}),
         value: passageValue(hit, value, best, limit),
       };
     });

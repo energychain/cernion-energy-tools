@@ -42,7 +42,9 @@ test('conversation core: case documents become evidence of the regular answer', 
   const result = await run('Was ändert die negative Suche an der Einordnung?');
   expect(documentQuestion).not.toHaveBeenCalled();
   expect(result.caseDocuments.length).toBeGreaterThan(1);
-  expect(result.caseDocuments[0]).toMatchObject({
+  // First the inventory of every attachment, then the sections.
+  expect(result.caseDocuments[0].metadata).toMatchObject({ documentInventory: true });
+  expect(result.caseDocuments[1]).toMatchObject({
     source: 'archiv.png',
     retrievalSource: 'documents',
     metadata: { ownConversation: true, sourceId: 'doc-1', sectionId: '0' },
@@ -84,5 +86,6 @@ test('the number of document sections is bounded', () => {
     name: `d${index}`,
     text: 'Inhalt',
   }));
-  expect(caseDocumentEvidence(many)).toHaveLength(24);
+  // The inventory of all attachments plus at most 24 sections.
+  expect(caseDocumentEvidence(many)).toHaveLength(25);
 });

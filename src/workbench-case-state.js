@@ -179,10 +179,20 @@ async function reviewTurnReply(
   // A fallback is no answer to correct: a revision would turn it into an invented one (TWL).
   if (!caseState || !reply?.responseText || reply.answerStatus === 'fallback') return reply;
   const turnEvidence = wholeTurnEvidence(evidence);
+  // File names the answer may cite: the turn's sources and attachments and the person's messages.
+  const files = require('./source-file-names');
+  const knownFiles = [
+    ...files.evidenceFileTexts(evidence),
+    ...(Array.isArray(conversation) ? conversation : [])
+      .filter((turn) => turn?.role === 'user')
+      .map((turn) => turn.content),
+    message,
+  ];
   try {
     const history = Array.isArray(conversation) ? conversation : [];
     const previousAnswer = history.findLast((turn) => turn?.role === 'assistant')?.content;
     const review = await reviewAnswer(reply.responseText, caseState, {
+      unknownFiles: files.unknownFileNames(reply.responseText, knownFiles),
       tenantId,
       unsourced,
       turnEvidence,
@@ -218,7 +228,17 @@ async function reviewTurnReply(
       });
     // The station's artefact and the value of clarification follow as their own sections; a
     // document draft stays as it is.
-    const noted = withPositionNote(gate.reply, caseState, { outbound });
+    // A file the turn does not know never stands as a source, whatever the review left.
+    const checked = files.markUnknownFileNames(
+      gate.reply,
+      files.unknownFileNames(gate.reply, knownFiles)
+    );
+    require('./processing-record').recordStep({
+      step: 'Herkunft zitierter Dateinamen',
+      method: 'regelbasiert',
+      component: 'src/source-file-names.js',
+    });
+    const noted = withPositionNote(checked, caseState, { outbound });
     const text = reply.draft
       ? noted
       : await appendCaseSections(noted, caseState, {

@@ -1591,7 +1591,10 @@ async function generateAnswerResult({
       });
       safe.value.evidence = safe.value.evidence.map((hit) => ({
         ...hit,
-        value: hit.value.slice(0, ['dataset.query', 'cases'].includes(hit.source) ? 12000 : 2000),
+        value: hit.value.slice(
+          0,
+          hit.whole || ['dataset.query', 'cases'].includes(hit.source) ? 12000 : 2000
+        ),
       }));
       const metadata = {};
       attemptOptions.onResponseMetadata = (value) => Object.assign(metadata, value);

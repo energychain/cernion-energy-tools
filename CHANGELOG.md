@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — Every attachment of a case reaches the answer; cited files must exist
+
+- T5 re-consultation (practice run, fifteen attachments, ~426,000 characters): the answer got the
+  first 24 sections of four files (one of them an attendance grid), never saw the other eleven and
+  cited ten files that were never attached, with findings built on them. The run of 16 Dec. had
+  the same four files.
+- The case documents now reach the answer as an inventory of every attachment with its reading
+  state (read whole, partly, not read) and, when the package exceeds what the answer takes
+  verbatim, a digest of each whole document: statements, figures, roles, dates, contradictions and
+  open points with short quotes and locations (`src/case-document-digest.js`, phase
+  `document_digest`, cached by document hash so a later turn reuses it). Without a digest the
+  sections are taken in turns across all files instead of the first files' tails. Inventory and
+  digests pass the answer's passage budget whole.
+- A case-view rule binds file names to the inventory; a status list of attachments follows it.
+- Cited file names are checked against the turn's attachments, sources and the person's messages
+  (`src/source-file-names.js`): unknown ones go to the review (`invented_source`) and any left are
+  replaced by "[nicht beigefügte Datei]".
+
 ## Unreleased — An ordered output stays as ordered; the review checks parts, ids, prohibitions and corrections
 
 - Practice run of a reviewer reflection (synthetic replay pending): under "only output …" the answer
