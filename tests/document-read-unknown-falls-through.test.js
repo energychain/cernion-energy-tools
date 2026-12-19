@@ -1,0 +1,74 @@
+'use strict';
+
+const { command } = require('../src/workbench-document-knowledge');
+
+// COR-004 rerun: "Zeig mir alle Notizen und Originalreferenzen von Fall F-361" was read as a
+// catalog read and answered "nicht vorhanden"; the regular turn would have found the case.
+const p = { tenantId: 'tenant-syn', roles: ['ROLE_USER'] };
+const envelope = { channel: 'open-webui', conversationId: 'conv-syn', userRequest: 'x' };
+const row = (fields) => ({
+  id: 'doc-syn-1',
+  documentId: 'syn-richtlinie',
+  title: 'Richtlinie SYN',
+  version: 2,
+  status: 'active',
+  person: { name: 'Person SYN' },
+  at: '2026-12-01T00:00:00.000Z',
+  ...fields,
+});
+
+function setup(rows) {
+  const call = jest.fn(async (action) => {
+    if (action === 'knowledge-rag.documentList') return rows;
+    if (action === 'knowledge-rag.documentGet') return { text: 'Inhalt der Richtlinie SYN.' };
+    throw new Error(`unexpected ${action}`);
+  });
+  const ctx = { call, broker: { getLocalService: () => ({}) } };
+  const service = {
+    store: { resolveConversation: jest.fn(async () => null) },
+  };
+  return { ctx, service, call };
+}
+const situation = (documentKnowledge) => ({ documentKnowledge });
+
+test('a read without reference that the catalog does not know is left to the regular turn', async () => {
+  const { ctx, service } = setup([]);
+  const result = await command(service, ctx, {
+    p,
+    envelope,
+    situation: situation({ action: 'read', query: 'Originalreferenzen F-361', id: '', version: 0 }),
+  });
+  expect(result).toBeNull();
+});
+
+test('a read naming an unknown reference still says the document is not there', async () => {
+  const { ctx, service } = setup([]);
+  const result = await command(service, ctx, {
+    p,
+    envelope,
+    situation: situation({ action: 'read', query: '', id: 'doc-syn-404', version: 0 }),
+  });
+  expect(result.state).toBe('document_selection');
+  expect(result.responseText).toMatch(/nicht vorhanden/);
+});
+
+test('a read of a known document that has only an obsolete version still says so', async () => {
+  const { ctx, service } = setup([row({ status: 'obsolete' })]);
+  const result = await command(service, ctx, {
+    p,
+    envelope,
+    situation: situation({ action: 'read', query: 'Richtlinie SYN', id: '', version: 0 }),
+  });
+  expect(result.state).toBe('document_selection');
+});
+
+test('a read of a single active catalog document is still answered from the catalog', async () => {
+  const { ctx, service } = setup([row()]);
+  const result = await command(service, ctx, {
+    p,
+    envelope,
+    situation: situation({ action: 'read', query: 'Richtlinie SYN', id: '', version: 0 }),
+  });
+  expect(result.state).toBe('document_read');
+  expect(result.responseText).toContain('Inhalt der Richtlinie SYN.');
+});
