@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The read-query selection is named in the processing record
+
+- AI-001 rerun after #252 (18.12.): 31 of 34 processing steps carried their function; the three
+  calls of the loop that selects read-only system queries still appeared as a generic
+  "Generativer Schritt (generate_chat)".
+- The loop's calls now carry the phase `capability_loop` ("Auswahl lesender Systemabfragen"),
+  declared in the AI function register. The model is unchanged; the phase only labels the step.
 ## Unreleased — Several ordered parts are the outline the answer review completes
 
 - Zweitprüfer replay after #256 (synthetic, 19.12.): a correction turn with six numbered
