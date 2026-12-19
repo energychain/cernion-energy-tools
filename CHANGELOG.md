@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Sections of an ordered part sit below its title
+
+- Zweitprüfer validation after the #259/#260 deploys (19.12.): the five ordered parts came in
+  order without inserted instruction sections, but the sections written inside a part
+  ("Entscheidungspunkt" in "RPA-Prüfgate", "Bestätigung" in the insight assessment) carried the
+  part's own heading level, so the part title looked empty, and "Blinde Flecken" repeated
+  "Verbleibende blinde Flecken" because the heading shared its paragraph with the list.
+- Headings inside a titled part now sit at least one level below the part title and keep their
+  relative levels; a heading line that only repeats the title is dropped even when its body
+  follows in the same paragraph.
+
 ## Unreleased — A case named by its number reaches the answer every time
 
 - COR-004 rerun after the notes fix (18.12.): "Zeig mir alle Notizen und Originalreferenzen von
