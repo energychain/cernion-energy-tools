@@ -129,6 +129,11 @@ function errorRates(runs, { fingerprint: only } = {}) {
   const population = (Array.isArray(runs) ? runs : []).filter(
     (run) => run?.type === 'model_regression_run' && (!only || run.fingerprint === only)
   );
+  // ISO timestamps order by code point; the explicit compare states that.
+  const times = population
+    .map((run) => run.at)
+    .filter(Boolean)
+    .sort((a, b) => (a < b ? -1 : Number(a > b)));
   const classes = new Map();
   for (const run of population)
     for (const item of Array.isArray(run.cases) ? run.cases : []) {
@@ -163,17 +168,8 @@ function errorRates(runs, { fingerprint: only } = {}) {
       caseExecutions: rows.reduce((sum, row) => sum + row.runs, 0),
       fingerprints: [...new Set(population.map((run) => run.fingerprint))],
       references: [...new Set(population.map((run) => run.reference).filter(Boolean))],
-      from:
-        population
-          .map((run) => run.at)
-          .filter(Boolean)
-          .sort()[0] || null,
-      to:
-        population
-          .map((run) => run.at)
-          .filter(Boolean)
-          .sort()
-          .at(-1) || null,
+      from: times[0] || null,
+      to: times.at(-1) || null,
     },
     classes: rows,
   };
