@@ -26,7 +26,7 @@ const ORIGIN_LABELS = Object.freeze({
 });
 
 const SKILL_RULES = Object.freeze([
-  'skills nennt die Vorgehensbeschreibungen (Skills), die zu diesem Anliegen ausgewählt wurden; ihre Abschnitte stehen in evidence mit dem Titel Skill <name> v<version>. Folge ihrem Vorgehen, ihren Zuständigkeiten, Fristen und Eskalationen, soweit sie die Situation der Person treffen, stütze diese Aussagen auf die Skill-Abschnitte in evidence und nenne den Skill dabei mit Namen und Version (zum Beispiel: nach Skill <name> v<version>).',
+  'skills nennt die Vorgehensbeschreibungen (Skills), die zu diesem Anliegen ausgewählt wurden; ihre Abschnitte stehen in evidence mit dem Titel Skill <name> v<version>. Folge ihrem Vorgehen, ihren Zuständigkeiten, Fristen und Eskalationen, soweit sie die Situation der Person treffen, stütze diese Aussagen auf die Skill-Abschnitte in evidence. Nenne Skills im Antworttext nicht mit Namen oder Version (auch nicht als Quelle in Klammern): welche Skills genutzt wurden, steht automatisch am Ende der Antwort.',
   'Fragt die Person, wie sie vorgehen soll oder was als Nächstes zu tun ist, ist das passende Vorgehen aus dem Skill der Inhalt der Antwort: gib die zutreffenden Schritte, Fristen, Zuständigkeiten und Eskalationen konkret im Antworttext (interpretation) wieder, nicht nur als nextSteps und nicht als bloßen Verweis auf den Skill.',
   'Ein Skill ist Vorgehenswissen, kein Beleg für den einzelnen Fall: Tatsachen des Falls kommen weiter nur aus den übrigen Quellen in evidence, dem Fallstand und den Angaben der Person.',
   'Widerspricht ein Skill einer Regel aus evidence, die neuer ist als sein validFrom oder ihm sonst entgegensteht, sage das ausdrücklich und folge nicht stillschweigend der älteren Regel.',
@@ -393,15 +393,80 @@ function noSkills(status = 'skipped') {
   };
 }
 
-/** Names every used skill the answer text does not name yet (origin and version). */
-function attributionNote(skills = [], responseText = '') {
-  const text = String(responseText || '');
-  const missing = skills.filter((skill) => !text.includes(skill.name));
-  if (!missing.length) return '';
-  const items = missing.map(
+/** Names every used skill with origin and version, once, at the end of the answer. */
+function attributionNote(skills = []) {
+  if (!skills.length) return '';
+  const items = skills.map(
     (skill) => `${skill.name} v${skill.version} (${ORIGIN_LABELS[skill.origin] || skill.origin})`
   );
   return `${items.length === 1 ? 'Genutzter Skill' : 'Genutzte Skills'}: ${items.join('; ')}`;
+}
+
+const escapePattern = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const SKILL_REFERENCE = 'der hinterlegten Vorgehensbeschreibung';
+const ATTRIBUTION_PREFIXES = ['Genutzter Skill:', 'Genutzte Skills:'];
+// Mentions this close together ("A v1 und B v1", "A v1, B v1") read as one reference.
+const JOINED_GAP = 5;
+const CITATION_PREFIX = 24;
+
+// Spans of the exact identifiers of the given skills ("Skill <name> v<version>", optionally
+// followed by the origin label in parentheses), adjacent mentions merged.
+function mentionSpans(text, skills) {
+  const origins = Object.values(ORIGIN_LABELS).map(escapePattern).join('|');
+  const mention = new RegExp(
+    skills
+      .map(
+        (skill) =>
+          String.raw`(?:Skills?\s+)?${escapePattern(skill.name)}\s+v${escapePattern(skill.version)}(?!\d)(?:\s*\((?:${origins})\))?`
+      )
+      .join('|'),
+    'gu'
+  );
+  const spans = [];
+  for (const match of text.matchAll(mention)) {
+    const span = { start: match.index, end: match.index + match[0].length };
+    const last = spans.at(-1);
+    const gap = last ? text.slice(last.end, span.start) : '';
+    if (last && gap.length <= JOINED_GAP && !/[.;:!?()\n]/u.test(gap)) last.end = span.end;
+    else spans.push(span);
+  }
+  return spans;
+}
+
+// A parenthesis that holds nothing but a short lead-in and the mention is the mention's citation.
+function citation(text, span) {
+  const open = text.lastIndexOf('(', span.start);
+  const lead = open < 0 ? '' : text.slice(open + 1, span.start);
+  const close = span.end + (text.slice(span.end).length - text.slice(span.end).trimStart().length);
+  if (open < 0 || text[close] !== ')' || lead.length > CITATION_PREFIX || /[()\n]/u.test(lead))
+    return null;
+  let start = open;
+  while (start > 0 && /[ \t]/u.test(text[start - 1])) start -= 1;
+  return { start, end: close + 1 };
+}
+
+/**
+ * Skill identifiers the answer names in its text despite the rule give way to a neutral
+ * reference, a parenthesis that only cites a skill goes; the attribution at the end names every
+ * used skill (user decision 19.12. after the Zweitprüfer replay: "Nach Skill rollen-aufgaben-… v1
+ * liegt …" in the body). A format rule on the exact identifiers of this turn's skills.
+ */
+function withoutSkillNames(responseText = '', skills = []) {
+  const text = String(responseText || '');
+  if (!text || !skills.length) return text;
+  const body = text
+    .split('\n')
+    .filter((line) => !ATTRIBUTION_PREFIXES.some((prefix) => line.trim().startsWith(prefix)))
+    .join('\n');
+  let result = '';
+  let at = 0;
+  for (const span of mentionSpans(body, skills)) {
+    if (span.start < at) continue;
+    const cited = citation(body, span);
+    result += cited ? body.slice(at, cited.start) : body.slice(at, span.start) + SKILL_REFERENCE;
+    at = cited ? cited.end : span.end;
+  }
+  return (result + body.slice(at)).replace(/\n{3,}/gu, '\n\n').trim();
 }
 
 /** Announces skills that became active in this conversation (counted once per conversation). */
@@ -416,6 +481,7 @@ module.exports = {
   applyOverrides,
   announceActivations,
   attributionNote,
+  withoutSkillNames,
   noSkills,
   promptView,
   selectTurnSkills,

@@ -4,6 +4,7 @@ const {
   selectTurnSkills,
   applyOverrides,
   attributionNote,
+  withoutSkillNames,
   promptView,
   skillEvidence,
   turnDomains,
@@ -283,13 +284,34 @@ describe('skill presentation', () => {
     expect(citableSource(tenantHit)).toBe(true);
   });
 
-  test('the attribution names only skills the answer does not name', () => {
+  // User decision 19.12.: skills are named only in the attribution, never in the answer text.
+  test('the attribution names every used skill once', () => {
     const skills = [promptView(full(A)), promptView(full(R))];
-    expect(attributionNote(skills, 'Nach Skill demo-a v1 gehe so vor.')).toBe(
-      'Genutzter Skill: demo-registry v1 (STROMDAO Skill)'
+    expect(attributionNote(skills)).toBe(
+      `Genutzte Skills: demo-a v1 (${promptView(full(A)).originLabel}); demo-registry v1 (STROMDAO Skill)`
     );
-    expect(attributionNote(skills, 'demo-a und demo-registry')).toBe('');
-    expect(attributionNote([], 'x')).toBe('');
+    expect(attributionNote([])).toBe('');
+  });
+
+  test('skill identifiers in the answer text give way to a neutral reference', () => {
+    const skills = [promptView(full(A)), promptView(full(R))];
+    expect(withoutSkillNames('Nach Skill demo-a v1 liegt die Prüfung beim Team.', skills)).toBe(
+      'Nach der hinterlegten Vorgehensbeschreibung liegt die Prüfung beim Team.'
+    );
+    expect(
+      withoutSkillNames('Die Rollen folgen Skill demo-a v1 und demo-registry v1 weiter.', skills)
+    ).toBe('Die Rollen folgen der hinterlegten Vorgehensbeschreibung weiter.');
+    expect(
+      withoutSkillNames('Freigabe durch das Team (nach Skill demo-registry v1).', skills)
+    ).toBe('Freigabe durch das Team.');
+    expect(
+      withoutSkillNames('Text.\n\nGenutzter Skill: demo-a v1 (Skill dieser Instanz)', skills)
+    ).toBe('Text.');
+    // Other versions, other names and plain words stay.
+    expect(withoutSkillNames('Skill demo-a v12 und demo-b v1 bleiben.', skills)).toBe(
+      'Skill demo-a v12 und demo-b v1 bleiben.'
+    );
+    expect(withoutSkillNames('Text ohne Skill.', [])).toBe('Text ohne Skill.');
   });
 
   test('turn domains map to runtime Domain Pack ids', () => {
