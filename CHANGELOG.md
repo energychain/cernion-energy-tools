@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Several ordered parts are the outline the answer review completes
+
+- Zweitprüfer replay after #256 (synthetic, 19.12.): a correction turn with six numbered
+  correction points and five ordered output parts ("Gib anschließend nur aus: …") got five of the
+  correction points inserted as sections inside the ordered part "RPA-Prüfgate", one of them as
+  "Es wurde kein Material … gefunden". The sub-question completion of the answer review checked
+  the numbered instructions of the message, not the ordered parts.
+- With several ordered parts, the review now checks those parts (each by its title) and inserts a
+  missing part in order; the instructions of the message are worked out inside the parts. A
+  single ordered part, the analysis frame and an assignment without ordered parts keep the listed
+  sub-questions as their outline.
 ## Unreleased — "Gib nur Teil E und F aus" is an ordered output
 
 - T5 re-consultation replay (synthetic, 18.12.): after a correction, "Gib anschließend nur aus:
