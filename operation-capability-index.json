@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "df527ae9e9d7785825cbe7fd9e56c087d8baf054ad45a6a014e71d48ae2b0d2e",
+  "sourceOpenApiHash": "42c14c67f9569d84e3058c4603cc4b0c3236b0b8f2232393e69140a394ce9fe0",
   "coverage": {
-    "rawOperationCount": 1350,
-    "operationCount": 1086,
-    "agentableCount": 1084,
+    "rawOperationCount": 1352,
+    "operationCount": 1088,
+    "agentableCount": 1086,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 480,
+      "data_read": 482,
       "admin": 25,
       "object_store_write": 293,
       "process_step": 27,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1066,
+    "resolvedActionCount": 1068,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -85090,6 +85090,69 @@
       "aliases": []
     },
     {
+      "operationId": "tenant-exit_package",
+      "method": "GET",
+      "path": "/api/tenant-exit/package",
+      "service": "tenant-exit",
+      "action": "tenant-exit.package",
+      "summary": "Exit package of the tenant: object classes with manifest, hashes and limits",
+      "tags": [
+        "Exit"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "tenant-exit.package"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "tenant-exit:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "tenant",
+          "exit",
+          "package",
+          "object",
+          "classes",
+          "with",
+          "manifest,",
+          "hashes",
+          "limits"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me exit package of the tenant: object classes with manifest, hashes and limits"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "tenant-memory-policy_cleanup",
       "method": "POST",
       "path": "/api/tenant-memory-policy/cleanup",
@@ -96095,6 +96158,70 @@
         "negativeCues": [],
         "examples": [
           "Please acknowledge a workbench event after visible delivery"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_exit_cases",
+      "method": "GET",
+      "path": "/api/workbench/exit/cases",
+      "service": "workbench",
+      "action": "workbench.exit.cases",
+      "summary": "All visible cases of the tenant (ids and status) for the exit package; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.exit_cases"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "exit",
+          "cases",
+          "all",
+          "visible",
+          "tenant",
+          "(ids",
+          "status)",
+          "package;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me all visible cases of the tenant (ids and status) for the exit package; admin only"
         ],
         "synonyms": [
           "agent infrastructure",

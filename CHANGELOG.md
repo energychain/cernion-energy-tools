@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Exit package per tenant and dependency inventory (NFR-005)
+
+- UAT NFR-005 desk review (19.12.): operations-exit.md described portability, but there was no
+  exit package for the agreed object classes and no dependency and licence inventory.
+- `GET /api/tenant-exit/package` (tenant admin) builds the exit package: cases with evidence
+  and case state, original references, audit data, configuration, taxonomies, role models,
+  corrections, model and rule references. Each class is read through the regular action of its
+  service and listed in the manifest with status, count, hash, sources and limits; what the
+  package cannot carry is named with migration path and residual risk.
+- New internal reads for it: `workbench.exit.cases` (all visible cases, admin only) and
+  `files.exitList` (original references without content).
+- `docs/governance/dependency-inventory.md` lists components, licences, data location,
+  replaceability and exit impact.
+
 ## Unreleased — An ordered internal deliverable may quote its material
 
 - T5 validation after #261 (19.12.): the 15-file analysis still fell back. The copy check that

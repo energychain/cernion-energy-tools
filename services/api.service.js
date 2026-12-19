@@ -2191,6 +2191,7 @@ module.exports = {
           'POST /model-activation/runs': 'model-activation.runRegression',
           'GET /model-activation/runs': 'model-activation.runs',
           'GET /model-activation/runs/:runId': 'model-activation.run',
+          'GET /tenant-exit/package': 'tenant-exit.package',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',
           'GET /hitl/items': 'hitl.list',

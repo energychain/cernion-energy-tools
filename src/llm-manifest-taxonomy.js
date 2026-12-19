@@ -243,6 +243,8 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Turn Transcripts': 'platform',
   // model configuration approval after a reference gate run (RFP AI-006)
   'Model Activation': 'governance',
+  // tenant exit package (RFP NFR-005)
+  Exit: 'governance',
   Analytics: 'platform',
   'Interface Placeholder': 'platform',
   'Investment Planning': 'grid-planning',
