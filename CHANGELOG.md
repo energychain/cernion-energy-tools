@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Skills are named once, at the end of the answer
+
+- Zweitprüfer validation 19.12.: the answer text named skills inline ("Nach Skill
+  rollen-aufgaben-… v1 liegt …", "(nach Skill … v1)"), as the skill rule asked; the user decided
+  that skills are named only at the end.
+- The skill rule no longer asks for inline naming. The attribution at the end names every used
+  skill with version and origin. A skill identifier of this turn left in the text gives way to
+  "der hinterlegten Vorgehensbeschreibung"; a parenthesis that only cites a skill goes.
 ## Unreleased — A case named by its number shows its notes in any requested form
 
 - COR-004 rerun after #258 (19.12.): the note taken over on the merge was visible in one of six
