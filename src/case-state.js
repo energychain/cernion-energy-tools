@@ -2055,14 +2055,42 @@ function headingFits(heading, question) {
   );
 }
 
+// The opening of enumerated items (1., A., a), -, *), bold markers removed: a question answered
+// as an item of a list carries its label there (Zweitprüfer replay 18.12.: A–F answered as
+// "1. A. Kritische Prüfung …" under the frame's sub-question section were appended a second time).
+const ITEM_OPENING = /^(?:\d{1,2}[.)]|[A-Za-z][.)]|[-*])\s/u;
+function enumeratedItem(line) {
+  const text = line.trimStart();
+  const opening = ITEM_OPENING.exec(text);
+  return opening ? text.slice(opening[0].length).trim().replaceAll('**', '').slice(0, 200) : '';
+}
+const enumeratedItems = (answer) =>
+  String(answer || '')
+    .split('\n')
+    .map(enumeratedItem)
+    .filter(Boolean);
+
+function itemAnswers(item, question) {
+  const label = outlineTokens(questionLabel(question));
+  if (!label.length) return false;
+  const own = outlineTokens(item);
+  return label.every((token) => own.includes(token));
+}
+
 // Listed questions without any heading of their own, when the answer is outlined by unnumbered
 // headings (Iserlohn reviewer run T2: the ordered part "Tag-30-Liefergegenstände" was missing).
+// A question answered as an enumerated item that carries its label has its place.
 function missingOutlineQuestions(answer, questions) {
   const headings = markdownHeadings(answer);
   if (questions.length < 2 || headings.length < 2) return [];
+  const items = enumeratedItems(answer);
   return questions
     .map((question, index) => ({ number: index + 1, question }))
-    .filter((row) => !headings.some((heading) => headingFits(heading.text, row.question)));
+    .filter(
+      (row) =>
+        !headings.some((heading) => headingFits(heading.text, row.question)) &&
+        !items.some((item) => itemAnswers(item, row.question))
+    );
 }
 
 // Inserts a section for a listed question before the heading of the next listed question that

@@ -214,6 +214,47 @@ describe('V4 every ordered part is answered', () => {
     expect(llm.generateStructured).toHaveBeenCalledTimes(1);
   });
 
+  test('questions answered as labelled items under a frame section are not written again', async () => {
+    const llm = quiet();
+    const framed = [
+      '### Fachliches Zwischenurteil',
+      '',
+      'Urteil.',
+      '',
+      '### Antworten auf die Teilfragen',
+      '',
+      '1. A. Kritische Prüfung: Was ist tragfähig? Tragfähig ist der Befund.',
+      '',
+      '2. **B. Eine priorisierte Top-5 der Stabilisierungsfelder mit Begründung.** Priorität 1 bis 5.',
+      '',
+      '### Grenzen der Aussage',
+      '',
+      'Grenzen.',
+    ].join('\n');
+    const review = await reviewAnswer(framed, state(), {
+      llm,
+      questions: [
+        'A. Kritische Prüfung: Was ist tragfähig?',
+        'B. Eine priorisierte Top-5 der Stabilisierungsfelder mit Begründung.',
+      ],
+    });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+    expect(review.reply).toBe(framed);
+  });
+
+  test('an item that does not carry the question label leaves the question missing', async () => {
+    const llm = {
+      generateStructured: jest
+        .fn()
+        .mockResolvedValueOnce({ issues: [], revisedReply: '' })
+        .mockResolvedValueOnce({ sections: [{ number: 2, text: 'Drei Liefergegenstände.' }] }),
+    };
+    const withItems = draft.replace('Fünf Felder.', '1. Fünf Felder mit Begründung.');
+    const review = await reviewAnswer(withItems, state(), { llm, questions });
+    expect(sent(llm, 1).missing).toEqual([{ number: 2, question: questions[1] }]);
+    expect(review.reply).toContain('## Präzise Tag-30-Liefergegenstände');
+  });
+
   test('an ordered output whose sections miss a listed question follows the questions', () => {
     const request = {
       requested: true,
@@ -251,5 +292,32 @@ describe('V5 a correction keeps its own error', () => {
     expect(input.instruction).toMatch(
       /misattributed_correction, nur wenn previousAnswer gesetzt ist/u
     );
+  });
+});
+
+describe('ordered parts keep one heading each', () => {
+  const { renderArtifact } = require('../src/workbench-artifact');
+  const claim = (text) => ({ text, origin: 'input' });
+
+  test('a leading section heading that repeats the part title is dropped', () => {
+    const output = renderArtifact([
+      { title: 'Korrigierte Top-5', content: [claim('1. Schnittstellen.')] },
+      {
+        title: 'Präzise Tag-30-Liefergegenstände',
+        content: [claim('### Liefergegenstände'), claim('1. Schnittstellenvereinbarung.')],
+      },
+    ]);
+    expect(output).toContain(
+      '## Präzise Tag-30-Liefergegenstände\n\n1. Schnittstellenvereinbarung.'
+    );
+    expect(output).not.toMatch(/^#{1,6} Liefergegenstände$/mu);
+  });
+
+  test('a heading with words of its own stays', () => {
+    const output = renderArtifact([
+      { title: 'RPA-Prüfgate', content: [claim('### Prüfkriterien'), claim('Vier Kriterien.')] },
+      { title: 'Blinde Flecken', content: [claim('Drei Punkte.')] },
+    ]);
+    expect(output).toContain('## RPA-Prüfgate\n\n### Prüfkriterien');
   });
 });
