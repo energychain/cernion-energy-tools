@@ -2096,7 +2096,13 @@ async function runContentTurn(
       // The sub-questions of an analysis assignment, so the review checks each is worked out.
       // Every explicitly listed sub-question is checked for an answer, with or without the
       // analysis frame (BM-001 on ddd43370: a method layout answered none of six questions).
-      questions: analysisQuestions,
+      // Several parts the person ordered are the outline instead: each ordered part is checked,
+      // and the instructions of the message are worked out inside them (Zweitprüfer replay
+      // 19.12.: six correction points became sections inside the ordered part "RPA-Prüfgate").
+      questions: require('./answer-frame').outlineQuestions(
+        situation.requestedOutput,
+        analysisQuestions
+      ),
       // Asked for the case envelope, the system appends it from the case state (FR-INT-003).
       envelopeShown: Boolean(situation.envelopeQuestion?.asked || envelope.envelopeCorrected),
       // A structure the person ordered gets no appended method blocks.

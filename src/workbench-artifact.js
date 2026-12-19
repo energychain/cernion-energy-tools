@@ -275,6 +275,18 @@ function validateArtifact(parsed, request, options) {
     parsed[field] = [];
 }
 
+// A part's leading heading that only repeats its title (all its words are in the title) is
+// dropped under that title (Zweitprüfer replay 18.12.: "Präzise Tag-30-Liefergegenstände" with
+// "Liefergegenstände" right below it). A format check of the outline.
+function repeatsTitle(claim, title) {
+  const heading = /^#{1,6}\s+(\S.*)$/u.exec(String(claim?.text || '').trim());
+  if (!heading || !title) return false;
+  const { outlineTokens } = require('./case-state');
+  const own = outlineTokens(heading[1]);
+  const titled = outlineTokens(title);
+  return own.length > 0 && own.every((token) => titled.includes(token));
+}
+
 function renderArtifact(parts, request) {
   return parts
     .map((part, index) => {
@@ -289,7 +301,12 @@ function renderArtifact(parts, request) {
           blocks.push('(bitte gegenprüfen)');
         table = [];
       };
-      for (const claim of part.content) {
+      const titled =
+        part.title &&
+        (parts.length > 1 || !part.content.some((claim) => /^#{1,6}\s/m.test(claim.text)));
+      const content =
+        titled && repeatsTitle(part.content[0], part.title) ? part.content.slice(1) : part.content;
+      for (const claim of content) {
         if (
           claim.text
             .trim()
@@ -303,11 +320,7 @@ function renderArtifact(parts, request) {
         }
       }
       flushTable();
-      const title =
-        part.title &&
-        (parts.length > 1 || !part.content.some((claim) => /^#{1,6}\s/m.test(claim.text)))
-          ? `## ${part.title}`
-          : '';
+      const title = titled ? `## ${part.title}` : '';
       const recipient = request?.parts[index]?.recipient;
       const external =
         request?.parts[index]?.audience === 'external' ||

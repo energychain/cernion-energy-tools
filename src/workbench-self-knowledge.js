@@ -182,14 +182,18 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
           tenantId: p.tenantId,
           caseId: item.caseId,
         });
+        const record = caseSearch.caseRecord(
+          await service.store.getCaseState?.({ tenantId: p.tenantId, caseId: item.caseId })
+        );
         hits.push({
           source: 'cases',
           retrievalSource: 'cases',
-          value: require('./workbench-case-search').renderCaseMemory(item, ref),
+          value: caseSearch.renderCaseMemory({ ...item, record }, ref),
           metadata: {
             name: `Fall ${ref}`,
             caseId: item.caseId,
             displayRef: ref,
+            caseRecord: record,
             caseMemory: item.memory,
             caseTopic: item.topic,
             caseSituation: item.situation,

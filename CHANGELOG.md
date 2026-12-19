@@ -7,6 +7,62 @@
   "Generativer Schritt (generate_chat)".
 - The loop's calls now carry the phase `capability_loop` ("Auswahl lesender Systemabfragen"),
   declared in the AI function register. The model is unchanged; the phase only labels the step.
+## Unreleased — Several ordered parts are the outline the answer review completes
+
+- Zweitprüfer replay after #256 (synthetic, 19.12.): a correction turn with six numbered
+  correction points and five ordered output parts ("Gib anschließend nur aus: …") got five of the
+  correction points inserted as sections inside the ordered part "RPA-Prüfgate", one of them as
+  "Es wurde kein Material … gefunden". The sub-question completion of the answer review checked
+  the numbered instructions of the message, not the ordered parts.
+- With several ordered parts, the review now checks those parts (each by its title) and inserts a
+  missing part in order; the instructions of the message are worked out inside the parts. A
+  single ordered part, the analysis frame and an assignment without ordered parts keep the listed
+  sub-questions as their outline.
+## Unreleased — "Gib nur Teil E und F aus" is an ordered output
+
+- T5 re-consultation replay (synthetic, 18.12.): after a correction, "Gib anschließend nur aus:
+  E Widersprüche, F Lücken" was not recognised as the ordered output in 7 of 8 runs; the rule
+  "Keine alte Ausgabeform übernehmen" read the two named parts of the earlier result as an old
+  form. Without an ordered output the analysis frame applied: nine sections instead of two, and
+  F Lücken was missing.
+- The output-form instruction now says that a request restricting the output to named parts
+  (also parts of an earlier result) orders exactly those parts, while a question or explanation
+  about a part and a revision followed by the whole version do not restrict the output. Replay
+  with the live model: 8/8 recognised (before 1/8); questions, thanks, "Bitte kürzer", a revision
+  of one section and the usual orders (table, mail, two versions, checklist, summary, work order)
+  unchanged.
+
+## Unreleased — Sub-questions answered as list items are not written a second time
+
+- Zweitprüfer replay (synthetic, 18.12.): the six ordered parts A–F were answered as numbered
+  items under the frame's "Antworten auf die Teilfragen"; the completion of missing sub-questions
+  only recognised headings, wrote all six again and appended them, so the answer came twice.
+- An enumerated item that carries a question's label now counts as that question's place; a
+  question without heading or labelled item is still completed as before.
+- The same replay's correction showed each ordered part twice-headed ("Präzise
+  Tag-30-Liefergegenstände" with "Liefergegenstände" right below). A part's leading heading whose
+  words all appear in the part title is now dropped under that title.
+## Unreleased — Prose attachments stay documents; attached tables are files of the case
+
+- T5 validation with fifteen synthetic attachments (18.12.): eleven prose files with one
+  semicolon per paragraph were stored as two-column tables, whose "column names" were whole
+  sentences. They left the case documents, and the case's list of attachments named four files,
+  so "use only the attached files" found the others missing.
+- A delimited table needs label-like column names: a candidate whose header cell is longer than a
+  label (over 80 characters or 10 words) is not a table. Real CSV exports are unaffected.
+- Tables attached together with documents stay in the dataset store and are also stored as
+  files of the case, so the list of attachments names them and later turns read them; a table
+  uploaded on its own keeps the dataset answer, and a table beyond the document budget stays a
+  dataset only, as before.
+## Unreleased — A case shown by its number lists its notes and tasks
+
+- UAT COR-004 (18.12.): after separating a merged case with "Alle Einträge gehören in beide
+  Fälle", the separated case F-361 was shown without the note it had received ("Notizen … nicht
+  als belegter Datensatz enthalten"). A case found by the knowledge search was rendered from its
+  turn memory only; notes, documents and tasks live in the case state.
+- A case hit now also lists the notes and evidence of its case state (without those moved to a
+  separated case) and its open tasks, each with the case it was taken over from. Internal ids
+  stay out; forbidden wording of the conversation stays masked.
 
 ## Unreleased — Every model call of a turn names its function in the processing record
 

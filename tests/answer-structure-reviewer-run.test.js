@@ -214,6 +214,47 @@ describe('V4 every ordered part is answered', () => {
     expect(llm.generateStructured).toHaveBeenCalledTimes(1);
   });
 
+  test('questions answered as labelled items under a frame section are not written again', async () => {
+    const llm = quiet();
+    const framed = [
+      '### Fachliches Zwischenurteil',
+      '',
+      'Urteil.',
+      '',
+      '### Antworten auf die Teilfragen',
+      '',
+      '1. A. Kritische Prüfung: Was ist tragfähig? Tragfähig ist der Befund.',
+      '',
+      '2. **B. Eine priorisierte Top-5 der Stabilisierungsfelder mit Begründung.** Priorität 1 bis 5.',
+      '',
+      '### Grenzen der Aussage',
+      '',
+      'Grenzen.',
+    ].join('\n');
+    const review = await reviewAnswer(framed, state(), {
+      llm,
+      questions: [
+        'A. Kritische Prüfung: Was ist tragfähig?',
+        'B. Eine priorisierte Top-5 der Stabilisierungsfelder mit Begründung.',
+      ],
+    });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+    expect(review.reply).toBe(framed);
+  });
+
+  test('an item that does not carry the question label leaves the question missing', async () => {
+    const llm = {
+      generateStructured: jest
+        .fn()
+        .mockResolvedValueOnce({ issues: [], revisedReply: '' })
+        .mockResolvedValueOnce({ sections: [{ number: 2, text: 'Drei Liefergegenstände.' }] }),
+    };
+    const withItems = draft.replace('Fünf Felder.', '1. Fünf Felder mit Begründung.');
+    const review = await reviewAnswer(withItems, state(), { llm, questions });
+    expect(sent(llm, 1).missing).toEqual([{ number: 2, question: questions[1] }]);
+    expect(review.reply).toContain('## Präzise Tag-30-Liefergegenstände');
+  });
+
   test('an ordered output whose sections miss a listed question follows the questions', () => {
     const request = {
       requested: true,
@@ -239,6 +280,82 @@ describe('V4 every ordered part is answered', () => {
   });
 });
 
+describe('several ordered parts are the outline, not the instructions of the message', () => {
+  const { outlineQuestions } = require('../src/answer-frame');
+  // Zweitprüfer replay 19.12. (synthetic): six numbered correction points and five ordered parts;
+  // the points without a heading of their own were inserted inside the part "RPA-Prüfgate".
+  const corrections = [
+    'Trenne bearbeitete historische Menge, aktuellen Restbestand und Ursachenanalyse.',
+    'Formuliere ein fachliches Prüfgate mit Kriterien und Entscheidungspunkt.',
+    'Grenze die offene Schnittstelle auf Übergabeobjekt und Eskalation ein.',
+    'Entferne erfundene Kennungen und Fallnummern.',
+    'Ordne die weiteren Steuerungsthemen über ein Priorisierungsgate ein.',
+    'Beantworte den zusätzlichen Erkenntniswert.',
+  ];
+  const parts = [
+    'korrigierte Top-5 einschließlich notwendiger Parallelspur',
+    'präzise Tag-30-Liefergegenstände',
+    'RPA-Prüfgate',
+    'zusätzliche Erkenntniswert-Bewertung',
+    'verbleibende blinde Flecken',
+  ];
+  const request = {
+    requested: true,
+    kind: 'internal',
+    parts: parts.map((title) => ({ title, sections: [], layout: 'sections' })),
+  };
+
+  test('the ordered part titles are checked instead of the numbered instructions', () => {
+    expect(outlineQuestions(request, corrections)).toEqual(parts);
+    expect(outlineQuestions({ ...request, parts: request.parts.slice(0, 1) }, corrections)).toBe(
+      corrections
+    );
+    expect(outlineQuestions({ requested: false, parts: [] }, corrections)).toBe(corrections);
+    // An analysis frame has one untitled part: its sub-questions stay the outline.
+    expect(
+      outlineQuestions(
+        { requested: true, parts: [{ title: '', sections: ['Belegte Tatsachen'] }] },
+        corrections
+      )
+    ).toBe(corrections);
+  });
+
+  test('an answer with every ordered part gets no inserted instruction sections', async () => {
+    const draft = parts
+      .map((title) => `## ${title[0].toUpperCase()}${title.slice(1)}\n\nInhalt.`)
+      .join('\n\n');
+    const llm = quiet();
+    const review = await reviewAnswer(draft, state(), {
+      llm,
+      questions: outlineQuestions(request, corrections),
+      orderedOutput: true,
+    });
+    expect(review.reply).toBe(draft);
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  });
+
+  test('a missing ordered part is still written and inserted', async () => {
+    const draft = parts
+      .filter((title) => !title.startsWith('präzise'))
+      .map((title) => `## ${title[0].toUpperCase()}${title.slice(1)}\n\nInhalt.`)
+      .join('\n\n');
+    const llm = {
+      generateStructured: jest
+        .fn()
+        .mockResolvedValueOnce({ issues: [], revisedReply: '' })
+        .mockResolvedValueOnce({ sections: [{ number: 2, text: 'Drei Liefergegenstände.' }] }),
+    };
+    const review = await reviewAnswer(draft, state(), {
+      llm,
+      questions: outlineQuestions(request, corrections),
+      orderedOutput: true,
+    });
+    expect(sent(llm, 1).missing).toEqual([{ number: 2, question: parts[1] }]);
+    expect(review.reply).toContain('Drei Liefergegenstände.');
+    expect(review.reply).not.toMatch(/Entferne erfundene Kennungen/u);
+  });
+});
+
 describe('V5 a correction keeps its own error', () => {
   test('the previous answer reaches the review with the new kind', async () => {
     const llm = quiet();
@@ -251,5 +368,32 @@ describe('V5 a correction keeps its own error', () => {
     expect(input.instruction).toMatch(
       /misattributed_correction, nur wenn previousAnswer gesetzt ist/u
     );
+  });
+});
+
+describe('ordered parts keep one heading each', () => {
+  const { renderArtifact } = require('../src/workbench-artifact');
+  const claim = (text) => ({ text, origin: 'input' });
+
+  test('a leading section heading that repeats the part title is dropped', () => {
+    const output = renderArtifact([
+      { title: 'Korrigierte Top-5', content: [claim('1. Schnittstellen.')] },
+      {
+        title: 'Präzise Tag-30-Liefergegenstände',
+        content: [claim('### Liefergegenstände'), claim('1. Schnittstellenvereinbarung.')],
+      },
+    ]);
+    expect(output).toContain(
+      '## Präzise Tag-30-Liefergegenstände\n\n1. Schnittstellenvereinbarung.'
+    );
+    expect(output).not.toMatch(/^#{1,6} Liefergegenstände$/mu);
+  });
+
+  test('a heading with words of its own stays', () => {
+    const output = renderArtifact([
+      { title: 'RPA-Prüfgate', content: [claim('### Prüfkriterien'), claim('Vier Kriterien.')] },
+      { title: 'Blinde Flecken', content: [claim('Drei Punkte.')] },
+    ]);
+    expect(output).toContain('## RPA-Prüfgate\n\n### Prüfkriterien');
   });
 });
