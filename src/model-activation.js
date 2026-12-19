@@ -121,10 +121,69 @@ function assertActivated(env = process.env, { regression = false } = {}) {
   );
 }
 
+// Error rates per case class (RFP AI-005) over the stored regression runs: the population is the
+// runs (optionally of one configuration), the metric is the share of runs in which a reference
+// case did not meet its expected behaviour, and every failed run is named, so each figure traces
+// back to its stored run, the reference case and the failure it recorded.
+function errorRates(runs, { fingerprint: only } = {}) {
+  const population = (Array.isArray(runs) ? runs : []).filter(
+    (run) => run?.type === 'model_regression_run' && (!only || run.fingerprint === only)
+  );
+  const classes = new Map();
+  for (const run of population)
+    for (const item of Array.isArray(run.cases) ? run.cases : []) {
+      const row = classes.get(item.id) || {
+        caseId: item.id,
+        category: item.category || item.id,
+        runs: 0,
+        failed: 0,
+        zeroTolerance: 0,
+        failures: {},
+        failedRuns: [],
+      };
+      row.runs += 1;
+      if (item.passed !== true) {
+        row.failed += 1;
+        row.failedRuns.push(run.runId);
+        for (const reason of item.failures || [])
+          row.failures[reason] = (row.failures[reason] || 0) + 1;
+      }
+      row.zeroTolerance += (item.zeroTolerance || []).length;
+      classes.set(item.id, row);
+    }
+  const rows = [...classes.values()].map((row) => ({
+    ...row,
+    errorRate: row.runs ? Math.round((1000 * row.failed) / row.runs) / 1000 : null,
+  }));
+  return {
+    metric:
+      'Fehlerrate je Fallklasse = Läufe, in denen der Referenzfall sein erwartetes Verhalten verfehlt, geteilt durch alle Läufe dieses Falls',
+    population: {
+      runs: population.length,
+      caseExecutions: rows.reduce((sum, row) => sum + row.runs, 0),
+      fingerprints: [...new Set(population.map((run) => run.fingerprint))],
+      references: [...new Set(population.map((run) => run.reference).filter(Boolean))],
+      from:
+        population
+          .map((run) => run.at)
+          .filter(Boolean)
+          .sort()[0] || null,
+      to:
+        population
+          .map((run) => run.at)
+          .filter(Boolean)
+          .sort()
+          .at(-1) || null,
+    },
+    classes: rows,
+  };
+}
+
 module.exports = {
   activationState,
   approvalProblems,
   assertActivated,
+  errorRates,
   fingerprint,
   modelConfig,
   setApprovals,

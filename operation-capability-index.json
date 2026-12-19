@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "df527ae9e9d7785825cbe7fd9e56c087d8baf054ad45a6a014e71d48ae2b0d2e",
+  "sourceOpenApiHash": "165c5a41833f4539c8680da1b0270dd8d96adeac344304c3859c22c4d0ca9a8f",
   "coverage": {
-    "rawOperationCount": 1350,
-    "operationCount": 1086,
-    "agentableCount": 1084,
+    "rawOperationCount": 1351,
+    "operationCount": 1087,
+    "agentableCount": 1085,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 480,
+      "data_read": 481,
       "admin": 25,
       "object_store_write": 293,
       "process_step": 27,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1066,
+    "resolvedActionCount": 1067,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -68750,6 +68750,72 @@
         "negativeCues": [],
         "examples": [
           "Please approve the active model configuration citing a stored, passed regression run"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "model-activation_errorRates",
+      "method": "GET",
+      "path": "/api/model-activation/error-rates",
+      "service": "model-activation",
+      "action": "model-activation.errorRates",
+      "summary": "Error rates per reference case class over the stored regression runs",
+      "tags": [
+        "Model Activation"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "model-activation.error_rates"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "model-activation:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "model",
+          "activation",
+          "error",
+          "rates",
+          "per",
+          "reference",
+          "case",
+          "class",
+          "over",
+          "stored",
+          "regression",
+          "runs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me error rates per reference case class over the stored regression runs"
         ],
         "synonyms": [
           "VDMI",
