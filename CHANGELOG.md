@@ -8,8 +8,9 @@
   conclusion, so the case record (notes, tasks) never reached the answer. Once the request was
   read as a catalog listing without matches and answered "keine sichtbaren Unterlagen".
 - A case hit whose number this message names keeps its whole record for any requested form; a
-  case found by content alone still contributes only its last conclusion. A catalog listing
-  without a named reference that finds nothing is answered by the regular turn, like such a read.
+  case found by content alone still contributes only its last conclusion. A catalog listing that
+  finds nothing while the message names a case by its number is answered by the regular turn; a
+  listing about a document keeps the catalog answer.
 ## Unreleased — A quoted finding stays part of the analysis
 
 - T5 validation after the D1–D7 deploys (19.12.): the 15-file department analysis fell back to

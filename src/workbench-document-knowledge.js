@@ -272,10 +272,18 @@ async function command(service, ctx, { p, envelope, situation }) {
       (!request.id || row.id === request.id || row.documentId === request.id) &&
       (!request.version || row.version === request.version)
   );
-  // A listing without a named reference that finds nothing in the catalog is answered by the
-  // regular turn, like such a read (COR-004 rerun 19.12.: "Zeig mir alle Notizen und
-  // Originalreferenzen von Fall F-361" was read as a listing: "keine sichtbaren Unterlagen").
-  if (request.action === 'list' && !matches.length && !request.id && !request.version) return null;
+  // A listing that finds nothing while the message names a case by its number is about that
+  // case, not the catalog: the regular turn answers it (COR-004 rerun 19.12.: "Zeig mir alle
+  // Notizen und Originalreferenzen von Fall F-361" was read as a listing: "keine sichtbaren
+  // Unterlagen"). A listing about a document keeps the catalog answer.
+  if (
+    request.action === 'list' &&
+    !matches.length &&
+    !request.id &&
+    !request.version &&
+    require('./workbench-case-search').namedDisplayRefs(envelope?.userRequest).size
+  )
+    return null;
   if (request.action === 'list')
     return {
       state: 'document_sources',
