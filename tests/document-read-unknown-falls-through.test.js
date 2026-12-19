@@ -72,3 +72,49 @@ test('a read of a single active catalog document is still answered from the cata
   expect(result.state).toBe('document_read');
   expect(result.responseText).toContain('Inhalt der Richtlinie SYN.');
 });
+
+// COR-004 rerun 19.12.: the same request was read as a listing and answered "keine sichtbaren
+// Unterlagen".
+test('a listing that finds nothing for a case named by its number is left to the regular turn', async () => {
+  const { ctx, service } = setup([]);
+  const result = await command(service, ctx, {
+    p,
+    envelope: {
+      ...envelope,
+      userRequest: 'Zeig mir alle Notizen und Originalreferenzen von Fall F-361.',
+    },
+    situation: situation({ action: 'list', query: 'Notizen F-361', id: '', version: 0 }),
+  });
+  expect(result).toBeNull();
+});
+
+test('a listing about a document that finds nothing keeps the catalog answer', async () => {
+  const { ctx, service } = setup([]);
+  const result = await command(service, ctx, {
+    p,
+    envelope: { ...envelope, userRequest: 'Welche Unterlagen haben wir zu Beschluss SYN?' },
+    situation: situation({ action: 'list', query: 'Beschluss SYN', id: '', version: 0 }),
+  });
+  expect(result.responseText).toBe('Dazu liegen keine sichtbaren Unterlagen vor.');
+});
+
+test('a listing with catalog matches is still answered from the catalog', async () => {
+  const { ctx, service } = setup([row()]);
+  const result = await command(service, ctx, {
+    p,
+    envelope,
+    situation: situation({ action: 'list', query: 'Richtlinie SYN', id: '', version: 0 }),
+  });
+  expect(result.state).toBe('document_sources');
+  expect(result.responseText).toContain('doc-syn-1');
+});
+
+test('a listing naming an unknown reference still says nothing is visible', async () => {
+  const { ctx, service } = setup([row()]);
+  const result = await command(service, ctx, {
+    p,
+    envelope,
+    situation: situation({ action: 'list', query: '', id: 'doc-syn-404', version: 0 }),
+  });
+  expect(result.responseText).toBe('Dazu liegen keine sichtbaren Unterlagen vor.');
+});

@@ -9,6 +9,25 @@
 - In an ordered output that is no letter, a statement about a completed step that cites
   existing evidence now stays. Chat claims and letters keep the word-for-word condition.
 
+## Unreleased — Skills are named once, at the end of the answer
+
+- Zweitprüfer validation 19.12.: the answer text named skills inline ("Nach Skill
+  rollen-aufgaben-… v1 liegt …", "(nach Skill … v1)"), as the skill rule asked; the user decided
+  that skills are named only at the end.
+- The skill rule no longer asks for inline naming. The attribution at the end names every used
+  skill with version and origin. A skill identifier of this turn left in the text gives way to
+  "der hinterlegten Vorgehensbeschreibung"; a parenthesis that only cites a skill goes.
+## Unreleased — A case named by its number shows its notes in any requested form
+
+- COR-004 rerun after #258 (19.12.): the note taken over on the merge was visible in one of six
+  answers. "Zeig mir alle Notizen, Aufgaben und Originalreferenzen von Fall F-362" asks for a form
+  with its own sections; a form that is no case overview cut every case hit to its last
+  conclusion, so the case record (notes, tasks) never reached the answer. Once the request was
+  read as a catalog listing without matches and answered "keine sichtbaren Unterlagen".
+- A case hit whose number this message names keeps its whole record for any requested form; a
+  case found by content alone still contributes only its last conclusion. A catalog listing that
+  finds nothing while the message names a case by its number is answered by the regular turn; a
+  listing about a document keeps the catalog answer.
 ## Unreleased — An ordered internal deliverable may quote its material
 
 - T5 validation after #261 (19.12.): the 15-file analysis still fell back. The copy check that

@@ -2152,9 +2152,15 @@ async function runContentTurn(
     // 94fd1d16); evidenceOverview stays available for views and the API.
     // Every skill the answer followed is named with origin and version (contract section 4).
     // Under a restriction to the attached files no skill was followed, so none is named.
+    // Skills are named in the attribution only, not in the answer text (user decision 19.12.).
+    if (turnSkills.skills?.length && reply?.responseText)
+      reply = {
+        ...reply,
+        responseText: workbenchSkills.withoutSkillNames(reply.responseText, turnSkills.skills),
+      };
     const skillNote = require('./workbench-communication').attachedOnly(situation)
       ? ''
-      : workbenchSkills.attributionNote(turnSkills.skills, reply?.responseText);
+      : workbenchSkills.attributionNote(turnSkills.skills);
     if (skillNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${skillNote}` };
     if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
