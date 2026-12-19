@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — An ordered internal deliverable may quote its material
+
+- T5 validation after #261 (19.12.): the 15-file analysis still fell back. The copy check that
+  `filterAnswer` skips for every requested output (its purpose is to reproduce the material) was
+  never skipped for an ordered deliverable: the artifact check called the filter without the
+  requested-output flag. Two quoted parts were removed, the salvage pass found an empty part
+  (`lenientReason: artifact_filtered`), and the turn ran out of time.
+- An ordered part that is no letter now counts as requested output for the copy check; a letter
+  keeps it.
+
 ## Unreleased — A quoted finding stays part of the analysis
 
 - T5 validation after the D1–D7 deploys (19.12.): the 15-file department analysis fell back to

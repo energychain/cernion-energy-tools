@@ -204,9 +204,18 @@ function validateArtifact(parsed, request, options) {
       expected.audience === 'external' || (!expected.audience && request.kind === 'correspondence');
     const letter = expected.letter === true || (expected.letter !== false && external);
     const originalCount = part.content.length;
+    // An ordered non-letter part reproduces the material by purpose, like any requested output
+    // (filterAnswer's requestedOutput); the copy check removed quoted findings and with them the
+    // whole deliverable (T5 validation 19.12.: "copies_evidence" twice, then a fallback). A letter
+    // keeps the check.
     const filtered = require('./workbench-answer-filter').filterAnswer(
       { draft: part.content },
-      { ...options, artifact: true, partialContent: Boolean(options.lenient && !letter) }
+      {
+        ...options,
+        artifact: true,
+        requestedOutput: !letter,
+        partialContent: Boolean(options.lenient && !letter),
+      }
     );
     part.content = filtered.draft;
     if (!part.content.length || (!options.lenient && part.content.length !== originalCount))
