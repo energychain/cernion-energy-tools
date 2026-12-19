@@ -8,6 +8,7 @@
 const crypto = require('crypto');
 const fs = require('fs/promises');
 const path = require('path');
+const contracts = require('../src/integration-contracts');
 const { getSemanticDomainById, listSemanticDomains } = require('../src/semantic-domains');
 const {
   applyCursorPagination,
@@ -52,6 +53,7 @@ module.exports = {
         cachePolicy: { type: 'object', optional: true },
         dictionary: { type: 'object', optional: true },
         tags: { type: 'array', optional: true, items: 'string' },
+        integrationContract: { type: 'object', optional: true },
       },
       openapi: {
         summary: 'Register a new inhouse datasource',
@@ -78,6 +80,12 @@ module.exports = {
                   },
                   dictionary: { type: 'object', example: {}, default: null },
                   tags: { type: 'array', items: { type: 'string' }, example: ['crm'], default: [] },
+                  integrationContract: {
+                    type: 'object',
+                    description:
+                      'Integration contract (RFP IR-002): leadingSystem, objects with fields, read, write, errorBehaviour, responsibleRole',
+                    default: null,
+                  },
                 },
               },
               examples: {
@@ -108,6 +116,10 @@ module.exports = {
         const timestamp = nowIso();
         const sourceId = crypto.randomUUID();
         const dictionary = this.buildDictionary(ctx.params.dictionary, timestamp, 'manual');
+        // A contract with a gap or contradiction refuses the registration (RFP IR-002).
+        const integrationContract = ctx.params.integrationContract
+          ? contracts.activateContract(ctx.params.integrationContract, null, timestamp)
+          : null;
 
         const record = {
           id: sourceId,
@@ -119,6 +131,7 @@ module.exports = {
           dictionary,
           semanticClassification: null,
           tags: ctx.params.tags || [],
+          ...(integrationContract ? { integrationContract } : {}),
           createdAt: timestamp,
           updatedAt: timestamp,
         };
@@ -216,6 +229,24 @@ module.exports = {
     /**
      * Get datasource definition by id.
      */
+    /**
+     * Machine-readable export of the integration contracts (RFP IR-002).
+     */
+    integrationContracts: {
+      rest: 'GET /integration-contracts',
+      params: {},
+      openapi: {
+        summary: 'Export the integration contracts of all contracted datasources',
+        tags: ['DataSources'],
+      },
+      async handler() {
+        return {
+          success: true,
+          data: deepClone(contracts.exportContracts([...this.registry.values()])),
+        };
+      },
+    },
+
     get: {
       rest: 'GET /datasources/:id',
       params: {
@@ -255,6 +286,7 @@ module.exports = {
         connectorConfig: { type: 'object', optional: true },
         cachePolicy: { type: 'object', optional: true },
         tags: { type: 'array', optional: true, items: 'string' },
+        integrationContract: { type: 'object', optional: true },
       },
       openapi: {
         summary: 'Update datasource definition',
@@ -263,6 +295,10 @@ module.exports = {
       async handler(ctx) {
         const source = this.requireSource(ctx.params.id);
         const changedKeys = [];
+        // A new contract version is checked before anything changes; the previous one is kept.
+        const integrationContract = ctx.params.integrationContract
+          ? contracts.activateContract(ctx.params.integrationContract, source.integrationContract)
+          : null;
 
         const updatable = [
           'name',
@@ -278,6 +314,16 @@ module.exports = {
             source[key] = deepClone(ctx.params[key]);
             changedKeys.push(key);
           }
+        }
+
+        if (integrationContract) {
+          if (source.integrationContract)
+            source.integrationContractHistory = [
+              ...(source.integrationContractHistory || []),
+              source.integrationContract,
+            ].slice(-20);
+          source.integrationContract = integrationContract;
+          changedKeys.push('integrationContract');
         }
 
         source.updatedAt = nowIso();
@@ -695,6 +741,7 @@ module.exports = {
 
         try {
           const inferResult = await ctx.call('datasource-connector.inferSchema', {
+            sourceId: source.id,
             connectorType: source.connectorType,
             connectorConfig: source.connectorConfig || {},
             sampleRows: this.settings.defaultInferSampleRows,
