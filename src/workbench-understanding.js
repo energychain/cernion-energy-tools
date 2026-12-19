@@ -1715,7 +1715,11 @@ async function generateAnswerResult({
                 (value.artifact || []).reduce((sum, part) => sum + (part.content?.length || 0), 0);
               const written = paragraphs(original);
               // The lenient pass fails when nothing is left; that counts as nothing kept.
-              const checked = await accept(structuredClone(original), true).catch(() => null);
+              let lenientReason = null;
+              const checked = await accept(structuredClone(original), true).catch((error_) => {
+                lenientReason = error_?.fallbackReason || error_?.name || 'error';
+                return null;
+              });
               const kept = checked ? paragraphs(checked) : 0;
               // Which checks removed paragraphs (rule names and counts only, never text).
               const filters = Object.fromEntries(filterCounts);
@@ -1731,7 +1735,12 @@ async function generateAnswerResult({
                 });
                 return checked;
               }
-              logger?.info?.('Free deliverable rejected after checks', { written, kept, filters });
+              logger?.info?.('Free deliverable rejected after checks', {
+                written,
+                kept,
+                filters,
+                lenientReason,
+              });
               run.freeArtifactRepair = !run.freeArtifactRepair;
             }
             // A worked-out deliverable that misses only the ordered form is kept as the

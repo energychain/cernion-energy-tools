@@ -279,12 +279,41 @@ function validateArtifact(parsed, request, options) {
 // dropped under that title (Zweitprüfer replay 18.12.: "Präzise Tag-30-Liefergegenstände" with
 // "Liefergegenstände" right below it). A format check of the outline.
 function repeatsTitle(claim, title) {
-  const heading = /^#{1,6}\s+(\S.*)$/u.exec(String(claim?.text || '').trim());
+  const heading = /^#{1,6}\s+(\S.*)$/u.exec(
+    String(claim?.text || '')
+      .trim()
+      .split('\n')[0]
+  );
   if (!heading || !title) return false;
   const { outlineTokens } = require('./case-state');
   const own = outlineTokens(heading[1]);
   const titled = outlineTokens(title);
   return own.length > 0 && own.every((token) => titled.includes(token));
+}
+
+// The repeated heading line goes; a body written in the same paragraph stays (Zweitprüfer
+// replay 19.12.: "## Blinde Flecken" with its list below "## Verbleibende blinde Flecken").
+function withoutRepeatedTitle(content, title) {
+  if (!repeatsTitle(content[0], title)) return content;
+  const body = String(content[0].text).trim().split('\n').slice(1).join('\n').trim();
+  return body ? [{ ...content[0], text: body }, ...content.slice(1)] : content.slice(1);
+}
+
+// Headings inside a titled part sit below its "##" title, keeping their relative levels
+// (Zweitprüfer replay 19.12.: a section of an ordered part stood beside the part's own "##"
+// title, which then looked empty). A format rule of the outline.
+function belowTitle(blocks) {
+  const levels = blocks.flatMap((block) =>
+    [...block.matchAll(/^(#{1,6})[ \t]+\S/gmu)].map((match) => match[1].length)
+  );
+  const shift = levels.length ? Math.max(0, 3 - Math.min(...levels)) : 0;
+  if (!shift) return blocks;
+  return blocks.map((block) =>
+    block.replace(
+      /^(#{1,6})([ \t]+\S)/gmu,
+      (_, hashes, rest) => `${'#'.repeat(Math.min(6, hashes.length + shift))}${rest}`
+    )
+  );
 }
 
 function renderArtifact(parts, request) {
@@ -304,8 +333,7 @@ function renderArtifact(parts, request) {
       const titled =
         part.title &&
         (parts.length > 1 || !part.content.some((claim) => /^#{1,6}\s/m.test(claim.text)));
-      const content =
-        titled && repeatsTitle(part.content[0], part.title) ? part.content.slice(1) : part.content;
+      const content = titled ? withoutRepeatedTitle(part.content, part.title) : part.content;
       for (const claim of content) {
         if (
           claim.text
@@ -328,7 +356,11 @@ function renderArtifact(parts, request) {
       const letter =
         request?.parts[index]?.letter === true ||
         (request?.parts[index]?.letter !== false && external);
-      return [title, letter && recipient ? `An: ${recipient}` : '', ...blocks]
+      return [
+        title,
+        letter && recipient ? `An: ${recipient}` : '',
+        ...(titled ? belowTitle(blocks) : blocks),
+      ]
         .filter(Boolean)
         .join('\n\n');
     })
