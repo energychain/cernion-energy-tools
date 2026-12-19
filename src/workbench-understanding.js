@@ -1716,8 +1716,8 @@ async function generateAnswerResult({
               const written = paragraphs(original);
               // The lenient pass fails when nothing is left; that counts as nothing kept.
               let lenientReason = null;
-              const checked = await accept(structuredClone(original), true).catch((lenient) => {
-                lenientReason = lenient?.fallbackReason || lenient?.name || 'error';
+              const checked = await accept(structuredClone(original), true).catch((error_) => {
+                lenientReason = error_?.fallbackReason || error_?.name || 'error';
                 return null;
               });
               const kept = checked ? paragraphs(checked) : 0;
