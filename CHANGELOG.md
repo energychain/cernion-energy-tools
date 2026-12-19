@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — An ordered analysis may report what its material records as done
+
+- T5 validation after #265 (19.12.): the 15-file analysis still fell back. This time the
+  completed-action check removed all 15 sections: it accepted a statement about a completed step
+  only if a cited evidence passage contained the statement word for word, so a worked-out
+  paragraph ("laut Protokoll November erfolgt") citing the minutes never passed.
+- In an ordered output that is no letter, a statement about a completed step that cites
+  existing evidence now stays. Chat claims and letters keep the word-for-word condition.
+
 ## Unreleased — An ordered internal deliverable may quote its material
 
 - T5 validation after #261 (19.12.): the 15-file analysis still fell back. The copy check that
