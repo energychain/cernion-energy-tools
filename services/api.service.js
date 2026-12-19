@@ -2191,6 +2191,8 @@ module.exports = {
           'POST /model-activation/runs': 'model-activation.runRegression',
           'GET /model-activation/runs': 'model-activation.runs',
           'GET /model-activation/runs/:runId': 'model-activation.run',
+          'GET /data-flows': 'data-flows.status',
+          'POST /data-flows/approve': 'data-flows.approve',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',
           'GET /hitl/items': 'hitl.list',

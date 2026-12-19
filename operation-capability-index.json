@@ -2,17 +2,17 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "df527ae9e9d7785825cbe7fd9e56c087d8baf054ad45a6a014e71d48ae2b0d2e",
+  "sourceOpenApiHash": "0b7ef6542912488b2eea8dcfddf24dda453c9879f9636d4d625170c7d91d912a",
   "coverage": {
-    "rawOperationCount": 1350,
-    "operationCount": 1086,
-    "agentableCount": 1084,
+    "rawOperationCount": 1352,
+    "operationCount": 1088,
+    "agentableCount": 1086,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 480,
+      "data_read": 481,
       "admin": 25,
       "object_store_write": 293,
-      "process_step": 27,
+      "process_step": 28,
       "process_start": 56,
       "advisory_plan": 49,
       "draft_write": 20,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1066,
+    "resolvedActionCount": 1068,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -35398,6 +35398,134 @@
       "aliases": [
         "GET /api/dashboard-api/zaehlpark-finanzierung-szenario-cockpit"
       ]
+    },
+    {
+      "operationId": "data-flows_status",
+      "method": "GET",
+      "path": "/api/data-flows",
+      "service": "data-flows",
+      "action": "data-flows.status",
+      "summary": "Data flow register, its approval and the destinations observed (export)",
+      "tags": [
+        "Data Flows"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "data-flows.status"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "data-flows:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "data",
+          "flows",
+          "status",
+          "flow",
+          "register,",
+          "its",
+          "approval",
+          "destinations",
+          "observed",
+          "(export)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me data flow register, its approval and the destinations observed (export)"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "data-flows_approve",
+      "method": "POST",
+      "path": "/api/data-flows/approve",
+      "service": "data-flows",
+      "action": "data-flows.approve",
+      "summary": "Approve the current data flow register",
+      "tags": [
+        "Data Flows"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_step",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "data-flows.approve"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "data-flows:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "data-flows"
+      ],
+      "sideEffects": [
+        "advances_process_state"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Check for a companion reject/cancel/rollback operation on the same resource before treating this as final.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "data",
+          "flows",
+          "approve",
+          "current",
+          "flow",
+          "register"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please approve the current data flow register"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
     },
     {
       "operationId": "datapoint_list",

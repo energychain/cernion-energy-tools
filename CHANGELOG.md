@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Data flow register and egress guard (SEC-004)
+
+- UAT SEC-004 desk review (19.12.): processing chain, model providers and storage were described,
+  but there was no register of processors per destination, no record of actual outbound flows,
+  no export, and an undeclared destination could be reached.
+- Every outbound HTTP request of the process (http/https, axios, fetch) is matched against the
+  data flow register and recorded per destination. `CET_EGRESS_MODE=observe` (default) reports
+  undeclared destinations as governance event `egress_undeclared`; `enforce` refuses them before
+  any data leaves; `off` disables the check.
+- A changed register applies to enforcement only after a platform admin approves it
+  (`POST /api/data-flows/approve`); `GET /api/data-flows` exports register, approvals and the
+  observed flows.
+
 ## Unreleased — An ordered internal deliverable may quote its material
 
 - T5 validation after #261 (19.12.): the 15-file analysis still fell back. The copy check that
