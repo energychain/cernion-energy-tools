@@ -280,6 +280,82 @@ describe('V4 every ordered part is answered', () => {
   });
 });
 
+describe('several ordered parts are the outline, not the instructions of the message', () => {
+  const { outlineQuestions } = require('../src/answer-frame');
+  // Zweitprüfer replay 19.12. (synthetic): six numbered correction points and five ordered parts;
+  // the points without a heading of their own were inserted inside the part "RPA-Prüfgate".
+  const corrections = [
+    'Trenne bearbeitete historische Menge, aktuellen Restbestand und Ursachenanalyse.',
+    'Formuliere ein fachliches Prüfgate mit Kriterien und Entscheidungspunkt.',
+    'Grenze die offene Schnittstelle auf Übergabeobjekt und Eskalation ein.',
+    'Entferne erfundene Kennungen und Fallnummern.',
+    'Ordne die weiteren Steuerungsthemen über ein Priorisierungsgate ein.',
+    'Beantworte den zusätzlichen Erkenntniswert.',
+  ];
+  const parts = [
+    'korrigierte Top-5 einschließlich notwendiger Parallelspur',
+    'präzise Tag-30-Liefergegenstände',
+    'RPA-Prüfgate',
+    'zusätzliche Erkenntniswert-Bewertung',
+    'verbleibende blinde Flecken',
+  ];
+  const request = {
+    requested: true,
+    kind: 'internal',
+    parts: parts.map((title) => ({ title, sections: [], layout: 'sections' })),
+  };
+
+  test('the ordered part titles are checked instead of the numbered instructions', () => {
+    expect(outlineQuestions(request, corrections)).toEqual(parts);
+    expect(outlineQuestions({ ...request, parts: request.parts.slice(0, 1) }, corrections)).toBe(
+      corrections
+    );
+    expect(outlineQuestions({ requested: false, parts: [] }, corrections)).toBe(corrections);
+    // An analysis frame has one untitled part: its sub-questions stay the outline.
+    expect(
+      outlineQuestions(
+        { requested: true, parts: [{ title: '', sections: ['Belegte Tatsachen'] }] },
+        corrections
+      )
+    ).toBe(corrections);
+  });
+
+  test('an answer with every ordered part gets no inserted instruction sections', async () => {
+    const draft = parts
+      .map((title) => `## ${title[0].toUpperCase()}${title.slice(1)}\n\nInhalt.`)
+      .join('\n\n');
+    const llm = quiet();
+    const review = await reviewAnswer(draft, state(), {
+      llm,
+      questions: outlineQuestions(request, corrections),
+      orderedOutput: true,
+    });
+    expect(review.reply).toBe(draft);
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  });
+
+  test('a missing ordered part is still written and inserted', async () => {
+    const draft = parts
+      .filter((title) => !title.startsWith('präzise'))
+      .map((title) => `## ${title[0].toUpperCase()}${title.slice(1)}\n\nInhalt.`)
+      .join('\n\n');
+    const llm = {
+      generateStructured: jest
+        .fn()
+        .mockResolvedValueOnce({ issues: [], revisedReply: '' })
+        .mockResolvedValueOnce({ sections: [{ number: 2, text: 'Drei Liefergegenstände.' }] }),
+    };
+    const review = await reviewAnswer(draft, state(), {
+      llm,
+      questions: outlineQuestions(request, corrections),
+      orderedOutput: true,
+    });
+    expect(sent(llm, 1).missing).toEqual([{ number: 2, question: parts[1] }]);
+    expect(review.reply).toContain('Drei Liefergegenstände.');
+    expect(review.reply).not.toMatch(/Entferne erfundene Kennungen/u);
+  });
+});
+
 describe('V5 a correction keeps its own error', () => {
   test('the previous answer reaches the review with the new kind', async () => {
     const llm = quiet();
