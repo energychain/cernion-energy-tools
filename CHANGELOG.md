@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A case number is no document reference
+
+- COR-004 rerun after #263 (19.12.): "Zeig mir alle Notizen und Originalreferenzen von Fall F-361"
+  was still answered "keine sichtbaren Unterlagen" in three of three runs (F-362 once). Understanding
+  took the case number as the explicitly named document reference, and the hand-over to the
+  regular turn applied only to a listing without a reference.
+- For a listing or a read, a reference that is a case number named in the message is no document
+  reference; delete and obsolete keep the reference as named.
+
 ## Unreleased — Skills are named once, at the end of the answer
 
 - Zweitprüfer validation 19.12.: the answer text named skills inline ("Nach Skill
