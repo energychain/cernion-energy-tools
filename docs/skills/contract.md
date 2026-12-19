@@ -247,15 +247,17 @@ message never repeats a detected credential.
   passages are read whole, so the answer review and the authority gate see what the answer
   cites. The answer model also gets name, origin, version and section list of each skill with
   rules: give the fitting steps, deadlines, responsibilities and escalation concretely when the
-  person asks how to proceed, and name the skill; a newer conflicting rule is named instead of
-  followed silently.
+  person asks how to proceed, without naming the skill in the text; a newer conflicting rule is
+  named instead of followed silently.
 - **Staying active:** the chosen skills are stored in the case state (`activeSkills`) and stay
   while the subject continues (a follow-up of the same case) or while the search still finds
   them; a retired skill drops out at once.
 - **Precedence:** tenant skill > instance-global skill > registry skill; `cet-overrides`
   replaces a global skill inside the tenant.
-- **Attribution:** the answer names the skill; if it does not, CET appends
-  `Genutzter Skill: <name> v<version> (<origin>)`.
+- **Attribution:** skills are named once, at the end of the answer: CET appends
+  `Genutzter Skill: <name> v<version> (<origin>)` (or `Genutzte Skills: …`) for every used skill.
+  The answer text does not name skills; an identifier of this turn's skills left in the text is
+  replaced by "der hinterlegten Vorgehensbeschreibung", a parenthesis that only cites it goes.
 - **Rule conflicts:** if a skill contradicts current regulatory knowledge, the answer says so
   instead of silently following the outdated rule.
 - **Activation** = a skill newly chosen in a conversation and used for the answer; announced as

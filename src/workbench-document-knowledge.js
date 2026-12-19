@@ -253,8 +253,18 @@ async function conversationDocument(service, p, envelope, query) {
   return documents.some((document) => !name || normalizePhrase(document.name).includes(name));
 }
 
+// A case number named in the message is no document reference, even when understanding took it
+// as the named reference (COR-004 rerun after #263: "Zeig mir alle Notizen und
+// Originalreferenzen von Fall F-361" came with id "F-361" and was still answered "keine sichtbaren
+// Unterlagen"). Only for list and read; delete and obsolete keep the reference as named.
+function documentRequest(request, envelope) {
+  if (!request?.id || !['list', 'read'].includes(request.action)) return request;
+  const named = require('./workbench-case-search').namedDisplayRefs(envelope?.userRequest);
+  return named.has(String(request.id).toUpperCase()) ? { ...request, id: '' } : request;
+}
+
 async function command(service, ctx, { p, envelope, situation }) {
-  const request = situation.documentKnowledge;
+  const request = documentRequest(situation.documentKnowledge, envelope);
   if (!request || request.action === 'none' || !ctx.broker.getLocalService('knowledge-rag'))
     return null;
   // Attached sources are available directly; catalog lookup describes stored sources only.
@@ -272,6 +282,18 @@ async function command(service, ctx, { p, envelope, situation }) {
       (!request.id || row.id === request.id || row.documentId === request.id) &&
       (!request.version || row.version === request.version)
   );
+  // A listing that finds nothing while the message names a case by its number is about that
+  // case, not the catalog: the regular turn answers it (COR-004 rerun 19.12.: "Zeig mir alle
+  // Notizen und Originalreferenzen von Fall F-361" was read as a listing: "keine sichtbaren
+  // Unterlagen"). A listing about a document keeps the catalog answer.
+  if (
+    request.action === 'list' &&
+    !matches.length &&
+    !request.id &&
+    !request.version &&
+    require('./workbench-case-search').namedDisplayRefs(envelope?.userRequest).size
+  )
+    return null;
   if (request.action === 'list')
     return {
       state: 'document_sources',
