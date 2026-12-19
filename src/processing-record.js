@@ -40,6 +40,10 @@ const PHASES = Object.freeze({
     component: 'src/workbench-role-context.js',
   },
   case_search: { step: 'Fallsuche nach Inhalt', component: 'src/workbench-case-search.js' },
+  capability_loop: {
+    step: 'Auswahl lesender Systemabfragen',
+    component: 'src/workbench-capability-loop.js',
+  },
   micro_agent_recognition: {
     step: 'Erkennung fachlicher Muster',
     component: 'src/micro-agents/recognizer.js',

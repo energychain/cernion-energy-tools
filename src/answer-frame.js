@@ -63,4 +63,13 @@ function withQuestionOutline(request, questions = []) {
   };
 }
 
-module.exports = { requestedOutputFor, withQuestionOutline, FRAMES };
+// The outline the answer review checks for completeness: several parts the person ordered (each
+// with its title), else the listed sub-questions.
+function outlineQuestions(request, questions = []) {
+  const titles = (request?.requested ? request.parts || [] : [])
+    .map((part) => String(part?.title || '').trim())
+    .filter(Boolean);
+  return titles.length > 1 ? titles : questions;
+}
+
+module.exports = { requestedOutputFor, withQuestionOutline, outlineQuestions, FRAMES };

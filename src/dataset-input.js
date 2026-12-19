@@ -206,6 +206,14 @@ function matrixRows(matrix) {
   };
 }
 
+// A format check on a column name: longer than a label (characters or words).
+const MAX_LABEL_CHARS = 80;
+const MAX_LABEL_WORDS = 10;
+function proseLabel(name) {
+  const text = String(name ?? '').trim();
+  return text.length > MAX_LABEL_CHARS || text.split(/\s+/u).length > MAX_LABEL_WORDS;
+}
+
 function parseDatasetText(text, name = 'Tabelle') {
   try {
     return parseTableText(text, name);
@@ -300,7 +308,11 @@ function parseTableText(text, name) {
         failure ||= error;
         continue;
       }
-      if (!candidate) continue;
+      // Column names are labels. A "header" that is a sentence shows prose split at its
+      // punctuation (one semicolon per paragraph), not a table (T5 validation 18.12.: process
+      // descriptions were stored as two-column tables and left the case documents).
+      if (!candidate || candidate.profile.columns.some((column) => proseLabel(column.name)))
+        continue;
       const score = [
         candidate.rows.length + (candidate.controls?.length || 0),
         candidate.profile.columns.length,

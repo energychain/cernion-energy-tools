@@ -716,6 +716,8 @@ async function runCapabilityLoop(
             () =>
               llm.generateChat(messages, {
                 ...require('./workbench-understanding').llmOptions(tenantId),
+                // Labels the step in the processing record (RFP AI-001); the model stays as set.
+                phase: 'capability_loop',
                 logger,
                 tools,
                 maxRetries: 0,
