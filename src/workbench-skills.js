@@ -402,7 +402,7 @@ function attributionNote(skills = []) {
   return `${items.length === 1 ? 'Genutzter Skill' : 'Genutzte Skills'}: ${items.join('; ')}`;
 }
 
-const escapePattern = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapePattern = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 const SKILL_REFERENCE = 'der hinterlegten Vorgehensbeschreibung';
 const ATTRIBUTION_PREFIXES = ['Genutzter Skill:', 'Genutzte Skills:'];
 // Mentions this close together ("A v1 und B v1", "A v1, B v1") read as one reference.
