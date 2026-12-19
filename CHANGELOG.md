@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — A case named by its number shows its notes in any requested form
+
+- COR-004 rerun after #258 (19.12.): the note taken over on the merge was visible in one of six
+  answers. "Zeig mir alle Notizen, Aufgaben und Originalreferenzen von Fall F-362" asks for a form
+  with its own sections; a form that is no case overview cut every case hit to its last
+  conclusion, so the case record (notes, tasks) never reached the answer. Once the request was
+  read as a catalog listing without matches and answered "keine sichtbaren Unterlagen".
+- A case hit whose number this message names keeps its whole record for any requested form; a
+  case found by content alone still contributes only its last conclusion. A catalog listing
+  without a named reference that finds nothing is answered by the regular turn, like such a read.
+
 ## Unreleased — A case named by its number reaches the answer every time
 
 - COR-004 rerun after the notes fix (18.12.): "Zeig mir alle Notizen und Originalreferenzen von

@@ -2189,6 +2189,10 @@ async function answer({
     toolCandidateCount: dataScope.dataRequested ? retrieval.toolCandidateCount : 0,
   };
   const casePresentation = require('./workbench-case-search');
+  // A case named by its number in this message is an explicit reference: its hit keeps the
+  // case record (notes, tasks) for any requested form (COR-004 rerun 19.12.: "Notizen, Aufgaben
+  // und Originalreferenzen von Fall F-362" saw only the case's last conclusion).
+  const namedCases = casePresentation.namedDisplayRefs(message);
   const caseOverview =
     retrieval.caseOverview === true ||
     situation.requestedOutput === undefined ||
@@ -2197,7 +2201,12 @@ async function answer({
   const evidence = require('./workbench-data-scope')
     .scopedDataEvidence(retrieval.evidence || [], dataScope)
     .flatMap((hit) => {
-      if (hit.source !== 'cases' || caseOverview) return [hit];
+      if (
+        hit.source !== 'cases' ||
+        caseOverview ||
+        namedCases.has(String(hit.metadata?.displayRef || '').toUpperCase())
+      )
+        return [hit];
       const memory = hit.metadata?.caseMemory || {};
       const value = require('./workbench-answer-outcome').safeConclusion(
         memory.lastSafeConclusion,
