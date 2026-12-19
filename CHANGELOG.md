@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — A quoted finding stays part of the analysis
+
+- T5 validation after the D1–D7 deploys (19.12.): the 15-file department analysis fell back to
+  "Das Modell ist gerade nicht verfügbar". The freely written deliverable was checked twice and
+  discarded each time: the "copies evidence" check removed every paragraph containing one
+  verbatim run of 121 characters from a document, so a contradiction quoted with its location
+  removed its whole analysis section, the salvage pass found an empty part, and the third
+  attempt ran out of the turn's time budget.
+- A paragraph now counts as copied evidence only when it is the passage itself or copied runs
+  cover at least half of it; a short quote inside a worked-out paragraph stays. A deliverable
+  discarded after the checks now logs why the salvage pass failed (rule name only, no text).
 ## Unreleased — Sections of an ordered part sit below its title
 
 - Zweitprüfer validation after the #259/#260 deploys (19.12.): the five ordered parts came in

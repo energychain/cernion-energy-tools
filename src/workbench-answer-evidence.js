@@ -144,18 +144,30 @@ function prepareAnswerEvidence(evidence, situation, limit = 1500) {
     });
 }
 
+const COPIED_RUN = 121;
+
+/**
+ * A paragraph copies evidence when it is a verbatim passage: the whole paragraph, or copied runs
+ * covering at least half of it. A quoted sentence with its location inside a worked-out
+ * paragraph is the paragraph's own work (T5: one quoted contradiction removed a whole analysis
+ * section and with it the deliverable).
+ */
 function copiesEvidence(text, evidence) {
   const candidate = normalizePhrase(text);
   if (candidate.length < 80) return false;
-  return evidence.some((hit) => {
-    const original = normalizePhrase(hit.value || '');
-    if (original.includes(candidate)) return true;
-    if (candidate.length < 121) return false;
-    for (let index = 0; index <= candidate.length - 121; index++) {
-      if (original.includes(candidate.slice(index, index + 121))) return true;
-    }
-    return false;
-  });
+  const originals = evidence.map((hit) => normalizePhrase(hit.value || '')).filter(Boolean);
+  if (originals.some((original) => original.includes(candidate))) return true;
+  if (candidate.length < COPIED_RUN) return false;
+  let covered = 0;
+  let end = 0;
+  for (let index = 0; index <= candidate.length - COPIED_RUN; index++) {
+    const run = candidate.slice(index, index + COPIED_RUN);
+    if (!originals.some((original) => original.includes(run))) continue;
+    covered += index + COPIED_RUN - Math.max(index, end);
+    end = index + COPIED_RUN;
+    if (covered * 2 >= candidate.length) return true;
+  }
+  return false;
 }
 
 function safeSituationText(value, limit = 120) {
