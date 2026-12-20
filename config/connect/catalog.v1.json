@@ -1,0 +1,82 @@
+{
+  "catalogVersion": "connect-v1-draft",
+  "saleEnabled": false,
+  "currency": "EUR",
+  "timeZone": "Europe/Berlin",
+  "modules": ["GRID", "REG", "BRIEF"],
+  "plans": [
+    {
+      "sku": "CC-PILOT",
+      "version": 1,
+      "period": "once",
+      "days": 30,
+      "seats": 5,
+      "moduleCount": 3,
+      "calls": 500,
+      "window": "term",
+      "autoRenew": false,
+      "netCents": null
+    },
+    {
+      "sku": "CC-TEAM",
+      "version": 1,
+      "period": "month",
+      "seats": 10,
+      "moduleCount": 1,
+      "calls": 1000,
+      "window": "calendar_month",
+      "netCents": null
+    },
+    {
+      "sku": "CC-PRO",
+      "version": 1,
+      "period": "month",
+      "seats": 25,
+      "moduleCount": 3,
+      "calls": 5000,
+      "window": "calendar_month",
+      "netCents": null
+    }
+  ],
+  "addons": [
+    {
+      "sku": "CC-SEAT",
+      "version": 1,
+      "unit": "seat_month",
+      "plans": ["CC-TEAM", "CC-PRO"],
+      "netCents": null
+    },
+    {
+      "sku": "CC-MOD-GRID",
+      "version": 1,
+      "unit": "tenant_month",
+      "module": "GRID",
+      "plans": ["CC-TEAM"],
+      "netCents": null
+    },
+    {
+      "sku": "CC-MOD-REG",
+      "version": 1,
+      "unit": "tenant_month",
+      "module": "REG",
+      "plans": ["CC-TEAM"],
+      "netCents": null
+    },
+    {
+      "sku": "CC-MOD-BRIEF",
+      "version": 1,
+      "unit": "tenant_month",
+      "module": "BRIEF",
+      "plans": ["CC-TEAM"],
+      "netCents": null
+    },
+    {
+      "sku": "CC-SETUP",
+      "version": 1,
+      "unit": "once",
+      "plans": ["CC-TEAM", "CC-PRO"],
+      "netCents": null
+    }
+  ],
+  "locked": ["CC-ENTERPRISE", "CC-KNOWLEDGE", "CC-INTEGRATION"]
+}
