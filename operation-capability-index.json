@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "5b23dcafcd2a77f0eafca6e341243780bec7d55e86b48599a1c879542b505478",
+  "sourceOpenApiHash": "291ac3605d1788202d51951ffd90790b1c6c7b4e74bc0f9064d163b4d57f724d",
   "coverage": {
-    "rawOperationCount": 1362,
-    "operationCount": 1097,
-    "agentableCount": 1095,
+    "rawOperationCount": 1361,
+    "operationCount": 1096,
+    "agentableCount": 1094,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 487,
       "admin": 25,
-      "object_store_write": 296,
+      "object_store_write": 295,
       "process_step": 28,
       "process_start": 56,
       "advisory_plan": 49,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1077,
+    "resolvedActionCount": 1076,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -11634,6 +11634,85 @@
         "negativeCues": [],
         "examples": [
           "Please revoke one ai-platform connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "connect_usageSummary",
+      "method": "GET",
+      "path": "/api/connect/usage",
+      "service": "connect",
+      "action": "connect.usageSummary",
+      "summary": "Counted Connect calls of one tenant and period (billing basis)",
+      "tags": [
+        "Cernion Connect"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "connect.usage_summary"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "connect:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "type": "string",
+            "description": "Tenant whose usage is summarised.",
+            "extractionHint": "tenant_id"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "type": "string",
+            "description": "Billing month (YYYY-MM, Europe/Berlin) or \"term\" for term quotas.",
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "connect",
+          "usage",
+          "summary",
+          "counted",
+          "calls",
+          "one",
+          "tenant",
+          "period",
+          "(billing",
+          "basis)",
+          "cernion"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me counted connect calls of one tenant and period (billing basis)"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -96333,141 +96412,6 @@
         "negativeCues": [],
         "examples": [
           "Show me resolve an open webui conversation to a cet case"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "chat-deliveries_claim",
-      "method": "GET",
-      "path": "/api/workbench/deliveries",
-      "service": "workbench",
-      "action": "chat-deliveries.claim",
-      "summary": "Claim pending CET messages for chats of this Open WebUI organisation",
-      "tags": [
-        "Chat Deliveries"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "data_read",
-      "consequenceLevel": "none",
-      "recommendedExecutionMode": "direct",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "workbench.chat-deliveries_claim"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "workbench:read"
-      ],
-      "tenantScoped": true,
-      "writesTo": [],
-      "sideEffects": [],
-      "idempotency": "idempotent",
-      "rollbackHint": null,
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "chat",
-          "deliveries",
-          "claim",
-          "pending",
-          "cet",
-          "messages",
-          "chats",
-          "this",
-          "open",
-          "web",
-          "ui",
-          "organisation",
-          "workbench"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Show me claim pending cet messages for chats of this open webui organisation"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "chat-deliveries_ack",
-      "method": "POST",
-      "path": "/api/workbench/deliveries/:deliveryId/ack",
-      "service": "workbench",
-      "action": "chat-deliveries.ack",
-      "summary": "Report whether a claimed CET message was written into the chat",
-      "tags": [
-        "Chat Deliveries"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "object_store_write",
-      "consequenceLevel": "medium",
-      "recommendedExecutionMode": "prepare",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "workbench.chat-deliveries_ack"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "workbench:write"
-      ],
-      "tenantScoped": true,
-      "writesTo": [
-        "workbench"
-      ],
-      "sideEffects": [
-        "creates_or_modifies_stored_object"
-      ],
-      "idempotency": "not_idempotent",
-      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "chat",
-          "deliveries",
-          "ack",
-          "report",
-          "whether",
-          "claimed",
-          "cet",
-          "message",
-          "was",
-          "written",
-          "into",
-          "workbench"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Please report whether a claimed cet message was written into the chat"
         ],
         "synonyms": [
           "agent infrastructure",
