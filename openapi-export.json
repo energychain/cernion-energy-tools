@@ -75120,7 +75120,7 @@
     "/api/workbench/cases/:caseId/state": {
       "get": {
         "operationId": "workbench_cases_state",
-        "summary": "Case envelope, readiness, route, corrections and versions per turn of a visible case",
+        "summary": "Case envelope, readiness, route, corrections, versions and provenance layers of a visible case",
         "tags": [
           "Workbench"
         ],

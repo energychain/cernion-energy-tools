@@ -2503,6 +2503,11 @@ async function runContentTurn(
     state: understandingFailed && !previous ? 'understanding_unavailable' : 'assistance',
     nonBinding: true,
     situation,
+    // RFP FR-INT-004: this turn's evidence, claims and corrections with their origin, for the
+    // debug turn record only (taken off the response in queuedContentTurn).
+    provenance: caseState
+      ? require('./case-state').provenanceOf(caseState, { turn: caseState.turn })
+      : null,
     draft: reply.draft,
     evidence: reply.evidence,
     retrievalTrace: [...(retrieval.trace || []), reply.evidenceTrace],
@@ -2661,11 +2666,14 @@ async function queuedContentTurn(service, ctx, input) {
         response.responseText,
         displayName
       );
-    // Debug record of the turn for development (src/turn-record.js).
+    // Debug record of the turn for development (src/turn-record.js); the provenance layers go to
+    // the debug record, not to the chat response.
+    const provenance = response.provenance;
+    delete response.provenance;
     require('./turn-record').recordTurn(service, ctx, {
       p: input.p,
       envelope: input.envelope,
-      response,
+      response: { ...response, provenance },
     });
     return response;
   } catch (error) {

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Original, extraction, interpretation and human addition stay apart outside the answer (FR-INT-004)
+
+- `GET /api/workbench/cases/:caseId/state` now also returns `provenance`. It lists every evidence
+  item, claim and correction of the case with its layer: `extraction` (text taken from an original
+  source, with the source name and a fingerprint of the extracted text), `interpretation` (derived
+  claims and hypotheses), `human_addition` / `human_confirmation` (what a person reported or
+  confirmed) and `human_correction`. A claim the person corrected keeps `replacedBy`; the
+  extraction of the original stays unchanged, so this can be checked.
+- The tenant exit package takes the case state from the same view, so the layers are part of the
+  export too.
+- The turn transcript records the layers of what each turn added to the case (without document
+  text, with fingerprints), and its evidence rows carry their `kind`. The chat response itself is
+  unchanged.
+
 ## Unreleased — "Mach weiter" without a pending correction continues the conversation
 
 - A confirmation such as "Mach bitte weiter." or "Ja" was taken as confirming a correction even when

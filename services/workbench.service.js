@@ -657,7 +657,7 @@ module.exports = {
     ),
     'cases.state': action(
       'GET /cases/:caseId/state',
-      'Case envelope, readiness, route, corrections and versions per turn of a visible case',
+      'Case envelope, readiness, route, corrections, versions and provenance layers of a visible case',
       async function (ctx) {
         const p = principal(ctx, ctx.params);
         await this.loadVisibleCase(ctx, p, ctx.params.caseId);
@@ -682,6 +682,9 @@ module.exports = {
           })),
           triageRequest: state.triageRequest || null,
           decisionRequest: state.decisionRequest || null,
+          // RFP FR-INT-004: evidence, claims and corrections with their layer (extraction,
+          // interpretation, human addition or correction) and the fingerprint of each extraction.
+          provenance: caseState.provenanceOf(state),
         };
       },
       { caseId: 'string' }
