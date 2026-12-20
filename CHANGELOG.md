@@ -11,6 +11,67 @@
   ordered parts first, name the decisive material, or retry later). Built from the reason code and
   the turn state only, without a model call.
 
+## Unreleased — Second-person confirmations reach the notice queue; partial deliveries are visible
+
+- Knowledge answers with wide reach asked a second person or the accountable role for confirmation
+  through a service name that does not exist (`shared-service-notices`; the service is `notices`).
+  The call was skipped silently, so no confirmation or information notice was ever queued. The
+  test stubs used the same wrong name; they now take the name from the real service schema.
+- An answer that was salvaged (artifact kept after a failed repair), shortened by the checks, or
+  given without its requested draft now carries `metadata.partial` (`part`, `cause`, and for a
+  shortened deliverable the count of dropped paragraphs). The turn transcript and its summary keep
+  these counts, so partial deliveries can be measured and later completed. `degraded` is unchanged.
+
+## Unreleased — Machine-readable integration contracts (IR-002)
+
+- UAT IR-002 desk review (19.12.): the integration matrix named leading system, objects,
+  directions, failure behaviour and role per integration, but only as text; nothing was
+  enforced, and a REST "read" could send POST.
+- A datasource can carry an `integrationContract` with the six features. A contract with a gap
+  or contradiction (no role, write disabled but objects listed, write direction other than
+  CET → source) is refused; each change raises the version and keeps the previous one.
+- Reads of a contracted datasource check object and direction before the source is called, keep
+  only the agreed fields and mark every row with the leading system. Writes
+  (`POST /api/datasources/:sourceId/write`) need a contract and an enabled write path; a refusal
+  is a classified error with retry and escalation, and nothing changes.
+- `GET /api/integration-contracts` exports all contracts; the `inline` connector serves synthetic
+  rows for sandbox tests.
+## Unreleased — Evidence package with error rates per case class (AI-005)
+
+- UAT AI-005 desk review (19.12.): the building blocks existed (function register, model
+  regression set, reference gate, HITL), but there was no evidence package with the required
+  sections and no error rate per case class traceable to method and data.
+- `GET /api/model-activation/error-rates` computes the error rate per reference case class over
+  the stored regression runs, optionally for one configuration; it names the population, the
+  metric, the recorded failure reasons and the ids of the failed runs.
+- `docs/governance/ai-evidence-package.md` collects test design, data set origin, error rates,
+  robustness and misuse tests, data protection, HITL and override, known limits and validity.
+## Unreleased — Repeated requests no longer push a case's notes out of view
+
+- COR-004 rerun after #272 (20.12.): the catalog answer is gone, but F-361 showed the note taken
+  over on the merge in one of three runs. A case shown by its number lists its last ten entries,
+  and every repeated request was stored again as an entry, so the older note fell out.
+- An entry repeated word for word now counts once, at its latest place; entries taken over from
+  another case always stay; the remaining places go to the latest entries.
+
+## Unreleased — Named subjects belong to the whole deliverable
+
+- T5 validation after #270 (20.12.): the 15-file analysis was delivered for the first time, but
+  only as the salvage of the first attempt after the time budget. Each of the three repairs was
+  rejected with `artifact_subject_missing`: every ordered part, the file list included, had to name
+  every subject of the request (Risikoliste, Einsatzplan, ...). The salvaged attempt left out work
+  order 7 (risks against the deployment plan).
+- An internal deliverable now has to name its subjects somewhere in its parts, not in each part.
+  A repair is told which subjects are missing.
+
+## Unreleased — A case number is no document reference
+
+- COR-004 rerun after #263 (19.12.): "Zeig mir alle Notizen und Originalreferenzen von Fall F-361"
+  was still answered "keine sichtbaren Unterlagen" in three of three runs (F-362 once). Understanding
+  took the case number as the explicitly named document reference, and the hand-over to the
+  regular turn applied only to a listing without a reference.
+- For a listing or a read, a reference that is a case number named in the message is no document
+  reference; delete and obsolete keep the reference as named.
 ## Unreleased — An ordered analysis may report what its material records as done
 
 - T5 validation after #265 (19.12.): the 15-file analysis still fell back. This time the

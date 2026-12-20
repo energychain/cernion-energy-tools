@@ -1772,6 +1772,14 @@ async function generateAnswerResult({
               // emptied deliverable (LON-A T06: heading only) goes to the repair path instead.
               const share = run.freeArtifactRepair ? MIN_REPAIRED_SHARE : MIN_KEPT_SHARE;
               if (checked && kept >= Math.ceil(written * share)) {
+                // Kept, but shorter than written: the turn is a partial delivery (counts only).
+                if (kept < written)
+                  run.partial = {
+                    part: 'artifact',
+                    cause: error.fallbackReason,
+                    dropped: written - kept,
+                    written,
+                  };
                 logger?.info?.('Free deliverable accepted after checks', {
                   reason: error.fallbackReason,
                   written,
@@ -2496,6 +2504,7 @@ async function answer({
       });
       result = run.salvage;
       answerStatus = evidence.length ? 'grounded' : 'model_knowledge';
+      run.partial = { part: 'artifact', cause: fallbackReason(error) };
     } else if (
       draftRequested &&
       run.withheldDraft &&
@@ -2505,6 +2514,7 @@ async function answer({
       result = { ...run.withheldDraft, draft: [] };
       answerStatus = evidence.length ? 'grounded' : 'model_knowledge';
       draftWithheld = true;
+      run.partial = { part: 'draft', cause: fallbackReason(error) };
     } else {
       modelFailed = !skipModel && Boolean(run.modelFailed || run.modelPending);
       fallback = fallbackReason(error);
@@ -2587,7 +2597,10 @@ async function answer({
       memorySummary: { assumptions: result.assumptions || [], nextSteps: result.nextSteps || [] },
       answerAttempts: run.attempts,
       answerMs: Math.max(1, Math.round(performance.now() - phaseStarted)),
-      metadata: { degraded: Boolean(run.recoveredReason) },
+      metadata: {
+        degraded: Boolean(run.recoveredReason),
+        ...(run.partial ? { partial: run.partial } : {}),
+      },
     };
   }
   logInfo(logger, 'Workbench answer filters', {
@@ -2839,6 +2852,8 @@ async function answer({
       ...(answerStatus === 'fallback' || run.recoveredReason
         ? { degradedReason: fallback || run.recoveredReason || 'no_accepted_content' }
         : {}),
+      // A salvaged or shortened delivery is answered, but not in full (Mitdenken stage 0).
+      ...(run.partial && answerStatus !== 'fallback' ? { partial: run.partial } : {}),
     },
     answerMs: Math.max(1, Math.round(performance.now() - phaseStarted)),
     answerAttempts: run.attempts,

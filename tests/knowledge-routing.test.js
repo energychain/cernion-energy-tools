@@ -75,7 +75,8 @@ describe('routing, confirmation and reconciliation (#997 step 4)', () => {
     });
     broker.createService({ name: 'function-coverage', methods: { coverageRows } });
     broker.createService({
-      name: 'shared-service-notices',
+      // The real service name, so a stub cannot hide a call to a service that does not exist.
+      name: require('../services/shared-service-notices.service').name,
       actions: {
         enqueueMemory(ctx) {
           notices.push(ctx.params);
