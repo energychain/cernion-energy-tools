@@ -18,6 +18,43 @@
   state keeps them as `pendingParts` (order basis, parts, reason, turn). A part the review adds
   afterwards is not named. The note promises no automatic continuation.
 
+## Unreleased — CET delivers its addendum into the chat (Mitdenken E1)
+
+- Until now the addendum of the background reflection waited for the person's next message.
+  Decision E1 (19.12.): CET delivers messages by itself.
+- A reflection addendum about the last answer is queued for the person and their Open WebUI chat
+  (`services/chat-deliveries.service.js`). The new Open WebUI filter
+  `integrations/open-webui/cet_chat_delivery.py` claims it with the organisation's gateway token,
+  checks that the chat belongs to that person, appends it as an assistant message, marks the chat
+  unread and acknowledges. A delivered addendum is not repeated before the next answer; if the next
+  answer shows it first, the delivery is withdrawn.
+- Gateway tokens may use exactly `GET /api/workbench/deliveries` and
+  `POST /api/workbench/deliveries/:id/ack`; tenant and organisation come from the token. The notice
+  preference `off` also stops deliveries. `CET_CHAT_DELIVERY=off` disables queuing.
+## Unreleased — Data flow register and egress guard (SEC-004)
+
+- UAT SEC-004 desk review (19.12.): processing chain, model providers and storage were described,
+  but there was no register of processors per destination, no record of actual outbound flows,
+  no export, and an undeclared destination could be reached.
+- Every outbound HTTP request of the process (http/https, axios, fetch) is matched against the
+  data flow register and recorded per destination. `CET_EGRESS_MODE=observe` (default) reports
+  undeclared destinations as governance event `egress_undeclared`; `enforce` refuses them before
+  any data leaves; `off` disables the check.
+- A changed register applies to enforcement only after a platform admin approves it
+  (`POST /api/data-flows/approve`); `GET /api/data-flows` exports register, approvals and the
+  observed flows.
+
+## Unreleased — The fallback says what happened and what helps now
+
+- Every time-budget fallback on reg02 since 12.12. (4 of 4) read "Das Modell ist gerade nicht
+  verfügbar", although the model had answered and the turn ran out of time over repairs and checks.
+- The fallback now opens with the actual cause: a model that never delivered keeps the plain
+  unavailability; a turn that ran out of time after several attempts says so with the number of
+  attempts; an answer the checks did not release says that statements were not sufficiently backed
+  by the material. Without open questions a closing line names what helps now (request one of the
+  ordered parts first, name the decisive material, or retry later). Built from the reason code and
+  the turn state only, without a model call.
+
 ## Unreleased — Second-person confirmations reach the notice queue; partial deliveries are visible
 
 - Knowledge answers with wide reach asked a second person or the accountable role for confirmation
@@ -29,6 +66,73 @@
   shortened deliverable the count of dropped paragraphs). The turn transcript and its summary keep
   these counts, so partial deliveries can be measured and later completed. `degraded` is unchanged.
 
+## Unreleased — Machine-readable integration contracts (IR-002)
+
+- UAT IR-002 desk review (19.12.): the integration matrix named leading system, objects,
+  directions, failure behaviour and role per integration, but only as text; nothing was
+  enforced, and a REST "read" could send POST.
+- A datasource can carry an `integrationContract` with the six features. A contract with a gap
+  or contradiction (no role, write disabled but objects listed, write direction other than
+  CET → source) is refused; each change raises the version and keeps the previous one.
+- Reads of a contracted datasource check object and direction before the source is called, keep
+  only the agreed fields and mark every row with the leading system. Writes
+  (`POST /api/datasources/:sourceId/write`) need a contract and an enabled write path; a refusal
+  is a classified error with retry and escalation, and nothing changes.
+- `GET /api/integration-contracts` exports all contracts; the `inline` connector serves synthetic
+  rows for sandbox tests.
+## Unreleased — Evidence package with error rates per case class (AI-005)
+
+- UAT AI-005 desk review (19.12.): the building blocks existed (function register, model
+  regression set, reference gate, HITL), but there was no evidence package with the required
+  sections and no error rate per case class traceable to method and data.
+- `GET /api/model-activation/error-rates` computes the error rate per reference case class over
+  the stored regression runs, optionally for one configuration; it names the population, the
+  metric, the recorded failure reasons and the ids of the failed runs.
+- `docs/governance/ai-evidence-package.md` collects test design, data set origin, error rates,
+  robustness and misuse tests, data protection, HITL and override, known limits and validity.
+## Unreleased — Repeated requests no longer push a case's notes out of view
+
+- COR-004 rerun after #272 (20.12.): the catalog answer is gone, but F-361 showed the note taken
+  over on the merge in one of three runs. A case shown by its number lists its last ten entries,
+  and every repeated request was stored again as an entry, so the older note fell out.
+- An entry repeated word for word now counts once, at its latest place; entries taken over from
+  another case always stay; the remaining places go to the latest entries.
+
+## Unreleased — Named subjects belong to the whole deliverable
+
+- T5 validation after #270 (20.12.): the 15-file analysis was delivered for the first time, but
+  only as the salvage of the first attempt after the time budget. Each of the three repairs was
+  rejected with `artifact_subject_missing`: every ordered part, the file list included, had to name
+  every subject of the request (Risikoliste, Einsatzplan, ...). The salvaged attempt left out work
+  order 7 (risks against the deployment plan).
+- An internal deliverable now has to name its subjects somewhere in its parts, not in each part.
+  A repair is told which subjects are missing.
+
+## Unreleased — A case number is no document reference
+
+- COR-004 rerun after #263 (19.12.): "Zeig mir alle Notizen und Originalreferenzen von Fall F-361"
+  was still answered "keine sichtbaren Unterlagen" in three of three runs (F-362 once). Understanding
+  took the case number as the explicitly named document reference, and the hand-over to the
+  regular turn applied only to a listing without a reference.
+- For a listing or a read, a reference that is a case number named in the message is no document
+  reference; delete and obsolete keep the reference as named.
+## Unreleased — An ordered analysis may report what its material records as done
+
+- T5 validation after #265 (19.12.): the 15-file analysis still fell back. This time the
+  completed-action check removed all 15 sections: it accepted a statement about a completed step
+  only if a cited evidence passage contained the statement word for word, so a worked-out
+  paragraph ("laut Protokoll November erfolgt") citing the minutes never passed.
+- In an ordered output that is no letter, a statement about a completed step that cites
+  existing evidence now stays. Chat claims and letters keep the word-for-word condition.
+
+## Unreleased — Skills are named once, at the end of the answer
+
+- Zweitprüfer validation 19.12.: the answer text named skills inline ("Nach Skill
+  rollen-aufgaben-… v1 liegt …", "(nach Skill … v1)"), as the skill rule asked; the user decided
+  that skills are named only at the end.
+- The skill rule no longer asks for inline naming. The attribution at the end names every used
+  skill with version and origin. A skill identifier of this turn left in the text gives way to
+  "der hinterlegten Vorgehensbeschreibung"; a parenthesis that only cites a skill goes.
 ## Unreleased — A case named by its number shows its notes in any requested form
 
 - COR-004 rerun after #258 (19.12.): the note taken over on the merge was visible in one of six

@@ -243,12 +243,15 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Turn Transcripts': 'platform',
   // model configuration approval after a reference gate run (RFP AI-006)
   'Model Activation': 'governance',
+  // data flow register and egress guard (RFP SEC-004)
+  'Data Flows': 'governance',
   Analytics: 'platform',
   'Interface Placeholder': 'platform',
   'Investment Planning': 'grid-planning',
   Jobs: 'platform',
   'Knowledge RAG': 'platform',
   'Knowledge Gateway': 'platform',
+  'Chat Deliveries': 'platform',
   'MCP Server': 'platform',
   'MaStR Monitor': 'grid-ops',
   'MaStR Data Quality': 'grid-ops',

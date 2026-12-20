@@ -27,6 +27,7 @@ const {
   isOperationsRunbookInvocation,
   isDomainRouterAdvisoryInvocation,
   isKnowledgeGatewayRequest,
+  isChatDeliveryRequest,
   isSkillsRegistryReport,
 } = require('../src/gateway-request-classifiers');
 const { createMcpHttpHandlers } = require('../src/mcp-transport');
@@ -1215,6 +1216,8 @@ function enforceRbacForPath(roles, method, requestPath) {
     !isDomainRouterAdvisoryInvocation(m, requestPath) &&
     // Knowledge search is a read; the gateway's own ACL decides access.
     !isKnowledgeGatewayRequest(m, requestPath) &&
+    // Acknowledging a chat delivery; the delivery service accepts gateway tokens only.
+    !isChatDeliveryRequest(m, requestPath) &&
     // Skill activation counts of a licensed instance; the registry checks the licence scope.
     !isSkillsRegistryReport(m, requestPath)
   ) {
@@ -1919,6 +1922,8 @@ module.exports = {
           'PATCH /datasources/:id/classification': 'datasource-classifier.confirm',
           'POST /datasources/:id/infer': 'datasource-registry.infer',
           'POST /datasources/:id/refresh': 'datasource-registry.refresh',
+          'POST /datasources/:sourceId/write': 'datasource-connector.write',
+          'GET /integration-contracts': 'datasource-registry.integrationContracts',
           'GET /datasource-cache/:sourceId/status': 'datasource-cache.status',
           'GET /datasource-cache/:sourceId': 'datasource-cache.query',
           'DELETE /datasource-cache/:sourceId': 'datasource-cache.invalidate',
@@ -2191,6 +2196,9 @@ module.exports = {
           'POST /model-activation/runs': 'model-activation.runRegression',
           'GET /model-activation/runs': 'model-activation.runs',
           'GET /model-activation/runs/:runId': 'model-activation.run',
+          'GET /data-flows': 'data-flows.status',
+          'POST /data-flows/approve': 'data-flows.approve',
+          'GET /model-activation/error-rates': 'model-activation.errorRates',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',
           'GET /hitl/items': 'hitl.list',
@@ -3096,6 +3104,7 @@ module.exports = {
                 !isChatgptSidecarTicketInvocation(req?.method, requestPath) &&
                 !isOperationsRunbookInvocation(req?.method, requestPath) &&
                 !isKnowledgeGatewayRequest(req?.method, requestPath) &&
+                !isChatDeliveryRequest(req?.method, requestPath) &&
                 !isSkillsRegistryReport(req?.method, requestPath)
               ) {
                 throw new Errors.MoleculerClientError(

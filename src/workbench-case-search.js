@@ -151,18 +151,33 @@ function caseWorkForAnswer(situation, hits) {
 // number lists them, including those taken over from a case it was merged with or separated from.
 // A note moved to the separated case stays out (it is shown there).
 const RECORD_ITEMS = 10;
+// The notes shown for a case, oldest first (COR-004 rerun after #272: repeated identical requests
+// filled the last ten entries and pushed out the note taken over on the merge). An entry repeated
+// word for word counts once, at its latest place; entries taken over from another case always
+// stay; the remaining places go to the latest entries. A format rule over the stored entries.
+function recordWindow(items) {
+  const key = (item) => String(item.content).trim();
+  const latest = new Map(items.map((item, index) => [key(item), index]));
+  const distinct = items.filter((item, index) => latest.get(key(item)) === index);
+  const kept = new Set(distinct.filter((item) => item.copiedFrom?.case).slice(-RECORD_ITEMS));
+  for (const item of distinct.toReversed()) {
+    if (kept.size >= RECORD_ITEMS) break;
+    kept.add(item);
+  }
+  return distinct.filter((item) => kept.has(item));
+}
+
 function caseRecord(caseState) {
   if (!caseState) return null;
   const state = require('./case-state').normalizeCaseState(caseState);
-  const notes = state.evidence
-    .filter((item) => !item.separatedTo && item.content)
-    .slice(-RECORD_ITEMS)
-    .map((item) => ({
-      id: item.id,
-      content: item.content,
-      source: item.source || '',
-      copiedFrom: item.copiedFrom?.case || '',
-    }));
+  const notes = recordWindow(
+    state.evidence.filter((item) => !item.separatedTo && item.content)
+  ).map((item) => ({
+    id: item.id,
+    content: item.content,
+    source: item.source || '',
+    copiedFrom: item.copiedFrom?.case || '',
+  }));
   const tasks = state.nextActions
     .filter((row) => row.action)
     .slice(0, RECORD_ITEMS)

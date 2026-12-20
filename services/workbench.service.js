@@ -958,6 +958,27 @@ module.exports = {
         attentionOnly: { type: 'boolean', optional: true, convert: true },
       }
     ),
+    // A reflection addendum CET delivered into the chat (chat-deliveries, E1) is not shown again
+    // before the next answer; a newer addendum stays.
+    addendumDelivered: {
+      visibility: 'protected',
+      params: {
+        tenantId: { type: 'string', min: 1 },
+        actorId: { type: 'string', min: 1 },
+        conversationId: { type: 'string', min: 1 },
+        text: { type: 'string', min: 1 },
+      },
+      async handler(ctx) {
+        const { tenantId, actorId, conversationId, text } = ctx.params;
+        const cleared = await conversationAssistance.saveCaseState(
+          this.conversationsDb,
+          { tenantId, actorId },
+          { channel: 'open-webui', conversationId },
+          (current) => require('../src/chat-delivery').withoutDeliveredAddendum(current, text)
+        );
+        return { cleared: Boolean(cleared) };
+      },
+    },
     'events.ack': action(
       'POST /events/:eventId/ack',
       'Acknowledge a Workbench event after visible delivery',
