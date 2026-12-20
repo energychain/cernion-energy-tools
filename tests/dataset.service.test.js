@@ -553,23 +553,36 @@ describe('tenant dataset catalog', () => {
     expect(historical.summaries[0].integral / 1000).toBeCloseTo(3478.874, 9);
   });
   test('semantic correction changes energy calculation without row upload', async () => {
-    llm.generateStructured.mockResolvedValueOnce({
-      kind: 'metadata',
-      basis: 'Die Werte sind kWh je Viertelstunde.',
-      datasetId: '',
-      rowNumbers: [],
-      units: [],
+    // Answers are keyed by the requested schema, not by call order: a late call of an earlier
+    // test must not consume the correction judgement.
+    const fallback = llm.generateStructured.getMockImplementation();
+    llm.generateStructured.mockImplementation(async (schema, prompt) => {
+      const fields = schema?.properties || {};
+      if (fields.kind && fields.rowNumbers)
+        return {
+          kind: 'metadata',
+          basis: 'Die Werte sind kWh je Viertelstunde.',
+          datasetId: '',
+          rowNumbers: [],
+          units: [],
+        };
+      if (fields.timezone && fields.units)
+        return {
+          title: 'synthetischer-lastgang.csv',
+          timezone: 'Europe/Berlin',
+          units: { 'Wirkleistung Bezug [kW]': 'kWh' },
+          assumptions: [],
+        };
+      return fallback(schema, prompt);
     });
-    llm.generateStructured.mockResolvedValueOnce({
-      title: 'synthetischer-lastgang.csv',
-      timezone: 'Europe/Berlin',
-      units: { 'Wirkleistung Bezug [kW]': 'kWh' },
-      assumptions: [],
-    });
-    await call('dataset.turn', {
-      question: 'Die Werte sind kWh je Viertelstunde.',
-      conversationId: 'synthetic-chat',
-    });
+    try {
+      await call('dataset.turn', {
+        question: 'Die Werte sind kWh je Viertelstunde.',
+        conversationId: 'synthetic-chat',
+      });
+    } finally {
+      llm.generateStructured.mockImplementation(fallback);
+    }
     const [current] = (await call('datapoint.datasetCatalog', { operation: 'list' })).filter(
       (record) => record.current
     );

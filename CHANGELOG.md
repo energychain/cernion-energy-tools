@@ -10,6 +10,14 @@
   metric, the recorded failure reasons and the ids of the failed runs.
 - `docs/governance/ai-evidence-package.md` collects test design, data set origin, error rates,
   robustness and misuse tests, data protection, HITL and override, known limits and validity.
+## Unreleased — Repeated requests no longer push a case's notes out of view
+
+- COR-004 rerun after #272 (20.12.): the catalog answer is gone, but F-361 showed the note taken
+  over on the merge in one of three runs. A case shown by its number lists its last ten entries,
+  and every repeated request was stored again as an entry, so the older note fell out.
+- An entry repeated word for word now counts once, at its latest place; entries taken over from
+  another case always stay; the remaining places go to the latest entries.
+
 ## Unreleased — Named subjects belong to the whole deliverable
 
 - T5 validation after #270 (20.12.): the 15-file analysis was delivered for the first time, but
