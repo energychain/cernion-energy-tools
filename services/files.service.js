@@ -17,6 +17,37 @@ function fileAction(summary, handler) {
 module.exports = {
   name: 'files',
   actions: {
+    // The originals of the tenant as references (hash, name, type, size, links), without content:
+    // the original reference list of an exit package (RFP NFR-005). Internal and admin only.
+    exitList: {
+      visibility: 'protected',
+      async handler(ctx) {
+        const p = principal(ctx, ctx.params);
+        if (
+          !p.roles.some((r) => ['ROLE_TENANT_ADMIN', 'ROLE_ADMIN', 'ROLE_UTILITY_HQ'].includes(r))
+        )
+          require('../src/domain-router-policy').deny('Exit package requires a tenant admin');
+        const items = [];
+        for (let skip = 0; ; skip += 100) {
+          const { docs } = await this.object(ctx, 'query', p.tenantId, null, { limit: 100, skip });
+          for (const { payload: file } of docs)
+            if (file?.fileId)
+              items.push({
+                fileId: file.fileId,
+                fileHash: `sha256:${file.hash || file.fileId}`,
+                name: file.name || null,
+                mimeType: file.mimeType || null,
+                size: file.size ?? null,
+                createdAt: file.createdAt || null,
+                caseId: file.caseId || null,
+                projectIds: file.projectIds || (file.projectId ? [file.projectId] : []),
+                sensitivityLevel: file.sensitivityLevel || null,
+              });
+          if (docs.length < 100) break;
+        }
+        return { items };
+      },
+    },
     projectDescribe: {
       visibility: 'protected',
       params: { fileId: { type: 'string', pattern: /^[a-f0-9]{64}$/ } },
