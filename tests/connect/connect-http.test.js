@@ -83,7 +83,7 @@ beforeAll(async () => {
   ]);
   server = http.createServer((req, res) => {
     const handler = routes.get(`${req.method} ${req.url.split('?')[0]}`);
-    if (!handler) {
+    if (typeof handler !== 'function') {
       res.writeHead(404);
       res.end();
       return;
