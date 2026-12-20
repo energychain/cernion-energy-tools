@@ -7579,6 +7579,46 @@
         ]
       }
     },
+    "/api/connect/usage": {
+      "get": {
+        "operationId": "connect_usageSummary",
+        "summary": "Counted Connect calls of one tenant and period (billing basis)",
+        "tags": [
+          "Cernion Connect"
+        ],
+        "responses": {
+          "200": {
+            "description": "Usage summary of the period."
+          },
+          "403": {
+            "description": "Not full access."
+          }
+        },
+        "description": "Cernion Connect (CC-04). Counted specialist calls per order, tool and platform, released calls by reason and open reservations; metadata only, no questions or answers. `final` is true once the month has ended without open reservations; the digest identifies the counted basis for an idempotent billing export. Requires a full-access token.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "tenant-demo"
+            },
+            "description": "Tenant whose usage is summarised."
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "2027-01"
+            },
+            "description": "Billing month (YYYY-MM, Europe/Berlin) or \"term\" for term quotas."
+          }
+        ]
+      }
+    },
     "/api/connect/connections/:id/revoke": {
       "post": {
         "operationId": "connect_revokeConnection",
