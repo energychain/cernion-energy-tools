@@ -17,6 +17,7 @@
  *
  * Actions:
  *   listConnections   GET  /api/connect/connections?tenantId=…   (full-access only)
+ *   usageSummary      GET  /api/connect/usage?tenantId=…&period=YYYY-MM (full-access only)
  *   revokeConnection  POST /api/connect/connections/:id/revoke   (full-access only)
  */
 
@@ -130,6 +131,45 @@ module.exports = {
       async handler(ctx) {
         requireFullAccess(ctx);
         return { success: true, data: await this.core.listConnections(ctx.params.tenantId) };
+      },
+    },
+
+    usageSummary: {
+      rest: 'GET /connect/usage',
+      params: {
+        tenantId: { type: 'string', trim: true, min: 1 },
+        period: { type: 'string', pattern: /^(\d{4}-(0[1-9]|1[0-2])|term)$/ },
+      },
+      openapi: {
+        tags: [OPENAPI_TAG],
+        summary: 'Counted Connect calls of one tenant and period (billing basis)',
+        description:
+          'Cernion Connect (CC-04). Counted specialist calls per order, tool and platform, released calls by reason and open reservations; metadata only, no questions or answers. `final` is true once the month has ended without open reservations; the digest identifies the counted basis for an idempotent billing export. Requires a full-access token.',
+        parameters: [
+          {
+            name: 'tenantId',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', example: 'tenant-demo' },
+            description: 'Tenant whose usage is summarised.',
+          },
+          {
+            name: 'period',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', example: '2027-01' },
+            description: 'Billing month (YYYY-MM, Europe/Berlin) or "term" for term quotas.',
+          },
+        ],
+        responses: {
+          200: { description: 'Usage summary of the period.' },
+          403: { description: 'Not full access.' },
+        },
+      },
+      async handler(ctx) {
+        requireFullAccess(ctx);
+        const { tenantId, period } = ctx.params;
+        return { success: true, data: await this.core.journal.summary(tenantId, period) };
       },
     },
 
