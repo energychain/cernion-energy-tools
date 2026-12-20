@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "fdc8006da56e28dc40f24dbebba5e8989a8f11f13466957e4096595d28354fce",
+  "sourceOpenApiHash": "e7671ea85a458a04b1c4c642293e1b26a52daeb9d00de76aea2ed9e9ddc510fa",
   "coverage": {
     "rawOperationCount": 1363,
     "operationCount": 1098,
@@ -95496,7 +95496,7 @@
       "path": "/api/workbench/cases/:caseId/state",
       "service": "workbench",
       "action": "workbench.cases.state",
-      "summary": "Case envelope, readiness, route, corrections and versions per turn of a visible case",
+      "summary": "Case envelope, readiness, route, corrections, versions and provenance layers of a visible case",
       "tags": [
         "Workbench"
       ],
@@ -95546,15 +95546,15 @@
           "envelope,",
           "readiness,",
           "route,",
-          "corrections",
+          "corrections,",
           "versions",
-          "per",
-          "turn",
+          "provenance",
+          "layers",
           "visible"
         ],
         "negativeCues": [],
         "examples": [
-          "Show me case envelope, readiness, route, corrections and versions per turn of a visible case"
+          "Show me case envelope, readiness, route, corrections, versions and provenance layers of a visible case"
         ],
         "synonyms": [
           "agent infrastructure",
