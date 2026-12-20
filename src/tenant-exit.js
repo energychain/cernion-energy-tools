@@ -13,6 +13,17 @@ const hash = (value) =>
 const items = (result, key = 'items') => (Array.isArray(result?.[key]) ? result[key] : []);
 
 // One entry per object class: how it is read and what it does not contain.
+// A case without a stored case state (created before case states existed, or never worked on in a
+// conversation) is exported with its record and state null; only other errors are problems.
+async function caseState(call, caseId) {
+  try {
+    return await call('workbench.cases.state', { caseId });
+  } catch (error) {
+    if (error?.code === 404 && error?.type === 'WORKBENCH_NOT_FOUND') return null;
+    throw error;
+  }
+}
+
 const CLASSES = [
   {
     key: 'cases',
@@ -25,19 +36,18 @@ const CLASSES = [
       const list = items(await call('workbench.exit.cases'));
       const cases = [];
       for (const entry of list) {
+        const record = { ...entry };
         try {
-          cases.push({
-            ...entry,
-            summary: await call('workbench.cases.get', {
-              caseId: entry.caseId,
-              includeEvidence: true,
-            }),
-            state: await call('workbench.cases.state', { caseId: entry.caseId }),
+          record.summary = await call('workbench.cases.get', {
+            caseId: entry.caseId,
+            includeEvidence: true,
           });
+          record.state = await caseState(call, entry.caseId);
         } catch (error) {
           problems.push(`Fall ${entry.caseId}: ${error.message}`);
-          cases.push({ ...entry, error: error.message });
+          record.error = error.message;
         }
+        cases.push(record);
       }
       return cases;
     },
@@ -84,7 +94,7 @@ const CLASSES = [
   {
     key: 'taxonomies',
     label: 'Taxonomien',
-    sources: ['org-model.current', 'function-activation.list'],
+    sources: ['org-model.current', 'activation.list'],
     limits: [
       'Signal-Katalog und Funktionsmodell sind instanzweit und versioniert im Repository; das Paket nennt ihre Version statt einer Kopie.',
     ],
@@ -97,7 +107,7 @@ const CLASSES = [
       ].sort((a, b) => String(a).localeCompare(String(b)));
       return {
         processFamilies: families,
-        functionActivation: await call('function-activation.list', { tenantId: p.tenantId }),
+        functionActivation: await call('activation.list', { tenantId: p.tenantId }),
       };
     },
   },

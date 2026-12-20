@@ -171,11 +171,54 @@ function createUsageJournal({
     };
   }
 
+  /**
+   * Billing summary of one tenant and period (CC-04): counted calls per order,
+   * tool and platform, released calls by reason, open reservations. A month is
+   * final once it has ended and holds no open reservation; only then may a
+   * billing export use it. The digest covers the counted rows, so an export can
+   * be repeated idempotently and a changed basis is visible.
+   */
+  async function summary(tenantId, period) {
+    const rows = await store.list((row) => row.tenantId === tenantId && row.period === period);
+    const committed = rows.filter((r) => r.state === 'committed');
+    const tally = (list, key) =>
+      list.reduce((acc, row) => ({ ...acc, [row[key]]: (acc[row[key]] || 0) + 1 }), {});
+    const open = rows.filter((r) => r.state === 'reserved').length;
+    const current = periodKey({ window: 'calendar_month' }, now());
+    const ended = period !== 'term' && period < current;
+    const digest = crypto
+      .createHash('sha256')
+      .update(
+        committed
+          .map((r) => r.id)
+          .sort((a, b) => a.localeCompare(b))
+          .join('\n')
+      )
+      .digest('hex');
+    return {
+      tenantId,
+      period,
+      counted: committed.length,
+      byOrder: tally(committed, 'orderId'),
+      byTool: tally(committed, 'tool'),
+      byProvider: tally(committed, 'provider'),
+      released: tally(
+        rows.filter((r) => r.state === 'released'),
+        'outcome'
+      ),
+      openReservations: open,
+      withoutOperationId: committed.filter((r) => r.dedup === 'unavailable').length,
+      final: ended && open === 0,
+      digest,
+      generatedAt: now(),
+    };
+  }
+
   async function entries(tenantId) {
     return store.list((row) => row.tenantId === tenantId);
   }
 
-  return { reserve, commit, release, reconcile, status, entries };
+  return { reserve, commit, release, reconcile, status, summary, entries };
 }
 
 module.exports = { createUsageJournal, createMemoryStore, periodKey };

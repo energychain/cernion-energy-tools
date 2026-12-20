@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "9f401eeb926d2a50e5e3d253bcc6107308754bb349765ce55d2c23ab19261c20",
+  "sourceOpenApiHash": "291ac3605d1788202d51951ffd90790b1c6c7b4e74bc0f9064d163b4d57f724d",
   "coverage": {
-    "rawOperationCount": 1360,
-    "operationCount": 1095,
-    "agentableCount": 1093,
+    "rawOperationCount": 1361,
+    "operationCount": 1096,
+    "agentableCount": 1094,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 486,
+      "data_read": 487,
       "admin": 25,
       "object_store_write": 295,
       "process_step": 28,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1075,
+    "resolvedActionCount": 1076,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -11634,6 +11634,85 @@
         "negativeCues": [],
         "examples": [
           "Please revoke one ai-platform connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "connect_usageSummary",
+      "method": "GET",
+      "path": "/api/connect/usage",
+      "service": "connect",
+      "action": "connect.usageSummary",
+      "summary": "Counted Connect calls of one tenant and period (billing basis)",
+      "tags": [
+        "Cernion Connect"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "connect.usage_summary"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "connect:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "type": "string",
+            "description": "Tenant whose usage is summarised.",
+            "extractionHint": "tenant_id"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "type": "string",
+            "description": "Billing month (YYYY-MM, Europe/Berlin) or \"term\" for term quotas.",
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "connect",
+          "usage",
+          "summary",
+          "counted",
+          "calls",
+          "one",
+          "tenant",
+          "period",
+          "(billing",
+          "basis)",
+          "cernion"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me counted connect calls of one tenant and period (billing basis)"
         ],
         "synonyms": [
           "agent infrastructure",
