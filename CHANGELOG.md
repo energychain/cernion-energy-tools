@@ -9,6 +9,17 @@
 - A case hit of the turn is now review evidence, placed first, like material marked whole; the
   review and the authority gate see the case record (notes, tasks, origin) the answer was given.
 
+## Unreleased — The next turn continues with the parts that were missing (Mitdenken 1.3)
+
+- Since #275 a partial delivery names the ordered parts it lacks and keeps them as `pendingParts`.
+  The person still had to order them again.
+- In the turn right after a partial delivery, CET now works out exactly the missing parts when the
+  understanding sees no new order of its own: going on without new facts (`followupKind`
+  `next_step`) or an order that names no parts. A new order with its own parts, new information
+  or a later turn starts fresh. The decision uses the understood structure, not the wording.
+- A complete ordered delivery clears what was pending; the note now offers the continuation.
+
+
 ## Unreleased — Exit package per tenant and dependency inventory (NFR-005)
 
 - UAT NFR-005 desk review (19.12.): operations-exit.md described portability, but there was no
