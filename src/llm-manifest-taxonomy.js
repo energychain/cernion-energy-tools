@@ -179,6 +179,7 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Role proposals': 'governance',
   Skills: 'platform',
   'Skill Registry': 'platform',
+  'Cernion Connect': 'platform',
   'Self-improvement': 'platform',
   'Actor Personas': 'platform',
   'Agent Manifest': 'platform',
