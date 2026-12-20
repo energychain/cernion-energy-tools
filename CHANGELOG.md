@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — "Mach weiter" without a pending correction continues the conversation
+
+- A confirmation such as "Mach bitte weiter." or "Ja" was taken as confirming a correction even when
+  no correction was pending. Unless the conversation had an offer or an open question, the answer was
+  the dead end "Es liegt keine eindeutig aufgelöste Korrektur zur Bestätigung vor." That also
+  intercepted the continuation of missing parts from Mitdenken 1.3 before the content turn saw it.
+- Without a pending correction the correction memory now leaves the turn to the content turn,
+  which reads it with the understanding (continuing missing parts, next step). A pending correction
+  with open candidates still asks for a unique one.
+
 ## Unreleased — The next turn continues with the parts that were missing (Mitdenken 1.3)
 
 - Since #275 a partial delivery names the ordered parts it lacks and keeps them as `pendingParts`.
