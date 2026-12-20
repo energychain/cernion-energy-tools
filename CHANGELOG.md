@@ -10,6 +10,15 @@
   metric, the recorded failure reasons and the ids of the failed runs.
 - `docs/governance/ai-evidence-package.md` collects test design, data set origin, error rates,
   robustness and misuse tests, data protection, HITL and override, known limits and validity.
+## Unreleased — Named subjects belong to the whole deliverable
+
+- T5 validation after #270 (20.12.): the 15-file analysis was delivered for the first time, but
+  only as the salvage of the first attempt after the time budget. Each of the three repairs was
+  rejected with `artifact_subject_missing`: every ordered part, the file list included, had to name
+  every subject of the request (Risikoliste, Einsatzplan, ...). The salvaged attempt left out work
+  order 7 (risks against the deployment plan).
+- An internal deliverable now has to name its subjects somewhere in its parts, not in each part.
+  A repair is told which subjects are missing.
 
 ## Unreleased — A case number is no document reference
 
