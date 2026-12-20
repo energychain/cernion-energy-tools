@@ -17,7 +17,7 @@
  * with the same three async methods (get, put, list).
  */
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 
 const TIME_ZONE = 'Europe/Berlin';
 const WARN_SHARE = 0.8;
@@ -53,7 +53,7 @@ function createMemoryStore() {
       rows.set(row.id, { ...row });
     },
     async list(filter) {
-      return [...rows.values()].filter(filter).map((row) => ({ ...row }));
+      return [...rows.values()].filter((row) => filter(row)).map((row) => ({ ...row }));
     },
   };
 }
@@ -96,7 +96,7 @@ function createUsageJournal({
         if (same?.state === 'committed') return { status: 'duplicate', counted: false };
         if (same) return { status: 'in_progress', counted: false };
       }
-      if (rows.filter(live).length >= quota.calls) {
+      if (rows.filter((row) => live(row)).length >= quota.calls) {
         return {
           status: 'exhausted',
           counted: false,
