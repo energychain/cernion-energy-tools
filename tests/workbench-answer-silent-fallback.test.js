@@ -275,6 +275,9 @@ test('a draft withheld for missing mandatory information shows the reason, not t
   expect(log.info.mock.calls.some(([message]) => message === 'Workbench draft withheld')).toBe(
     true
   );
+  // Answered, but without the requested draft: marked as a partial delivery (Mitdenken stage 0).
+  expect(result.metadata.partial).toEqual(expect.objectContaining({ part: 'draft' }));
+  expect(result.metadata.degraded).toBe(false);
 });
 
 test('a failed draft names the open information and never estimates it (AI-004)', async () => {

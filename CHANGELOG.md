@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Second-person confirmations reach the notice queue; partial deliveries are visible
+
+- Knowledge answers with wide reach asked a second person or the accountable role for confirmation
+  through a service name that does not exist (`shared-service-notices`; the service is `notices`).
+  The call was skipped silently, so no confirmation or information notice was ever queued. The
+  test stubs used the same wrong name; they now take the name from the real service schema.
+- An answer that was salvaged (artifact kept after a failed repair), shortened by the checks, or
+  given without its requested draft now carries `metadata.partial` (`part`, `cause`, and for a
+  shortened deliverable the count of dropped paragraphs). The turn transcript and its summary keep
+  these counts, so partial deliveries can be measured and later completed. `degraded` is unchanged.
+
 ## Unreleased — Machine-readable integration contracts (IR-002)
 
 - UAT IR-002 desk review (19.12.): the integration matrix named leading system, objects,

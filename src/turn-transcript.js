@@ -100,6 +100,15 @@ function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
     degraded: metadata.degraded
       ? { reason: metadata.degradedReason || '', phase: metadata.degradedPhase || '' }
       : null,
+    partial: metadata.partial
+      ? {
+          part: metadata.partial.part || '',
+          cause: metadata.partial.cause || '',
+          ...(Number.isFinite(metadata.partial.dropped)
+            ? { dropped: metadata.partial.dropped }
+            : {}),
+        }
+      : null,
     evidence: list(response?.evidence)
       .slice(0, LIMITS.evidence)
       .map((row) => ({
@@ -126,6 +135,7 @@ function summaryOf(doc) {
     frame: doc.situation?.requestedOutput?.kind || '',
     faults: list(doc.faults).map((row) => `${row.name}:${row.status}`),
     degraded: doc.degraded,
+    partial: doc.partial || null,
   };
 }
 
