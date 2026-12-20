@@ -29,6 +29,7 @@ const question = {
   decisive: true,
   blocking: false,
   answered: false,
+  clarificationValue: 2,
 };
 const emptyRole = {
   subject: 'none',
