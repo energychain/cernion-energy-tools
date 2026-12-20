@@ -15,6 +15,13 @@
   replaceability and exit impact.
 - The package hash covers format, time, release, the class entries and the content; who exported
   it and for which tenant come from the caller's credentials and stand in the manifest only.
+## Unreleased — A partial delivery names the ordered parts it lacks
+
+- An ordered deliverable salvaged after the time budget or the checks lost its missing parts
+  silently (T5 after #270: work order 7 was missing without a word). The answer now ends with
+  "Noch nicht enthalten: …" naming the missing parts or sections and the reason, and the case
+  state keeps them as `pendingParts` (order basis, parts, reason, turn). A part the review adds
+  afterwards is not named. The note promises no automatic continuation.
 ## Unreleased — Data flow register and egress guard (SEC-004)
 
 - UAT SEC-004 desk review (19.12.): processing chain, model providers and storage were described,

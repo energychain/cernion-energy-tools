@@ -2030,6 +2030,8 @@ test('a worked-out artifact that keeps missing one ordered section is delivered,
   expect(result.metadata.partial).toEqual({
     part: 'artifact',
     cause: 'artifact_section_contract',
+    // Mitdenken 1.2: the ordered section the salvage lacks is named.
+    missing: [expect.objectContaining({ sections: [data.sections.at(-1)], whole: false })],
   });
 });
 
