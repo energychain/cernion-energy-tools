@@ -2027,6 +2027,10 @@ test('a worked-out artifact that keeps missing one ordered section is delivered,
     'Workbench artifact salvaged',
     expect.objectContaining({ reason: 'artifact_section_contract' })
   );
+  expect(result.metadata.partial).toEqual({
+    part: 'artifact',
+    cause: 'artifact_section_contract',
+  });
 });
 
 test('a section artifact is delivered from the closed structure without generated Markdown headings', async () => {

@@ -1922,6 +1922,8 @@ module.exports = {
           'PATCH /datasources/:id/classification': 'datasource-classifier.confirm',
           'POST /datasources/:id/infer': 'datasource-registry.infer',
           'POST /datasources/:id/refresh': 'datasource-registry.refresh',
+          'POST /datasources/:sourceId/write': 'datasource-connector.write',
+          'GET /integration-contracts': 'datasource-registry.integrationContracts',
           'GET /datasource-cache/:sourceId/status': 'datasource-cache.status',
           'GET /datasource-cache/:sourceId': 'datasource-cache.query',
           'DELETE /datasource-cache/:sourceId': 'datasource-cache.invalidate',
@@ -2194,6 +2196,9 @@ module.exports = {
           'POST /model-activation/runs': 'model-activation.runRegression',
           'GET /model-activation/runs': 'model-activation.runs',
           'GET /model-activation/runs/:runId': 'model-activation.run',
+          'GET /data-flows': 'data-flows.status',
+          'POST /data-flows/approve': 'data-flows.approve',
+          'GET /model-activation/error-rates': 'model-activation.errorRates',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',
           'GET /hitl/items': 'hitl.list',

@@ -55,6 +55,37 @@ describe('turn transcripts', () => {
     });
   });
 
+  test('a partial delivery is kept as counts in the transcript and its summary', () => {
+    const doc = transcripts.transcriptOf({
+      p,
+      envelope,
+      response: {
+        ...response,
+        metadata: {
+          ...response.metadata,
+          partial: { part: 'artifact', cause: 'artifact_filtered', dropped: 2, written: 6 },
+        },
+      },
+      build: 'cet-test',
+      at: '2026-12-10T10:00:00.000Z',
+      id: 'tt:tenant-a:y',
+      retentionDays: 14,
+    });
+    expect(doc.partial).toEqual({ part: 'artifact', cause: 'artifact_filtered', dropped: 2 });
+    expect(transcripts.summaryOf(doc).partial).toEqual(doc.partial);
+    expect(
+      transcripts.transcriptOf({
+        p,
+        envelope,
+        response,
+        build: 'b',
+        at: doc.at,
+        id: 'z',
+        retentionDays: 14,
+      }).partial
+    ).toBeNull();
+  });
+
   test('recording can be switched off or limited to tenants', () => {
     expect(transcripts.recordedFor('tenant-a', {})).toBe(true);
     expect(transcripts.recordedFor('tenant-a', { CET_TURN_TRANSCRIPTS: 'off' })).toBe(false);

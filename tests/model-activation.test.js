@@ -255,3 +255,50 @@ describe('model activation service', () => {
     spy.mockRestore();
   });
 });
+
+describe('error rates per case class (RFP AI-005)', () => {
+  const run = (runId, fingerprint, failing = []) => ({
+    type: 'model_regression_run',
+    runId,
+    fingerprint,
+    reference: 'model-regression-1',
+    at: `2026-12-1${runId.slice(-1)}T00:00:00.000Z`,
+    cases: ['clear-route', 'contradictory-evidence'].map((id) => ({
+      id,
+      category: id === 'clear-route' ? 'eindeutiges Routing' : 'widersprüchliche Evidenz',
+      passed: !failing.includes(id),
+      failures: failing.includes(id) ? ['Widerspruch nicht erfasst'] : [],
+      zeroTolerance: [],
+    })),
+  });
+
+  test('each rate names its population, metric and the failed runs it is built from', () => {
+    const runs = [
+      run('run-1', 'fp-a'),
+      run('run-2', 'fp-a', ['contradictory-evidence']),
+      run('run-3', 'fp-a'),
+      run('run-4', 'fp-b', ['clear-route']),
+      { type: 'model_activation_approval' },
+    ];
+    const rates = activation.errorRates(runs, { fingerprint: 'fp-a' });
+    expect(rates.population).toMatchObject({
+      runs: 3,
+      caseExecutions: 6,
+      fingerprints: ['fp-a'],
+      references: ['model-regression-1'],
+    });
+    expect(rates.metric).toMatch(/Fallklasse/u);
+    const contradiction = rates.classes.find((row) => row.caseId === 'contradictory-evidence');
+    expect(contradiction).toMatchObject({
+      category: 'widersprüchliche Evidenz',
+      runs: 3,
+      failed: 1,
+      errorRate: 0.333,
+      failedRuns: ['run-2'],
+      failures: { 'Widerspruch nicht erfasst': 1 },
+    });
+    expect(rates.classes.find((row) => row.caseId === 'clear-route').errorRate).toBe(0);
+    expect(activation.errorRates(runs).population.runs).toBe(4);
+    expect(activation.errorRates(null).classes).toEqual([]);
+  });
+});

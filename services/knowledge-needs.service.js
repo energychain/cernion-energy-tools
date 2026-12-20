@@ -296,7 +296,7 @@ module.exports = {
     // An answer with wide reach is confirmed by a second person with coverage, through the existing
     // tenant-memory confirmation notice for the source fact.
     async requestConfirmations(ctx, p, recorded) {
-      if (!recorded.length || !this.broker.getLocalService('shared-service-notices')) return;
+      if (!recorded.length || !this.broker.getLocalService('notices')) return;
       const docs = await this.tenantDocs(p.tenantId);
       for (const item of recorded) {
         const doc = docs.find((entry) => entry.needId === item.needId);
@@ -317,7 +317,7 @@ module.exports = {
           (actorId) => actorId !== answer.actorId && actorId !== second?.actorId
         ))
           await ctx
-            .call('shared-service-notices.enqueueMemory', {
+            .call('notices.enqueueMemory', {
               tenantId: p.tenantId,
               actorId: informed,
               relationId: answer.storeRef,
@@ -326,7 +326,7 @@ module.exports = {
             .catch(() => null);
         if (!second) continue;
         const queued = await ctx
-          .call('shared-service-notices.enqueueMemory', {
+          .call('notices.enqueueMemory', {
             tenantId: p.tenantId,
             actorId: second.actorId,
             relationId: answer.storeRef,

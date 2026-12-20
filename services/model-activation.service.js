@@ -91,6 +91,19 @@ module.exports = {
       },
     },
 
+    // Error rates per case class over the stored runs (RFP AI-005), each traceable to its runs.
+    errorRates: {
+      params: { fingerprint: { type: 'string', optional: true, max: 64 } },
+      openapi: {
+        summary: 'Error rates per reference case class over the stored regression runs',
+        tags: [TAG],
+      },
+      async handler(ctx) {
+        principal(ctx, ctx.params);
+        return activation.errorRates(await this.allRuns(), { fingerprint: ctx.params.fingerprint });
+      },
+    },
+
     run: {
       params: { runId: { type: 'string', max: 200 } },
       openapi: { summary: 'One stored regression run with its cases and deltas', tags: [TAG] },
