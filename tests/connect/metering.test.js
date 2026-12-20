@@ -182,3 +182,53 @@ describe('Connect usage journal', () => {
     );
   });
 });
+
+describe('Connect usage summary (billing basis, CC-04)', () => {
+  test('counts per tool and platform, lists releases, and is final only after the month', async () => {
+    const { journal, clock } = setup('2027-02-10T09:00:00.000Z');
+    const a = await journal.reserve(call({ provider: 'chatgpt' }));
+    await journal.commit(a.reservationId, { outcome: 'usable' });
+    const b = await journal.reserve(call({ provider: 'claude', tool: 'my_context' }));
+    await journal.commit(b.reservationId, { outcome: 'usable' });
+    const c = await journal.reserve(call());
+    await journal.commit(c.reservationId, { outcome: 'empty' });
+    const open = await journal.reserve(call({ tenantId: 'testwerk-nord' }));
+
+    const during = await journal.summary('testwerk-nord', '2027-02');
+    expect(during).toMatchObject({
+      counted: 2,
+      byOrder: { 'cord-1': 2 },
+      byTool: { regulatory_evidence: 1, my_context: 1 },
+      byProvider: { chatgpt: 1, claude: 1 },
+      released: { empty: 1 },
+      openReservations: 1,
+      final: false,
+    });
+
+    clock.now = '2027-03-01T08:00:00.000Z';
+    expect((await journal.summary('testwerk-nord', '2027-02')).final).toBe(false);
+    await journal.release(open.reservationId, { reason: 'orphaned' });
+    const after = await journal.summary('testwerk-nord', '2027-02');
+    expect(after.final).toBe(true);
+    expect(after.digest).toBe(during.digest);
+    expect(JSON.stringify(after)).not.toMatch(/ccon-|op-/);
+  });
+
+  test('the Berlin month boundary decides the period, and other tenants never mix in', async () => {
+    const { journal } = setup('2027-02-28T23:30:00.000Z'); // 00:30 on 1 March in Berlin
+    const r = await journal.reserve(call());
+    await journal.commit(r.reservationId, { outcome: 'usable' });
+    const s = await journal.reserve(call({ tenantId: 'testwerk-sued' }));
+    await journal.commit(s.reservationId, { outcome: 'usable' });
+    expect((await journal.summary('testwerk-nord', '2027-02')).counted).toBe(0);
+    expect((await journal.summary('testwerk-nord', '2027-03')).counted).toBe(1);
+  });
+
+  test('a changed counted basis changes the digest', async () => {
+    const { journal } = setup();
+    const empty = await journal.summary('testwerk-nord', '2027-02');
+    const r = await journal.reserve(call());
+    await journal.commit(r.reservationId, { outcome: 'usable' });
+    expect((await journal.summary('testwerk-nord', '2027-02')).digest).not.toBe(empty.digest);
+  });
+});
