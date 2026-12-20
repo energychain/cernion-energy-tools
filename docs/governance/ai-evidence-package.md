@@ -99,6 +99,9 @@ Verarbeitungskette, Modellanbieter, Speicherorte, Trainingsausschluss und Maskie
 [`integration-matrix.md`](integration-matrix.md); welche Funktion regelbasiert, statistisch oder
 generativ arbeitet, in [`ai-function-register.md`](ai-function-register.md). Modellaufrufe laufen
 ausschließlich über `src/llm-client.js` (Tracing je Aufruf mit Anbieter, Modell und Phase).
+Welche externen Ziele CET tatsächlich erreicht, zeigt das Datenflussregister
+(`GET /api/data-flows`): deklarierte Einträge, beobachtete Ziele mit Zähler und nicht deklarierte
+Ziele.
 
 ## 6. HITL- und Override-Konzept
 
@@ -127,8 +130,14 @@ ausschließlich über `src/llm-client.js` (Tracing je Aufruf mit Anbieter, Model
   Route; der Vergleich mit dem Basislauf weist das aus.
 - Die Maskierung personenbezogener Angaben im Prompt ist standardmäßig aus; die Entscheidung trifft
   der Betreiber.
-- Ziele außerhalb der deklarierten Anbieter werden nicht auf Netzebene gesperrt; die
-  Integrationsmatrix ist noch nicht maschinenlesbar durchgesetzt.
+- Ausgehende Verbindungen laufen durch einen Egress-Wächter gegen das Datenflussregister
+  (`GET /api/data-flows`). Ausgeliefert ist die Betriebsart `observe`: jedes Ziel wird gezählt,
+  nicht deklarierte Ziele werden ausgewiesen, aber nicht gesperrt. Gesperrt wird erst in der
+  Betriebsart `enforce` nach Freigabe des Registers; Freigabe und Umschaltung entscheidet der
+  Betreiber. Interne Ziele des Betreibers (z. B. Vektor- oder MCP-Endpunkte) trägt er in sein
+  eigenes Register (`CET_DATA_FLOW_REGISTER`) ein.
+- Integrationsverträge sind maschinenlesbar (`GET /api/integration-contracts`); belegt ist das
+  mit einem synthetischen Testsystem, nicht mit einer produktiven Fremdanbindung.
 - Die Betreiberangaben (Rechenzentrum, Auftragsverarbeitung, Unterauftragnehmer) füllt der Betreiber
   im Pilot.
 
