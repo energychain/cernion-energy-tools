@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — "Mach weiter" after a complete answer is a next step, not a new analysis
+
+- After a complete ordered delivery, "Mach bitte weiter." was read as a new analysis assignment
+  (`analysisRequest.asked`), and CET wrote the whole analysis again (synthetic check MIT-PARTIAL
+  after #292: about 11,000 characters repeating parts A–F).
+- The understanding's descriptions now say it plainly: a request to continue work already begun or
+  delivered, without new sub-questions, evidence or findings, is no analysis assignment, and it is a
+  `next_step` follow-up like a question about how to go on. That also lets the continuation of
+  missing parts (Mitdenken 1.3) pick it up after a partial delivery.
+- The turn transcript now keeps `followupKind`, so this reading can be checked.
+
 ## Unreleased — Original, extraction, interpretation and human addition stay apart outside the answer (FR-INT-004)
 
 - `GET /api/workbench/cases/:caseId/state` now also returns `provenance`. It lists every evidence
