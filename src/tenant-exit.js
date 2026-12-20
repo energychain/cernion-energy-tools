@@ -94,7 +94,7 @@ const CLASSES = [
         ...new Set(
           (current?.model?.assignments || []).map((item) => item.processFamily).filter(Boolean)
         ),
-      ].sort();
+      ].sort((a, b) => String(a).localeCompare(String(b)));
       return {
         processFamilies: families,
         functionActivation: await call('function-activation.list', { tenantId: p.tenantId }),
@@ -165,17 +165,23 @@ const NON_PORTABLE = [
   },
 ];
 
-const count = (data) =>
-  Array.isArray(data)
-    ? data.length
-    : data && typeof data === 'object'
-      ? Object.values(data).reduce(
-          (sum, value) =>
-            sum +
-            (Array.isArray(value) ? value.length : value && typeof value === 'object' ? 1 : 0),
-          0
-        )
-      : 0;
+// Entries of one value: a list counts its items, an object counts as one, anything else as none.
+function entries(value) {
+  if (Array.isArray(value)) return value.length;
+  return value && typeof value === 'object' ? 1 : 0;
+}
+
+// Records in a class's content: list items, or the entries of its top-level values.
+function count(data) {
+  if (Array.isArray(data)) return data.length;
+  if (!data || typeof data !== 'object') return 0;
+  return Object.values(data).reduce((sum, value) => sum + entries(value), 0);
+}
+
+function classStatus(content, problems) {
+  if (content === null) return 'error';
+  return problems.length ? 'partial' : 'included';
+}
 
 async function buildPackage({ call, principal, at = new Date().toISOString(), release = null }) {
   const classes = [];
@@ -192,7 +198,7 @@ async function buildPackage({ call, principal, at = new Date().toISOString(), re
     classes.push({
       key: spec.key,
       label: spec.label,
-      status: content === null ? 'error' : problems.length ? 'partial' : 'included',
+      status: classStatus(content, problems),
       count: content === null ? 0 : count(content),
       contentHash: content === null ? null : hash(content),
       sources: spec.sources,
