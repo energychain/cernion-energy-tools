@@ -20,11 +20,11 @@ Angaben, die vom Betrieb abhängen, ergänzt der Betreiber im Abschnitt „Betre
 
 CET ist anbieterneutral. Der Anbieter wird über `LLM_PROVIDER` gewählt:
 
-| Adapter | Anbieter | Betriebsform |
-|---|---|---|
-| `gemini` | Google Gemini API | Cloud-Dienst des Anbieters |
-| `openai`, `openai-compat`, `azure` | OpenAI-kompatible Endpunkte, auch Azure OpenAI oder eigene Gateways | Cloud oder selbst betrieben |
-| `ollama` | Lokale Modelle über Ollama | Vollständig in der eigenen Betriebszone |
+| Adapter                            | Anbieter                                                            | Betriebsform                            |
+| ---------------------------------- | ------------------------------------------------------------------- | --------------------------------------- |
+| `gemini`                           | Google Gemini API                                                   | Cloud-Dienst des Anbieters              |
+| `openai`, `openai-compat`, `azure` | OpenAI-kompatible Endpunkte, auch Azure OpenAI oder eigene Gateways | Cloud oder selbst betrieben             |
+| `ollama`                           | Lokale Modelle über Ollama                                          | Vollständig in der eigenen Betriebszone |
 
 Modelle je Phase sind konfigurierbar (`LLM_MODEL`, `WORKBENCH_LLM_MODEL`, `LLM_PHASE_MODELS`,
 `LLM_EMBEDDING_MODEL`). Welche Modelle produktiv laufen, steht im Tracing jedes Aufrufs.
@@ -62,11 +62,11 @@ ausdrücklich angebundenen Integrationen.
 
 Jeder Modellaufruf läuft durch `src/llm-training-guard.js`:
 
-| Anbieter | Modus | Wie |
-|---|---|---|
-| `ollama` | `local` | Verarbeitung lokal, kein Anbietertraining |
-| `openai`, `openai-compat`, `azure` | `request_option` | jede Chat-Anfrage trägt `store: false` |
-| `gemini` | `contract` oder `unverified` | kein Anfrageparameter; vertraglicher Ausschluss wird mit `LLM_TRAINING_EXCLUSION=contract` und `LLM_TRAINING_EXCLUSION_REF` festgehalten |
+| Anbieter                           | Modus                        | Wie                                                                                                                                      |
+| ---------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `ollama`                           | `local`                      | Verarbeitung lokal, kein Anbietertraining                                                                                                |
+| `openai`, `openai-compat`, `azure` | `request_option`             | jede Chat-Anfrage trägt `store: false`                                                                                                   |
+| `gemini`                           | `contract` oder `unverified` | kein Anfrageparameter; vertraglicher Ausschluss wird mit `LLM_TRAINING_EXCLUSION=contract` und `LLM_TRAINING_EXCLUSION_REF` festgehalten |
 
 Ein Aufruf mit `training: true` oder `allowTraining` wird vor dem Versand abgewiesen
 (`LLM_TRAINING_BLOCKED`) und als `governance.event` gemeldet. Mit `LLM_NO_TRAINING_STRICT=true`
@@ -80,12 +80,40 @@ Mandanten zählt die Aufrufe je Ausschlussmodus pro Tag und Monat (`byTrainingEx
 
 Der Betreiber trägt hier ein und hält aktuell:
 
-| Angabe | Eintrag |
-|---|---|
-| Betriebsort und Rechenzentrum | _vom Betreiber zu ergänzen_ |
+| Angabe                                                   | Eintrag                     |
+| -------------------------------------------------------- | --------------------------- |
+| Betriebsort und Rechenzentrum                            | _vom Betreiber zu ergänzen_ |
 | Aktiver Modellanbieter und Tarif mit Trainingsausschluss | _vom Betreiber zu ergänzen_ |
-| Unterauftragsverarbeiter mit Zweck und Ort | _vom Betreiber zu ergänzen_ |
-| Auftragsverarbeitungsvertrag, Datum und Fassung | _vom Betreiber zu ergänzen_ |
-| Stand von `LLM_PROMPT_SCRUBBING` | _vom Betreiber zu ergänzen_ |
+| Unterauftragsverarbeiter mit Zweck und Ort               | _vom Betreiber zu ergänzen_ |
+| Auftragsverarbeitungsvertrag, Datum und Fassung          | _vom Betreiber zu ergänzen_ |
+| Stand von `LLM_PROMPT_SCRUBBING`                         | _vom Betreiber zu ergänzen_ |
 
 Eine Vorlage für die Datenschutz-Folgenabschätzung liegt in `docs/DSFA_TEMPLATE.md`.
+
+## Datenflussregister und ausgehende Verbindungen
+
+Jede ausgehende HTTP-Verbindung des Prozesses (`http`/`https`, damit auch axios, und `fetch`)
+wird gegen das Datenflussregister geprüft und je Ziel protokolliert (`src/egress-guard.js`,
+`services/data-flows.service.js`).
+
+- **Register:** Je Ziel Host (auch `*.domain`), Verarbeiter, Rolle, Zweck, Datenkategorien,
+  Speicherort und Vertragsreferenz. Ein Eintrag ohne Host, Verarbeiter, Zweck oder Speicherort gilt
+  nicht als Deklaration und wird gemeldet. Ohne Betreiberregister gilt
+  `src/data-flow-register.default.json` (Modellanbieter, Fachauskünfte, öffentliche Register); der
+  Betreiber setzt sein Register mit `CET_DATA_FLOW_REGISTER` und ergänzt interne Hosts,
+  Unterauftragnehmer und Vertragsreferenzen.
+- **Modus** `CET_EGRESS_MODE`: `observe` (Standard) protokolliert und meldet nicht deklarierte
+  Ziele (Governance-Ereignis `egress_undeclared`), `enforce` verweigert eine Verbindung zu einem
+  nicht freigegebenen Ziel, bevor Daten den Prozess verlassen (`EGRESS_UNDECLARED`), `off`
+  schaltet die Prüfung ab. Lokale Verbindungen (`localhost`, `127.*`, `::1`) sind ausgenommen.
+- **Freigabe von Änderungen:** Ein geändertes Register wirkt für die Durchsetzung erst nach
+  Freigabe durch eine Plattformadministration (`POST /api/data-flows/approve` mit Fingerabdruck und
+  Begründung); bis dahin gilt das zuletzt freigegebene Register, vor der ersten Freigabe keines.
+  Ein nicht freigegebenes Register meldet beim Start das Governance-Ereignis
+  `data_flow_register_unapproved`.
+- **Export:** `GET /api/data-flows` nennt Register, Fingerabdruck, Freigaben und je beobachtetem
+  Ziel Anzahl, Zeitraum, Deklaration, Freigabe, Zweck, Speicherort und blockierte Versuche. Der
+  Abgleich Export gegen Laufzeit ist damit derselbe Datensatz.
+- **Grenzen:** Verbindungen ohne HTTP (etwa Datenbank- oder SMTP-Verbindungen) und Prozesse
+  außerhalb von CET (Open WebUI, Budibase) erfasst die Prüfung nicht; dafür bleibt die
+  Netzwerk-Egress-Regel des Betriebs maßgeblich.

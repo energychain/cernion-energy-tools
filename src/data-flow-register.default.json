@@ -1,0 +1,69 @@
+{
+  "version": "default-1",
+  "description": "Default data flow register (RFP SEC-004): the external destinations CET's code can reach. The operator replaces it with its own register (CET_DATA_FLOW_REGISTER) that adds internal hosts, contract references and subprocessors.",
+  "entries": [
+    {
+      "host": "generativelanguage.googleapis.com",
+      "processor": "Google (Gemini API)",
+      "role": "Auftragsverarbeiter",
+      "purpose": "Sprachmodellaufruf (LLM_PROVIDER=gemini)",
+      "dataCategories": "Ausschnitte aus Nachricht, Fallzustand und Belegen",
+      "storageLocation": "Rechenzentren des Anbieters laut Vertrag",
+      "contractRef": ""
+    },
+    {
+      "host": "api.openai.com",
+      "processor": "OpenAI",
+      "role": "Auftragsverarbeiter",
+      "purpose": "Sprachmodellaufruf (LLM_PROVIDER=openai)",
+      "dataCategories": "Ausschnitte aus Nachricht, Fallzustand und Belegen",
+      "storageLocation": "Rechenzentren des Anbieters laut Vertrag",
+      "contractRef": ""
+    },
+    {
+      "host": "*.openai.azure.com",
+      "processor": "Microsoft (Azure OpenAI)",
+      "role": "Auftragsverarbeiter",
+      "purpose": "Sprachmodellaufruf (LLM_PROVIDER=azure)",
+      "dataCategories": "Ausschnitte aus Nachricht, Fallzustand und Belegen",
+      "storageLocation": "Azure-Region laut Vertrag",
+      "contractRef": ""
+    },
+    {
+      "host": "stromhaltig.de",
+      "processor": "STROMDAO (Willi-Mako)",
+      "role": "Auftragsverarbeiter",
+      "purpose": "Allgemeine Fachauskünfte Marktkommunikation",
+      "dataCategories": "Fachfrage ohne Mandantendaten",
+      "storageLocation": "Anbieter laut Vertrag",
+      "contractRef": ""
+    },
+    {
+      "host": "openenergyplatform.org",
+      "processor": "Open Energy Platform",
+      "role": "Datenquelle",
+      "purpose": "Öffentliche Energiedaten lesen",
+      "dataCategories": "Abfrageparameter, keine Mandantendaten",
+      "storageLocation": "keine Speicherung von Mandantendaten",
+      "contractRef": ""
+    },
+    {
+      "host": "www.marktstammdatenregister.de",
+      "processor": "Bundesnetzagentur (MaStR)",
+      "role": "Datenquelle",
+      "purpose": "Öffentliche Anlagenstammdaten lesen",
+      "dataCategories": "Abfrageparameter, keine Mandantendaten",
+      "storageLocation": "keine Speicherung von Mandantendaten",
+      "contractRef": ""
+    },
+    {
+      "host": "www.smard.de",
+      "processor": "Bundesnetzagentur (SMARD)",
+      "role": "Datenquelle",
+      "purpose": "Öffentliche Marktdaten lesen",
+      "dataCategories": "Abfrageparameter, keine Mandantendaten",
+      "storageLocation": "keine Speicherung von Mandantendaten",
+      "contractRef": ""
+    }
+  ]
+}

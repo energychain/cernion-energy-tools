@@ -253,8 +253,18 @@ async function conversationDocument(service, p, envelope, query) {
   return documents.some((document) => !name || normalizePhrase(document.name).includes(name));
 }
 
+// A case number named in the message is no document reference, even when understanding took it
+// as the named reference (COR-004 rerun after #263: "Zeig mir alle Notizen und
+// Originalreferenzen von Fall F-361" came with id "F-361" and was still answered "keine sichtbaren
+// Unterlagen"). Only for list and read; delete and obsolete keep the reference as named.
+function documentRequest(request, envelope) {
+  if (!request?.id || !['list', 'read'].includes(request.action)) return request;
+  const named = require('./workbench-case-search').namedDisplayRefs(envelope?.userRequest);
+  return named.has(String(request.id).toUpperCase()) ? { ...request, id: '' } : request;
+}
+
 async function command(service, ctx, { p, envelope, situation }) {
-  const request = situation.documentKnowledge;
+  const request = documentRequest(situation.documentKnowledge, envelope);
   if (!request || request.action === 'none' || !ctx.broker.getLocalService('knowledge-rag'))
     return null;
   // Attached sources are available directly; catalog lookup describes stored sources only.

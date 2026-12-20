@@ -81,3 +81,42 @@ describe('a case shown by its number lists its notes and tasks', () => {
     expect(text.indexOf('### Stand')).toBeLessThan(text.indexOf('Notizen und Belege:'));
   });
 });
+
+// COR-004 rerun after #272 (synthetic): repeated identical requests filled the last ten entries
+// and pushed out the note taken over on the merge.
+describe('the case record window', () => {
+  const entry = (id, content, extra = {}) => ({
+    id,
+    kind: 'user_reported',
+    source: 'Person',
+    content,
+    turn: 1,
+    ...extra,
+  });
+  const repeated = Array.from({ length: 12 }, (_, index) =>
+    entry(`R${index}`, 'Zeig mir alle Notizen und Originalreferenzen von Fall F-361.')
+  );
+
+  test('a note taken over from another case stays although later entries follow', () => {
+    const state = {
+      ...createCaseState(),
+      evidence: [
+        entry('E1', 'Reklamation Betrag'),
+        entry('E2', 'Betrag und Gutschrift hängen zusammen', { copiedFrom: { case: 'F-362' } }),
+        ...Array.from({ length: 12 }, (_, index) => entry(`N${index}`, `Eintrag ${index}`)),
+      ],
+    };
+    const notes = caseRecord(state).notes;
+    expect(notes).toHaveLength(10);
+    expect(notes[0]).toEqual(expect.objectContaining({ id: 'E2', copiedFrom: 'F-362' }));
+    expect(notes.at(-1).id).toBe('N11');
+  });
+
+  test('an entry repeated word for word counts once, at its latest place', () => {
+    const state = {
+      ...createCaseState(),
+      evidence: [entry('E1', 'Telefonat: Betrag und Gutschrift hängen zusammen'), ...repeated],
+    };
+    expect(caseRecord(state).notes.map((item) => item.id)).toEqual(['E1', 'R11']);
+  });
+});

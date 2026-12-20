@@ -30911,6 +30911,11 @@
                       "crm"
                     ],
                     "default": []
+                  },
+                  "integrationContract": {
+                    "type": "object",
+                    "description": "Integration contract (RFP IR-002): leadingSystem, objects with fields, read, write, errorBehaviour, responsibleRole",
+                    "default": null
                   }
                 }
               },
@@ -30941,6 +30946,27 @@
                       "ttlSeconds": 900
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasource-registry/integration-contracts": {
+      "get": {
+        "operationId": "datasource-registry_integrationContracts",
+        "summary": "Export the integration contracts of all contracted datasources",
+        "tags": [
+          "DataSources"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
                 }
               }
             }
@@ -74964,6 +74990,42 @@
         }
       }
     },
+    "/api/workbench/exit/cases": {
+      "get": {
+        "operationId": "workbench_exit_cases",
+        "summary": "All visible cases of the tenant (ids and status) for the exit package; admin only",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": []
+      }
+    },
     "/api/workbench/cases/:caseId/state": {
       "get": {
         "operationId": "workbench_cases_state",
@@ -82464,6 +82526,48 @@
         "description": "Returns all loaded connector plugins with their type identifier, description, and JSON Schema for connectorConfig validation. Used by the UI to dynamically render the connector configuration form."
       }
     },
+    "/api/datasources/:sourceId/write": {
+      "post": {
+        "operationId": "datasource-connector_write",
+        "summary": "Write a record to a contracted datasource within its integration contract",
+        "tags": [
+          "DataSources"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integration-contracts": {
+      "get": {
+        "operationId": "datasource-registry_integrationContracts",
+        "summary": "Export the integration contracts of all contracted datasources",
+        "tags": [
+          "DataSources"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tenants/:id/quotas": {
       "get": {
         "operationId": "tenant-quota_getQuotas",
@@ -86487,6 +86591,90 @@
       "get": {
         "operationId": "model-activation_run",
         "summary": "One stored regression run with its cases and deltas",
+        "tags": [
+          "Model Activation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tenant-exit/package": {
+      "get": {
+        "operationId": "tenant-exit_package",
+        "summary": "Exit package of the tenant: object classes with manifest, hashes and limits",
+        "tags": [
+          "Exit"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/data-flows": {
+      "get": {
+        "operationId": "data-flows_status",
+        "summary": "Data flow register, its approval and the destinations observed (export)",
+        "tags": [
+          "Data Flows"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/data-flows/approve": {
+      "post": {
+        "operationId": "data-flows_approve",
+        "summary": "Approve the current data flow register",
+        "tags": [
+          "Data Flows"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model-activation/error-rates": {
+      "get": {
+        "operationId": "model-activation_errorRates",
+        "summary": "Error rates per reference case class over the stored regression runs",
         "tags": [
           "Model Activation"
         ],
