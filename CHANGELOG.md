@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — CET reminds of due follow-ups of open tasks (Mitdenken 2.2)
+
+- Open tasks (`nextActions`) now also carry the calendar day of their follow-up (`controlDay`,
+  YYYY-MM-DD), read by the understanding only when `controlDate` names day, month and year.
+- When a follow-up day known before this turn is today or tomorrow, or has passed, the next answer
+  in the case names it once per stage, with the task and the responsible function, e.g.
+  "Wiedervorlage: … (Sachbearbeitung Messwesen), fällig morgen (21.12.2026)." It comes after the
+  deadline notice. At most three follow-ups are named per answer.
+- A follow-up whose day changes in this turn gives no notice until the next one.
+
 ## Unreleased — CET reminds of a known deadline in the case (Mitdenken 2.2)
 
 - The understanding now also gives the calendar day of a case deadline (`workIntent.deadlineDate`,
