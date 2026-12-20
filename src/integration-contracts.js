@@ -26,15 +26,8 @@ const ERRORS = {
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const list = (value) => (Array.isArray(value) ? value : []);
 
-// Why a contract cannot be activated; empty when it can.
-function contractProblems(contract) {
-  if (!contract || typeof contract !== 'object' || Array.isArray(contract))
-    return ['Der Integrationsvertrag fehlt.'];
+function objectProblems(objects, names) {
   const problems = [];
-  if (!text(contract.leadingSystem)) problems.push('Das führende System fehlt.');
-  if (!text(contract.responsibleRole)) problems.push('Die verantwortliche Rolle fehlt.');
-  const objects = list(contract.objects);
-  const names = new Set();
   if (!objects.length) problems.push('Es ist kein Datenobjekt vereinbart.');
   for (const object of objects) {
     const name = text(object?.name);
@@ -45,7 +38,11 @@ function contractProblems(contract) {
     if (!fields.length || fields.some((field) => !field))
       problems.push(`Für das Datenobjekt ${name || '(ohne Namen)'} sind keine Felder vereinbart.`);
   }
-  const read = contract.read || {};
+  return problems;
+}
+
+function readProblems(read, names) {
+  const problems = [];
   if (read.direction !== READ_DIRECTION && read.direction !== 'none')
     problems.push(`Die Leserichtung muss ${READ_DIRECTION} oder none sein.`);
   const readObjects = list(read.objects).map(text);
@@ -55,7 +52,11 @@ function contractProblems(contract) {
     problems.push('Die Leserichtung ist none, nennt aber Datenobjekte.');
   for (const name of readObjects)
     if (!names.has(name)) problems.push(`Lesen von ${name}: kein vereinbartes Datenobjekt.`);
-  const write = contract.write || {};
+  return problems;
+}
+
+function writeProblems(write, leadingSystem, names) {
+  const problems = [];
   if (!WRITE_MODES.has(write.mode))
     problems.push('Der Schreibmodus muss disabled oder enabled sein.');
   if (write.direction !== undefined && write.direction !== WRITE_DIRECTION)
@@ -65,10 +66,24 @@ function contractProblems(contract) {
     problems.push('Schreiben ist deaktiviert, nennt aber Datenobjekte.');
   if (write.mode === 'enabled' && !writeObjects.length)
     problems.push('Schreiben ist aktiviert, nennt aber kein Datenobjekt.');
-  if (write.mode === 'enabled' && text(contract.leadingSystem).toUpperCase() === 'CET')
+  if (write.mode === 'enabled' && text(leadingSystem).toUpperCase() === 'CET')
     problems.push('CET ist führend; ein Schreibweg in das Quellsystem widerspricht dem.');
   for (const name of writeObjects)
     if (!names.has(name)) problems.push(`Schreiben von ${name}: kein vereinbartes Datenobjekt.`);
+  return problems;
+}
+
+// Why a contract cannot be activated; empty when it can.
+function contractProblems(contract) {
+  if (!contract || typeof contract !== 'object' || Array.isArray(contract))
+    return ['Der Integrationsvertrag fehlt.'];
+  const problems = [];
+  if (!text(contract.leadingSystem)) problems.push('Das führende System fehlt.');
+  if (!text(contract.responsibleRole)) problems.push('Die verantwortliche Rolle fehlt.');
+  const names = new Set();
+  problems.push(...objectProblems(list(contract.objects), names));
+  problems.push(...readProblems(contract.read || {}, names));
+  problems.push(...writeProblems(contract.write || {}, contract.leadingSystem, names));
   const failure = contract.errorBehaviour || {};
   if (!text(failure.onFailure)) problems.push('Das Fehlerverhalten fehlt.');
   if (!text(failure.escalation)) problems.push('Der Eskalationsweg im Fehlerfall fehlt.');
@@ -172,7 +187,7 @@ function contractRows(contract, object, rows) {
       },
     };
   });
-  return { rows: out, droppedFields: [...dropped].sort() };
+  return { rows: out, droppedFields: [...dropped].sort((a, b) => a.localeCompare(b)) };
 }
 
 // Checks a write before the source is called.
