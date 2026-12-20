@@ -1744,6 +1744,28 @@ module.exports = {
           'POST /oauth/token'(req, res) {
             return this.oauthServer.token(req, res);
           },
+
+          // Cernion Connect (CC-03): separate OAuth authorization server for
+          // personal ChatGPT/Claude connections — see src/connect/oauth.js.
+          // 404 while CONNECT_ENABLED is not true.
+          'GET /.well-known/oauth-protected-resource/api/connect/mcp'(req, res) {
+            return this.connectHttp(res, (h) => h.oauth.protectedResource(req, res));
+          },
+          'GET /.well-known/oauth-authorization-server/connect'(req, res) {
+            return this.connectHttp(res, (h) => h.oauth.authorizationServer(req, res));
+          },
+          'POST /connect/oauth/register'(req, res) {
+            return this.connectHttp(res, (h) => h.oauth.register(req, res));
+          },
+          'GET /connect/oauth/authorize'(req, res) {
+            return this.connectHttp(res, (h) => h.oauth.authorizeGet(req, res));
+          },
+          'POST /connect/oauth/authorize'(req, res) {
+            return this.connectHttp(res, (h) => h.oauth.authorizePost(req, res));
+          },
+          'POST /connect/oauth/token'(req, res) {
+            return this.connectHttp(res, (h) => h.oauth.token(req, res));
+          },
         },
       },
       // OpenAI-compatible inbound facade (not under /api by design)
@@ -2951,6 +2973,18 @@ module.exports = {
           'DELETE /mcp'(req, res) {
             return this.mcpTransport.delete(req, res);
           },
+
+          // Cernion Connect MCP endpoint (CC-03): only Connect grant tokens and
+          // the Connect tool catalogue — see src/connect/mcp.js.
+          'POST /connect/mcp'(req, res) {
+            return this.connectHttp(res, (h) => h.mcp.post(req, res));
+          },
+          'GET /connect/mcp'(req, res) {
+            return this.connectHttp(res, (h) => h.mcp.get(req, res));
+          },
+          'DELETE /connect/mcp'(req, res) {
+            return this.connectHttp(res, (h) => h.mcp.delete(req, res));
+          },
         },
 
         callingOptions: {},
@@ -3895,6 +3929,20 @@ module.exports = {
     async authenticate(_ctx, _route, _req) {
       // Implement authentication logic here
       return null;
+    },
+
+    /**
+     * Runs a Cernion Connect HTTP handler from the local connect service, or
+     * answers 404 while Connect is disabled or not loaded.
+     */
+    connectHttp(res, run) {
+      const handlers = this.broker.getLocalService('connect')?.httpHandlers?.();
+      if (!handlers) {
+        res.writeHead(404, { [CONTENT_TYPE_HEADER]: CONTENT_TYPE_JSON });
+        res.end(JSON.stringify({ success: false, message: 'Not found' }));
+        return undefined;
+      }
+      return run(handlers);
     },
 
     /**
