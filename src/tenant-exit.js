@@ -217,7 +217,10 @@ async function buildPackage({ call, principal, at = new Date().toISOString(), re
     nonPortable: NON_PORTABLE,
     complete: classes.every((entry) => entry.status === 'included'),
   };
-  return { manifest: { ...manifest, packageHash: hash({ manifest, data }) }, data };
+  // The package hash covers the content and how it was gathered; who exported it and for which
+  // tenant come from the caller's credentials and stand in the manifest, outside the hash.
+  const covered = { format: manifest.format, createdAt: at, release, classes, data };
+  return { manifest: { ...manifest, packageHash: hash(covered) }, data };
 }
 
 module.exports = { CLASSES, NON_PORTABLE, buildPackage };

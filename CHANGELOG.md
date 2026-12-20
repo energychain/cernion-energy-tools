@@ -13,6 +13,8 @@
   `files.exitList` (original references without content).
 - `docs/governance/dependency-inventory.md` lists components, licences, data location,
   replaceability and exit impact.
+- The package hash covers format, time, release, the class entries and the content; who exported
+  it and for which tenant come from the caller's credentials and stand in the manifest only.
 
 ## Unreleased — The fallback says what happened and what helps now
 

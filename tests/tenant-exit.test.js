@@ -137,3 +137,19 @@ describe('tenant exit package', () => {
     });
   });
 });
+
+describe('package hash', () => {
+  const call = async (action) => (action === 'workbench.exit.cases' ? { items: [] } : {});
+  const build = (principal, at = '2026-12-20T00:00:00.000Z') =>
+    exit.buildPackage({ call, principal, at });
+
+  test('covers the content and time, not the credentials-derived exporter', async () => {
+    const a = await build({ tenantId: 'syn-t', actorId: 'svc:a' });
+    const b = await build({ tenantId: 'syn-t', actorId: 'svc:b' });
+    expect(a.manifest.createdBy).toBe('svc:a');
+    expect(b.manifest.createdBy).toBe('svc:b');
+    expect(a.manifest.packageHash).toBe(b.manifest.packageHash);
+    const later = await build({ tenantId: 'syn-t', actorId: 'svc:a' }, '2026-12-21T00:00:00.000Z');
+    expect(later.manifest.packageHash).not.toBe(a.manifest.packageHash);
+  });
+});
