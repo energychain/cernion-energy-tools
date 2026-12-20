@@ -147,7 +147,7 @@ module.exports = {
             doc.leasedUntil > now
           )
             continue;
-          if (!(doc.expiresAt > now)) {
+          if (!Number.isFinite(doc.expiresAt) || doc.expiresAt <= now) {
             await this.finish(doc, { status: 'expired' });
             continue;
           }

@@ -78,6 +78,37 @@ async def notify(chat_id, owner_id, message_id):
         log.warning("CET chat delivery notification failed: %s", type(error).__name__)
 
 
+def fields(item):
+    """deliveryId (None: malformed, no acknowledgement), chat id and text (None: unusable)."""
+    if not isinstance(item, dict):
+        return None, None, None
+    delivery_id = item.get("deliveryId")
+    if not (isinstance(delivery_id, str) and DELIVERY_ID.fullmatch(delivery_id)):
+        return None, None, None
+    chat_id = item.get("conversationId")
+    text = item.get("text")
+    chat_ok = isinstance(chat_id, str) and 0 < len(chat_id) <= 256
+    text_ok = isinstance(text, str) and 0 < len(text) <= MAX_TEXT
+    return delivery_id, chat_id if chat_ok else None, text if text_ok else None
+
+
+def answer_message(chat, history, message_id, text):
+    """An assistant message after the latest answer, under the model of that answer."""
+    parent_id = latest_answer_id(history)
+    parent = (history.get("messages") or {}).get(parent_id) or {}
+    models = (chat.chat or {}).get("models") or []
+    return {
+        "id": message_id,
+        "parentId": parent_id,
+        "childrenIds": [],
+        "role": "assistant",
+        "content": text,
+        "model": parent.get("model") or (models[0] if models else ""),
+        "done": True,
+        "timestamp": int(time.time()),
+    }
+
+
 class Filter:
     class Valves(BaseModel):
         ENABLED: bool = Field(default=True)
@@ -97,8 +128,7 @@ class Filter:
         return body
 
     def outlet(self, body, __request__=None):
-        self.ensure_loop(getattr(__request__, "app", None))
-        return body
+        return self.inlet(body, __request__)
 
     def _bootstrap(self):
         # Functions load lazily inside the running app; start right away where possible.
@@ -188,12 +218,10 @@ class Filter:
         """Writes one message; returns the acknowledgement or None for a malformed item."""
         from open_webui.models.chats import Chats
 
-        delivery_id = item.get("deliveryId") if isinstance(item, dict) else None
-        chat_id = item.get("conversationId") if isinstance(item, dict) else None
-        text = item.get("text") if isinstance(item, dict) else None
-        if not (isinstance(delivery_id, str) and DELIVERY_ID.fullmatch(delivery_id)):
+        delivery_id, chat_id, text = fields(item)
+        if delivery_id is None:
             return None
-        if not (isinstance(chat_id, str) and 0 < len(chat_id) <= 256 and isinstance(text, str) and 0 < len(text) <= MAX_TEXT):
+        if chat_id is None or text is None:
             return {"outcome": "rejected", "reason": "chat_not_found"}
 
         chat = await Chats.get_chat_by_id(chat_id)
@@ -209,19 +237,7 @@ class Filter:
         if await self.busy(app, chat_id):
             return {"outcome": "retry"}
 
-        parent_id = latest_answer_id(history)
-        parent = (history.get("messages") or {}).get(parent_id) or {}
-        models = (chat.chat or {}).get("models") or []
-        message = {
-            "id": message_id,
-            "parentId": parent_id,
-            "childrenIds": [],
-            "role": "assistant",
-            "content": text,
-            "model": parent.get("model") or (models[0] if models else ""),
-            "done": True,
-            "timestamp": int(time.time()),
-        }
+        message = answer_message(chat, history, message_id, text)
         saved = await Chats.upsert_message_to_chat_by_id_and_message_id(chat_id, message_id, message)
         if saved is None:
             return {"outcome": "retry"}
