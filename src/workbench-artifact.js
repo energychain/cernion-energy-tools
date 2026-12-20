@@ -180,14 +180,14 @@ const SOFT_CONTRACT = new Set([
 
 function validateArtifact(parsed, request, options) {
   const { schemaError } = require('./workbench-llm-repair');
-  const fail = (reason) => {
+  const fail = (reason, detail = '') => {
     if (options.lenient && SOFT_CONTRACT.has(reason)) return;
     const error = schemaError([], reason);
     error.repairInstruction =
       require('./workbench-answer-filter').repairForFilters(options.counts) +
       '\n' +
       instruction +
-      `\n${reason}. Bestellte Teile exakt: ${JSON.stringify(request.parts)}. Die Ausgabe war unvollständig oder entsprach nicht allen bestellten Teilen. Alle Teile neu und vollständig liefern.`;
+      `\n${reason}.${detail} Bestellte Teile exakt: ${JSON.stringify(request.parts)}. Die Ausgabe war unvollständig oder entsprach nicht allen bestellten Teilen. Alle Teile neu und vollständig liefern.`;
     throw error;
   };
   if (!request.parts?.length || parsed.artifact?.length !== request.parts.length)
@@ -195,6 +195,10 @@ function validateArtifact(parsed, request, options) {
   if (!parsed.artifact?.length) fail('artifact_filtered');
   const count = Math.min(request.parts?.length || 0, parsed.artifact?.length || 0);
   parsed.artifact = (parsed.artifact || []).slice(0, count);
+  // Named subjects belong to the deliverable as a whole, not to every part (T5 validation after
+  // #270: each of eight ordered parts, the file list included, had to name every subject; three
+  // repairs ran into the time budget). An internal part's text is collected for that check.
+  const internalText = [];
   for (let i = 0; i < count; i++) {
     const part = parsed.artifact[i],
       expected = request.parts[i];
@@ -221,12 +225,7 @@ function validateArtifact(parsed, request, options) {
     if (!part.content.length || (!options.lenient && part.content.length !== originalCount))
       fail('artifact_filtered');
     const content = part.content.map((claim) => claim.text).join('\n\n');
-    if (
-      !external &&
-      request.kind === 'internal' &&
-      request.subjects.some((name) => !`${part.title}\n${content}`.includes(name))
-    )
-      fail('artifact_subject_missing');
+    if (!external && request.kind === 'internal') internalText.push(`${part.title}\n${content}`);
     if (
       letter &&
       (!/(?:Guten Tag|Sehr geehrte)/iu.test(content) ||
@@ -280,6 +279,13 @@ function validateArtifact(parsed, request, options) {
         fail('artifact_columns_mismatch');
     }
   }
+  const whole = internalText.join('\n\n');
+  const missing = internalText.length
+    ? (request.subjects || []).filter((name) => !whole.includes(name))
+    : [];
+  // The repair is told which subjects are missing, so it can add them where they belong.
+  if (missing.length)
+    fail('artifact_subject_missing', ` Fehlende Gegenstände: ${JSON.stringify(missing)}.`);
   for (const field of ['interpretation', 'expectation', 'nextSteps', 'assumptions', 'draft'])
     parsed[field] = [];
 }
