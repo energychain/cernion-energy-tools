@@ -66,7 +66,19 @@ function isChatJobRequest(method, requestPath) {
   return m === 'GET' && /^\/v1\/chat\/jobs\/[0-9a-f-]{36}(?:\/message)?$/.test(pathOnly);
 }
 
+// The Open WebUI delivery writer claims and acknowledges CET messages for chats of its
+// organisation (services/chat-deliveries.service.js, Mitdenken E1).
+function isChatDeliveryRequest(method, requestPath) {
+  const m = String(method || '').toUpperCase();
+  const pathOnly = String(requestPath || '').split('?')[0];
+  return (
+    (m === 'GET' && pathOnly === '/api/workbench/deliveries') ||
+    (m === 'POST' && /^\/api\/workbench\/deliveries\/dlv_[a-f0-9]{32}\/ack$/.test(pathOnly))
+  );
+}
+
 module.exports = {
+  isChatDeliveryRequest,
   isChatJobRequest,
   isKnowledgeGatewayRequest,
   isReadMethod,

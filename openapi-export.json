@@ -6749,6 +6749,40 @@
         }
       }
     },
+    "/api/workbench/deliveries": {
+      "get": {
+        "operationId": "chat-deliveries_claim",
+        "summary": "Claim pending CET messages for chats of this Open WebUI organisation",
+        "tags": [
+          "Chat Deliveries"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Gateway token required"
+          }
+        }
+      }
+    },
+    "/api/workbench/deliveries/:deliveryId/ack": {
+      "post": {
+        "operationId": "chat-deliveries_ack",
+        "summary": "Report whether a claimed CET message was written into the chat",
+        "tags": [
+          "Chat Deliveries"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Unknown delivery"
+          }
+        }
+      }
+    },
     "/api/chatgpt-sidecar/sessions": {
       "post": {
         "operationId": "chatgpt-sidecar_createSession",

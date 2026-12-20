@@ -27,6 +27,7 @@ const {
   isOperationsRunbookInvocation,
   isDomainRouterAdvisoryInvocation,
   isKnowledgeGatewayRequest,
+  isChatDeliveryRequest,
   isSkillsRegistryReport,
 } = require('../src/gateway-request-classifiers');
 const { createMcpHttpHandlers } = require('../src/mcp-transport');
@@ -1215,6 +1216,8 @@ function enforceRbacForPath(roles, method, requestPath) {
     !isDomainRouterAdvisoryInvocation(m, requestPath) &&
     // Knowledge search is a read; the gateway's own ACL decides access.
     !isKnowledgeGatewayRequest(m, requestPath) &&
+    // Acknowledging a chat delivery; the delivery service accepts gateway tokens only.
+    !isChatDeliveryRequest(m, requestPath) &&
     // Skill activation counts of a licensed instance; the registry checks the licence scope.
     !isSkillsRegistryReport(m, requestPath)
   ) {
@@ -3096,6 +3099,7 @@ module.exports = {
                 !isChatgptSidecarTicketInvocation(req?.method, requestPath) &&
                 !isOperationsRunbookInvocation(req?.method, requestPath) &&
                 !isKnowledgeGatewayRequest(req?.method, requestPath) &&
+                !isChatDeliveryRequest(req?.method, requestPath) &&
                 !isSkillsRegistryReport(req?.method, requestPath)
               ) {
                 throw new Errors.MoleculerClientError(

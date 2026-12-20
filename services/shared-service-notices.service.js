@@ -295,6 +295,15 @@ module.exports = {
         });
       },
     },
+    // The preference also governs messages CET delivers into a chat (chat-deliveries, E1).
+    preferenceOf: {
+      visibility: 'protected',
+      params: personParams,
+      async handler(ctx) {
+        const doc = await this.read(ctx.params.tenantId, ctx.params.actorId);
+        return { preference: doc.preference || 'all' };
+      },
+    },
     setPreference: {
       rest: 'POST /preference',
       openapi: {
