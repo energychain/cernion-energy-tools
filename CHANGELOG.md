@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — CET delivers its addendum into the chat (Mitdenken E1)
+
+- Until now the addendum of the background reflection waited for the person's next message.
+  Decision E1 (19.12.): CET delivers messages by itself.
+- A reflection addendum about the last answer is queued for the person and their Open WebUI chat
+  (`services/chat-deliveries.service.js`). The new Open WebUI filter
+  `integrations/open-webui/cet_chat_delivery.py` claims it with the organisation's gateway token,
+  checks that the chat belongs to that person, appends it as an assistant message, marks the chat
+  unread and acknowledges. A delivered addendum is not repeated before the next answer; if the next
+  answer shows it first, the delivery is withdrawn.
+- Gateway tokens may use exactly `GET /api/workbench/deliveries` and
+  `POST /api/workbench/deliveries/:id/ack`; tenant and organisation come from the token. The notice
+  preference `off` also stops deliveries. `CET_CHAT_DELIVERY=off` disables queuing.
 ## Unreleased — Original, extraction, interpretation and human addition stay apart outside the answer (FR-INT-004)
 
 - `GET /api/workbench/cases/:caseId/state` now also returns `provenance`. It lists every evidence
