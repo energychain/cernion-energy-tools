@@ -24,7 +24,7 @@ const stubs = (overrides = {}) => {
       version: 1,
       model: { assignments: [{ processFamily: 'Abrechnung' }, { processFamily: 'Abrechnung' }] },
     }),
-    'function-activation.list': () => ({ rows: [] }),
+    'activation.list': () => ({ rows: [] }),
     'org-model.versions': () => ({ versions: [{ version: 1 }] }),
     'org-model.version': ({ version }) => ({ version, model: {} }),
     'role-proposals.list': () => ({ proposals: [] }),
@@ -111,6 +111,53 @@ describe('tenant exit package', () => {
     expect(byKey.cases.status).toBe('partial');
     expect(byKey.cases.problems[0]).toContain('SYN-CASE-1');
     expect(manifest.complete).toBe(false);
+  });
+
+  test('a case without a stored case state keeps its record; only other errors are problems', async () => {
+    const notFound = Object.assign(new Error('Case state not found'), {
+      code: 404,
+      type: 'WORKBENCH_NOT_FOUND',
+    });
+    const build = (stateError) =>
+      exit.buildPackage({
+        call: async (action, params = {}) => {
+          if (action === 'workbench.cases.state') throw stateError;
+          const service = stubs().find((s) => s.name === action.split('.')[0]);
+          return service.actions[action.split('.').slice(1).join('.')]({ params });
+        },
+        principal: { tenantId: 't1' },
+      });
+    const { manifest, data } = await build(notFound);
+    const cases = manifest.classes.find((entry) => entry.key === 'cases');
+    expect(cases).toMatchObject({ status: 'included', problems: [] });
+    expect(data.cases[0]).toMatchObject({ caseId: 'SYN-CASE-1', state: null });
+    expect(data.cases[0].summary.evidence).toHaveLength(1);
+    const failed = await build(new Error('Fallspeicher nicht erreichbar'));
+    expect(failed.manifest.classes.find((entry) => entry.key === 'cases').status).toBe('partial');
+    expect(failed.data.cases[0].summary.evidence).toHaveLength(1);
+  });
+
+  test('every action the package reads exists in a service of this repository', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const root = path.join(__dirname, '..');
+    const source = fs.readFileSync(path.join(root, 'src', 'tenant-exit.js'), 'utf8');
+    const called = [
+      ...new Set([...source.matchAll(/call\('([\w-]+)\.([\w.]+)'/g)].map((m) => m[0])),
+    ];
+    const services = fs
+      .readdirSync(path.join(root, 'services'))
+      .filter((file) => file.endsWith('.service.js'))
+      .map((file) => fs.readFileSync(path.join(root, 'services', file), 'utf8'));
+    const missing = called
+      .map((text) => /call\('([\w-]+)\.([\w.]+)'/.exec(text))
+      .filter(([, service, action]) => {
+        const owner = services.find((text) => text.includes(`name: '${service}'`));
+        return !owner || !(owner.includes(`'${action}'`) || owner.includes(`    ${action}: `));
+      })
+      .map(([, service, action]) => `${service}.${action}`);
+    expect(called.length).toBeGreaterThan(10);
+    expect(missing).toEqual([]);
   });
 
   describe('service', () => {
