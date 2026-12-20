@@ -86572,6 +86572,48 @@
         }
       }
     },
+    "/api/data-flows": {
+      "get": {
+        "operationId": "data-flows_status",
+        "summary": "Data flow register, its approval and the destinations observed (export)",
+        "tags": [
+          "Data Flows"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/data-flows/approve": {
+      "post": {
+        "operationId": "data-flows_approve",
+        "summary": "Approve the current data flow register",
+        "tags": [
+          "Data Flows"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/model-activation/error-rates": {
       "get": {
         "operationId": "model-activation_errorRates",
