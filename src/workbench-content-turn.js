@@ -2129,6 +2129,26 @@ async function runContentTurn(
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
+    // Mitdenken 1.2: ordered parts a partial delivery still lacks after the review are named and
+    // kept in the case state, never silently dropped.
+    const partialDelivery = require('./workbench-partial-delivery');
+    const stillMissing = partialDelivery.stillMissing(
+      reply?.metadata?.partial?.missing,
+      reply?.responseText
+    );
+    if (stillMissing.length && reply?.responseText) {
+      const cause = reply.metadata.partial.cause;
+      reply = {
+        ...reply,
+        responseText: `${reply.responseText}\n\n${partialDelivery.partialNote(stillMissing, cause)}`,
+      };
+      if (caseState)
+        caseState.pendingParts = partialDelivery.pendingParts(stillMissing, {
+          basis: situation.requestedOutput?.basis || envelope.userRequest,
+          cause,
+          turn: caseState.turn,
+        });
+    }
     // The readiness follows the answer when the person asks for it or asks for an action with
     // effect outside (FR-GAT-005): the safe next step and the blocked actions, never silently.
     if (

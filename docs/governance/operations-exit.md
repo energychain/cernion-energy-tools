@@ -33,3 +33,26 @@ die Modelle in derselben Zone. Open WebUI wird als eigener Container betrieben.
 - Der Modellanbieter ist über `LLM_PROVIDER` austauschbar, ohne Codeänderung.
 - Bei Vertragsende übergibt der Betreiber die Sicherung und die versionierte Konfiguration und
   löscht die Mandantendaten nach Bestätigung des Exports.
+
+## Exit-Paket je Mandant
+
+`GET /api/tenant-exit/package` (Mandantenadministration) erzeugt das Exit-Paket als JSON
+(`services/tenant-exit.service.js`, `src/tenant-exit.js`). Jede Objektklasse wird über die reguläre,
+zugriffsgeprüfte Aktion ihres Dienstes gelesen; das Manifest nennt je Klasse Status
+(`included`, `partial`, `error`), Anzahl, Inhalts-Hash, Quellaktionen, Grenzen und Fehler, dazu den
+Release-Stand und einen Hash über das ganze Paket.
+
+| Objektklasse            | Inhalt                                                                                                                  | Grenze                                                                        |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Fälle                   | Fallliste ohne Seitenbegrenzung, Fallübersicht mit Belegen, Fallzustand mit Umschlag, Korrekturen und Versionen je Turn | nur Fälle der eigenen Freigabestufe                                           |
+| Originalreferenzen      | Hash, Name, Typ, Größe, Fall- und Projektbezug je Original                                                              | ohne Dateiinhalt; Inhalt über `/api/files/:fileId/content` oder die Sicherung |
+| Auditdaten              | Verarbeitungsprotokolle der letzten 200 Turns                                                                           | Sicherheitsereignisse als hashverkettete Dateien vom Betreiber                |
+| Konfiguration           | Mandanten- und Nutzerzuordnungen, Mandantenaussagen                                                                     | Kontingente, Zustellkanäle werden neu gesetzt                                 |
+| Taxonomien              | Prozessfamilien, Funktionsaktivierung                                                                                   | instanzweite Kataloge über ihre Version                                       |
+| Rollenmodelle           | alle Versionen des Organisationsmodells, Rollenvorschläge                                                               | –                                                                             |
+| Korrekturen             | Korrekturprotokoll, Mandanten-Skills mit Versionen                                                                      | –                                                                             |
+| Modell-/Regelreferenzen | aktive Modellkonfiguration, Regressionsläufe                                                                            | Regelversionen je Fall stehen im Fallzustand                                  |
+
+`manifest.nonPortable` nennt, was das Paket nicht trägt, mit Migrationsweg und Restrisiko.
+`manifest.complete` ist nur wahr, wenn jede Klasse vollständig gelesen wurde. Abhängigkeiten und
+Lizenzgrenzen: [`dependency-inventory.md`](dependency-inventory.md).

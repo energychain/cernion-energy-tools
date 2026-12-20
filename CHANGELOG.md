@@ -17,6 +17,41 @@
   break, the end, or a capital letter; "Abs. 31" is no end). An excerpt that already ends its
   sentence keeps the next one.
 
+## Unreleased — Exit package per tenant and dependency inventory (NFR-005)
+
+- UAT NFR-005 desk review (19.12.): operations-exit.md described portability, but there was no
+  exit package for the agreed object classes and no dependency and licence inventory.
+- `GET /api/tenant-exit/package` (tenant admin) builds the exit package: cases with evidence
+  and case state, original references, audit data, configuration, taxonomies, role models,
+  corrections, model and rule references. Each class is read through the regular action of its
+  service and listed in the manifest with status, count, hash, sources and limits; what the
+  package cannot carry is named with migration path and residual risk.
+- New internal reads for it: `workbench.exit.cases` (all visible cases, admin only) and
+  `files.exitList` (original references without content).
+- `docs/governance/dependency-inventory.md` lists components, licences, data location,
+  replaceability and exit impact.
+- The package hash covers format, time, release, the class entries and the content; who exported
+  it and for which tenant come from the caller's credentials and stand in the manifest only.
+## Unreleased — A partial delivery names the ordered parts it lacks
+
+- An ordered deliverable salvaged after the time budget or the checks lost its missing parts
+  silently (T5 after #270: work order 7 was missing without a word). The answer now ends with
+  "Noch nicht enthalten: …" naming the missing parts or sections and the reason, and the case
+  state keeps them as `pendingParts` (order basis, parts, reason, turn). A part the review adds
+  afterwards is not named. The note promises no automatic continuation.
+## Unreleased — Data flow register and egress guard (SEC-004)
+
+- UAT SEC-004 desk review (19.12.): processing chain, model providers and storage were described,
+  but there was no register of processors per destination, no record of actual outbound flows,
+  no export, and an undeclared destination could be reached.
+- Every outbound HTTP request of the process (http/https, axios, fetch) is matched against the
+  data flow register and recorded per destination. `CET_EGRESS_MODE=observe` (default) reports
+  undeclared destinations as governance event `egress_undeclared`; `enforce` refuses them before
+  any data leaves; `off` disables the check.
+- A changed register applies to enforcement only after a platform admin approves it
+  (`POST /api/data-flows/approve`); `GET /api/data-flows` exports register, approvals and the
+  observed flows.
+
 ## Unreleased — The fallback says what happened and what helps now
 
 - Every time-budget fallback on reg02 since 12.12. (4 of 4) read "Das Modell ist gerade nicht
