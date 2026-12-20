@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "0f28027b26c81b32b063f48907993b606bc35e14fc6ccdc487c13b5d0d4d6428",
+  "sourceOpenApiHash": "9f401eeb926d2a50e5e3d253bcc6107308754bb349765ce55d2c23ab19261c20",
   "coverage": {
-    "rawOperationCount": 1358,
-    "operationCount": 1093,
-    "agentableCount": 1091,
+    "rawOperationCount": 1360,
+    "operationCount": 1095,
+    "agentableCount": 1093,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 485,
+      "data_read": 486,
       "admin": 25,
-      "object_store_write": 294,
+      "object_store_write": 295,
       "process_step": 28,
       "process_start": 56,
       "advisory_plan": 49,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1073,
+    "resolvedActionCount": 1075,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -11510,6 +11510,139 @@
       "aliases": [
         "PUT /api/company/companies/:id/confirm"
       ]
+    },
+    {
+      "operationId": "connect_listConnections",
+      "method": "GET",
+      "path": "/api/connect/connections",
+      "service": "connect",
+      "action": "connect.listConnections",
+      "summary": "List AI-platform connections of one tenant",
+      "tags": [
+        "Cernion Connect"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "connect.list_connections"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "connect:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "type": "string",
+            "description": "Tenant whose connections are listed.",
+            "extractionHint": "tenant_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "connect",
+          "list",
+          "connections",
+          "ai",
+          "platform",
+          "one",
+          "tenant",
+          "cernion"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me list ai-platform connections of one tenant"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "connect_revokeConnection",
+      "method": "POST",
+      "path": "/api/connect/connections/:id/revoke",
+      "service": "connect",
+      "action": "connect.revokeConnection",
+      "summary": "Revoke one AI-platform connection",
+      "tags": [
+        "Cernion Connect"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "connect.revoke_connection"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "connect:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "connect"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "connect",
+          "revoke",
+          "connection",
+          "one",
+          "ai",
+          "platform",
+          "cernion"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please revoke one ai-platform connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
     },
     {
       "operationId": "connection-rejection-evidence_list",

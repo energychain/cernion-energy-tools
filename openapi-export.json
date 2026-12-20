@@ -7549,6 +7549,57 @@
         ]
       }
     },
+    "/api/connect/connections": {
+      "get": {
+        "operationId": "connect_listConnections",
+        "summary": "List AI-platform connections of one tenant",
+        "tags": [
+          "Cernion Connect"
+        ],
+        "responses": {
+          "200": {
+            "description": "Connections of the tenant."
+          },
+          "403": {
+            "description": "Not full access."
+          }
+        },
+        "description": "Cernion Connect (CC-03). Lists ChatGPT/Claude connections without tokens. Requires a full-access token.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "tenant-demo"
+            },
+            "description": "Tenant whose connections are listed."
+          }
+        ]
+      }
+    },
+    "/api/connect/connections/:id/revoke": {
+      "post": {
+        "operationId": "connect_revokeConnection",
+        "summary": "Revoke one AI-platform connection",
+        "tags": [
+          "Cernion Connect"
+        ],
+        "responses": {
+          "200": {
+            "description": "Connection revoked."
+          },
+          "403": {
+            "description": "Not full access."
+          },
+          "404": {
+            "description": "Unknown connection."
+          }
+        },
+        "description": "Cernion Connect (CC-03). Revokes a single ChatGPT or Claude connection; other platforms of the same person stay connected. Requires a full-access token."
+      }
+    },
     "/api/connection-rejection-evidence/packages": {
       "post": {
         "operationId": "connection-rejection-evidence_create",

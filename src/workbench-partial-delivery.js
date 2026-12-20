@@ -31,7 +31,7 @@ const CAUSE = {
 function partialNote(missing, cause) {
   if (!missing.length) return '';
   const why = CAUSE[cause] || 'meine Prüfungen haben sie nicht freigegeben';
-  return `Noch nicht enthalten: ${missing.map(label).join('; ')}. Grund: ${why}. Diese Teile kann ich gesondert ausarbeiten, wenn du sie anforderst.`;
+  return `Noch nicht enthalten: ${missing.map(label).join('; ')}. Grund: ${why}. Wenn du möchtest, arbeite ich diese Teile als Nächstes aus.`;
 }
 
 function pendingParts(missing, { basis, cause, turn }) {
@@ -44,4 +44,29 @@ function pendingParts(missing, { basis, cause, turn }) {
   };
 }
 
-module.exports = { stillMissing, partialNote, pendingParts };
+// Mitdenken 1.3: the turn right after a partial delivery continues with the parts it lacked when
+// the understanding sees no new order of its own: a question about how to go on without new facts
+// (followupKind next_step) or an order that names no parts. A new order with its own parts, a
+// topic change or a later turn starts fresh. Structure only, no wording of the message is read.
+function resumePending(situation = {}, previous = null) {
+  const pending = previous?.pendingParts;
+  if (!pending?.parts?.length || pending.turn !== previous.turn) return null;
+  const own = situation.requestedOutput;
+  if (own?.requested && own.parts?.length) return null;
+  const continues =
+    situation.followupKind === 'next_step' ||
+    (own?.requested === true && !['none', 'new_information'].includes(situation.followupKind));
+  if (!continues) return null;
+  return {
+    requested: true,
+    basis: pending.basis,
+    kind: 'internal',
+    parts: pending.parts.map(({ whole: _whole, ...part }) => part),
+    constraints: own?.constraints || [],
+    forbiddenTerms: own?.forbiddenTerms || [],
+    subjects: [],
+    resumed: true,
+  };
+}
+
+module.exports = { stillMissing, partialNote, pendingParts, resumePending };
