@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const contracts = require('../src/integration-contracts');
 
 function deepClone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -170,10 +171,25 @@ module.exports = {
           throw error;
         }
 
+        // A contracted datasource is read only within its contract (RFP IR-002): the check runs
+        // before the source is called, and only the agreed fields leave the read.
+        const options = ctx.params.options || {};
+        const contract = await this.contractOf(ctx, ctx.params.sourceId);
+        const object = contract
+          ? contracts.checkRead(contract, {
+              object: options.object,
+              method: ctx.params.connectorConfig?.method,
+            })
+          : null;
+
         const startedAt = Date.now();
-        const result = await plugin.read(ctx.params.connectorConfig, ctx.params.options || {});
-        const rows = Array.isArray(result?.rows) ? result.rows : [];
-        const inferredSchema = result?.inferredSchema || buildInferredSchema(rows);
+        const result = await plugin.read(ctx.params.connectorConfig, options);
+        let rows = Array.isArray(result?.rows) ? result.rows : [];
+        let droppedFields;
+        if (object) ({ rows, droppedFields } = contracts.contractRows(contract, object, rows));
+        const inferredSchema =
+          (!object && result?.inferredSchema) ||
+          buildInferredSchema(rows.map(({ _provenance, ...row }) => row));
 
         return {
           success: true,
@@ -181,14 +197,67 @@ module.exports = {
           connectorType: plugin.type,
           rows,
           inferredSchema,
+          ...(object
+            ? {
+                provenance: {
+                  leadingSystem: contract.leadingSystem,
+                  object: object.name,
+                  contractVersion: contract.version,
+                  responsibleRole: contract.responsibleRole,
+                },
+                droppedFields,
+              }
+            : {}),
           readAt: new Date().toISOString(),
           durationMs: Date.now() - startedAt,
         };
       },
     },
 
+    // Writes to a source only within its contract (RFP IR-002). A refusal is a classified error
+    // raised before the source is called, so nothing changes in the source.
+    write: {
+      params: {
+        sourceId: { type: 'string', min: 1 },
+        object: { type: 'string', optional: true },
+        record: { type: 'object' },
+      },
+      openapi: {
+        summary: 'Write a record to a contracted datasource within its integration contract',
+        tags: ['DataSources'],
+      },
+      async handler(ctx) {
+        const source = await this.sourceOf(ctx, ctx.params.sourceId);
+        const object = contracts.checkWrite(source?.integrationContract || null, {
+          object: ctx.params.object,
+        });
+        const plugin = this.requirePlugin(source.connectorType);
+        if (typeof plugin.write !== 'function')
+          throw contracts.contractError(
+            'INTEGRATION_WRITE_UNSUPPORTED',
+            `Der Connector ${plugin.type} kann nicht schreiben; es wurde nichts geändert.`
+          );
+        const fields = new Set(object.fields);
+        const record = Object.fromEntries(
+          Object.entries(ctx.params.record).filter(([key]) => fields.has(key))
+        );
+        const result = await plugin.write(source.connectorConfig || {}, {
+          object: object.name,
+          record,
+        });
+        return {
+          success: true,
+          sourceId: source.id,
+          object: object.name,
+          contractVersion: source.integrationContract.version,
+          result: result ?? null,
+        };
+      },
+    },
+
     inferSchema: {
       params: {
+        sourceId: { type: 'string', optional: true },
         connectorType: { type: 'string', min: 1 },
         connectorConfig: { type: 'object' },
         sampleRows: { type: 'number', integer: true, min: 1, optional: true, convert: true },
@@ -197,6 +266,7 @@ module.exports = {
         const sampleRows = ctx.params.sampleRows || this.settings.inferSampleRows;
 
         const readResult = await ctx.call('datasource-connector.read', {
+          sourceId: ctx.params.sourceId,
           connectorType: ctx.params.connectorType,
           connectorConfig: ctx.params.connectorConfig,
           options: {
@@ -265,6 +335,22 @@ module.exports = {
         `Datasource connector plugins loaded: ${this.plugins.size} total ` +
           `(built-in: ${builtInLoaded.length}, custom: ${customLoaded.length})`
       );
+    },
+
+    // The registered datasource, when the registry runs in this broker; a read without a
+    // registered source (ad-hoc config, schema preview) has no contract.
+    async sourceOf(ctx, sourceId) {
+      if (!sourceId) return null;
+      if (!this.broker.registry.hasService('datasource-registry')) return null;
+      try {
+        return (await ctx.call('datasource-registry.get', { id: sourceId }))?.data || null;
+      } catch (error) {
+        if (String(error?.message || '').startsWith('Datasource not found')) return null;
+        throw error;
+      }
+    },
+    async contractOf(ctx, sourceId) {
+      return (await this.sourceOf(ctx, sourceId))?.integrationContract || null;
     },
 
     requirePlugin(connectorType) {

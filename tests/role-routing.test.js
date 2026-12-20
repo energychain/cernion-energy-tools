@@ -81,7 +81,8 @@ describe('routing by role (#1019 A3)', () => {
       },
     });
     broker.createService({
-      name: 'shared-service-notices',
+      // The real service name, so a stub cannot hide a call to a service that does not exist.
+      name: require('../services/shared-service-notices.service').name,
       actions: {
         enqueueMemory(ctx) {
           notices.push(ctx.params);
