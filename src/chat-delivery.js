@@ -52,6 +52,14 @@ async function deliverAddendum(service, p, envelope, merged, reflection, logger)
   }
 }
 
+// The chat received the addendum (with its label): the case state no longer holds it for the next
+// answer. A newer addendum stays.
+function withoutDeliveredAddendum(current, deliveredText) {
+  const pending = current?.pendingAddendum;
+  if (!pending || deliveredText !== `${ADDENDUM_LABEL} ${pending}`) return null;
+  return { ...current, pendingAddendum: '', pendingAddendumTurn: 0 };
+}
+
 // The next answer showed the addendum itself: the delivery is withdrawn.
 function withdrawAddendumDelivery(service, p, envelope, before, after) {
   if (!before?.pendingAddendum || after?.pendingAddendum || !service.broker) return null;
@@ -68,4 +76,5 @@ module.exports = {
   chatDeliveryEnabled,
   deliverAddendum,
   withdrawAddendumDelivery,
+  withoutDeliveredAddendum,
 };

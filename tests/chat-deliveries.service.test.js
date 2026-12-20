@@ -255,4 +255,15 @@ describe('reflection addendum as delivery (workbench case state)', () => {
       ],
     ]);
   });
+  test('a delivered addendum (with its label) is not shown again; a newer one stays', () => {
+    const delivered = `Ergänzung zu meiner letzten Antwort: ${reflection.addendum}`;
+    expect(caseState.withoutDeliveredAddendum(merged, delivered)).toEqual({
+      ...merged,
+      pendingAddendum: '',
+      pendingAddendumTurn: 0,
+    });
+    const newer = { turn: 4, pendingAddendum: 'Neuer Nachtrag.', pendingAddendumTurn: 4 };
+    expect(caseState.withoutDeliveredAddendum(newer, delivered)).toBeNull();
+    expect(caseState.withoutDeliveredAddendum({ turn: 3 }, delivered)).toBeNull();
+  });
 });

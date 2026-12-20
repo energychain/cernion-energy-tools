@@ -974,10 +974,7 @@ module.exports = {
           this.conversationsDb,
           { tenantId, actorId },
           { channel: 'open-webui', conversationId },
-          (current) =>
-            current?.pendingAddendum === text
-              ? { ...current, pendingAddendum: '', pendingAddendumTurn: 0 }
-              : null
+          (current) => require('../src/chat-delivery').withoutDeliveredAddendum(current, text)
         );
         return { cleared: Boolean(cleared) };
       },
