@@ -6,6 +6,8 @@
  * specialist tools run through core.runTool (access check + usage journal).
  */
 
+const { regulatoryEvidenceTool } = require('./regulatory-evidence');
+
 const DENIAL_TEXT = {
   connection_revoked: 'Diese Verbindung wurde getrennt. Bitte neu verbinden.',
   entitlements_unavailable:
@@ -82,8 +84,38 @@ function usageStatusTool(core) {
   };
 }
 
-function buildConnectTools(core) {
-  return [myContextTool(core), usageStatusTool(core)];
+// Specialist tools run through core.runTool; its refusals carry only a code.
+function withReadableRefusals(tool) {
+  return {
+    ...tool,
+    async run(token, args, ctx) {
+      const result = await tool.run(token, args, ctx);
+      if (result?.status === 'nicht_berechtigt') return denied(result.reason);
+      if (result?.status === 'kontingent_erschoepft')
+        return {
+          ...result,
+          hinweis: `Das Kontingent Ihrer Organisation ist für diesen Zeitraum aufgebraucht. Nächster Zeitraum ab ${result.nextWindowStart}.`,
+        };
+      if (result?.status === 'bereits_verarbeitet')
+        return {
+          ...result,
+          hinweis: 'Diese Anfrage wurde bereits verarbeitet und nicht erneut gezählt.',
+        };
+      return result;
+    },
+  };
+}
+
+/**
+ * @param {object} core              connect core
+ * @param {object} [opts]
+ * @param {Function} [opts.callAction] broker call for specialist tools; without it only the
+ *                                     free status tools are offered.
+ */
+function buildConnectTools(core, { callAction } = {}) {
+  const tools = [myContextTool(core), usageStatusTool(core)];
+  if (callAction) tools.push(withReadableRefusals(regulatoryEvidenceTool(core, { callAction })));
+  return tools;
 }
 
 module.exports = { buildConnectTools, denied, DENIAL_TEXT };
