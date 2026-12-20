@@ -2122,7 +2122,8 @@ async function runContentTurn(
     // The addendum is checked together with the answer it precedes.
     const beforeAddendum = caseState;
     ({ reply, caseState } = workbenchCaseState.withAddendum(reply, caseState));
-    require('./chat-delivery').withdrawAddendumDelivery(
+    // Withdrawal runs in the background; failures are caught inside.
+    void require('./chat-delivery').withdrawHeldDeliveries(
       service,
       p,
       envelope,
