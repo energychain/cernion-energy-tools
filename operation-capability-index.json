@@ -2,17 +2,17 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "df527ae9e9d7785825cbe7fd9e56c087d8baf054ad45a6a014e71d48ae2b0d2e",
+  "sourceOpenApiHash": "01ab70fc3062616e48f9d207802dc190ecc1d9a26e0ac3fed307c256de5ba768",
   "coverage": {
-    "rawOperationCount": 1350,
-    "operationCount": 1086,
-    "agentableCount": 1084,
+    "rawOperationCount": 1356,
+    "operationCount": 1091,
+    "agentableCount": 1089,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 480,
+      "data_read": 483,
       "admin": 25,
-      "object_store_write": 293,
-      "process_step": 27,
+      "object_store_write": 294,
+      "process_step": 28,
       "process_start": 56,
       "advisory_plan": 49,
       "draft_write": 20,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1066,
+    "resolvedActionCount": 1071,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -35400,6 +35400,134 @@
       ]
     },
     {
+      "operationId": "data-flows_status",
+      "method": "GET",
+      "path": "/api/data-flows",
+      "service": "data-flows",
+      "action": "data-flows.status",
+      "summary": "Data flow register, its approval and the destinations observed (export)",
+      "tags": [
+        "Data Flows"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "data-flows.status"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "data-flows:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "data",
+          "flows",
+          "status",
+          "flow",
+          "register,",
+          "its",
+          "approval",
+          "destinations",
+          "observed",
+          "(export)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me data flow register, its approval and the destinations observed (export)"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "data-flows_approve",
+      "method": "POST",
+      "path": "/api/data-flows/approve",
+      "service": "data-flows",
+      "action": "data-flows.approve",
+      "summary": "Approve the current data flow register",
+      "tags": [
+        "Data Flows"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_step",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "data-flows.approve"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "data-flows:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "data-flows"
+      ],
+      "sideEffects": [
+        "advances_process_state"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Check for a companion reject/cancel/rollback operation on the same resource before treating this as final.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "data",
+          "flows",
+          "approve",
+          "current",
+          "flow",
+          "register"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please approve the current data flow register"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "datapoint_list",
       "method": "GET",
       "path": "/api/datapoint/",
@@ -37809,6 +37937,13 @@
             "type": "array",
             "description": null,
             "extractionHint": null
+          },
+          {
+            "name": "integrationContract",
+            "in": "body",
+            "type": "object",
+            "description": "Integration contract (RFP IR-002): leadingSystem, objects with fields, read, write, errorBehaviour, responsibleRole",
+            "extractionHint": null
           }
         ]
       },
@@ -38682,6 +38817,76 @@
         "negativeCues": [],
         "examples": [
           "Please trigger datasource refresh"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "datasource-connector_write",
+      "method": "POST",
+      "path": "/api/datasources/:sourceId/write",
+      "service": "datasources",
+      "action": "datasource-connector.write",
+      "summary": "Write a record to a contracted datasource within its integration contract",
+      "tags": [
+        "DataSources"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "datasources.datasource-connector_write"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "datasources:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "datasources"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "datasource",
+          "connector",
+          "write",
+          "record",
+          "to",
+          "contracted",
+          "within",
+          "its",
+          "integration",
+          "contract",
+          "datasources",
+          "data",
+          "sources"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please write a record to a contracted datasource within its integration contract"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -63277,6 +63482,71 @@
       "aliases": []
     },
     {
+      "operationId": "datasource-registry_integrationContracts",
+      "method": "GET",
+      "path": "/api/integration-contracts",
+      "service": "integration-contracts",
+      "action": "datasource-registry.integrationContracts",
+      "summary": "Export the integration contracts of all contracted datasources",
+      "tags": [
+        "DataSources"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "integration-contracts.datasource-registry_integration_contracts"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "integration-contracts:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "datasource",
+          "registry",
+          "integration",
+          "contracts",
+          "export",
+          "all",
+          "contracted",
+          "datasources",
+          "data",
+          "sources"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me export the integration contracts of all contracted datasources"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/datasource-registry/integration-contracts"
+      ]
+    },
+    {
       "operationId": "interface-placeholder_listGaps",
       "method": "GET",
       "path": "/api/interface-placeholder/gaps",
@@ -68750,6 +69020,72 @@
         "negativeCues": [],
         "examples": [
           "Please approve the active model configuration citing a stored, passed regression run"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "model-activation_errorRates",
+      "method": "GET",
+      "path": "/api/model-activation/error-rates",
+      "service": "model-activation",
+      "action": "model-activation.errorRates",
+      "summary": "Error rates per reference case class over the stored regression runs",
+      "tags": [
+        "Model Activation"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "model-activation.error_rates"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "model-activation:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "model",
+          "activation",
+          "error",
+          "rates",
+          "per",
+          "reference",
+          "case",
+          "class",
+          "over",
+          "stored",
+          "regression",
+          "runs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me error rates per reference case class over the stored regression runs"
         ],
         "synonyms": [
           "VDMI",

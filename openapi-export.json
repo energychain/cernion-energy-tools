@@ -30911,6 +30911,11 @@
                       "crm"
                     ],
                     "default": []
+                  },
+                  "integrationContract": {
+                    "type": "object",
+                    "description": "Integration contract (RFP IR-002): leadingSystem, objects with fields, read, write, errorBehaviour, responsibleRole",
+                    "default": null
                   }
                 }
               },
@@ -30941,6 +30946,27 @@
                       "ttlSeconds": 900
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasource-registry/integration-contracts": {
+      "get": {
+        "operationId": "datasource-registry_integrationContracts",
+        "summary": "Export the integration contracts of all contracted datasources",
+        "tags": [
+          "DataSources"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
                 }
               }
             }
@@ -82464,6 +82490,48 @@
         "description": "Returns all loaded connector plugins with their type identifier, description, and JSON Schema for connectorConfig validation. Used by the UI to dynamically render the connector configuration form."
       }
     },
+    "/api/datasources/:sourceId/write": {
+      "post": {
+        "operationId": "datasource-connector_write",
+        "summary": "Write a record to a contracted datasource within its integration contract",
+        "tags": [
+          "DataSources"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integration-contracts": {
+      "get": {
+        "operationId": "datasource-registry_integrationContracts",
+        "summary": "Export the integration contracts of all contracted datasources",
+        "tags": [
+          "DataSources"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tenants/:id/quotas": {
       "get": {
         "operationId": "tenant-quota_getQuotas",
@@ -86487,6 +86555,69 @@
       "get": {
         "operationId": "model-activation_run",
         "summary": "One stored regression run with its cases and deltas",
+        "tags": [
+          "Model Activation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/data-flows": {
+      "get": {
+        "operationId": "data-flows_status",
+        "summary": "Data flow register, its approval and the destinations observed (export)",
+        "tags": [
+          "Data Flows"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/data-flows/approve": {
+      "post": {
+        "operationId": "data-flows_approve",
+        "summary": "Approve the current data flow register",
+        "tags": [
+          "Data Flows"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/model-activation/error-rates": {
+      "get": {
+        "operationId": "model-activation_errorRates",
+        "summary": "Error rates per reference case class over the stored regression runs",
         "tags": [
           "Model Activation"
         ],
