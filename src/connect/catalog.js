@@ -21,15 +21,10 @@ function findItem(catalog, sku) {
   return allItems(catalog).find((item) => item.sku === sku) || null;
 }
 
-function validateCatalog(catalog) {
+function itemErrors(items) {
   const errors = [];
-  if (!catalog || typeof catalog !== 'object') return { valid: false, errors: ['catalog missing'] };
-  if (!catalog.catalogVersion) errors.push('catalogVersion missing');
-  if (!/^[A-Z]{3}$/.test(String(catalog.currency || ''))) errors.push('currency must be ISO 4217');
-  const modules = new Set(catalog.modules || []);
-  const planSkus = new Set((catalog.plans || []).map((plan) => plan.sku));
   const seen = new Set();
-  for (const item of allItems(catalog)) {
+  for (const item of items) {
     if (!item.sku || !Number.isInteger(item.version) || item.version < 1) {
       errors.push(`invalid sku/version ${item.sku}@${item.version}`);
       continue;
@@ -37,23 +32,49 @@ function validateCatalog(catalog) {
     const key = itemKey(item);
     if (seen.has(key)) errors.push(`duplicate sku ${key}`);
     seen.add(key);
-    if (item.netCents !== null && item.netCents !== undefined && !Number.isInteger(item.netCents)) {
+    if (item.netCents != null && !Number.isInteger(item.netCents)) {
       errors.push(`${key} netCents must be an integer or null`);
     }
   }
-  for (const plan of catalog.plans || []) {
+  return errors;
+}
+
+function planErrors(plans, moduleCount) {
+  const errors = [];
+  for (const plan of plans) {
     if (!Number.isInteger(plan.seats) || plan.seats < 1) errors.push(`${plan.sku} seats invalid`);
     if (!Number.isInteger(plan.calls) || plan.calls < 0) errors.push(`${plan.sku} calls invalid`);
-    if (plan.moduleCount > modules.size) errors.push(`${plan.sku} moduleCount exceeds modules`);
+    if (plan.moduleCount > moduleCount) errors.push(`${plan.sku} moduleCount exceeds modules`);
   }
-  for (const addon of catalog.addons || []) {
-    for (const planSku of addon.plans || []) {
-      if (!planSkus.has(planSku)) errors.push(`${addon.sku} references unknown plan ${planSku}`);
+  return errors;
+}
+
+function addonErrors(addons, planSkus, modules) {
+  const errors = [];
+  for (const addon of addons) {
+    const unknownPlans = (addon.plans || []).filter((planSku) => !planSkus.has(planSku));
+    for (const planSku of unknownPlans) {
+      errors.push(`${addon.sku} references unknown plan ${planSku}`);
     }
     if (addon.module && !modules.has(addon.module)) {
       errors.push(`${addon.sku} references unknown module ${addon.module}`);
     }
   }
+  return errors;
+}
+
+function validateCatalog(catalog) {
+  if (!catalog || typeof catalog !== 'object') return { valid: false, errors: ['catalog missing'] };
+  const errors = [];
+  if (!catalog.catalogVersion) errors.push('catalogVersion missing');
+  if (!/^[A-Z]{3}$/.test(String(catalog.currency || ''))) errors.push('currency must be ISO 4217');
+  const modules = new Set(catalog.modules || []);
+  const plans = catalog.plans || [];
+  errors.push(
+    ...itemErrors(allItems(catalog)),
+    ...planErrors(plans, modules.size),
+    ...addonErrors(catalog.addons || [], new Set(plans.map((plan) => plan.sku)), modules)
+  );
   return { valid: errors.length === 0, errors };
 }
 
@@ -63,7 +84,7 @@ function canonical(value) {
   if (value && typeof value === 'object') {
     return Object.fromEntries(
       Object.keys(value)
-        .sort()
+        .sort((a, b) => a.localeCompare(b))
         .map((key) => [key, canonical(value[key])])
     );
   }
@@ -102,7 +123,7 @@ function applyImport(preview, store, { confirm, environment } = {}) {
   const created = [];
   for (const row of preview) {
     if (row.status !== 'new') continue;
-    store.set(row.key, JSON.parse(JSON.stringify(row.item)));
+    store.set(row.key, structuredClone(row.item));
     created.push(row.key);
   }
   return { created, unchanged: preview.length - created.length };
@@ -132,7 +153,7 @@ function isSellable(catalog, prices, sku, at) {
   if ((catalog.locked || []).includes(sku)) return false;
   if (!findItem(catalog, sku)) return false;
   const price = resolvePrice(prices, sku, at);
-  return Boolean(price && price.status === 'approved' && price.currency === catalog.currency);
+  return price?.status === 'approved' && price.currency === catalog.currency;
 }
 
 function includedModules(catalog, plan, includedModule) {
@@ -146,50 +167,39 @@ function includedModules(catalog, plan, includedModule) {
   return [includedModule];
 }
 
-/**
- * Internal offer draft. Never switches the plan on its own: the caller picks
- * the plan, the calculator only prices what was picked.
- */
-function buildQuote(
-  catalog,
-  prices,
-  { plan: planSku, persons, modules = [], extraModules = [], includedModule, setup = false, at }
-) {
-  const plan = (catalog.plans || []).find((item) => item.sku === planSku);
-  if (!plan) throw new Error(`unknown plan ${planSku}`);
-  if (!Number.isInteger(persons) || persons < 1)
-    throw new Error('persons must be a positive integer');
-  const included = includedModules(catalog, plan, includedModule);
+function findAddon(catalog, predicate) {
+  return (catalog.addons || []).find(predicate) || null;
+}
 
-  for (const module of extraModules) {
-    if (included.includes(module)) throw new Error(`${module} is already included in ${plan.sku}`);
-  }
-  const wanted = [...new Set([...modules, ...extraModules])].filter((m) => !included.includes(m));
-
-  const positions = [{ sku: plan.sku, quantity: 1, recurring: plan.period === 'month' }];
-  const extraSeats = Math.max(0, persons - plan.seats);
+function addonPositions(catalog, plan, { extraSeats, wanted, setup }) {
+  const positions = [];
   if (extraSeats > 0) {
-    const seatAddon = (catalog.addons || []).find((addon) => addon.sku === 'CC-SEAT');
-    if (!seatAddon || !seatAddon.plans.includes(plan.sku)) {
+    const seatAddon = findAddon(catalog, (addon) => addon.sku === 'CC-SEAT');
+    if (!seatAddon?.plans.includes(plan.sku)) {
       throw new Error(`${plan.sku} allows at most ${plan.seats} seats`);
     }
     positions.push({ sku: 'CC-SEAT', quantity: extraSeats, recurring: true });
   }
   for (const module of wanted) {
-    const addon = (catalog.addons || []).find(
+    const addon = findAddon(
+      catalog,
       (item) => item.module === module && item.plans.includes(plan.sku)
     );
     if (!addon) throw new Error(`module ${module} cannot be added to ${plan.sku}`);
     positions.push({ sku: addon.sku, quantity: 1, recurring: true });
   }
   if (setup) {
-    const setupAddon = (catalog.addons || []).find((addon) => addon.sku === 'CC-SETUP');
-    if (!setupAddon || !setupAddon.plans.includes(plan.sku)) {
+    const setupAddon = findAddon(catalog, (addon) => addon.sku === 'CC-SETUP');
+    if (!setupAddon?.plans.includes(plan.sku)) {
       throw new Error(`CC-SETUP is not available for ${plan.sku}`);
     }
     positions.push({ sku: 'CC-SETUP', quantity: 1, recurring: false });
   }
+  return positions;
+}
 
+// Prices each position in place. A missing price leaves the totals null.
+function priceTotals(positions, prices, at) {
   const missingPrices = [];
   let monthly = 0;
   let oneTime = 0;
@@ -207,19 +217,51 @@ function buildQuote(
     if (position.recurring) monthly += position.totalNetCents;
     else oneTime += position.totalNetCents;
   }
+  const complete = missingPrices.length === 0;
+  return {
+    missingPrices,
+    monthlyNetCents: complete ? monthly : null,
+    oneTimeNetCents: complete ? oneTime : null,
+  };
+}
+
+/**
+ * Internal offer draft. Never switches the plan on its own: the caller picks
+ * the plan, the calculator only prices what was picked.
+ */
+function buildQuote(
+  catalog,
+  prices,
+  { plan: planSku, persons, modules = [], extraModules = [], includedModule, setup = false, at }
+) {
+  const plan = (catalog.plans || []).find((item) => item.sku === planSku);
+  if (!plan) throw new Error(`unknown plan ${planSku}`);
+  if (!Number.isInteger(persons) || persons < 1) {
+    throw new Error('persons must be a positive integer');
+  }
+  const included = includedModules(catalog, plan, includedModule);
+  const doubled = extraModules.find((module) => included.includes(module));
+  if (doubled) throw new Error(`${doubled} is already included in ${plan.sku}`);
+  const wanted = [...new Set([...modules, ...extraModules])].filter((m) => !included.includes(m));
+  const extraSeats = Math.max(0, persons - plan.seats);
+
+  const positions = [
+    { sku: plan.sku, quantity: 1, recurring: plan.period === 'month' },
+    ...addonPositions(catalog, plan, { extraSeats, wanted, setup }),
+  ];
+  const totals = priceTotals(positions, prices, at);
 
   const quota = { seats: plan.seats + extraSeats, calls: plan.calls, window: plan.window };
   if (plan.days) quota.days = plan.days;
-  const complete = missingPrices.length === 0;
   return {
     catalogVersion: catalog.catalogVersion,
     currency: catalog.currency,
     plan: plan.sku,
     modules: [...included, ...wanted],
     positions,
-    monthlyNetCents: complete ? monthly : null,
-    oneTimeNetCents: complete ? oneTime : null,
-    missingPrices,
+    monthlyNetCents: totals.monthlyNetCents,
+    oneTimeNetCents: totals.oneTimeNetCents,
+    missingPrices: totals.missingPrices,
     quota,
     sellable: positions.every((position) => isSellable(catalog, prices, position.sku, at)),
   };
