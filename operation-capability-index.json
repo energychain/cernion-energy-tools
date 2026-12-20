@@ -2,17 +2,17 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "9ea8cdea43ef3ce506fe3fe2076c940b79cc183113d6ee66096843ce0c12a2ee",
+  "sourceOpenApiHash": "0f28027b26c81b32b063f48907993b606bc35e14fc6ccdc487c13b5d0d4d6428",
   "coverage": {
-    "rawOperationCount": 1354,
-    "operationCount": 1089,
-    "agentableCount": 1087,
+    "rawOperationCount": 1358,
+    "operationCount": 1093,
+    "agentableCount": 1091,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 482,
+      "data_read": 485,
       "admin": 25,
       "object_store_write": 294,
-      "process_step": 27,
+      "process_step": 28,
       "process_start": 56,
       "advisory_plan": 49,
       "draft_write": 20,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1069,
+    "resolvedActionCount": 1073,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -35398,6 +35398,134 @@
       "aliases": [
         "GET /api/dashboard-api/zaehlpark-finanzierung-szenario-cockpit"
       ]
+    },
+    {
+      "operationId": "data-flows_status",
+      "method": "GET",
+      "path": "/api/data-flows",
+      "service": "data-flows",
+      "action": "data-flows.status",
+      "summary": "Data flow register, its approval and the destinations observed (export)",
+      "tags": [
+        "Data Flows"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "data-flows.status"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "data-flows:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "data",
+          "flows",
+          "status",
+          "flow",
+          "register,",
+          "its",
+          "approval",
+          "destinations",
+          "observed",
+          "(export)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me data flow register, its approval and the destinations observed (export)"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "data-flows_approve",
+      "method": "POST",
+      "path": "/api/data-flows/approve",
+      "service": "data-flows",
+      "action": "data-flows.approve",
+      "summary": "Approve the current data flow register",
+      "tags": [
+        "Data Flows"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_step",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "data-flows.approve"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "data-flows:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "data-flows"
+      ],
+      "sideEffects": [
+        "advances_process_state"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Check for a companion reject/cancel/rollback operation on the same resource before treating this as final.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "data",
+          "flows",
+          "approve",
+          "current",
+          "flow",
+          "register"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please approve the current data flow register"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
     },
     {
       "operationId": "datapoint_list",
@@ -85298,6 +85426,69 @@
       "aliases": []
     },
     {
+      "operationId": "tenant-exit_package",
+      "method": "GET",
+      "path": "/api/tenant-exit/package",
+      "service": "tenant-exit",
+      "action": "tenant-exit.package",
+      "summary": "Exit package of the tenant: object classes with manifest, hashes and limits",
+      "tags": [
+        "Exit"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "tenant-exit.package"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "tenant-exit:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "tenant",
+          "exit",
+          "package",
+          "object",
+          "classes",
+          "with",
+          "manifest,",
+          "hashes",
+          "limits"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me exit package of the tenant: object classes with manifest, hashes and limits"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "tenant-memory-policy_cleanup",
       "method": "POST",
       "path": "/api/tenant-memory-policy/cleanup",
@@ -96303,6 +96494,70 @@
         "negativeCues": [],
         "examples": [
           "Please acknowledge a workbench event after visible delivery"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_exit_cases",
+      "method": "GET",
+      "path": "/api/workbench/exit/cases",
+      "service": "workbench",
+      "action": "workbench.exit.cases",
+      "summary": "All visible cases of the tenant (ids and status) for the exit package; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.exit_cases"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "exit",
+          "cases",
+          "all",
+          "visible",
+          "tenant",
+          "(ids",
+          "status)",
+          "package;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me all visible cases of the tenant (ids and status) for the exit package; admin only"
         ],
         "synonyms": [
           "agent infrastructure",

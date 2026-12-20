@@ -171,6 +171,8 @@ function createCaseState() {
     reflectedAtTurn: 0,
     pendingAddendum: '',
     pendingAddendumTurn: 0,
+    // Ordered parts a partial delivery left out (Mitdenken 1.2): order basis, parts, reason, turn.
+    pendingParts: null,
   };
 }
 
