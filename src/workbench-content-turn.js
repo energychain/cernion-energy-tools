@@ -718,6 +718,13 @@ async function runContentTurn(
   }
   situation.conversationPreferences =
     situation.conversationPreferences || previous?.conversationPreferences || {};
+  // Mitdenken 1.3: the parts the previous delivery lacked come first when the person goes on
+  // without a new order (src/workbench-partial-delivery.js).
+  const resumedOutput = require('./workbench-partial-delivery').resumePending(
+    situation,
+    pending?.caseState
+  );
+  if (resumedOutput) situation.requestedOutput = resumedOutput;
   if (situation.requestedOutput?.requested) {
     situation.requestedOutput.forbiddenTerms = [
       ...new Set([
@@ -2150,6 +2157,9 @@ async function runContentTurn(
           cause,
           turn: caseState.turn,
         });
+    } else if (caseState?.pendingParts && situation.requestedOutput?.requested) {
+      // A complete ordered delivery, the continued parts included, leaves nothing pending.
+      caseState.pendingParts = null;
     }
     // The readiness follows the answer when the person asks for it or asks for an action with
     // effect outside (FR-GAT-005): the safe next step and the blocked actions, never silently.

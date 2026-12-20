@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `394bd658e2cb85068f67583e9b06ed1f81c855d51b176d2468f10dc6bc474329`
+Source SHA-256: `75daad67f3cb37e0d6781b07a70e986de174778b332e0e4b37ab096408c642bf`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -483,19 +483,17 @@ None.
 - fn-vdmi-portfolio-gatekeeping
 - fn-vnb-100-tage-assessment
 
-## unresolvedStaticEvents (120)
+## unresolvedStaticEvents (118)
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"api","ref":"services/api.service.js:542: dynamic emission"}
+- {"service":"api","ref":"services/api.service.js:541: dynamic emission"}
 - {"service":"api","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"api","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"assets","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"business-intelligence","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"capability-broker","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"capability-broker","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"chat-deliveries","ref":"src/job-store.js:67: dynamic emission"}
-- {"service":"chat-deliveries","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"company","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"cookbook","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"cookbook","ref":"src/llm-client.js:228: dynamic emission"}
@@ -583,7 +581,7 @@ None.
 - {"service":"journal","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"notices","ref":"services/shared-service-notices.service.js:421: spread event handlers"}
+- {"service":"notices","ref":"services/shared-service-notices.service.js:412: spread event handlers"}
 - {"service":"notices","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"notices","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"skill-index","ref":"src/job-store.js:67: dynamic emission"}

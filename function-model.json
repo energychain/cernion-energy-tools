@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "394bd658e2cb85068f67583e9b06ed1f81c855d51b176d2468f10dc6bc474329",
+  "sourceHash": "75daad67f3cb37e0d6781b07a70e986de174778b332e0e4b37ab096408c642bf",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -167310,10 +167310,6 @@
         },
         {
           "kind": "service",
-          "ref": "src/chat-delivery.js"
-        },
-        {
-          "kind": "service",
           "ref": "src/clarification-policy-registry.js"
         },
         {
@@ -211891,7 +211887,7 @@
       },
       {
         "service": "api",
-        "ref": "services/api.service.js:542: dynamic emission"
+        "ref": "services/api.service.js:541: dynamic emission"
       },
       {
         "service": "api",
@@ -211915,14 +211911,6 @@
       },
       {
         "service": "capability-broker",
-        "ref": "src/llm-client.js:228: dynamic emission"
-      },
-      {
-        "service": "chat-deliveries",
-        "ref": "src/job-store.js:67: dynamic emission"
-      },
-      {
-        "service": "chat-deliveries",
         "ref": "src/llm-client.js:228: dynamic emission"
       },
       {
@@ -212275,7 +212263,7 @@
       },
       {
         "service": "notices",
-        "ref": "services/shared-service-notices.service.js:421: spread event handlers"
+        "ref": "services/shared-service-notices.service.js:412: spread event handlers"
       },
       {
         "service": "notices",
