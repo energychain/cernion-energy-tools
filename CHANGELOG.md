@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Exit package: taxonomies readable, case records kept without a case state (NFR-005)
+
+- The first export on production showed two defects of #268:
+  - Taxonomies were missing: the package called `function-activation.list`, but the service is
+    named `activation`. The class reported `error`.
+  - 49 of 80 cases had no stored case state (older cases, or cases never worked on in a
+    conversation). The 404 for the missing state discarded the case record, so only the case id
+    and an error text went into the package, and the class showed `partial`.
+- A case without a stored case state is now exported with its record and `state: null`. Only other
+  errors are problems, and they keep the record as well.
+- A test reads every action the package calls and fails when no service of the repository
+  defines it. The old test stubs carried the wrong name, so it went unnoticed.
+
 ## Unreleased — Exit package per tenant and dependency inventory (NFR-005)
 
 - UAT NFR-005 desk review (19.12.): operations-exit.md described portability, but there was no
