@@ -57,10 +57,9 @@ function deadlineNotice(caseState, { previous = null, now = new Date() } = {}) {
   if (caseState.deadlineNoticeFor === key) return null;
   const subject = intent.object || intent.task;
   const what = subject ? `Die Frist für ${subject}` : 'Die Frist in diesem Fall';
-  const when =
-    stage.days < 0
-      ? `ist am ${germanDate(day)} abgelaufen`
-      : `läuft ${stage.days === 0 ? 'heute' : 'morgen'} ab (${germanDate(day)})`;
+  let when = `ist am ${germanDate(day)} abgelaufen`;
+  if (stage.days >= 0)
+    when = `läuft ${stage.days === 0 ? 'heute' : 'morgen'} ab (${germanDate(day)})`;
   return { text: `Hinweis zur Frist: ${what} ${when}.`, key };
 }
 
