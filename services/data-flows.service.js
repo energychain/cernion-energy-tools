@@ -115,10 +115,7 @@ module.exports = {
       endkey: 'approval:￿',
       include_docs: true,
     });
-    const last = rows
-      .map((row) => row.doc)
-      .filter((doc) => doc?.register)
-      .at(-1);
+    const last = rows.map((row) => row.doc).findLast((doc) => doc?.register);
     guard.setApproved(last?.register || NOTHING_APPROVED);
     const current = guard.snapshot();
     if (current.approved) return;
