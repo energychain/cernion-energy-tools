@@ -81,9 +81,12 @@ function contractProblems(contract) {
   if (!text(contract.leadingSystem)) problems.push('Das führende System fehlt.');
   if (!text(contract.responsibleRole)) problems.push('Die verantwortliche Rolle fehlt.');
   const names = new Set();
-  problems.push(...objectProblems(list(contract.objects), names));
-  problems.push(...readProblems(contract.read || {}, names));
-  problems.push(...writeProblems(contract.write || {}, contract.leadingSystem, names));
+  // Arguments run in order: the objects fill `names` before the read and write paths use them.
+  problems.push(
+    ...objectProblems(list(contract.objects), names),
+    ...readProblems(contract.read || {}, names),
+    ...writeProblems(contract.write || {}, contract.leadingSystem, names)
+  );
   const failure = contract.errorBehaviour || {};
   if (!text(failure.onFailure)) problems.push('Das Fehlerverhalten fehlt.');
   if (!text(failure.escalation)) problems.push('Der Eskalationsweg im Fehlerfall fehlt.');
