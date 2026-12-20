@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — The default data flow register covers every default endpoint of the code (SEC-004)
+
+- The default register from #269 lacked five destinations the code calls without configuration:
+  the Cernion MCP tools (`mcp.cernion.de`), the web search (`search.corrently.cloud`), Nominatim,
+  Overpass and Open-Meteo. In `enforce` mode those functions would have been cut off.
+- They are now declared with processor, role, purpose, data categories and storage location.
+- A test scans `src/` and `services/` for default endpoint URLs and fails when one is neither
+  declared nor listed as no outbound request.
+- The transparency document says how the operator register replaces the default one and that it
+  is checked in `observe` mode until nothing is undeclared, before approval and `enforce`.
+
 ## Unreleased — A partial delivery names the ordered parts it lacks
 
 - An ordered deliverable salvaged after the time budget or the checks lost its missing parts

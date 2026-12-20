@@ -184,3 +184,42 @@ describe('data-flows service', () => {
     ]);
   });
 });
+
+// Every endpoint the code calls by default (a URL literal as fallback or constant) is declared in
+// the default register, so enforce mode does not cut off a function silently. URLs that are no
+// outbound request of the process are listed with their reason.
+describe('default register covers the default endpoints of the code', () => {
+  const NOT_REQUESTED = {
+    'api.cernion.de': 'own instance (OpenAPI server field, MaStR monitor of the same deployment)',
+    'cernion.de': 'CORS origin',
+    'cernion.example': 'example values',
+    'cdn.jsdelivr.net': 'script tag in a generated report, loaded by the browser',
+    'github.com': 'ontology IRI',
+    'www.bundesnetzagentur.de': 'link in a generated report',
+  };
+  const sources = (root) =>
+    fs
+      .readdirSync(root, { recursive: true })
+      .filter((file) => String(file).endsWith('.js'))
+      .map((file) => fs.readFileSync(path.join(root, String(file)), 'utf8'));
+
+  test('no default endpoint is missing from the register', () => {
+    const repo = path.join(__dirname, '..');
+    const literal = /(?:\|\||=)\s*[`'"]https:\/\/([a-z0-9.-]+)/g;
+    const hosts = new Set(
+      [...sources(path.join(repo, 'src')), ...sources(path.join(repo, 'services'))].flatMap(
+        (text) => [...text.matchAll(literal)].map((match) => match[1])
+      )
+    );
+    const register = JSON.parse(
+      fs.readFileSync(path.join(repo, 'src', 'data-flow-register.default.json'), 'utf8')
+    );
+    const declared = (host) =>
+      register.entries.some((entry) =>
+        entry.host.startsWith('*.') ? host.endsWith(entry.host.slice(1)) : entry.host === host
+      );
+    const missing = [...hosts].filter((host) => !declared(host) && !NOT_REQUESTED[host]);
+    expect(missing).toEqual([]);
+    expect(register.entries.every((entry) => !guard.entryProblems(entry).length)).toBe(true);
+  });
+});
