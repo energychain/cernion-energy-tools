@@ -2194,6 +2194,8 @@ module.exports = {
           'GET /model-activation/runs': 'model-activation.runs',
           'GET /model-activation/runs/:runId': 'model-activation.run',
           'GET /tenant-exit/package': 'tenant-exit.package',
+          'GET /data-flows': 'data-flows.status',
+          'POST /data-flows/approve': 'data-flows.approve',
           'GET /model-activation/error-rates': 'model-activation.errorRates',
           // HITL (v0.44)
           'POST /hitl/items': 'hitl.create',

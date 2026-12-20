@@ -113,6 +113,8 @@ function recordSecurityEvent({
 }
 
 const GOVERNANCE_KINDS = new Set([
+  'data_flow_register_unapproved',
+  'egress_undeclared',
   'gate_blocked',
   'llm_training_blocked',
   'model_activation_unapproved',

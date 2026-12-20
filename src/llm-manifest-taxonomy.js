@@ -245,6 +245,8 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Model Activation': 'governance',
   // tenant exit package (RFP NFR-005)
   Exit: 'governance',
+  // data flow register and egress guard (RFP SEC-004)
+  'Data Flows': 'governance',
   Analytics: 'platform',
   'Interface Placeholder': 'platform',
   'Investment Planning': 'grid-planning',
