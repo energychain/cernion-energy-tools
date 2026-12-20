@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Evidence package with error rates per case class (AI-005)
+
+- UAT AI-005 desk review (19.12.): the building blocks existed (function register, model
+  regression set, reference gate, HITL), but there was no evidence package with the required
+  sections and no error rate per case class traceable to method and data.
+- `GET /api/model-activation/error-rates` computes the error rate per reference case class over
+  the stored regression runs, optionally for one configuration; it names the population, the
+  metric, the recorded failure reasons and the ids of the failed runs.
+- `docs/governance/ai-evidence-package.md` collects test design, data set origin, error rates,
+  robustness and misuse tests, data protection, HITL and override, known limits and validity.
 ## Unreleased — Repeated requests no longer push a case's notes out of view
 
 - COR-004 rerun after #272 (20.12.): the catalog answer is gone, but F-361 showed the note taken
