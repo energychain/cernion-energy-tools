@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — A partial delivery names the ordered parts it lacks
+
+- An ordered deliverable salvaged after the time budget or the checks lost its missing parts
+  silently (T5 after #270: work order 7 was missing without a word). The answer now ends with
+  "Noch nicht enthalten: …" naming the missing parts or sections and the reason, and the case
+  state keeps them as `pendingParts` (order basis, parts, reason, turn). A part the review adds
+  afterwards is not named. The note promises no automatic continuation.
+
 ## Unreleased — Second-person confirmations reach the notice queue; partial deliveries are visible
 
 - Knowledge answers with wide reach asked a second person or the accountable role for confirmation

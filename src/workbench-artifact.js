@@ -376,7 +376,24 @@ function renderArtifact(parts, request) {
     .join('\n\n');
 }
 
+// The ordered parts and sections a delivered artifact lacks (Mitdenken 1.2): parts by position,
+// sections by their heading. A format comparison of the outline, no reading of the content.
+function missingParts(request, artifact = []) {
+  return (request?.parts || []).flatMap((expected, index) => {
+    const part = artifact[index];
+    if (!part) return [{ ...expected, sections: expected.sections || [], whole: true }];
+    const text = (part.content || []).map((claim) => claim.text).join('\n');
+    const headings = [...text.matchAll(/^#{1,6}\s+(.+?)\s*$/gm)].map((match) => match[1]);
+    const sections = (expected.sections || []).filter(
+      (section) => !headings.some((heading) => sameHeading(heading, section))
+    );
+    return sections.length ? [{ ...expected, sections, whole: false }] : [];
+  });
+}
+
 module.exports = {
+  missingParts,
+  sameHeading,
   SOFT_CONTRACT,
   instruction,
   headingKey,

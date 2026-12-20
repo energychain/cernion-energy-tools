@@ -2551,7 +2551,17 @@ async function answer({
       answerMs: Math.max(1, Math.round(performance.now() - phaseStarted)),
       metadata: {
         degraded: Boolean(run.recoveredReason),
-        ...(run.partial ? { partial: run.partial } : {}),
+        ...(run.partial
+          ? {
+              partial: {
+                ...run.partial,
+                missing: require('./workbench-artifact').missingParts(
+                  situation.requestedOutput,
+                  result.artifact
+                ),
+              },
+            }
+          : {}),
       },
     };
   }
