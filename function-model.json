@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "75daad67f3cb37e0d6781b07a70e986de174778b332e0e4b37ab096408c642bf",
+  "sourceHash": "84471627962100cb95d1ca33898b276d8fd198e6d01f38467fedc0b13b8b7f48",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -167963,6 +167963,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-dataset-reply.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
