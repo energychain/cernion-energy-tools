@@ -70,19 +70,19 @@ beforeAll(async () => {
   const core = createConnectCore({ consoleClient });
   const oauth = createConnectOAuthHandlers({ core });
   const mcp = createConnectMcpHandlers({ core, tools: buildConnectTools(core) });
-  const routes = {
-    'GET /.well-known/oauth-protected-resource/api/connect/mcp': oauth.protectedResource,
-    'GET /.well-known/oauth-authorization-server/connect': oauth.authorizationServer,
-    'POST /connect/oauth/register': oauth.register,
-    'GET /connect/oauth/authorize': oauth.authorizeGet,
-    'POST /connect/oauth/authorize': oauth.authorizePost,
-    'POST /connect/oauth/token': oauth.token,
-    'POST /api/connect/mcp': mcp.post,
-    'GET /api/connect/mcp': mcp.get,
-    'DELETE /api/connect/mcp': mcp.delete,
-  };
+  const routes = new Map([
+    ['GET /.well-known/oauth-protected-resource/api/connect/mcp', oauth.protectedResource],
+    ['GET /.well-known/oauth-authorization-server/connect', oauth.authorizationServer],
+    ['POST /connect/oauth/register', oauth.register],
+    ['GET /connect/oauth/authorize', oauth.authorizeGet],
+    ['POST /connect/oauth/authorize', oauth.authorizePost],
+    ['POST /connect/oauth/token', oauth.token],
+    ['POST /api/connect/mcp', mcp.post],
+    ['GET /api/connect/mcp', mcp.get],
+    ['DELETE /api/connect/mcp', mcp.delete],
+  ]);
   server = http.createServer((req, res) => {
-    const handler = routes[`${req.method} ${req.url.split('?')[0]}`];
+    const handler = routes.get(`${req.method} ${req.url.split('?')[0]}`);
     if (!handler) {
       res.writeHead(404);
       res.end();
