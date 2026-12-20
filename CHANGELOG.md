@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — The fallback says what happened and what helps now
+
+- Every time-budget fallback on reg02 since 12.12. (4 of 4) read "Das Modell ist gerade nicht
+  verfügbar", although the model had answered and the turn ran out of time over repairs and checks.
+- The fallback now opens with the actual cause: a model that never delivered keeps the plain
+  unavailability; a turn that ran out of time after several attempts says so with the number of
+  attempts; an answer the checks did not release says that statements were not sufficiently backed
+  by the material. Without open questions a closing line names what helps now (request one of the
+  ordered parts first, name the decisive material, or retry later). Built from the reason code and
+  the turn state only, without a model call.
+
 ## Unreleased — Second-person confirmations reach the notice queue; partial deliveries are visible
 
 - Knowledge answers with wide reach asked a second person or the accountable role for confirmation

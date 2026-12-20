@@ -1360,13 +1360,58 @@ function missingForDraft(situation) {
     .join('\n');
 }
 
+const MODEL_UNAVAILABLE =
+  'Das Modell ist gerade nicht verfügbar; eine verlässliche neue Bewertung kann ich deshalb noch nicht formulieren.';
+const PROVIDER_REASONS = new Set(['provider_error', 'provider_quota']);
+
+// Mitdenken 1.1: the fallback says what happened and what helps now. Built from the reason code
+// and the turn state only, without a model call, so the fallback itself cannot fail. A model
+// that never delivered (a single failed or pending call) keeps the plain unavailability; a turn
+// whose model answered but whose answer ran out of time or was not released by the checks says
+// so instead of blaming the model (T5: four of four time-budget turns read "Modell nicht
+// verfügbar").
+function fallbackCause({ reason, modelFailed, attempts }) {
+  if (PROVIDER_REASONS.has(reason) || (modelFailed && (attempts || 0) <= 1))
+    return modelFailed ? 'model' : 'none';
+  if (reason === 'time_budget_exceeded') return 'time';
+  if (reason) return 'checks';
+  return modelFailed ? 'model' : 'none';
+}
+
+function fallbackOpening(cause, attempts) {
+  const tries = attempts > 1 ? ` (${attempts} Anläufe)` : '';
+  if (cause === 'model') return MODEL_UNAVAILABLE;
+  if (cause === 'time')
+    return `Die Ausarbeitung ist in der verfügbaren Zeit nicht fertig geworden${tries}; eine verlässliche neue Bewertung kann ich deshalb noch nicht formulieren.`;
+  if (cause === 'checks')
+    return `Meine Prüfungen haben die ausgearbeitete Antwort nicht freigegeben${tries}, weil Aussagen darin nicht ausreichend durch die Unterlagen belegt waren; eine verlässliche neue Bewertung ist deshalb nicht zustande gekommen.`;
+  return 'Eine verlässliche neue Bewertung ist gerade nicht zustande gekommen.';
+}
+
+function fallbackGuidance(cause, situation, hasFindings) {
+  const parts = situation?.requestedOutput?.requested
+    ? (situation.requestedOutput.parts || []).length
+    : 0;
+  const found = hasFindings ? ' Die Fundstellen unten sind bereits gefunden und geprüft.' : '';
+  if (cause === 'model')
+    return 'Was jetzt hilft: dieselbe Bitte in ein paar Minuten noch einmal senden.';
+  if (cause === 'time')
+    return parts > 1
+      ? `Was jetzt hilft: zuerst nur einen Teil der ${parts} bestellten Teile anfordern oder die wichtigsten Unterlagen nennen.${found}`
+      : `Was jetzt hilft: die Bitte enger fassen oder die wichtigste Unterlage nennen.${found}`;
+  if (cause === 'checks')
+    return `Was jetzt hilft: die Aussage oder Unterlage nennen, auf die es ankommt, oder die Bitte enger fassen.${found}`;
+  return '';
+}
+
 function fallbackAnswer(
   situation,
   evidence = [],
   questions = [],
   draftRequested = false,
   modelFailed = false,
-  message = ''
+  message = '',
+  { reason = '', attempts = 0 } = {}
 ) {
   // Working evidence meant only for the answer model (micro-agent findings, loop and core
   // material) never reaches the person unprocessed; the fallback lists citable sources only.
@@ -1392,10 +1437,9 @@ function fallbackAnswer(
               )
           )
       : '';
+  const cause = fallbackCause({ reason, modelFailed, attempts });
   return [
-    modelFailed
-      ? 'Das Modell ist gerade nicht verfügbar; eine verlässliche neue Bewertung kann ich deshalb noch nicht formulieren.'
-      : 'Eine verlässliche neue Bewertung ist gerade nicht zustande gekommen.',
+    fallbackOpening(cause, attempts),
     draftRequested ? 'Der Entwurf ist gerade nicht sauber zustande gekommen.' : '',
     // RFP AI-004: a failed draft still names what is missing and never fills it by estimate.
     draftRequested ? missingForDraft(situation) : '',
@@ -1403,6 +1447,7 @@ function fallbackAnswer(
     reported ? 'Die Einordnung bleibt vorläufig, bis die offenen Angaben geklärt sind.' : '',
     findings.length ? `Gefundene Fundstellen:\n${findings.join('\n')}` : '',
     ...questions.map((item) => safeSituationText(item.question, 1200)).filter(Boolean),
+    questions.length ? '' : fallbackGuidance(cause, situation, findings.length > 0),
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -1962,15 +2007,18 @@ function answerBody({
   decisive,
   result,
   modelFailed,
+  failure = {},
 }) {
   if (draft && (isDraftRequest(message) || (!claims.length && answerStatus !== 'fallback')))
     return [];
   if (draftRequested && !draft)
-    return [fallbackAnswer(situation, evidence, questions, true, modelFailed, message)];
+    return [fallbackAnswer(situation, evidence, questions, true, modelFailed, message, failure)];
   if (!claims.length && answerStatus !== 'fallback' && questions.length)
     return questions.map((item) => item.question);
   if (!claims.length)
-    return [fallbackAnswer(situation, evidence, questions, draftRequested, modelFailed, message)];
+    return [
+      fallbackAnswer(situation, evidence, questions, draftRequested, modelFailed, message, failure),
+    ];
   const questionLines = questions.map((item) => item.question);
   const steps = new Set(result.nextSteps || []);
   const body = [
@@ -2679,6 +2727,7 @@ async function answer({
     decisive: decisive && !run.writtenFreely,
     result,
     modelFailed,
+    failure: { reason: answerStatus === 'fallback' ? fallback : '', attempts: run.attempts },
   });
   if (draftWithheld && answerStatus !== 'fallback')
     lines.push('Einen Entwurf erstelle ich, sobald die offenen Angaben vorliegen.');
