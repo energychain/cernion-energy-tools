@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — Missing parts are worked out in the background and delivered (Mitdenken 2.1)
+
+- Since #275 a partial delivery keeps the ordered parts it lacked as `pendingParts`, and since #279
+  the next turn continues with them. Until then the person waited, or had to ask.
+- Right after such a turn CET now works out exactly those parts in the background, without the
+  turn's time budget (`PENDING_COMPLETION_TIMEOUT_MS`, default 120 s), on the same answer path
+  and with the same case review as a turn.
+- The result goes into the person's own Open WebUI chat as a `pending_parts` delivery (E1). Without
+  that channel it precedes the next answer once, labelled as handed in later.
+- It is kept only while the case is still at that turn. What it delivered is cleared from
+  `pendingParts`, so the next turn does not repeat it; a part it still lacks stays pending.
+- Switch: `PENDING_COMPLETION` (on wherever the background reflection runs).
+- Also fixed: a delivered reflection addendum is now recognised with its label, so the next answer
+  no longer repeats it.
+
 ## Unreleased — The next turn continues with the parts that were missing (Mitdenken 1.3)
 
 - Since #275 a partial delivery names the ordered parts it lacks and keeps them as `pendingParts`.

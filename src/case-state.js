@@ -173,6 +173,10 @@ function createCaseState() {
     pendingAddendumTurn: 0,
     // Ordered parts a partial delivery left out (Mitdenken 1.2): order basis, parts, reason, turn.
     pendingParts: null,
+    // Those parts worked out in the background (Mitdenken 2.1), shown with the next answer unless
+    // the chat received them already.
+    pendingCompletion: '',
+    pendingCompletionTurn: 0,
   };
 }
 
