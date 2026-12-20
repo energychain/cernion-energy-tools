@@ -38,11 +38,11 @@ const ERROR_TEXT = {
 
 function escapeHtml(value) {
   return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 function getBaseUrl(req) {
@@ -136,33 +136,33 @@ function renderForm(params, error) {
 </body></html>`;
 }
 
+async function protectedResource(req, res) {
+  const base = getBaseUrl(req);
+  writeJson(res, 200, {
+    resource: `${base}${RESOURCE_PATH}`,
+    authorization_servers: [`${base}${ISSUER_PATH}`],
+    scopes_supported: ['connect'],
+    bearer_methods_supported: ['header'],
+    resource_name: 'Cernion Connect',
+  });
+}
+
+async function authorizationServer(req, res) {
+  const base = getBaseUrl(req);
+  writeJson(res, 200, {
+    issuer: `${base}${ISSUER_PATH}`,
+    authorization_endpoint: `${base}${AUTHORIZE_PATH}`,
+    token_endpoint: `${base}${TOKEN_PATH}`,
+    registration_endpoint: `${base}${REGISTER_PATH}`,
+    response_types_supported: ['code'],
+    grant_types_supported: ['authorization_code'],
+    code_challenge_methods_supported: ['S256'],
+    token_endpoint_auth_methods_supported: ['none'],
+    scopes_supported: ['connect'],
+  });
+}
+
 function createConnectOAuthHandlers({ core, store = new OAuthStore() }) {
-  async function protectedResource(req, res) {
-    const base = getBaseUrl(req);
-    writeJson(res, 200, {
-      resource: `${base}${RESOURCE_PATH}`,
-      authorization_servers: [`${base}${ISSUER_PATH}`],
-      scopes_supported: ['connect'],
-      bearer_methods_supported: ['header'],
-      resource_name: 'Cernion Connect',
-    });
-  }
-
-  async function authorizationServer(req, res) {
-    const base = getBaseUrl(req);
-    writeJson(res, 200, {
-      issuer: `${base}${ISSUER_PATH}`,
-      authorization_endpoint: `${base}${AUTHORIZE_PATH}`,
-      token_endpoint: `${base}${TOKEN_PATH}`,
-      registration_endpoint: `${base}${REGISTER_PATH}`,
-      response_types_supported: ['code'],
-      grant_types_supported: ['authorization_code'],
-      code_challenge_methods_supported: ['S256'],
-      token_endpoint_auth_methods_supported: ['none'],
-      scopes_supported: ['connect'],
-    });
-  }
-
   async function register(req, res) {
     try {
       const body = await readBody(req);
@@ -186,7 +186,7 @@ function createConnectOAuthHandlers({ core, store = new OAuthStore() }) {
 
   async function validateRequest(params) {
     const client = await core.getClient(params.client_id);
-    if (!client || !client.redirectUris.includes(params.redirect_uri)) return 'invalid_client';
+    if (!client?.redirectUris.includes(params.redirect_uri)) return 'invalid_client';
     if (!params.code_challenge || (params.code_challenge_method || 'S256') !== 'S256')
       return 'pkce';
     return null;

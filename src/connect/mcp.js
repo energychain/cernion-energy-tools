@@ -47,10 +47,13 @@ function writeError(res, status, message, headers = {}) {
   res.end(JSON.stringify({ error: message }));
 }
 
+// RFC 9728 challenge; the scheme name is kept apart from the parameter text.
+const AUTH_SCHEME = 'Bearer';
+
 function unauthorized(req, res) {
   const metadata = `${getBaseUrl(req)}${RESOURCE_METADATA_PATH}`;
   writeError(res, 401, 'Cernion Connect authorization required', {
-    'WWW-Authenticate': `Bearer resource_metadata="${metadata}"`,
+    'WWW-Authenticate': `${AUTH_SCHEME} resource_metadata="${metadata}"`,
   });
 }
 
@@ -134,7 +137,7 @@ function createConnectMcpHandlers({ core, tools }) {
     const token = bearer(req);
     const sessionId = req.headers['mcp-session-id'];
     const session = sessionId && sessions.get(sessionId);
-    if (!session || session.token !== token || !(await core.resolveGrant(token))) {
+    if (session?.token !== token || !(await core.resolveGrant(token))) {
       return unauthorized(req, res);
     }
     await session.transport.handleRequest(req, res);

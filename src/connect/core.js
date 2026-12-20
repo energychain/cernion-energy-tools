@@ -80,10 +80,10 @@ function freeToolDenial(snapshot, connection) {
   if (snapshot.tenantId !== connection.tenantId) return 'tenant_mismatch';
   if (snapshot.status === 'outside_term') return 'outside_term';
   if (snapshot.status !== 'active') return 'no_active_order';
-  const member = (snapshot.members || []).find(
+  const active = (snapshot.members || []).some(
     (m) => m.memberId === connection.memberId && m.status === 'active'
   );
-  return member ? null : 'member_not_active';
+  return active ? null : 'member_not_active';
 }
 
 function publicConnection(doc) {
@@ -138,7 +138,7 @@ function createConnectCore({
    */
   async function connect({ code, clientId, redirectUri }) {
     const client = await getClient(clientId);
-    if (!client || !client.redirectUris.includes(redirectUri)) throw fail('invalid_client');
+    if (!client?.redirectUris.includes(redirectUri)) throw fail('invalid_client');
     const provider = providerForRedirect(redirectUri, { allowOther: allowOtherClients });
     if (!provider) throw fail('unsupported_client');
     const member = await consoleClient.redeemCode(code);
@@ -184,7 +184,7 @@ function createConnectCore({
 
   async function resolveGrant(token) {
     const doc = await findByToken(token);
-    if (!doc || doc.status !== 'active') return null;
+    if (doc?.status !== 'active') return null;
     return publicConnection(doc);
   }
 

@@ -15,7 +15,8 @@ function consoleError(code, status) {
 
 function createConsoleClient({ baseUrl, token, fetchImpl = globalThis.fetch, timeoutMs = 4000 }) {
   if (!baseUrl) throw new Error('CONNECT_CONSOLE_URL is not configured');
-  const root = baseUrl.replace(/\/+$/, '');
+  let root = String(baseUrl);
+  while (root.endsWith('/')) root = root.slice(0, -1);
 
   async function request(path, { method = 'GET', body } = {}) {
     const controller = new AbortController();
