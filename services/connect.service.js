@@ -100,7 +100,12 @@ module.exports = {
     });
     this.http = {
       oauth: createConnectOAuthHandlers({ core: this.core }),
-      mcp: createConnectMcpHandlers({ core: this.core, tools: buildConnectTools(this.core) }),
+      mcp: createConnectMcpHandlers({
+        core: this.core,
+        tools: buildConnectTools(this.core, {
+          callAction: (action, params, opts) => this.broker.call(action, params, opts),
+        }),
+      }),
     };
   },
 

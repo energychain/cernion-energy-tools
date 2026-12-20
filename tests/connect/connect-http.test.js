@@ -17,6 +17,8 @@ function fakeConsole() {
   const codes = new Map([
     ['INVITE-ADA', { id: 'cmem-ada', tenantId: 'testwerk-nord' }],
     ['INVITE-ADMIN', { id: 'cmem-admin', tenantId: 'testwerk-nord' }],
+    ['INVITE-BEA', { id: 'cmem-bea', tenantId: 'testwerk-nord' }],
+    ['INVITE-ADA-REG', { id: 'cmem-ada', tenantId: 'testwerk-nord' }],
   ]);
   const snapshot = {
     tenantId: 'testwerk-nord',
@@ -34,6 +36,14 @@ function fakeConsole() {
         status: 'active',
         fachAccess: true,
         modules: ['REG'],
+        seat: 'assigned',
+      },
+      {
+        memberId: 'cmem-bea',
+        role: 'member',
+        status: 'active',
+        fachAccess: true,
+        modules: [],
         seat: 'assigned',
       },
       {
@@ -64,12 +74,46 @@ function fakeConsole() {
 let server;
 let baseUrl;
 let consoleClient;
+let core;
+const expandCalls = [];
+
+// Finding as micro-agent.regulierung.expand returns it (already normalized by the contract).
+const REG_FINDING = {
+  facts: [
+    {
+      factId: 'regulierung-CC1-F1',
+      statement: 'Willi-Regulatorik führt den Artikel „Netzanschluss: Fristen“.',
+      value: 'Netzanschluss: Fristen',
+      role: 'reference',
+      basis: 'source',
+      provenance: { source: 'willi-regulatorik.search', ref: 'https://example.test/a', quote: '' },
+    },
+    {
+      factId: 'regulierung-CC1-D1',
+      statement: 'Laut Artikel: Der Netzbetreiber antwortet binnen acht Wochen.',
+      value: 'acht Wochen',
+      role: 'deadline',
+      basis: 'source',
+      provenance: {
+        source: 'willi-regulatorik.search',
+        ref: 'https://example.test/a',
+        quote: 'Der Netzbetreiber antwortet binnen acht Wochen.',
+      },
+    },
+  ],
+  negatives: [],
+  openQuestions: [],
+};
 
 beforeAll(async () => {
   consoleClient = fakeConsole();
-  const core = createConnectCore({ consoleClient });
+  core = createConnectCore({ consoleClient });
   const oauth = createConnectOAuthHandlers({ core });
-  const mcp = createConnectMcpHandlers({ core, tools: buildConnectTools(core) });
+  const callAction = async (action, params) => {
+    expandCalls.push({ action, params });
+    return REG_FINDING;
+  };
+  const mcp = createConnectMcpHandlers({ core, tools: buildConnectTools(core, { callAction }) });
   const routes = new Map([
     ['GET /.well-known/oauth-protected-resource/api/connect/mcp', oauth.protectedResource],
     ['GET /.well-known/oauth-authorization-server/connect', oauth.authorizationServer],
@@ -190,7 +234,11 @@ describe('Cernion Connect over HTTP (OAuth + MCP)', () => {
     expect(token).toMatch(/^ccg_/);
     const client = await mcpClient(token);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['my_context', 'usage_status']);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      'my_context',
+      'regulatory_evidence',
+      'usage_status',
+    ]);
     const context = await client.callTool({ name: 'my_context', arguments: {} });
     expect(context.structuredContent).toMatchObject({
       status: 'belegt',
@@ -200,6 +248,55 @@ describe('Cernion Connect over HTTP (OAuth + MCP)', () => {
       module: ['REG'],
     });
     expect(JSON.stringify(context)).not.toMatch(/netCents|€|EUR/);
+    await client.close();
+  });
+
+  test('regulatory_evidence answers with a cited deadline and counts once per request', async () => {
+    const { token } = await oauthFlow('INVITE-ADA-REG');
+    const client = await mcpClient(token);
+    const before = await client.callTool({ name: 'usage_status', arguments: {} });
+    const answer = await client.callTool({
+      name: 'regulatory_evidence',
+      arguments: { thema: 'netzanschluss', frage: 'Wallbox 11 kW' },
+    });
+    expect(answer.structuredContent).toMatchObject({
+      status: 'belegt',
+      thema: 'Netzanschluss',
+      fristen: [
+        {
+          frist: 'acht Wochen',
+          beleg: 'Der Netzbetreiber antwortet binnen acht Wochen.',
+          quelle: 'https://example.test/a',
+        },
+      ],
+    });
+    const call = expandCalls.at(-1);
+    expect(call.action).toBe('micro-agent.regulierung.expand');
+    expect(call.params.object.kind).toBe('reg.obligation');
+    expect(call.params.object.value).toContain('Wallbox 11 kW');
+    expect(call.params.context).toEqual({ tenantId: 'testwerk-nord' });
+    const after = await client.callTool({ name: 'usage_status', arguments: {} });
+    expect(after.structuredContent.verbraucht).toBe(before.structuredContent.verbraucht + 1);
+    await client.close();
+  });
+
+  test('regulatory_evidence is refused without the REG module and is not counted', async () => {
+    const { token } = await oauthFlow('INVITE-BEA');
+    const client = await mcpClient(token);
+    const calls = expandCalls.length;
+    const before = await client.callTool({ name: 'usage_status', arguments: {} });
+    const answer = await client.callTool({
+      name: 'regulatory_evidence',
+      arguments: { thema: 'paragraph_14a' },
+    });
+    expect(answer.structuredContent).toMatchObject({
+      status: 'nicht_berechtigt',
+      reason: 'module_not_assigned',
+    });
+    expect(answer.structuredContent.hinweis).toMatch(/nicht freigegeben/);
+    expect(expandCalls.length).toBe(calls);
+    const after = await client.callTool({ name: 'usage_status', arguments: {} });
+    expect(after.structuredContent.verbraucht).toBe(before.structuredContent.verbraucht);
     await client.close();
   });
 
