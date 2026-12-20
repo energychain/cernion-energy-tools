@@ -3,10 +3,7 @@
 // Mitdenken 1.2: a partial delivery names the ordered parts it lacks and keeps them in the case
 // state, so they are not silently lost. Format comparison of the outline only: a part counts as
 // delivered when the final text carries its title (or every missing section) as a heading.
-const { sameHeading } = require('./workbench-artifact');
-
-const headingsOf = (text) =>
-  [...String(text || '').matchAll(/^#{1,6}\s+(.+?)\s*$/gm)].map((match) => match[1]);
+const { sameHeading, headingLines: headingsOf } = require('./workbench-artifact');
 
 // What the review left missing: the review may add a section for a missing outline title.
 function stillMissing(missing, responseText) {
@@ -20,11 +17,12 @@ function stillMissing(missing, responseText) {
   });
 }
 
-const label = (part) =>
-  part.whole || !part.sections?.length
-    ? `„${part.title || 'Teil'}“`
-    : part.sections.map((section) => `„${section}“`).join(', ') +
-      (part.title ? ` (in „${part.title}“)` : '');
+function label(part) {
+  const title = `„${part.title || 'Teil'}“`;
+  if (part.whole || !part.sections?.length) return title;
+  const sections = part.sections.map((section) => `„${section}“`).join(', ');
+  return part.title ? `${sections} (in ${title})` : sections;
+}
 
 const CAUSE = {
   time_budget_exceeded: 'die verfügbare Zeit reichte nicht für alle Teile',

@@ -376,6 +376,14 @@ function renderArtifact(parts, request) {
     .join('\n\n');
 }
 
+// Markdown heading texts of a text, read line by line (no backtracking pattern).
+function headingLines(text) {
+  return String(text || '')
+    .split('\n')
+    .map((line) => /^#{1,6}\s(.*)$/u.exec(line)?.[1]?.trim())
+    .filter(Boolean);
+}
+
 // The ordered parts and sections a delivered artifact lacks (Mitdenken 1.2): parts by position,
 // sections by their heading. A format comparison of the outline, no reading of the content.
 function missingParts(request, artifact = []) {
@@ -383,7 +391,7 @@ function missingParts(request, artifact = []) {
     const part = artifact[index];
     if (!part) return [{ ...expected, sections: expected.sections || [], whole: true }];
     const text = (part.content || []).map((claim) => claim.text).join('\n');
-    const headings = [...text.matchAll(/^#{1,6}\s+(.+?)\s*$/gm)].map((match) => match[1]);
+    const headings = headingLines(text);
     const sections = (expected.sections || []).filter(
       (section) => !headings.some((heading) => sameHeading(heading, section))
     );
@@ -393,6 +401,7 @@ function missingParts(request, artifact = []) {
 
 module.exports = {
   missingParts,
+  headingLines,
   sameHeading,
   SOFT_CONTRACT,
   instruction,
