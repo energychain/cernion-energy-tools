@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `8de242ecd5f2363309b36c86fc7cf4e4fbfdd67f268ba6b992aed22a2ce271f1`
+Source SHA-256: `289013a45d83cb9373d7206b1e5857b0c72f02f66aafedf4448718b6c8b0d412`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1096.
+Operation index entries without action: 20/1098.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.
@@ -483,17 +483,19 @@ None.
 - fn-vdmi-portfolio-gatekeeping
 - fn-vnb-100-tage-assessment
 
-## unresolvedStaticEvents (118)
+## unresolvedStaticEvents (120)
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"api","ref":"services/api.service.js:541: dynamic emission"}
+- {"service":"api","ref":"services/api.service.js:542: dynamic emission"}
 - {"service":"api","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"api","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"assets","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"business-intelligence","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"capability-broker","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"capability-broker","ref":"src/llm-client.js:228: dynamic emission"}
+- {"service":"chat-deliveries","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"chat-deliveries","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"company","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"cookbook","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"cookbook","ref":"src/llm-client.js:228: dynamic emission"}
@@ -581,7 +583,7 @@ None.
 - {"service":"journal","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"notices","ref":"services/shared-service-notices.service.js:412: spread event handlers"}
+- {"service":"notices","ref":"services/shared-service-notices.service.js:421: spread event handlers"}
 - {"service":"notices","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"notices","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"skill-index","ref":"src/job-store.js:67: dynamic emission"}
