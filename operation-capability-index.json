@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "165c5a41833f4539c8680da1b0270dd8d96adeac344304c3859c22c4d0ca9a8f",
+  "sourceOpenApiHash": "9ea8cdea43ef3ce506fe3fe2076c940b79cc183113d6ee66096843ce0c12a2ee",
   "coverage": {
-    "rawOperationCount": 1351,
-    "operationCount": 1087,
-    "agentableCount": 1085,
+    "rawOperationCount": 1354,
+    "operationCount": 1089,
+    "agentableCount": 1087,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 481,
+      "data_read": 482,
       "admin": 25,
-      "object_store_write": 293,
+      "object_store_write": 294,
       "process_step": 27,
       "process_start": 56,
       "advisory_plan": 49,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1067,
+    "resolvedActionCount": 1069,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -37809,6 +37809,13 @@
             "type": "array",
             "description": null,
             "extractionHint": null
+          },
+          {
+            "name": "integrationContract",
+            "in": "body",
+            "type": "object",
+            "description": "Integration contract (RFP IR-002): leadingSystem, objects with fields, read, write, errorBehaviour, responsibleRole",
+            "extractionHint": null
           }
         ]
       },
@@ -38682,6 +38689,76 @@
         "negativeCues": [],
         "examples": [
           "Please trigger datasource refresh"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "datasource-connector_write",
+      "method": "POST",
+      "path": "/api/datasources/:sourceId/write",
+      "service": "datasources",
+      "action": "datasource-connector.write",
+      "summary": "Write a record to a contracted datasource within its integration contract",
+      "tags": [
+        "DataSources"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "datasources.datasource-connector_write"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "datasources:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "datasources"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "datasource",
+          "connector",
+          "write",
+          "record",
+          "to",
+          "contracted",
+          "within",
+          "its",
+          "integration",
+          "contract",
+          "datasources",
+          "data",
+          "sources"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please write a record to a contracted datasource within its integration contract"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -63275,6 +63352,71 @@
       },
       "actionResolutionReason": null,
       "aliases": []
+    },
+    {
+      "operationId": "datasource-registry_integrationContracts",
+      "method": "GET",
+      "path": "/api/integration-contracts",
+      "service": "integration-contracts",
+      "action": "datasource-registry.integrationContracts",
+      "summary": "Export the integration contracts of all contracted datasources",
+      "tags": [
+        "DataSources"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "integration-contracts.datasource-registry_integration_contracts"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "integration-contracts:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "datasource",
+          "registry",
+          "integration",
+          "contracts",
+          "export",
+          "all",
+          "contracted",
+          "datasources",
+          "data",
+          "sources"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me export the integration contracts of all contracted datasources"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": [
+        "GET /api/datasource-registry/integration-contracts"
+      ]
     },
     {
       "operationId": "interface-placeholder_listGaps",

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Machine-readable integration contracts (IR-002)
+
+- UAT IR-002 desk review (19.12.): the integration matrix named leading system, objects,
+  directions, failure behaviour and role per integration, but only as text; nothing was
+  enforced, and a REST "read" could send POST.
+- A datasource can carry an `integrationContract` with the six features. A contract with a gap
+  or contradiction (no role, write disabled but objects listed, write direction other than
+  CET → source) is refused; each change raises the version and keeps the previous one.
+- Reads of a contracted datasource check object and direction before the source is called, keep
+  only the agreed fields and mark every row with the leading system. Writes
+  (`POST /api/datasources/:sourceId/write`) need a contract and an enabled write path; a refusal
+  is a classified error with retry and escalation, and nothing changes.
+- `GET /api/integration-contracts` exports all contracts; the `inline` connector serves synthetic
+  rows for sandbox tests.
 ## Unreleased — Evidence package with error rates per case class (AI-005)
 
 - UAT AI-005 desk review (19.12.): the building blocks existed (function register, model
