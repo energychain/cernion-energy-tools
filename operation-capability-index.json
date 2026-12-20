@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "527757166068e39daa735406d87acbcac538f87491ddf2bc3386999d5ba1ab69",
+  "sourceOpenApiHash": "0f28027b26c81b32b063f48907993b606bc35e14fc6ccdc487c13b5d0d4d6428",
   "coverage": {
     "rawOperationCount": 1358,
     "operationCount": 1093,
     "agentableCount": 1091,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 484,
+      "data_read": 485,
       "admin": 25,
-      "object_store_write": 295,
+      "object_store_write": 294,
       "process_step": 28,
       "process_start": 56,
       "advisory_plan": 49,
@@ -85426,6 +85426,69 @@
       "aliases": []
     },
     {
+      "operationId": "tenant-exit_package",
+      "method": "GET",
+      "path": "/api/tenant-exit/package",
+      "service": "tenant-exit",
+      "action": "tenant-exit.package",
+      "summary": "Exit package of the tenant: object classes with manifest, hashes and limits",
+      "tags": [
+        "Exit"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "tenant-exit.package"
+      ],
+      "domains": [
+        "governance"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "tenant-exit:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "tenant",
+          "exit",
+          "package",
+          "object",
+          "classes",
+          "with",
+          "manifest,",
+          "hashes",
+          "limits"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me exit package of the tenant: object classes with manifest, hashes and limits"
+        ],
+        "synonyms": [
+          "VDMI",
+          "V/D/M/I matrix",
+          "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "tenant-memory-policy_cleanup",
       "method": "POST",
       "path": "/api/tenant-memory-policy/cleanup",
@@ -96148,141 +96211,6 @@
       "aliases": []
     },
     {
-      "operationId": "chat-deliveries_claim",
-      "method": "GET",
-      "path": "/api/workbench/deliveries",
-      "service": "workbench",
-      "action": "chat-deliveries.claim",
-      "summary": "Claim pending CET messages for chats of this Open WebUI organisation",
-      "tags": [
-        "Chat Deliveries"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "data_read",
-      "consequenceLevel": "none",
-      "recommendedExecutionMode": "direct",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "workbench.chat-deliveries_claim"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "workbench:read"
-      ],
-      "tenantScoped": true,
-      "writesTo": [],
-      "sideEffects": [],
-      "idempotency": "idempotent",
-      "rollbackHint": null,
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "chat",
-          "deliveries",
-          "claim",
-          "pending",
-          "cet",
-          "messages",
-          "chats",
-          "this",
-          "open",
-          "web",
-          "ui",
-          "organisation",
-          "workbench"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Show me claim pending cet messages for chats of this open webui organisation"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "chat-deliveries_ack",
-      "method": "POST",
-      "path": "/api/workbench/deliveries/:deliveryId/ack",
-      "service": "workbench",
-      "action": "chat-deliveries.ack",
-      "summary": "Report whether a claimed CET message was written into the chat",
-      "tags": [
-        "Chat Deliveries"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "object_store_write",
-      "consequenceLevel": "medium",
-      "recommendedExecutionMode": "prepare",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "workbench.chat-deliveries_ack"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "workbench:write"
-      ],
-      "tenantScoped": true,
-      "writesTo": [
-        "workbench"
-      ],
-      "sideEffects": [
-        "creates_or_modifies_stored_object"
-      ],
-      "idempotency": "not_idempotent",
-      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "chat",
-          "deliveries",
-          "ack",
-          "report",
-          "whether",
-          "claimed",
-          "cet",
-          "message",
-          "was",
-          "written",
-          "into",
-          "workbench"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Please report whether a claimed cet message was written into the chat"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
       "operationId": "workbench_deliveryClients_create",
       "method": "POST",
       "path": "/api/workbench/delivery-clients",
@@ -96566,6 +96494,70 @@
         "negativeCues": [],
         "examples": [
           "Please acknowledge a workbench event after visible delivery"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_exit_cases",
+      "method": "GET",
+      "path": "/api/workbench/exit/cases",
+      "service": "workbench",
+      "action": "workbench.exit.cases",
+      "summary": "All visible cases of the tenant (ids and status) for the exit package; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.exit_cases"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "exit",
+          "cases",
+          "all",
+          "visible",
+          "tenant",
+          "(ids",
+          "status)",
+          "package;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me all visible cases of the tenant (ids and status) for the exit package; admin only"
         ],
         "synonyms": [
           "agent infrastructure",

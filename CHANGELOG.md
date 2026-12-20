@@ -13,6 +13,29 @@
 - Gateway tokens may use exactly `GET /api/workbench/deliveries` and
   `POST /api/workbench/deliveries/:id/ack`; tenant and organisation come from the token. The notice
   preference `off` also stops deliveries. `CET_CHAT_DELIVERY=off` disables queuing.
+
+## Unreleased — Exit package per tenant and dependency inventory (NFR-005)
+
+- UAT NFR-005 desk review (19.12.): operations-exit.md described portability, but there was no
+  exit package for the agreed object classes and no dependency and licence inventory.
+- `GET /api/tenant-exit/package` (tenant admin) builds the exit package: cases with evidence
+  and case state, original references, audit data, configuration, taxonomies, role models,
+  corrections, model and rule references. Each class is read through the regular action of its
+  service and listed in the manifest with status, count, hash, sources and limits; what the
+  package cannot carry is named with migration path and residual risk.
+- New internal reads for it: `workbench.exit.cases` (all visible cases, admin only) and
+  `files.exitList` (original references without content).
+- `docs/governance/dependency-inventory.md` lists components, licences, data location,
+  replaceability and exit impact.
+- The package hash covers format, time, release, the class entries and the content; who exported
+  it and for which tenant come from the caller's credentials and stand in the manifest only.
+## Unreleased — A partial delivery names the ordered parts it lacks
+
+- An ordered deliverable salvaged after the time budget or the checks lost its missing parts
+  silently (T5 after #270: work order 7 was missing without a word). The answer now ends with
+  "Noch nicht enthalten: …" naming the missing parts or sections and the reason, and the case
+  state keeps them as `pendingParts` (order basis, parts, reason, turn). A part the review adds
+  afterwards is not named. The note promises no automatic continuation.
 ## Unreleased — Data flow register and egress guard (SEC-004)
 
 - UAT SEC-004 desk review (19.12.): processing chain, model providers and storage were described,
