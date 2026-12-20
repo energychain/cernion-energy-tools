@@ -15,6 +15,8 @@
 - Also fixed: a delivered reflection addendum is now recognised with its label, so the next answer
   no longer repeats it.
 
+
+
 ## Unreleased — The next turn continues with the parts that were missing (Mitdenken 1.3)
 
 - Since #275 a partial delivery names the ordered parts it lacks and keeps them as `pendingParts`.
@@ -25,6 +27,22 @@
   or a later turn starts fresh. The decision uses the understood structure, not the wording.
 - A complete ordered delivery clears what was pending; the note now offers the continuation.
 
+
+## Unreleased — Exit package per tenant and dependency inventory (NFR-005)
+
+- UAT NFR-005 desk review (19.12.): operations-exit.md described portability, but there was no
+  exit package for the agreed object classes and no dependency and licence inventory.
+- `GET /api/tenant-exit/package` (tenant admin) builds the exit package: cases with evidence
+  and case state, original references, audit data, configuration, taxonomies, role models,
+  corrections, model and rule references. Each class is read through the regular action of its
+  service and listed in the manifest with status, count, hash, sources and limits; what the
+  package cannot carry is named with migration path and residual risk.
+- New internal reads for it: `workbench.exit.cases` (all visible cases, admin only) and
+  `files.exitList` (original references without content).
+- `docs/governance/dependency-inventory.md` lists components, licences, data location,
+  replaceability and exit impact.
+- The package hash covers format, time, release, the class entries and the content; who exported
+  it and for which tenant come from the caller's credentials and stand in the manifest only.
 ## Unreleased — A partial delivery names the ordered parts it lacks
 
 - An ordered deliverable salvaged after the time budget or the checks lost its missing parts
@@ -46,6 +64,8 @@
 - Gateway tokens may use exactly `GET /api/workbench/deliveries` and
   `POST /api/workbench/deliveries/:id/ack`; tenant and organisation come from the token. The notice
   preference `off` also stops deliveries. `CET_CHAT_DELIVERY=off` disables queuing.
+
+
 ## Unreleased — Data flow register and egress guard (SEC-004)
 
 - UAT SEC-004 desk review (19.12.): processing chain, model providers and storage were described,

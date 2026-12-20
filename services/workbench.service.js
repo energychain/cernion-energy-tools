@@ -636,6 +636,25 @@ module.exports = {
     ),
     // The stored case state as audit export (RFP FR-INT-003, AI-002, FR-EVI-004/005, FR-UI-004):
     // envelope with origin and corrections, readiness, route, versions in force per turn.
+    // Every case of the tenant the caller may see, without the inbox page limit: the case list of
+    // an exit package (RFP NFR-005). Admin only; the content of each case comes from cases.state.
+    'exit.cases': action(
+      'GET /exit/cases',
+      'All visible cases of the tenant (ids and status) for the exit package; admin only',
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const states = await this.visibleDomainStates(p);
+        return {
+          items: states.map((state) => ({
+            caseId: state.cetCaseId,
+            status: state.status || null,
+            domain: state.domain || null,
+            createdAt: state.createdAt || null,
+            updatedAt: state.updatedAt || null,
+          })),
+        };
+      }
+    ),
     'cases.state': action(
       'GET /cases/:caseId/state',
       'Case envelope, readiness, route, corrections and versions per turn of a visible case',
