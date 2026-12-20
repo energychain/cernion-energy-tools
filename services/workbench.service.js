@@ -2179,11 +2179,6 @@ module.exports = {
         ) {
           return contentTurn.discard(this, ctx, p, envelope, pending, correctionMeta);
         }
-        const confirmation = turnAction
-          ? turnAction.action === 'confirm'
-          : conversationAssistance.emptyConfirmation(envelope.userRequest);
-        const offeredContent =
-          pending?.offeredContent || conversationAssistance.substantiveMessage(ctx.params.messages);
         const caseLinkCorrection = await caseLinking.handleCaseLinkTurn(
           this,
           ctx,
@@ -2213,9 +2208,6 @@ module.exports = {
           {
             model: this.settings.systemActivityModel,
             ...(turnAction ? { intent: turnAction.correction } : {}),
-            allowUnmatchedConfirmation:
-              confirmation &&
-              !!(offeredContent || pending?.lastQuestion || pending?.askedQuestions?.length),
           }
         );
         if (correctionResult) {
