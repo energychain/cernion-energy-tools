@@ -265,9 +265,19 @@ function filterAnswer(
       if (!claim.text.trim()) rules.push('empty_text');
       if (field !== 'draft' && unsupportedEarlierDate(claim.text, [message, ...userFacts]))
         rules.push('temporal_inference');
+      // An ordered output that is no letter (an analysis, a list) reports what its material
+      // records as done; a paragraph citing existing evidence may say so in its own words. The
+      // word-for-word condition removed all 15 sections of a document analysis (T5 validation
+      // 19.12. after #265). Chat claims and letters keep the strict condition.
+      const reportedOutput = requestedOutput && (artifact || field !== 'draft');
+      const citesEvidence =
+        claim.supported === 'evidence' &&
+        claim.evidenceIds.length > 0 &&
+        claim.evidenceIds.every((id) => ids.has(id));
       if (
         claim.completedAction &&
         !(field === 'draft' && claim.condition?.trim()) &&
+        !(reportedOutput && citesEvidence) &&
         !(
           claim.supported === 'evidence' &&
           claim.evidenceIds.some((id) =>
