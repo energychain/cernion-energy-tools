@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — A shortened earlier answer no longer looks unfinished
+
+- In the conversation history, earlier entries are cut to a character limit (recent turns 4,000
+  characters). A long ordered answer was cut inside its third part and ended with " …". After
+  "Mach bitte weiter." the answer and the background reflection named the parts delivered after
+  the cut as still open and asked which one to continue with.
+- A shortened entry now carries a note with the Markdown headings of the cut-off part ("[Hier
+  gekürzt; der Eintrag enthielt außerdem die Abschnitte: …]"). The history instruction says that
+  " …" only means the history is shortened, not that the answer was incomplete.
+
 ## Unreleased — The answer review sees the case it checks
 
 - COR-004 rerun after #276 (20.12.): F-362 showed the note taken over on the merge in 3 of 3
