@@ -3166,6 +3166,62 @@ function missingClassification(fields, named) {
     .map(([, label]) => label);
   return [...listed, ...gaps];
 }
+// RFP FR-INT-004: original, extraction, interpretation and human addition stay apart outside the
+// answer too. Each evidence item and claim carries its layer; a document's text is the extraction
+// of its original, named by source and fingerprint, so a later correction of the interpretation
+// can be checked against an unchanged original. Read-only projection of the stored state.
+const PROVENANCE_LAYERS = {
+  source_observed: 'extraction',
+  user_reported: 'human_addition',
+  confirmed: 'human_confirmation',
+  derived: 'interpretation',
+  hypothesis: 'interpretation',
+};
+const contentFingerprint = (content) =>
+  require('node:crypto')
+    .createHash('sha256')
+    .update(String(content ?? ''))
+    .digest('hex')
+    .slice(0, 16);
+function provenanceOf(state, { turn } = {}) {
+  const inTurn = (row) => turn === undefined || row.turn === turn;
+  const evidence = list(state?.evidence)
+    .filter(inTurn)
+    .map(({ id, kind, source, content, timeRef, turn: at }) => ({
+      id,
+      kind,
+      layer: PROVENANCE_LAYERS[kind] || 'human_addition',
+      source,
+      content,
+      fingerprint: contentFingerprint(content),
+      timeRef,
+      turn: at,
+    }));
+  const claims = list(state?.claims)
+    .filter(inTurn)
+    .map(({ id, statement, basis, evidenceIds, replacedBy, turn: at }) => ({
+      id,
+      statement,
+      basis,
+      layer: PROVENANCE_LAYERS[basis] || 'interpretation',
+      evidenceIds: list(evidenceIds),
+      replacedBy: replacedBy || '',
+      turn: at,
+    }));
+  const corrections = list(state?.corrections)
+    .filter(inTurn)
+    .map(({ subject, value, replaces, correctedBy, evidenceIds, turn: at }) => ({
+      subject,
+      value,
+      replaces,
+      correctedBy,
+      layer: 'human_correction',
+      evidenceIds: list(evidenceIds),
+      turn: at,
+    }));
+  return { evidence, claims, corrections };
+}
+
 function envelopeOf(state) {
   const intent = state?.workIntent || {};
   const model = {
@@ -3386,6 +3442,7 @@ module.exports = {
   evidenceOverview,
   evidenceNote,
   envelopeOf,
+  provenanceOf,
   correctEnvelope,
   reviewEnvelopeCorrection,
   correctionConsequences,
