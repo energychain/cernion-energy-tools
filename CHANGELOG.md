@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — CET asks the question with the greatest value of clarification (Mitdenken 1.4)
+
+- CET asks at most one question per turn (three when the person asked for questions). Until now,
+  which one depended only on the yes/no flag `decisive`; among several decisive gaps the first one
+  won, even when another separated two readings of the request.
+- The understanding now grades every open gap with `clarificationValue` (0–3):
+  - 3: the answer separates two readings or changes the result fundamentally.
+  - 2: it changes an essential part.
+  - 1: it only refines details.
+  - 0: the result holds without it.
+- The question with the highest value is asked. A gap graded 0 that is neither blocking nor
+  decisive is not asked; the answer goes ahead without it.
+- A gap graded decisive or blocking is still asked when its value says 0, because the grades
+  contradict each other. Without grades the order is the one used before.
+- Graded judgement of the understanding only; no wording is read.
 ## Unreleased — A missing work order or sub-question is written from the documents
 
 - When the answer review adds a work order or sub-question that the draft did not answer, it saw

@@ -73,6 +73,13 @@ const SITUATION_SCHEMA = object({
         decisive: { type: 'boolean' },
         answered: { type: 'boolean' },
         reason: { type: 'string', enum: ['purpose', 'ambiguity', 'decisive', 'none'] },
+        clarificationValue: {
+          type: 'integer',
+          minimum: 0,
+          maximum: 3,
+          description:
+            'Wert der Klärung für das Ergebnis: 3 = die Antwort trennt zwei mögliche Lesarten oder ändert Ergebnis oder Empfehlung grundlegend; 2 = ändert einen wesentlichen Teil; 1 = verfeinert nur Einzelheiten; 0 = das Ergebnis ist ohne diese Klärung tragfähig.',
+        },
       },
       ['key', 'question', 'blocking']
     ),
@@ -1237,16 +1244,31 @@ async function understand({
   return updatePersonFacts(result, message, previous);
 }
 
+// Mitdenken 1.4: the question with the greatest value of clarification comes first (graded by
+// the understanding, 0–3); without a value, a decisive question comes first as before.
+function clarificationRank(item) {
+  if (Number.isInteger(item.clarificationValue)) return item.clarificationValue;
+  return item.decisive === true ? 2 : 1;
+}
+
+function byClarificationValue(a, b) {
+  return (
+    clarificationRank(b) - clarificationRank(a) ||
+    Number(b.decisive === true) - Number(a.decisive === true)
+  );
+}
+
 function questionsFor(situation, asked = []) {
   const seenKeys = new Set(asked.map((item) => item.key));
   const seenText = new Set(asked.map((item) => normalizePhrase(item.question)));
   const questions = [];
-  for (const item of [...(situation.missingInformation || [])].sort(
-    (a, b) => Number(b.decisive === true) - Number(a.decisive === true)
-  )) {
+  for (const item of [...(situation.missingInformation || [])].sort(byClarificationValue)) {
     const normalized = normalizePhrase(item.question);
     if (
       item.answered === true ||
+      // Mitdenken 1.4: a clarification the result does not depend on is not asked. A gap graded
+      // as decisive or blocking is asked whatever its value (the grades contradict each other).
+      (item.clarificationValue === 0 && item.blocking !== true && item.decisive !== true) ||
       (item.blocking !== true &&
         item.decisive !== true &&
         !['purpose', 'ambiguity', 'decisive'].includes(item.reason) &&
