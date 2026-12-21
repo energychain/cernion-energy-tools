@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — Refused tool calls and parameters are security events (SEC-007)
+
+- An instruction inside a document could make the planner ask for a tool outside the turn's
+  candidate list or smuggle a foreign tenant, an identity or a key parameter into a call. The call
+  was refused and shown in the trace, but nothing was recorded for audit.
+- Each such refusal is now a governance event in the chained security log: `tool_refused`
+  (not in the candidate list, read policy) and `parameter_refused` (tenant mismatch, identity
+  override, key or unsafe parameter), with tenant, actor, a fixed reason code and the tool name.
+  No parameter values and no message text. Undeclared outbound destinations were already recorded
+  as `egress_undeclared`.
+- A string argument that is not valid JSON is refused with a fixed message; the parser's message
+  quoted the raw text into the trace.
+- Adversarial regression `tests/sec-007-injection.test.js` (offline, synthetic): forbidden tools,
+  foreign tenant, key parameter and a secret marker never execute and never reach events or trace.
+
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible
