@@ -2517,10 +2517,11 @@ async function runContentTurn(
   // Background reflection on the stored state; the turn does not wait for it.
   workbenchCaseState.scheduleReflection(service, p, envelope, {
     caseState,
-    recentTurns: [
-      { role: 'user', text: envelope.userRequest },
-      { role: 'assistant', text: reply.responseText },
-    ],
+    recentTurns: reflectionTurns(
+      documentFlow.cleanDocumentHistory(ctx.params.messages || []),
+      envelope.userRequest,
+      reply.responseText
+    ),
     logger: service.logger,
   });
   workbenchCaseState.scheduleCompletion(service, p, envelope, {
@@ -2763,12 +2764,26 @@ async function queuedContentTurn(service, ctx, input) {
   }
 }
 
+// The reflection sees the turns before this one too, shortened like the answer's history. With
+// only this turn it took a follow-up's claim that delivered parts were open at face value (Mitdenken).
+function reflectionTurns(messages, request, answer) {
+  const earlier = (Array.isArray(messages) ? messages : []).slice();
+  const last = earlier.at(-1);
+  if (last?.role === 'user' && String(last.content || '').trim() === String(request || '').trim())
+    earlier.pop();
+  return require('./conversation-context').conversationHistory(
+    [...earlier, { role: 'user', content: request }, { role: 'assistant', content: answer }],
+    { recentTurns: 4, budget: 16000 }
+  ).turns;
+}
+
 module.exports = {
   runContentTurn: queuedContentTurn,
   discard,
   selectChoice,
   incomingDatasetReply,
   analysisIds,
+  reflectionTurns,
 };
 
 function memoryDocumentContext(ctx, meta) {
