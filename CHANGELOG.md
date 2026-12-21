@@ -14,6 +14,18 @@
 - The organisation model names functions, never persons, so the role is matched at the turn
   against the person's own roles; no person directory is added.
 
+## Unreleased — CET reminds of a known deadline in the case (Mitdenken 2.2)
+
+- The understanding now also gives the calendar day of a case deadline (`workIntent.deadlineDate`,
+  YYYY-MM-DD). It is set only when the deadline names day, month and year. The case keeps only a
+  valid calendar day; anything else stays empty.
+- When that day is today or tomorrow, or has passed, the next answer in the same case starts with
+  one notice, e.g. "Hinweis zur Frist: Die Frist für … läuft morgen ab (21.12.2026)."
+  Each stage (due, passed) is said once per deadline (`deadlineNoticeFor`). Days count in the
+  company's time zone.
+- A deadline the person names in the current turn gives no notice in that turn. The notice stays
+  in the case's own conversation (conversation scope).
+
 ## Unreleased — CET asks the question with the greatest value of clarification (Mitdenken 1.4)
 
 - CET asks at most one question per turn (three when the person asked for questions). Until now,
