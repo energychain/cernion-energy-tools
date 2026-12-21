@@ -180,12 +180,21 @@ async function updateTurnCaseState({
 // few items only, and a skill arrives as one hit per section, so its later sections (procedure,
 // rules, deadlines) never reached them and its steps were struck as unsupported (Uslar UAT skill
 // turns on 36760701, 2026-12-14).
+// A case found by the turn (its number, record of notes and tasks, also those taken over from a
+// merged case) reaches the answer whole, so it reaches the review too, first: without it a note
+// taken over from another case was struck as unbacked (UAT COR-004 after #276, F-361 0 of 3).
+const reviewedWhole = (hit) => hit?.metadata?.keepWhole === true || hit?.source === 'cases';
 function wholeTurnEvidence(evidence = []) {
   const bySource = new Map();
-  for (const hit of Array.isArray(evidence) ? evidence : []) {
-    if (hit?.metadata?.keepWhole !== true || !String(hit.value || '').trim()) continue;
-    const source = hit.title || hit.source;
-    const section = hit.metadata.sectionTitle;
+  const hits = Array.isArray(evidence) ? evidence : [];
+  const ordered = [
+    ...hits.filter((hit) => hit?.source === 'cases'),
+    ...hits.filter((hit) => hit?.source !== 'cases'),
+  ];
+  for (const hit of ordered) {
+    if (!reviewedWhole(hit) || !String(hit.value || '').trim()) continue;
+    const source = hit.source === 'cases' ? hit.metadata?.name || 'cases' : hit.title || hit.source;
+    const section = hit.metadata?.sectionTitle;
     const part = section ? `## ${section}\n${String(hit.value)}` : String(hit.value);
     bySource.set(source, [...(bySource.get(source) || []), part]);
   }
@@ -339,6 +348,7 @@ async function envelopeCommand(service, p, envelope, turnAction) {
 }
 
 module.exports = {
+  wholeTurnEvidence,
   envelopeCommand,
   reflections,
   caseStateView,

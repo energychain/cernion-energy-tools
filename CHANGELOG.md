@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — The answer review sees the case it checks
+
+- COR-004 rerun after #276 (20.12.): F-362 showed the note taken over on the merge in 3 of 3
+  answers, F-361 in 0 of 3, although F-361 keeps the copy (shown once on 19.12. as "übernommen aus
+  Fall F-362"). The answer read the case hit whole; the review received only material marked
+  whole, never the case hit, and struck the taken-over note and its case reference as unbacked.
+- A case hit of the turn is now review evidence, placed first, like material marked whole; the
+  review and the authority gate see the case record (notes, tasks, origin) the answer was given.
 ## Unreleased — Work orders inside ordered parts are checked; no sentence fragments from review fixes
 
 - T5 validation after #274 (20.12.): the 15-file consultation came through without salvage, but
