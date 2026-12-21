@@ -2415,9 +2415,10 @@ module.exports = {
   events: {
     'hitl.item.resolved': {
       async handler(ctx) {
-        // A decision on a learned project check (RFP FR-AUD-003); behaviour unchanged here.
+        // A decision on a learned project check (RFP FR-AUD-003): only on the item requested for
+        // that check, by the approving role, in its tenant.
         try {
-          await require('../src/project-skill-learning').decideApproval(this.broker, ctx);
+          await require('../src/project-skill-learning').decideApproval(this, ctx.params);
         } catch (error) {
           this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
         }

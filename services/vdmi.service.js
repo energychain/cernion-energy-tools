@@ -349,35 +349,36 @@ module.exports = {
     if (this.db) await this.db.close();
   },
 
+  // Moleculer 0.15 hands every event handler a Context: data in ctx.params, name in ctx.eventName.
   events: {
     'hitl.item.created': {
-      async handler(payload, sender, eventName, ctx) {
-        await this.ingestEvent(ctx, eventName, payload);
+      async handler(ctx) {
+        await this.ingestEvent(ctx, ctx.eventName, ctx.params);
       },
     },
     'hitl.item.resolved': {
-      async handler(payload, sender, eventName, ctx) {
-        await this.ingestEvent(ctx, eventName, payload);
+      async handler(ctx) {
+        await this.ingestEvent(ctx, ctx.eventName, ctx.params);
       },
     },
     'agent.plan.step.executed': {
-      async handler(payload, sender, eventName, ctx) {
-        await this.ingestEvent(ctx, eventName, payload);
+      async handler(ctx) {
+        await this.ingestEvent(ctx, ctx.eventName, ctx.params);
       },
     },
     'webhooks.delivered': {
-      async handler(payload, sender, eventName, ctx) {
-        await this.ingestEvent(ctx, eventName, payload);
+      async handler(ctx) {
+        await this.ingestEvent(ctx, ctx.eventName, ctx.params);
       },
     },
     'mail.attachment.extracted': {
-      async handler(payload, sender, eventName, ctx) {
-        await this.ingestEvent(ctx, eventName, payload);
+      async handler(ctx) {
+        await this.ingestEvent(ctx, ctx.eventName, ctx.params);
       },
     },
     'sharepoint.excel.updated': {
-      async handler(payload, sender, eventName, ctx) {
-        await this.ingestEvent(ctx, eventName, payload);
+      async handler(ctx) {
+        await this.ingestEvent(ctx, ctx.eventName, ctx.params);
       },
     },
   },
@@ -2057,8 +2058,10 @@ module.exports = {
   },
 
   methods: {
+    // The tenant of an event: the emitter's, else the one the event names (system emitters such as
+    // HITL send no meta), else the default tenant.
     async ingestEvent(ctx, eventName, payload) {
-      const tenantId = getTenantId(ctx);
+      const tenantId = ctx?.meta?.tenantId || payload?.tenantId || getTenantId(ctx);
       const processId = payload?.jobId || payload?.requestId || payload?.processId || null;
       if (!processId) return;
 
@@ -2180,8 +2183,9 @@ module.exports = {
         findings: [],
         tasksById: {},
       };
-      await this.db.put(doc);
-      return doc;
+      // The caller updates the new matrix right away, so it needs the stored revision.
+      const saved = await this.db.put(doc);
+      return { ...doc, _rev: saved.rev };
     },
 
     async getTenantDocsByPrefix(prefix, tenantId, includeSystemTemplates = false) {
