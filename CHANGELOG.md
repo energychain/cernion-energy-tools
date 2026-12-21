@@ -22,6 +22,42 @@
 - A deadline the person names in the current turn gives no notice in that turn. The notice stays
   in the case's own conversation (conversation scope).
 
+## Unreleased — CET asks the question with the greatest value of clarification (Mitdenken 1.4)
+
+- CET asks at most one question per turn (three when the person asked for questions). Until now,
+  which one depended only on the yes/no flag `decisive`; among several decisive gaps the first one
+  won, even when another separated two readings of the request.
+- The understanding now grades every open gap with `clarificationValue` (0–3):
+  - 3: the answer separates two readings or changes the result fundamentally.
+  - 2: it changes an essential part.
+  - 1: it only refines details.
+  - 0: the result holds without it.
+- The question with the highest value is asked. A gap graded 0 that is neither blocking nor
+  decisive is not asked; the answer goes ahead without it.
+- A gap graded decisive or blocking is still asked when its value says 0, because the grades
+  contradict each other. Without grades the order is the one used before.
+- Graded judgement of the understanding only; no wording is read.
+## Unreleased — A missing work order or sub-question is written from the documents
+
+- When the answer review adds a work order or sub-question that the draft did not answer, it saw
+  at most three documents of the turn (and none at all for sub-questions). In a synthetic
+  15-file consultation it therefore wrote that the material for "risks against the deployment
+  plan" was missing although both files were attached, and its text named the prompt's input
+  fields ("reply, evidence und caseState").
+- Both completions now get every whole document of the turn (up to 16, within 64,000 characters)
+  next to the case evidence. They check every document before calling something missing, cite
+  file or source names, and never name their input fields.
+
+## Unreleased — A shortened earlier answer no longer looks unfinished
+
+- In the conversation history, earlier entries are cut to a character limit (recent turns 4,000
+  characters). A long ordered answer was cut inside its third part and ended with " …". After
+  "Mach bitte weiter." the answer and the background reflection named the parts delivered after
+  the cut as still open and asked which one to continue with.
+- A shortened entry now carries a note with the Markdown headings of the cut-off part ("[Hier
+  gekürzt; der Eintrag enthielt außerdem die Abschnitte: …]"). The history instruction says that
+  " …" only means the history is shortened, not that the answer was incomplete.
+
 ## Unreleased — The answer review sees the case it checks
 
 - COR-004 rerun after #276 (20.12.): F-362 showed the note taken over on the merge in 3 of 3
