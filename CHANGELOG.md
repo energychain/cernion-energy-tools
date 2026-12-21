@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — "Continue" yields the next piece of work
+
+- After a complete delivery, "Mach bitte weiter." was read as a question about the next step and
+  got a short note on who is responsible. The understanding now tells a request to carry on with
+  the task (`continue`) from a question about the next step (`next_step`).
+- On a request to carry on, CET says in one sentence what is there, chooses the step that brings
+  the task furthest with the information at hand, and works it out in the same answer. A question
+  about the next step stays short, and parts missing from a partial delivery still come first.
+
 ## Unreleased — The background reflection sees the turns before the current one
 
 - The background reflection after a turn saw only that turn's message and answer. After
