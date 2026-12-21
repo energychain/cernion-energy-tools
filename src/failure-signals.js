@@ -140,4 +140,4 @@ function afterTurn(ctx, result) {
   return result;
 }
 
-module.exports = { KINDS, EXPECTED_REASONS, turnOutcome, afterTurn };
+module.exports = { KINDS, EXPECTED_REASONS, UNANSWERED_STATUSES, turnOutcome, afterTurn };

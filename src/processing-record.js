@@ -76,6 +76,11 @@ const PHASES = Object.freeze({
     step: 'Gesprächsvorlieben erkennen',
     component: 'src/workbench-preference-extraction.js',
   },
+  // Weekly, outside any turn: improvement proposals for the operators from the anonymised report.
+  self_diagnosis: {
+    step: 'Entwicklungsvorschlag aus der Selbstdiagnose',
+    component: 'src/self-diagnosis.js',
+  },
   'requested-clarification': {
     step: 'Rückfrage formulieren',
     component: 'src/workbench-clarification.js',

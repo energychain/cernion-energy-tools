@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "e7671ea85a458a04b1c4c642293e1b26a52daeb9d00de76aea2ed9e9ddc510fa",
+  "sourceOpenApiHash": "65944c1c91c9e430065b859f56d35d2a19d7e7e7ccd2803204a761d5d9f6a622",
   "coverage": {
-    "rawOperationCount": 1363,
-    "operationCount": 1098,
-    "agentableCount": 1096,
+    "rawOperationCount": 1365,
+    "operationCount": 1100,
+    "agentableCount": 1098,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 488,
+      "data_read": 489,
       "admin": 25,
       "object_store_write": 296,
       "process_step": 28,
-      "process_start": 56,
+      "process_start": 57,
       "advisory_plan": 49,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1078,
+    "resolvedActionCount": 1080,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -81616,6 +81616,134 @@
           "VDMI",
           "V/D/M/I matrix",
           "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "self-diagnosis_latest",
+      "method": "GET",
+      "path": "/api/self-diagnosis/latest",
+      "service": "self-diagnosis",
+      "action": "self-diagnosis.latest",
+      "summary": "Latest self-diagnosis report of the tenant and its development proposal",
+      "tags": [
+        "Self-diagnosis"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "self-diagnosis.latest"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "self-diagnosis:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "self",
+          "diagnosis",
+          "latest",
+          "report",
+          "tenant",
+          "its",
+          "development",
+          "proposal"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me latest self-diagnosis report of the tenant and its development proposal"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "self-diagnosis_run",
+      "method": "POST",
+      "path": "/api/self-diagnosis/run",
+      "service": "self-diagnosis",
+      "action": "self-diagnosis.run",
+      "summary": "Build the self-diagnosis report of the last 7 days now (administration)",
+      "tags": [
+        "Self-diagnosis"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "self-diagnosis.run"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "self-diagnosis:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "self-diagnosis"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "self",
+          "diagnosis",
+          "run",
+          "build",
+          "report",
+          "last",
+          "7",
+          "days",
+          "now",
+          "(administration)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please build the self-diagnosis report of the last 7 days now (administration)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
         ],
         "curated": false
       },
