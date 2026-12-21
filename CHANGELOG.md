@@ -15,9 +15,6 @@
 - Also fixed: a delivered reflection addendum is now recognised with its label, so the next answer
   no longer repeats it.
 
-
-
-
 ## Unreleased — CET delivers its addendum into the chat (Mitdenken E1)
 
 - Until now the addendum of the background reflection waited for the person's next message.
@@ -87,23 +84,6 @@
   `next_step`) or an order that names no parts. A new order with its own parts, new information
   or a later turn starts fresh. The decision uses the understood structure, not the wording.
 - A complete ordered delivery clears what was pending; the note now offers the continuation.
-
-
-
-## Unreleased — CET delivers its addendum into the chat (Mitdenken E1)
-
-- Until now the addendum of the background reflection waited for the person's next message.
-  Decision E1 (19.12.): CET delivers messages by itself.
-- A reflection addendum about the last answer is queued for the person and their Open WebUI chat
-  (`services/chat-deliveries.service.js`). The new Open WebUI filter
-  `integrations/open-webui/cet_chat_delivery.py` claims it with the organisation's gateway token,
-  checks that the chat belongs to that person, appends it as an assistant message, marks the chat
-  unread and acknowledges. A delivered addendum is not repeated before the next answer; if the next
-  answer shows it first, the delivery is withdrawn.
-- Gateway tokens may use exactly `GET /api/workbench/deliveries` and
-  `POST /api/workbench/deliveries/:id/ack`; tenant and organisation come from the token. The notice
-  preference `off` also stops deliveries. `CET_CHAT_DELIVERY=off` disables queuing.
-
 
 
 ## Unreleased — Exit package per tenant and dependency inventory (NFR-005)
