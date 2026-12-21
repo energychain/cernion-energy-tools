@@ -2767,7 +2767,7 @@ async function queuedContentTurn(service, ctx, input) {
 // only this turn it took a follow-up's claim that delivered parts were open at face value (Mitdenken).
 function reflectionTurns(messages, request, answer) {
   const earlier = (Array.isArray(messages) ? messages : []).slice();
-  const last = earlier[earlier.length - 1];
+  const last = earlier.at(-1);
   if (last?.role === 'user' && String(last.content || '').trim() === String(request || '').trim())
     earlier.pop();
   return require('./conversation-context').conversationHistory(
