@@ -1568,9 +1568,12 @@ async function generateAnswerResult({
   run,
   caseView = null,
   skills = [],
+  llmTimeoutMs = 0,
 }) {
   const options = {
     ...llmOptions(tenantId, 'answer', followup),
+    // A background completion (Mitdenken 2.1) is not bound to the turn's time budget.
+    ...(llmTimeoutMs > 0 ? { timeoutMs: llmTimeoutMs } : {}),
     onRecovery: ({ reason }) => {
       run.recoveredReason = reason;
     },
@@ -2192,6 +2195,7 @@ async function answer({
   caseView = null,
   skills = [],
   logger,
+  llmTimeoutMs = 0,
 }) {
   situation = withoutCaseIdentifiers(
     withoutStatedCodes(situation, retrieval?.evidence || []),
@@ -2480,6 +2484,7 @@ async function answer({
       run,
       caseView,
       skills,
+      llmTimeoutMs,
     });
     result = parsed;
     const hasContent = [

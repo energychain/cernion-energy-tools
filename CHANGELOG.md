@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Missing parts are worked out in the background and delivered (Mitdenken 2.1)
+
+- Since #275 a partial delivery keeps the ordered parts it lacked as `pendingParts`, and since #279
+  the next turn continues with them. Until then the person waited, or had to ask.
+- Right after such a turn CET now works out exactly those parts in the background, without the
+  turn's time budget (`PENDING_COMPLETION_TIMEOUT_MS`, default 120 s), on the same answer path
+  and with the same case review as a turn.
+- The result goes into the person's own Open WebUI chat as a `pending_parts` delivery (E1). Without
+  that channel it precedes the next answer once, labelled as handed in later.
+- It is kept only while the case is still at that turn. What it delivered is cleared from
+  `pendingParts`, so the next turn does not repeat it; a part it still lacks stays pending.
+- Switch: `PENDING_COMPLETION` (on wherever the background reflection runs).
+- Also fixed: a delivered reflection addendum is now recognised with its label, so the next answer
+  no longer repeats it.
 ## Unreleased — "Mach weiter" after a complete answer is a next step, not a new analysis
 
 - After a complete ordered delivery, "Mach bitte weiter." was read as a new analysis assignment
@@ -108,6 +122,7 @@
   "Noch nicht enthalten: …" naming the missing parts or sections and the reason, and the case
   state keeps them as `pendingParts` (order basis, parts, reason, turn). A part the review adds
   afterwards is not named. The note promises no automatic continuation.
+
 ## Unreleased — Data flow register and egress guard (SEC-004)
 
 - UAT SEC-004 desk review (19.12.): processing chain, model providers and storage were described,

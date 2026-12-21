@@ -488,6 +488,44 @@ async function incomingDatasetReply(service, ctx, { p, envelope, pending, meta }
   };
 }
 
+// Mitdenken 2.1: the answer path of this turn for the parts it left pending, run after the turn
+// without its time budget (src/workbench-pending-completion.js) and reviewed like a turn.
+function completionPath(service, p, envelope, ctx, turn) {
+  const workbenchCaseState = require('./workbench-case-state');
+  const documentFlow = require('./workbench-document-flow');
+  const conversation = () => documentFlow.cleanDocumentHistory(ctx.params.messages || []);
+  return async (requestedOutput, { timeoutMs }) => {
+    const caseState = turn.caseState();
+    const completed = await understanding.answer({
+      situation: { ...turn.situation, requestedOutput },
+      retrieval: turn.retrieval,
+      tenantId: p.tenantId,
+      displayName: require('./workbench-chat-presentation').mappedDisplayName(
+        turn.mapping,
+        ctx.meta
+      ),
+      suppressDraft: true,
+      message: envelope.userRequest,
+      followup: true,
+      lastAnswer: turn.lastAnswer(),
+      conversation: conversation(),
+      caseView: caseState ? workbenchCaseState.caseStateView(caseState) : null,
+      skills: turn.restricted ? [] : turn.skills,
+      logger: service.logger,
+      llmTimeoutMs: timeoutMs,
+    });
+    return workbenchCaseState.reviewTurnReply(completed, caseState, {
+      tenantId: p.tenantId,
+      logger: service.logger,
+      evidence: turn.retrieval.evidence,
+      message: envelope.userRequest,
+      conversation: conversation(),
+      questions: require('./answer-frame').outlineQuestions(requestedOutput, []),
+      ordered: true,
+    });
+  };
+}
+
 async function runContentTurn(
   service,
   ctx,
@@ -2014,6 +2052,8 @@ async function runContentTurn(
   }
   let reply;
   let documentResult;
+  // Mitdenken 2.1: works out parts this turn left pending, after the turn (scheduleCompletion).
+  let completeLater = null;
   try {
     documentResult = await documentFlow.documentReply(service, ctx, {
       p,
@@ -2068,11 +2108,22 @@ async function runContentTurn(
           skills: restricted ? [] : turnSkills.skills,
           logger: service.logger,
         });
+    if (!documentResult)
+      completeLater = completionPath(service, p, envelope, ctx, {
+        situation,
+        retrieval,
+        mapping,
+        restricted,
+        skills: turnSkills.skills,
+        lastAnswer: () => reply?.responseText || '',
+        caseState: () => caseState,
+      });
     if (storageNote) reply = { ...reply, responseText: `${reply.responseText}\n\n${storageNote}` };
     // The addendum is checked together with the answer it precedes.
     const beforeAddendum = caseState;
     ({ reply, caseState } = workbenchCaseState.withAddendum(reply, caseState));
-    require('./chat-delivery').withdrawAddendumDelivery(
+    // Withdrawal runs in the background; failures are caught inside.
+    void require('./chat-delivery').withdrawHeldDeliveries(
       service,
       p,
       envelope,
@@ -2458,6 +2509,11 @@ async function runContentTurn(
       { role: 'user', text: envelope.userRequest },
       { role: 'assistant', text: reply.responseText },
     ],
+    logger: service.logger,
+  });
+  workbenchCaseState.scheduleCompletion(service, p, envelope, {
+    caseState,
+    complete: completeLater,
     logger: service.logger,
   });
   const roleConfirmation = require('./workbench-role-context').roleConfirmation(
