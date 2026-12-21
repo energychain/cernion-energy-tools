@@ -10,8 +10,6 @@
   deadline notice. At most three follow-ups are named per answer.
 - A follow-up whose day changes in this turn gives no notice until the next one.
 
-
-
 ## Unreleased — CET reminds of a known deadline in the case (Mitdenken 2.2)
 
 - The understanding now also gives the calendar day of a case deadline (`workIntent.deadlineDate`,
