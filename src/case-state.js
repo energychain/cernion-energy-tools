@@ -173,6 +173,10 @@ function createCaseState() {
     pendingAddendumTurn: 0,
     // Ordered parts a partial delivery left out (Mitdenken 1.2): order basis, parts, reason, turn.
     pendingParts: null,
+    // Those parts worked out in the background (Mitdenken 2.1), shown with the next answer unless
+    // the chat received them already.
+    pendingCompletion: '',
+    pendingCompletionTurn: 0,
   };
 }
 
@@ -1514,7 +1518,7 @@ const UPDATE_INSTRUCTION = [
   'Du führst den Fallzustand eines Arbeitsfalls wie ein erfahrener Kollege. Antworte ausschließlich als JSON nach Schema.',
   'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit und passt eine Familie daraus fachlich zum Gegenstand des Falls, wörtlich diese; passt keine, nie die nächstbeste daraus, sondern die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). alternativeReadings: weitere plausible Deutungen des Falls neben caseType und processFamily, wenn Merkmale aus Nachricht oder Quellen in verschiedene Richtungen weisen, die plausibelste zuerst; reading die Deutung, signals die beobachteten Merkmale, die sie stützen; ohne solche Merkmale leer. Was weder Person noch Quelle tragen, bleibt leer oder offen.',
   'routeFit: Bewerte jeden Kandidaten in candidates danach, ob er den Auftrag tatsächlich bearbeitet (fits), nur teilweise (partial) oder einen anderen Auftrag (unrelated). Gemeinsame Begriffe allein sind keine Passung.',
-  'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person, source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich.',
+  'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person; jede Sachangabe in ihrer Nachricht (etwa eine berichtete Zahlung, Mitteilung oder Beobachtung) ist eigene Evidenz mit Quelle Nachricht der Person, auch wenn zugleich ein Dokument geliefert wird, und eine Aussage dazu zitiert diese ref; source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich.',
   'claims: Nur neue oder geänderte wesentliche Aussagen dieses Turns (bestehende Aussagen aus caseState nicht wiederholen), je mit basis und evidenceRefs (neue refs oder bestehende E-ids). source_observed oder confirmed nur, wenn genau diese Aussage samt Zeitbezug und Reichweite in der zitierten Evidenz steht; eine Nutzerangabe bleibt user_reported, eine Folgerung derived, Unbelegtes hypothesis. Ersetzt eine Aussage eine frühere, setze replacesClaimId. central für die Kernaussagen.',
   'hypothesisUpdates: Prüfe jede bestehende Hypothese gegen die neue Evidenz. Widerspricht neue Evidenz, setze refuted; löst eine neue Hypothese sie ab, superseded mit supersededBy; Begründung in reason mit evidenceRefs. Eine widerlegte oder ersetzte Hypothese darf nur mit neuer Evidenz wieder open oder supported werden. Neue Hypothesen ohne hypothesisId.',
   'crossEvidence: Vergleiche entscheidungsrelevante Angaben verschiedener Quellen zum selben Objekt (Kennungen, Zeiträume, Status, Bezugsrahmen): agrees, contradicts, not_comparable, outdated oder unresolved, mit dem konkreten Unterschied, seiner fachlichen Auswirkung und der nötigen Klärung. Ähnliche Bezeichnungen nicht vorschnell gleichsetzen.',
@@ -3293,6 +3297,16 @@ function provenanceOf(state, { turn } = {}) {
       replacedBy: replacedBy || '',
       turn: at,
     }));
+  // A correction is a human one unless every cited item comes from a source: a newer document
+  // version replacing a value is a source correction, not a person's.
+  const kindOf = new Map(list(state?.evidence).map((row) => [row.id, row.kind]));
+  const correctionLayer = (ids) => {
+    const kinds = list(ids)
+      .map((id) => kindOf.get(id))
+      .filter(Boolean);
+    const bySource = kinds.length && kinds.every((kind) => !CONFIRMING_KINDS.has(kind));
+    return bySource ? 'source_correction' : 'human_correction';
+  };
   const corrections = list(state?.corrections)
     .filter(inTurn)
     .map(({ subject, value, replaces, correctedBy, evidenceIds, turn: at }) => ({
@@ -3300,7 +3314,7 @@ function provenanceOf(state, { turn } = {}) {
       value,
       replaces,
       correctedBy,
-      layer: 'human_correction',
+      layer: correctionLayer(evidenceIds),
       evidenceIds: list(evidenceIds),
       turn: at,
     }));

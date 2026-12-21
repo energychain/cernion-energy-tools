@@ -69,15 +69,39 @@ function scheduleReflection(service, p, envelope, { caseState, recentTurns = [],
   });
 }
 
-// An addendum from the background reflection precedes the next answer, once.
+// Mitdenken 2.1: the parts a partial delivery left out are worked out after the turn, one
+// completion per conversation at a time (src/workbench-pending-completion.js).
+function scheduleCompletion(service, p, envelope, { caseState, complete, logger } = {}) {
+  const completion = require('./workbench-pending-completion');
+  if (!completion.completionEnabled() || typeof complete !== 'function') return null;
+  if (!completion.completable(caseState)) return null;
+  const key = [p.tenantId, p.actorId, envelope.channel, envelope.conversationId, 'completion'];
+  return reflections.schedule(key.join(':'), () =>
+    completion
+      .runCompletion(service, p, envelope, { caseState, complete, logger })
+      .catch((error) => {
+        logger?.warn?.(`Workbench pending parts completion failed: ${error.message}`);
+        return null;
+      })
+  );
+}
+
+// An addendum from the background reflection and the background completion of missing parts
+// precede the next answer, once.
 function withAddendum(reply, caseState) {
-  const { addendum, state } = takeAddendum(caseState);
-  if (!addendum || !reply?.responseText) return { reply, caseState: caseState && state };
+  const { addendum, state: afterAddendum } = takeAddendum(caseState);
+  const { completion, state } = require('./workbench-pending-completion').takeCompletion(
+    afterAddendum
+  );
+  if ((!addendum && !completion) || !reply?.responseText)
+    return { reply, caseState: caseState && state };
+  const { COMPLETION_LABEL } = require('./chat-delivery');
+  const leading = [
+    ...(addendum ? [`${ADDENDUM_LABEL} ${addendum}`] : []),
+    ...(completion ? [`${COMPLETION_LABEL} ${completion}`] : []),
+  ];
   return {
-    reply: {
-      ...reply,
-      responseText: `${ADDENDUM_LABEL} ${addendum}\n\n${reply.responseText}`,
-    },
+    reply: { ...reply, responseText: [...leading, reply.responseText].join('\n\n') },
     caseState: state,
   };
 }
@@ -321,6 +345,7 @@ module.exports = {
   reflectionEnabled,
   reviewTurnReply,
   scheduleReflection,
+  scheduleCompletion,
   turnEvidence,
   updateTurnCaseState,
   withAddendum,
