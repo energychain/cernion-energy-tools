@@ -98,7 +98,7 @@ module.exports = {
     async latestReport(tenantId) {
       const start = reportPrefix(tenantId);
       const { rows } = await this.db.allDocs({
-        startkey: `${start}￿`,
+        startkey: `${start}\uffff`,
         endkey: start,
         descending: true,
         include_docs: true,
@@ -197,7 +197,7 @@ module.exports = {
     async prune(tenantId) {
       const start = reportPrefix(tenantId);
       const { rows } = await this.db.allDocs({
-        startkey: `${start}￿`,
+        startkey: `${start}\uffff`,
         endkey: start,
         descending: true,
       });
