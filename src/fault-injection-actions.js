@@ -18,7 +18,7 @@ const {
   setInjection,
 } = require('./fault-injection');
 
-const ADMIN_ROLES = ['ROLE_TENANT_ADMIN', 'ROLE_ADMIN'];
+const ADMIN_ROLES = new Set(['ROLE_TENANT_ADMIN', 'ROLE_ADMIN']);
 const DOC_PARAMS = {
   source: { type: 'string', enum: [...SOURCES] },
   mode: { type: 'string', enum: [...MODES] },
@@ -32,7 +32,7 @@ function admittedPrincipal(ctx, env = process.env) {
   const p = principal(ctx, ctx.params);
   if (!enabledFor(p.tenantId, env))
     throw clientError('Workbench resource not found', 404, 'WORKBENCH_NOT_FOUND');
-  if (!p.roles.some((role) => ADMIN_ROLES.includes(role)))
+  if (!p.roles.some((role) => ADMIN_ROLES.has(role)))
     throw clientError('Fault injection requires a tenant admin role', 403, 'WORKBENCH_FORBIDDEN');
   return p;
 }
@@ -62,7 +62,7 @@ function restAction(rest, summary, run, docParams = {}) {
         operation: rest.split(' ')[0],
         tenantId: p.tenantId,
         actorId: p.actorId,
-        ...(result.injection || {}),
+        ...result.injection,
       });
       return result.body;
     },

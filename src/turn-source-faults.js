@@ -27,8 +27,7 @@ const LABELS = {
 };
 // A source without a label is named generically: the answer never shows an internal identifier.
 const UNNAMED = 'eine weitere Quelle';
-const sourceLabel = (name) =>
-  Object.prototype.hasOwnProperty.call(LABELS, name) ? LABELS[name] : UNNAMED;
+const sourceLabel = (name) => (Object.hasOwn(LABELS, name) ? LABELS[name] : UNNAMED);
 const FAULTS = new Set(['timeout', 'unavailable']);
 
 function sourceFaults(sources = []) {
