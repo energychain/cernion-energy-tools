@@ -37,6 +37,32 @@ describe('conversation history (AP1)', () => {
     expect(omitted).toBeGreaterThan(0);
   });
 
+  test('a shortened answer names the sections it delivered beyond the cut (Mitdenken)', () => {
+    const part = (label) => `## ${label}\n\n${'Text. '.repeat(300)}`;
+    const answer = [
+      'A Lagebild',
+      'B Ursachen',
+      'C Maßnahmen',
+      'D Risiken',
+      'E Kommunikation',
+      'F Kennzahlen',
+    ]
+      .map(part)
+      .join('\n\n');
+    const { turns } = conversationHistory([
+      { role: 'user', content: 'Liefere die Teile A bis F.' },
+      { role: 'assistant', content: answer },
+      { role: 'user', content: 'Mach bitte weiter.' },
+    ]);
+    const shortened = turns[1].text;
+    expect(shortened.length).toBeLessThan(answer.length);
+    expect(shortened).toContain('## A Lagebild');
+    expect(shortened).toMatch(
+      /\[Hier gekürzt; der Eintrag enthielt außerdem die Abschnitte: .*D Risiken; E Kommunikation; F Kennzahlen\]$/u
+    );
+    expect(HISTORY_INSTRUCTION).toMatch(/nicht dass die Antwort unvollständig war/u);
+  });
+
   test('the instruction marks own earlier answers as no evidence', () => {
     expect(HISTORY_INSTRUCTION).toMatch(/keine Belege/u);
   });
