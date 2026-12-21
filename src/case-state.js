@@ -111,6 +111,13 @@ const shortList = (value, max) =>
     .filter(Boolean)
     .slice(0, max);
 const oneOf = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback);
+// A calendar day as YYYY-MM-DD, or empty: a format check, the meaning comes from the understanding.
+function calendarDate(value) {
+  const day = String(value ?? '').trim();
+  if (day.length !== 10) return '';
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day ? '' : day;
+}
 
 function createCaseState() {
   return {
@@ -177,6 +184,8 @@ function createCaseState() {
     // the chat received them already.
     pendingCompletion: '',
     pendingCompletionTurn: 0,
+    // The deadline stage already noticed in an answer (Mitdenken 2.2): day and stage.
+    deadlineNoticeFor: '',
   };
 }
 
@@ -492,6 +501,7 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
         ? Math.min(1, Math.max(0, intent.confidence))
         : null,
       deadline: text(intent.deadline, 200),
+      deadlineDate: calendarDate(intent.deadlineDate),
       missingMandatory: shortList(intent.missingMandatory, 6),
       // Route recommendation (RFP FR-ROU-002): primary and alternative routes as named by the
       // person or a source, the features carrying them and what stays open.
@@ -1283,6 +1293,7 @@ const CASE_UPDATE_SCHEMA = obj(
       urgency: { type: 'string', enum: URGENCY },
       confidence: { type: 'number', minimum: 0, maximum: 1 },
       deadline: str(200),
+      deadlineDate: str(10),
       missingMandatory: arr(str(200), 6),
       primaryRoute: str(200),
       alternativeRoutes: arr(str(200), 4),
@@ -1516,7 +1527,7 @@ const CASE_UPDATE_SCHEMA = obj(
 
 const UPDATE_INSTRUCTION = [
   'Du führst den Fallzustand eines Arbeitsfalls wie ein erfahrener Kollege. Antworte ausschließlich als JSON nach Schema.',
-  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit und passt eine Familie daraus fachlich zum Gegenstand des Falls, wörtlich diese; passt keine, nie die nächstbeste daraus, sondern die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). alternativeReadings: weitere plausible Deutungen des Falls neben caseType und processFamily, wenn Merkmale aus Nachricht oder Quellen in verschiedene Richtungen weisen, die plausibelste zuerst; reading die Deutung, signals die beobachteten Merkmale, die sie stützen; ohne solche Merkmale leer. Was weder Person noch Quelle tragen, bleibt leer oder offen.',
+  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit und passt eine Familie daraus fachlich zum Gegenstand des Falls, wörtlich diese; passt keine, nie die nächstbeste daraus, sondern die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer), deadlineDate (der Kalendertag dieser Frist als JJJJ-MM-TT, nur wenn deadline Tag, Monat und Jahr nennt, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). alternativeReadings: weitere plausible Deutungen des Falls neben caseType und processFamily, wenn Merkmale aus Nachricht oder Quellen in verschiedene Richtungen weisen, die plausibelste zuerst; reading die Deutung, signals die beobachteten Merkmale, die sie stützen; ohne solche Merkmale leer. Was weder Person noch Quelle tragen, bleibt leer oder offen.',
   'routeFit: Bewerte jeden Kandidaten in candidates danach, ob er den Auftrag tatsächlich bearbeitet (fits), nur teilweise (partial) oder einen anderen Auftrag (unrelated). Gemeinsame Begriffe allein sind keine Passung.',
   'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person; jede Sachangabe in ihrer Nachricht (etwa eine berichtete Zahlung, Mitteilung oder Beobachtung) ist eigene Evidenz mit Quelle Nachricht der Person, auch wenn zugleich ein Dokument geliefert wird, und eine Aussage dazu zitiert diese ref; source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich.',
   'claims: Nur neue oder geänderte wesentliche Aussagen dieses Turns (bestehende Aussagen aus caseState nicht wiederholen), je mit basis und evidenceRefs (neue refs oder bestehende E-ids). source_observed oder confirmed nur, wenn genau diese Aussage samt Zeitbezug und Reichweite in der zitierten Evidenz steht; eine Nutzerangabe bleibt user_reported, eine Folgerung derived, Unbelegtes hypothesis. Ersetzt eine Aussage eine frühere, setze replacesClaimId. central für die Kernaussagen.',

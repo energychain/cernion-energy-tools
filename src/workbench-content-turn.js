@@ -2451,6 +2451,11 @@ async function runContentTurn(
   phaseTimes.routerMs = Math.round(performance.now() - routerStarted);
   // RFP AI-001: the steps of this turn are part of the stored case state.
   if (caseState) require('./processing-record').keepProcessing(caseState, caseState.turn);
+  // Mitdenken 2.2: a known deadline due today or tomorrow, or passed, opens the answer once.
+  const deadline = require('./workbench-deadline-notice').deadlineNotice(caseState, {
+    previous: previousCaseState,
+  });
+  if (deadline) caseState = { ...caseState, deadlineNoticeFor: deadline.key };
   const saveStarted = performance.now();
   const savedTurn = await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
     ...(assignment?.deferred
@@ -2534,6 +2539,7 @@ async function runContentTurn(
     ]
       .filter(Boolean)
       .join('\n\n');
+  if (deadline) result.responseText = `${deadline.text}\n\n${result.responseText}`;
   memory.deferred = !memory.settled;
   phaseTimes.saveMs = Math.round(performance.now() - saveStarted);
   const memoryStarted = performance.now();
