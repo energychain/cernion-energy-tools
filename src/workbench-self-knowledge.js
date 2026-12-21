@@ -49,6 +49,7 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
       trace.push({
         source,
         called: true,
+        // An exhausted tool budget is a timeout, not an unreachable source (RFP IR-005, NFR-003).
         status: Number(error?.code) === 504 ? 'timeout' : 'unavailable',
         hitCount: 0,
         ms: Math.round(performance.now() - started),
@@ -368,23 +369,18 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
   ]);
   return { evidence, trace };
 }
+function searchResult(entry) {
+  if (entry.status === 'unavailable') return 'gerade nicht erreichbar';
+  if (entry.status === 'timeout') return 'Zeitbudget überschritten';
+  return entry.hitCount ? `${entry.hitCount} Treffer` : 'keine Treffer';
+}
 function searchSummary(trace) {
-  const labels = {
-    cases: 'Fälle',
-    'tenant-memory': 'Tenant-Gedächtnis',
-    documents: 'Dokumente',
-    datasets: 'Datensätze',
-    'knowledge-register': 'Wissensbedarfe',
-    'self-improvement': 'Selbst erkannte Fehler',
-  };
+  const { sourceLabel } = require('./turn-source-faults');
   return (
     'Nachgesehen: ' +
     trace
       .filter((entry) => entry.called !== false)
-      .map(
-        (entry) =>
-          `${labels[entry.source]} (${entry.status === 'unavailable' ? 'gerade nicht erreichbar' : entry.hitCount ? `${entry.hitCount} Treffer` : 'keine Treffer'})`
-      )
+      .map((entry) => `${sourceLabel(entry.source)} (${searchResult(entry)})`)
       .join(', ') +
     '.'
   );

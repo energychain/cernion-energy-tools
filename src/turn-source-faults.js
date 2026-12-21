@@ -17,6 +17,7 @@ const LABELS = {
   'capability-read': 'Fachsystem-Abfrage',
   pipeline: 'Quellensuche',
   skills: 'Arbeitsanleitungen',
+  // Sources of CET's own records (src/workbench-self-knowledge.js).
   cases: 'Fälle',
   'tenant-memory': 'Tenant-Gedächtnis',
   documents: 'Dokumente',

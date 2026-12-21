@@ -56,3 +56,22 @@ describe('turn source faults', () => {
     expect(sourceFaultNote(undefined)).toBeNull();
   });
 });
+
+describe('source names', () => {
+  it("names CET's own record sources in German and never shows an internal identifier", () => {
+    const note = sourceFaultNote(
+      [
+        { source: 'tenant-memory', status: 'timeout' },
+        { source: 'cases', status: 'unavailable' },
+        { source: 'documents', status: 'unavailable' },
+        { source: 'internal-x', status: 'timeout' },
+      ],
+      { requestId: 'req-12345678' }
+    );
+    expect(note.text).toContain('Tenant-Gedächtnis (Zeitbudget überschritten)');
+    expect(note.text).toContain('Fälle (nicht erreichbar)');
+    expect(note.text).toContain('Dokumente (nicht erreichbar)');
+    expect(note.text).toContain('eine weitere Quelle (Zeitbudget überschritten)');
+    expect(note.text).not.toMatch(/tenant-memory|internal-x|\bcases\b|\bdocuments\b/u);
+  });
+});
