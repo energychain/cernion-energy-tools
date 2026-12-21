@@ -13,6 +13,8 @@ const {
   renderNoticeBlock,
   resolvedNotice,
   noticeText,
+  handoverText,
+  PERSONAL_KINDS,
 } = require('../src/shared-service-notices');
 
 const personParams = {
@@ -41,6 +43,10 @@ module.exports = {
     dedupLimit: 256,
     expireAfterTurns: 20,
     maxPerResponse: 3,
+    // HITL items that came to a role (Mitdenken 2.2c): kept per tenant, adopted by a person
+    // holding the role at their next turn.
+    handoverKeep: 200,
+    handoverDays: 14,
     coverageThreshold: 0.5,
   },
   created() {
@@ -276,9 +282,11 @@ module.exports = {
       params: personParams,
       handler(ctx) {
         const p = this.self(ctx);
-        return this.serialize(async () =>
-          this.present(ctx, p, await this.read(p.tenantId, p.actorId))
-        );
+        return this.serialize(async () => {
+          const doc = await this.read(p.tenantId, p.actorId);
+          await this.adoptHandovers(doc, p);
+          return this.present(ctx, p, doc);
+        });
       },
     },
     resolveRef: {
@@ -363,6 +371,7 @@ module.exports = {
           if (doc.turnRefs.includes(ctx.params.turnRef))
             return { items: [], remaining: 0, block: '' };
           doc.turnRefs = [...doc.turnRefs, ctx.params.turnRef].slice(-this.settings.dedupLimit);
+          await this.adoptHandovers(doc, p);
           const result = ctx.params.structured
             ? { items: [], remaining: 0, block: '' }
             : await this.present(ctx, p, doc);
@@ -413,6 +422,27 @@ module.exports = {
     },
   },
   events: {
+    'hitl.item.escalated': {
+      handler(ctx) {
+        const event = ctx.params || {};
+        return this.serialize(() =>
+          this.recordHandover(event, { role: event.toRole, action: 'escalated' })
+        );
+      },
+    },
+    'hitl.item.decision': {
+      handler(ctx) {
+        const event = ctx.params || {};
+        if (event.action !== 'redirected') return null;
+        return this.serialize(() =>
+          this.recordHandover(event, {
+            role: event.toRole,
+            action: 'redirected',
+            reason: String(event.reason || '').slice(0, 300),
+          })
+        );
+      },
+    },
     'function.coverage.changed.v1': {
       handler(ctx) {
         return this.serialize(() => this.coverage(ctx.params));
@@ -480,6 +510,86 @@ module.exports = {
     async save(doc) {
       const result = await this.db.put(doc);
       doc._rev = result.rev;
+    },
+    handoverId(tenantId) {
+      return `handover:${createHash('sha256')
+        .update(JSON.stringify([tenantId]))
+        .digest('hex')}`;
+    },
+    async readHandovers(tenantId) {
+      try {
+        return await this.db.get(this.handoverId(tenantId));
+      } catch (error) {
+        if (error.status !== 404) throw error;
+        return { _id: this.handoverId(tenantId), tenantId, items: [] };
+      }
+    },
+    // A HITL item came to a role. Persons are not known here (the organisation model names
+    // functions only); whoever holds the role learns it at their next turn.
+    async recordHandover(event, { role, action, reason = '' }) {
+      if (!event.tenantId || !event.itemId || !role) return;
+      validateTenantId(event.tenantId);
+      const doc = await this.readHandovers(event.tenantId);
+      const key = noticeKey('hitl-handover', [event.itemId, role, event.eventId || event.at]);
+      if (doc.items.some((item) => item.key === key)) return;
+      doc.items = [
+        ...doc.items,
+        {
+          key,
+          itemId: event.itemId,
+          role,
+          action,
+          reason,
+          at: event.timestamp || event.at || new Date().toISOString(),
+        },
+      ].slice(-this.settings.handoverKeep);
+      await this.save(doc);
+    },
+    async adoptHandovers(doc, p) {
+      if (!p.roles?.length) return;
+      try {
+        const cutoff = Date.now() - this.settings.handoverDays * 86400000;
+        for (const entry of (await this.readHandovers(p.tenantId)).items) {
+          if (!p.roles.includes(entry.role) || doc.seen.includes(entry.key)) continue;
+          const at = Date.parse(entry.at);
+          if (!Number.isFinite(at) || at < cutoff) continue;
+          doc.seen = [...doc.seen, entry.key].slice(-this.settings.dedupLimit);
+          const sequence = ++doc.sequence;
+          doc.queue.push({
+            kind: 'handover',
+            ref: `E-${sequence}`,
+            sequence,
+            turn: doc.turn,
+            itemId: entry.itemId,
+            role: entry.role,
+            action: entry.action,
+            reason: entry.reason,
+            eventKey: entry.key,
+          });
+        }
+        doc.queue = doc.queue.slice(-this.settings.maxQueue);
+      } catch (error) {
+        this.logger.warn('Handover notices not adopted', { errorClass: error.name });
+      }
+    },
+    // Shown only while the item is open and still lies with this role the person holds.
+    async canSeeHandover(p, item) {
+      const hitl = this.broker.getLocalService('hitl');
+      if (!hitl?.getItemById || !p.roles.includes(item.role)) return false;
+      const row = await hitl.getItemById(item.itemId, p.tenantId);
+      const roles = [
+        ...(Array.isArray(row?.requiredResolverRoles) ? row.requiredResolverRoles : []),
+        ...(row?.responsibleRole ? [row.responsibleRole] : []),
+      ];
+      // Same reading as the HITL service: no status is an open item.
+      const status =
+        String(row?.status || '')
+          .trim()
+          .toLowerCase() || 'pending';
+      if (status !== 'pending' || !roles.includes(item.role)) return false;
+      item.text = handoverText(item, row);
+      if (row.payload?.caseId) item.context = { kind: 'case', ref: row.payload.caseId };
+      return true;
     },
     async coverage(event) {
       if (!event.tenantId || !event.actorId || !Number.isFinite(event.score)) return;
@@ -666,6 +776,7 @@ module.exports = {
     },
     async canSee(ctx, p, item) {
       try {
+        if (item.kind === 'handover') return await this.canSeeHandover(p, item);
         if (item.kind === 'quota')
           return p.roles.some((role) => ['ROLE_TENANT_ADMIN', 'ROLE_ADMIN'].includes(role));
         if (item.kind === 'memory') {
@@ -802,7 +913,7 @@ module.exports = {
             item.kind === 'memory' &&
             item.factIds?.some((id) => (ctx.params.currentFactIds || []).includes(id))
           ) &&
-          (['memory', 'quota'].includes(item.kind) ||
+          (PERSONAL_KINDS.includes(item.kind) ||
             ctx.params.fullQueue ||
             !context ||
             (relevant.has(item.functionId) &&
