@@ -24,8 +24,12 @@
 - The tenant exit package takes the case state from the same view, so the layers are part of the
   export too.
 - The turn transcript records the layers of what each turn added to the case (without document
-  text, with fingerprints), and its evidence rows carry their `kind`. The chat response itself is
-  unchanged.
+  text, with fingerprints). The chat response itself is unchanged.
+- A correction is `human_correction` only if a person stands behind it. If every item it cites
+  comes from a source (for example a newer document version), its layer is `source_correction`.
+- The case-state update now records every fact the person states in the message (for example a
+  reported payment) as their own evidence, even when a document comes with it. A claim about such a
+  fact is then `human_addition` instead of a cited-less hypothesis.
 
 ## Unreleased — "Mach weiter" without a pending correction continues the conversation
 
