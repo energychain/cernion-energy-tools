@@ -238,7 +238,7 @@ async function handleCorrectionTurn(
   ctx,
   envelope,
   store,
-  { model = getFunctionModel(), allowUnmatchedConfirmation = false, intent: read } = {}
+  { model = getFunctionModel(), intent: read } = {}
 ) {
   const p = principal(ctx, ctx.params);
   const memoryId = `correction-conversation-${reference(p.actorId, envelope.channel, envelope.conversationId)}`;
@@ -281,8 +281,11 @@ async function handleCorrectionTurn(
   }
   if (intent.type === 'confirm') {
     const pending = memory.pending;
-    if (!pending && allowUnmatchedConfirmation) return null;
-    if (!pending || pending.candidates)
+    // Without a pending correction a confirmation ("ja", "mach weiter") belongs to the
+    // conversation, not to the correction memory: the content turn reads it (e.g. continuing
+    // the parts a partial delivery lacked) instead of a dead end.
+    if (!pending) return null;
+    if (pending.candidates)
       return reply('Es liegt keine eindeutig aufgelöste Korrektur zur Bestätigung vor.');
     if (
       pending.target === 'agent' &&
