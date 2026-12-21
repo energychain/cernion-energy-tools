@@ -19,6 +19,7 @@ const {
   isKnowledgeGatewayRequest,
   isSkillsRegistryReport,
   isChatJobRequest,
+  isChatDeliveryRequest,
 } = require('../src/gateway-request-classifiers');
 
 const { validateTokenIdentity } = require('../src/auth/token-policy');
@@ -432,7 +433,8 @@ module.exports = {
             require('../src/file-channel-http').isFileChannelRequest(method, requestPath) ||
             require('../src/project-bundle-http').isProjectBundleRequest(method, requestPath) ||
             isKnowledgeGatewayRequest(method, requestPath) ||
-            isChatJobRequest(method, requestPath)
+            isChatJobRequest(method, requestPath) ||
+            isChatDeliveryRequest(method, requestPath)
           )
         ) {
           return { success: true, valid: false, reason: 'GATEWAY_TOKEN_FORBIDDEN' };

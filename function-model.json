@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "2aeeb56ff0fa3c19615321d4629f3b5bc162d3e83c5219bd4062be9354f8388e",
+  "sourceHash": "08cf9a63cc360ac92776e9e0e4b959c76b705341d212ecf14d439f3aaad66e36",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1096,
+    "indexOperationCount": 1098,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -167310,6 +167310,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/chat-delivery.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/clarification-policy-registry.js"
         },
         {
@@ -167963,10 +167967,6 @@
         {
           "kind": "service",
           "ref": "src/workbench-dataset-reply.js"
-        },
-        {
-          "kind": "service",
-          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -211891,7 +211891,7 @@
       },
       {
         "service": "api",
-        "ref": "services/api.service.js:541: dynamic emission"
+        "ref": "services/api.service.js:542: dynamic emission"
       },
       {
         "service": "api",
@@ -211915,6 +211915,14 @@
       },
       {
         "service": "capability-broker",
+        "ref": "src/llm-client.js:228: dynamic emission"
+      },
+      {
+        "service": "chat-deliveries",
+        "ref": "src/job-store.js:67: dynamic emission"
+      },
+      {
+        "service": "chat-deliveries",
         "ref": "src/llm-client.js:228: dynamic emission"
       },
       {
@@ -212267,7 +212275,7 @@
       },
       {
         "service": "notices",
-        "ref": "services/shared-service-notices.service.js:412: spread event handlers"
+        "ref": "services/shared-service-notices.service.js:421: spread event handlers"
       },
       {
         "service": "notices",

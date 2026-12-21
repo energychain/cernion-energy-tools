@@ -254,6 +254,7 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   Jobs: 'platform',
   'Knowledge RAG': 'platform',
   'Knowledge Gateway': 'platform',
+  'Chat Deliveries': 'platform',
   'MCP Server': 'platform',
   'MaStR Monitor': 'grid-ops',
   'MaStR Data Quality': 'grid-ops',
