@@ -1933,6 +1933,7 @@ async function runContentTurn(
     tenantId: p.tenantId,
     logger: service.logger,
     processFamilies: await orgRouting.processFamilies(ctx, meta),
+    learnedRules: await require('./correction-learning').approvedRules(service, p.tenantId),
   });
   // The tenant's organisation model names the responsible function (RFP FR-ROU-005).
   caseState = await orgRouting.applyOrgRoute(ctx, meta, caseState, service.logger);

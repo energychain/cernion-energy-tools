@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased — CET learns classification rules from approved corrections (Mitdenken 3.2)
+
+- When the second review approves a correction of a case classification (role of the company,
+  process family, case type, urgency) with the reason "misclassified" or "missing value", CET looks
+  in the background for released corrections of other cases with the same field and value. From two
+  cases on it drafts a rule: field, value, when it applies and when not
+  (`src/correction-learning.js`). The review neither waits for this nor fails with it.
+- Before anyone is asked, the draft is replayed on its source cases and on up to five other cases.
+  A draft that does not reproduce the corrections, or that carries an identifier of a source case,
+  is discarded with its reason. Cases with a sensitivity flag, or not visible to the reviewing
+  person, are not used.
+- The tenant administration (`ROLE_TENANT_ADMIN`) decides through a HITL item
+  (`case-rule-approval`) that shows the general rule text, the replay result and case ids only.
+  Nothing takes effect before. A rejected proposal is not raised again from the same corrections.
+- Approved rules (at most 12) reach the case update as data; the model judges by the described
+  situation, and a statement of the person or a source of the turn takes precedence. Without
+  approved rules the prompt is unchanged. `GET /api/workbench/cases/:caseId/state` names the rules a
+  case followed (`ruleRefs`).
+- A later released correction against a rule applied to that case takes the rule out of use
+  (`needs_review`). `GET /api/workbench/case-rules` lists the rules and
+  `POST /api/workbench/case-rules/:ruleId/retire` retires one, both for the tenant administration.
+  `CET_CORRECTION_LEARNING=false` switches learning and learned rules off.
+
 ## Unreleased — The background reflection sees the turns before the current one
 
 - The background reflection after a turn saw only that turn's message and answer. After
