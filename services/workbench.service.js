@@ -776,7 +776,7 @@ module.exports = {
           .envelopeOf(routed)
           .corrections.find((row) => row.id === ctx.params.correctionId);
         // Learning from approved corrections runs in the background (Mitdenken 3.2).
-        require('../src/correction-learning').afterReview(this, ctx, {
+        void require('../src/correction-learning').afterReview(this, ctx, {
           p,
           caseId: ctx.params.caseId,
           correction: entry,

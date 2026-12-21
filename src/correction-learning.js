@@ -516,7 +516,7 @@ async function settled(service, tenantId) {
 async function stop(service) {
   const jobs = stateFor(service);
   jobs.stopped = true;
-  await Promise.allSettled([...jobs.chains.values()]);
+  await Promise.allSettled(jobs.chains.values());
 }
 
 // The decision arrives as the resolution of the approval item. It counts only for the item CET
