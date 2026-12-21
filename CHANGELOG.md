@@ -16,6 +16,55 @@
   contradict each other. Without grades the order is the one used before.
 - Graded judgement of the understanding only; no wording is read.
 
+## Unreleased — The answer review sees the case it checks
+
+- COR-004 rerun after #276 (20.12.): F-362 showed the note taken over on the merge in 3 of 3
+  answers, F-361 in 0 of 3, although F-361 keeps the copy (shown once on 19.12. as "übernommen aus
+  Fall F-362"). The answer read the case hit whole; the review received only material marked
+  whole, never the case hit, and struck the taken-over note and its case reference as unbacked.
+- A case hit of the turn is now review evidence, placed first, like material marked whole; the
+  review and the authority gate see the case record (notes, tasks, origin) the answer was given.
+## Unreleased — Work orders inside ordered parts are checked; no sentence fragments from review fixes
+
+- T5 validation after #274 (20.12.): the 15-file consultation came through without salvage, but
+  work order 7 of 9 (risks from the risk list against the deployment plan) was missing. With
+  several ordered parts the review checked the parts, not the person's work orders; order 7 had
+  no part of its own. The subject check counted it as present because both file names stood in
+  the file list.
+- With several ordered parts, the listed work orders are passed to the review as assignments.
+  Candidates without a fitting heading or labelled item are judged by the model (worked out
+  elsewhere or not). A missing one is written from the answer, the turn's evidence and the case
+  state at the end of the ordered part the model names; no heading is added to the outline.
+- The correction turn's answer contained fragments such as "… die Teamleitung Messwesen. verortet
+  ist.": a review replacement that closes its sentence replaced only part of the original
+  sentence. Such a replacement now runs to the end of that sentence (a full stop before a line
+  break, the end, or a capital letter; "Abs. 31" is no end). An excerpt that already ends its
+  sentence keeps the next one.
+## Unreleased — Missing parts are worked out in the background and delivered (Mitdenken 2.1)
+
+- Since #275 a partial delivery keeps the ordered parts it lacked as `pendingParts`, and since #279
+  the next turn continues with them. Until then the person waited, or had to ask.
+- Right after such a turn CET now works out exactly those parts in the background, without the
+  turn's time budget (`PENDING_COMPLETION_TIMEOUT_MS`, default 120 s), on the same answer path
+  and with the same case review as a turn.
+- The result goes into the person's own Open WebUI chat as a `pending_parts` delivery (E1). Without
+  that channel it precedes the next answer once, labelled as handed in later.
+- It is kept only while the case is still at that turn. What it delivered is cleared from
+  `pendingParts`, so the next turn does not repeat it; a part it still lacks stays pending.
+- Switch: `PENDING_COMPLETION` (on wherever the background reflection runs).
+- Also fixed: a delivered reflection addendum is now recognised with its label, so the next answer
+  no longer repeats it.
+## Unreleased — "Mach weiter" after a complete answer is a next step, not a new analysis
+
+- After a complete ordered delivery, "Mach bitte weiter." was read as a new analysis assignment
+  (`analysisRequest.asked`), and CET wrote the whole analysis again (synthetic check MIT-PARTIAL
+  after #292: about 11,000 characters repeating parts A–F).
+- The understanding's descriptions now say it plainly: a request to continue work already begun or
+  delivered, without new sub-questions, evidence or findings, is no analysis assignment, and it is a
+  `next_step` follow-up like a question about how to go on. That also lets the continuation of
+  missing parts (Mitdenken 1.3) pick it up after a partial delivery.
+- The turn transcript now keeps `followupKind`, so this reading can be checked.
+
 ## Unreleased — CET delivers its addendum into the chat (Mitdenken E1)
 
 - Until now the addendum of the background reflection waited for the person's next message.
@@ -40,8 +89,12 @@
 - The tenant exit package takes the case state from the same view, so the layers are part of the
   export too.
 - The turn transcript records the layers of what each turn added to the case (without document
-  text, with fingerprints), and its evidence rows carry their `kind`. The chat response itself is
-  unchanged.
+  text, with fingerprints). The chat response itself is unchanged.
+- A correction is `human_correction` only if a person stands behind it. If every item it cites
+  comes from a source (for example a newer document version), its layer is `source_correction`.
+- The case-state update now records every fact the person states in the message (for example a
+  reported payment) as their own evidence, even when a document comes with it. A claim about such a
+  fact is then `human_addition` instead of a cited-less hypothesis.
 
 ## Unreleased — "Mach weiter" without a pending correction continues the conversation
 
@@ -109,6 +162,7 @@
   "Noch nicht enthalten: …" naming the missing parts or sections and the reason, and the case
   state keeps them as `pendingParts` (order basis, parts, reason, turn). A part the review adds
   afterwards is not named. The note promises no automatic continuation.
+
 ## Unreleased — Data flow register and egress guard (SEC-004)
 
 - UAT SEC-004 desk review (19.12.): processing chain, model providers and storage were described,
