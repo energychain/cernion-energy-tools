@@ -2169,6 +2169,12 @@ async function runContentTurn(
         situation.requestedOutput,
         analysisQuestions
       ),
+      // The listed work orders when the ordered parts are the outline: each is checked for being
+      // worked out inside a part (T5 chat9: order 7 of 9 had no part and went missing).
+      assignments: require('./answer-frame').outlineAssignments(
+        situation.requestedOutput,
+        analysisQuestions
+      ),
       // Asked for the case envelope, the system appends it from the case state (FR-INT-003).
       envelopeShown: Boolean(situation.envelopeQuestion?.asked || envelope.envelopeCorrected),
       // A structure the person ordered gets no appended method blocks.

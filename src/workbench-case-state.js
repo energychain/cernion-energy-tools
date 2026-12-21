@@ -205,6 +205,7 @@ async function reviewTurnReply(
     conversation = [],
     envelopeShown = false,
     questions = [],
+    assignments = [],
     ordered = false,
   } = {}
 ) {
@@ -229,6 +230,8 @@ async function reviewTurnReply(
       unsourced,
       turnEvidence,
       questions,
+      assignments,
+      logger,
       orderedOutput: ordered,
       // The previous answer, so a correction turn does not blame the person's material for it.
       previousAnswer: typeof previousAnswer === 'string' ? previousAnswer : '',

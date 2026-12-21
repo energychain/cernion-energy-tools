@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Work orders inside ordered parts are checked; no sentence fragments from review fixes
+
+- T5 validation after #274 (20.12.): the 15-file consultation came through without salvage, but
+  work order 7 of 9 (risks from the risk list against the deployment plan) was missing. With
+  several ordered parts the review checked the parts, not the person's work orders; order 7 had
+  no part of its own. The subject check counted it as present because both file names stood in
+  the file list.
+- With several ordered parts, the listed work orders are passed to the review as assignments.
+  Candidates without a fitting heading or labelled item are judged by the model (worked out
+  elsewhere or not). A missing one is written from the answer, the turn's evidence and the case
+  state at the end of the ordered part the model names; no heading is added to the outline.
+- The correction turn's answer contained fragments such as "… die Teamleitung Messwesen. verortet
+  ist.": a review replacement that closes its sentence replaced only part of the original
+  sentence. Such a replacement now runs to the end of that sentence (a full stop before a line
+  break, the end, or a capital letter; "Abs. 31" is no end). An excerpt that already ends its
+  sentence keeps the next one.
 ## Unreleased — Missing parts are worked out in the background and delivered (Mitdenken 2.1)
 
 - Since #275 a partial delivery keeps the ordered parts it lacked as `pendingParts`, and since #279
