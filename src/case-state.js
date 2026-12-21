@@ -2724,7 +2724,8 @@ async function reflectCaseState(previous, input = {}, options = {}) {
         .slice(-8)
         .map((entry) => ({
           role: entry?.role === 'assistant' ? 'assistant' : 'user',
-          text: text(entry?.text, 4000),
+          // History entries are cut at 4,000 characters plus a note naming the cut-off sections.
+          text: text(entry?.text, 6000),
         })),
     }),
     {

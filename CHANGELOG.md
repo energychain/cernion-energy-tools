@@ -11,6 +11,14 @@
 - Without a number the visible cases are read side by side. The diagnostic log for named numbers no
   longer scans the whole case store and no longer delays the read.
 
+## Unreleased — The background reflection sees the turns before the current one
+
+- The background reflection after a turn saw only that turn's message and answer. After
+  "Mach bitte weiter." it took the follow-up's claim that delivered parts were still open at face
+  value and repeated it in the addendum delivered into the chat.
+- It now gets the conversation history up to this turn (last four entries, shortened like the
+  answer's history with the note naming cut-off sections), and its per-entry limit is 6,000
+  characters so that note survives.
 ## Unreleased — A query with $and stays inside its namespace; CET's own records are read in time
 
 - `object-store.query` added its namespace guard next to the caller's selector. pouchdb-find drops
