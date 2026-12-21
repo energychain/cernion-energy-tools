@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `3563b23a60bb78190e280fcfedfd8732dac6fe3536e67162fc56d1ba86c97e23`
+Source SHA-256: `ddedb1f8e193a1955eebda0b66ea7f8692567c3a7a38ea45b001fb0dd382bac7`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -583,7 +583,7 @@ None.
 - {"service":"journal","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"notices","ref":"services/shared-service-notices.service.js:421: spread event handlers"}
+- {"service":"notices","ref":"services/shared-service-notices.service.js:451: spread event handlers"}
 - {"service":"notices","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"notices","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"skill-index","ref":"src/job-store.js:67: dynamic emission"}
