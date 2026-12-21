@@ -1934,6 +1934,11 @@ async function runContentTurn(
     logger: service.logger,
     processFamilies: await orgRouting.processFamilies(ctx, meta),
   });
+  // A source that failed in this turn stays an open gap of the case until it answers again; the
+  // case is held at review meanwhile (RFP IR-005). Derived from the turn's own source results.
+  const sourceGaps = require('./case-source-gaps');
+  const turnReference = require('./turn-source-faults').correlationReference(ctx.requestID);
+  caseState = sourceGaps.trackSourceGaps(caseState, retrieval.trace, { reference: turnReference });
   // The tenant's organisation model names the responsible function (RFP FR-ROU-005).
   caseState = await orgRouting.applyOrgRoute(ctx, meta, caseState, service.logger);
   // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004); an
@@ -1957,6 +1962,15 @@ async function runContentTurn(
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const turnSkills = await skillJob;
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
+  // A gap that persists through the retry limit is reported to the responsible role once.
+  caseState = sourceGaps.trackSourceGaps(caseState, [turnSkills.trace], {
+    reference: turnReference,
+  });
+  const gapReport = await sourceGaps.reportPersistentGaps(
+    (action, params) => ctx.call(action, params, { meta }),
+    { caseId: caseId || conversation?.cetCaseId, caseState, logger: service.logger }
+  );
+  caseState = gapReport.caseState;
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
   retrieval.evidence = [
     ...turnSkills.evidence,
@@ -2392,9 +2406,11 @@ async function runContentTurn(
     reply.questions = [...reply.questions, knowledgeAsk.question];
   }
   phaseTimes.elicitMs = Math.round(performance.now() - elicitStarted);
-  // A source that failed in this turn is named with a reference (RFP NFR-003).
+  // A source that failed in this turn is named with a reference (RFP NFR-003); while a gap of the
+  // case is open the answer names the safe state, and a report to the responsible role once
+  // (RFP IR-005).
   const sourceFault = require('./turn-source-faults').sourceFaultNote(sources, {
-    requestId: ctx.requestID,
+    requestId: turnReference,
   });
   if (sourceFault) {
     result.responseText = `${result.responseText}\n\n${sourceFault.text}`;
@@ -2404,6 +2420,8 @@ async function runContentTurn(
       tenantId: p.tenantId,
     });
   }
+  const gapNotes = [sourceGaps.safeStateNote(caseState), gapReport.note].filter(Boolean);
+  if (gapNotes.length) result.responseText = [result.responseText, ...gapNotes].join('\n\n');
   result.requiredClarifications = reply.questions.map((item) => item.question);
   result.noCallGuards = [
     ...new Set([
@@ -2595,6 +2613,7 @@ async function runContentTurn(
       ...(sourceFault
         ? { sourceFaults: sourceFault.faults, correlationId: sourceFault.correlationId }
         : {}),
+      ...(caseState?.sourceOutages?.length ? { sourceOutages: caseState.sourceOutages } : {}),
       ...(understandingFailed || understandingRecoveryReason
         ? {
             degraded: true,

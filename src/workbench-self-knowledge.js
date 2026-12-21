@@ -17,6 +17,13 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
   ].filter(Boolean);
   const evidence = [],
     trace = [];
+  // A test run may make a source fail on purpose (RFP IR-005, src/fault-injection.js).
+  const injectable = (source, task) => () => {
+    require('./fault-injection').failIfInjected(p.tenantId, source, {
+      requestId: ctx.requestID,
+    });
+    return task();
+  };
   const read = async (source, task) => {
     if (source === 'datasets' && situation.dataQuestion && !situation.dataQuestion.requested) {
       trace.push({ source, called: false, status: 'skipped', hitCount: 0, ms: 0 });
@@ -25,7 +32,7 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
     const started = performance.now();
     try {
       const hits = await require('./workbench-capability-loop').withinToolBudget(
-        task,
+        injectable(source, task),
         source === 'cases' && semanticRequested
           ? require('./workbench-understanding').llmOptions(p.tenantId).timeoutMs + 1000
           : 2000
@@ -38,11 +45,11 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
         hitCount: hits.length,
         ms: Math.round(performance.now() - started),
       });
-    } catch (_error) {
+    } catch (error) {
       trace.push({
         source,
         called: true,
-        status: 'unavailable',
+        status: Number(error?.code) === 504 ? 'timeout' : 'unavailable',
         hitCount: 0,
         ms: Math.round(performance.now() - started),
       });
@@ -221,7 +228,9 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
     read('documents', async () => {
       if (
         !router ||
-        trace.some((entry) => entry.source === 'cases' && entry.status === 'unavailable')
+        trace.some(
+          (entry) => entry.source === 'cases' && ['unavailable', 'timeout'].includes(entry.status)
+        )
       )
         throw new Error('Documents unavailable');
       const hits = [];
