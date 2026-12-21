@@ -141,8 +141,9 @@ function tableParts(table) {
   const described = describeColumns(entries);
   const constant = described.filter((column) => column.distinct === 1);
   const columns = described.filter((column) => column.distinct > 1);
+  const sheet = table.explicitSheet ? `Blatt ${table.sheet}: ` : '';
   const heading = [
-    `${table.explicitSheet ? `Blatt ${table.sheet}: ` : ''}${entries.length} Datenzeilen, Spalten: ${described.map(({ name }) => name).join(', ')}.`,
+    `${sheet}${entries.length} Datenzeilen, Spalten: ${described.map(({ name }) => name).join(', ')}.`,
     `Gesamt: ${figures(entries, columns)}.`,
   ];
   if (constant.length)
