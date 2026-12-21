@@ -25,7 +25,7 @@ const crypto = require('node:crypto');
 const { Errors } = require('moleculer');
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 
-const KINDS = ['reflection_addendum'];
+const KINDS = require('../src/chat-delivery').DELIVERED_KINDS;
 const REJECTIONS = ['chat_not_found', 'not_owner', 'busy_expired', 'write_failed'];
 const ID = /^dlv_[a-f0-9]{32}$/;
 
@@ -254,9 +254,9 @@ module.exports = {
       }
     },
 
-    // A delivered reflection addendum is not shown again before the next answer.
+    // A delivered reflection addendum or completion is not shown again before the next answer.
     async delivered(ctx, doc) {
-      if (doc.kind !== 'reflection_addendum') return;
+      if (!KINDS.includes(doc.kind)) return;
       try {
         await ctx.call('workbench.addendumDelivered', {
           tenantId: doc.tenantId,

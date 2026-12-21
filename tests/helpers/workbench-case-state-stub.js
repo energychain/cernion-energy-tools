@@ -9,6 +9,7 @@ module.exports = {
   reviewTurnReply: async (reply) => reply,
   withAddendum: (reply, caseState) => ({ reply, caseState }),
   scheduleReflection: () => null,
+  scheduleCompletion: () => null,
   reflectionEnabled: () => false,
   envelopeCommand: async () => null,
 };

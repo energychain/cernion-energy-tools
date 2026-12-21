@@ -980,8 +980,8 @@ module.exports = {
         attentionOnly: { type: 'boolean', optional: true, convert: true },
       }
     ),
-    // A reflection addendum CET delivered into the chat (chat-deliveries, E1) is not shown again
-    // before the next answer; a newer addendum stays.
+    // A reflection addendum or background completion CET delivered into the chat (chat-deliveries,
+    // E1) is not shown again before the next answer; a newer one stays.
     addendumDelivered: {
       visibility: 'protected',
       params: {
@@ -996,7 +996,7 @@ module.exports = {
           this.conversationsDb,
           { tenantId, actorId },
           { channel: 'open-webui', conversationId },
-          (current) => require('../src/chat-delivery').withoutDeliveredAddendum(current, text)
+          (current) => require('../src/chat-delivery').withoutDelivered(current, text)
         );
         return { cleared: Boolean(cleared) };
       },

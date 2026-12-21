@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "3528fd024bc8ad8ad156c01e7dd8e2a3a195b6948691a943dc9ccf84c86ff2e3",
+  "sourceHash": "38ca3239b8ae36881a39cbbda852ea13292ac933274a3dcc9ad1c355b82326a7",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -168071,6 +168071,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",

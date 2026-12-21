@@ -2243,7 +2243,9 @@ describe('the review sees the person and never cuts a word (BM-002 T2 on fa2ee92
     };
     const review = await reviewAnswer(draft, state(), { llm });
     expect(review.reply).not.toMatch(/\bwortcodes/u);
-    expect(review.reply).toContain('beantwortet. A35');
+    // The replacement closes its sentence, so the rest of that sentence ("A35 und Z12.") is no
+    // fragment after the new full stop (T5 chat9 on 44ded394); the next sentence stays.
+    expect(review.reply).toBe('Die Anfrage wurde am 16.10. beantwortet. Danach offen.');
   });
 
   test('the person’s own messages go to the review, newest last and bounded', async () => {
