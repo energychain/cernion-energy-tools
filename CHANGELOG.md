@@ -9,7 +9,6 @@
   answer's history with the note naming cut-off sections), and its per-entry limit is 6,000
   characters so that note survives.
 
-
 ## Unreleased — CET asks the question with the greatest value of clarification (Mitdenken 1.4)
 
 - CET asks at most one question per turn (three when the person asked for questions). Until now,
