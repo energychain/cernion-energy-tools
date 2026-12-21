@@ -22,6 +22,7 @@ describe('turn transcripts', () => {
     latencyMs: 1200,
     situation: {
       concern: 'Vorgang rekonstruieren',
+      followupKind: 'next_step',
       analysisRequest: { asked: true, questions: ['A?', 'B?'] },
       requestedOutput: { requested: true, kind: 'internal', parts: [{ sections: ['Hypothesen'] }] },
     },
@@ -109,7 +110,10 @@ describe('turn transcripts', () => {
       message: 'Synthetisch: Frage',
       answer: 'Synthetische Antwort',
       expiresAt: '2026-12-24T10:00:00.000Z',
-      situation: { analysisRequest: { asked: true, questions: ['A?', 'B?'] } },
+      situation: {
+        followupKind: 'next_step',
+        analysisRequest: { asked: true, questions: ['A?', 'B?'] },
+      },
       sources: [{ source: 'willi-mako', status: 'timeout', ms: 4000, hits: 0 }],
       faults: [{ name: 'willi-mako', status: 'timeout' }],
     });

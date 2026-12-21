@@ -57,6 +57,11 @@ function resumePending(situation = {}, previous = null) {
     situation.followupKind === 'next_step' ||
     (own?.requested === true && !['none', 'new_information'].includes(situation.followupKind));
   if (!continues) return null;
+  return pendingOutput(pending, own);
+}
+
+// The order of exactly the pending parts (the continuation and the background completion).
+function pendingOutput(pending, own = null) {
   return {
     requested: true,
     basis: pending.basis,
@@ -69,4 +74,4 @@ function resumePending(situation = {}, previous = null) {
   };
 }
 
-module.exports = { stillMissing, partialNote, pendingParts, resumePending };
+module.exports = { stillMissing, partialNote, pendingParts, pendingOutput, resumePending };

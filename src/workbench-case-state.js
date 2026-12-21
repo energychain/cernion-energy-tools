@@ -69,15 +69,39 @@ function scheduleReflection(service, p, envelope, { caseState, recentTurns = [],
   });
 }
 
-// An addendum from the background reflection precedes the next answer, once.
+// Mitdenken 2.1: the parts a partial delivery left out are worked out after the turn, one
+// completion per conversation at a time (src/workbench-pending-completion.js).
+function scheduleCompletion(service, p, envelope, { caseState, complete, logger } = {}) {
+  const completion = require('./workbench-pending-completion');
+  if (!completion.completionEnabled() || typeof complete !== 'function') return null;
+  if (!completion.completable(caseState)) return null;
+  const key = [p.tenantId, p.actorId, envelope.channel, envelope.conversationId, 'completion'];
+  return reflections.schedule(key.join(':'), () =>
+    completion
+      .runCompletion(service, p, envelope, { caseState, complete, logger })
+      .catch((error) => {
+        logger?.warn?.(`Workbench pending parts completion failed: ${error.message}`);
+        return null;
+      })
+  );
+}
+
+// An addendum from the background reflection and the background completion of missing parts
+// precede the next answer, once.
 function withAddendum(reply, caseState) {
-  const { addendum, state } = takeAddendum(caseState);
-  if (!addendum || !reply?.responseText) return { reply, caseState: caseState && state };
+  const { addendum, state: afterAddendum } = takeAddendum(caseState);
+  const { completion, state } = require('./workbench-pending-completion').takeCompletion(
+    afterAddendum
+  );
+  if ((!addendum && !completion) || !reply?.responseText)
+    return { reply, caseState: caseState && state };
+  const { COMPLETION_LABEL } = require('./chat-delivery');
+  const leading = [
+    ...(addendum ? [`${ADDENDUM_LABEL} ${addendum}`] : []),
+    ...(completion ? [`${COMPLETION_LABEL} ${completion}`] : []),
+  ];
   return {
-    reply: {
-      ...reply,
-      responseText: `${ADDENDUM_LABEL} ${addendum}\n\n${reply.responseText}`,
-    },
+    reply: { ...reply, responseText: [...leading, reply.responseText].join('\n\n') },
     caseState: state,
   };
 }
@@ -156,12 +180,21 @@ async function updateTurnCaseState({
 // few items only, and a skill arrives as one hit per section, so its later sections (procedure,
 // rules, deadlines) never reached them and its steps were struck as unsupported (Uslar UAT skill
 // turns on 36760701, 2026-12-14).
+// A case found by the turn (its number, record of notes and tasks, also those taken over from a
+// merged case) reaches the answer whole, so it reaches the review too, first: without it a note
+// taken over from another case was struck as unbacked (UAT COR-004 after #276, F-361 0 of 3).
+const reviewedWhole = (hit) => hit?.metadata?.keepWhole === true || hit?.source === 'cases';
 function wholeTurnEvidence(evidence = []) {
   const bySource = new Map();
-  for (const hit of Array.isArray(evidence) ? evidence : []) {
-    if (hit?.metadata?.keepWhole !== true || !String(hit.value || '').trim()) continue;
-    const source = hit.title || hit.source;
-    const section = hit.metadata.sectionTitle;
+  const hits = Array.isArray(evidence) ? evidence : [];
+  const ordered = [
+    ...hits.filter((hit) => hit?.source === 'cases'),
+    ...hits.filter((hit) => hit?.source !== 'cases'),
+  ];
+  for (const hit of ordered) {
+    if (!reviewedWhole(hit) || !String(hit.value || '').trim()) continue;
+    const source = hit.source === 'cases' ? hit.metadata?.name || 'cases' : hit.title || hit.source;
+    const section = hit.metadata?.sectionTitle;
     const part = section ? `## ${section}\n${String(hit.value)}` : String(hit.value);
     bySource.set(source, [...(bySource.get(source) || []), part]);
   }
@@ -181,6 +214,7 @@ async function reviewTurnReply(
     conversation = [],
     envelopeShown = false,
     questions = [],
+    assignments = [],
     ordered = false,
   } = {}
 ) {
@@ -205,6 +239,8 @@ async function reviewTurnReply(
       unsourced,
       turnEvidence,
       questions,
+      assignments,
+      logger,
       orderedOutput: ordered,
       // The previous answer, so a correction turn does not blame the person's material for it.
       previousAnswer: typeof previousAnswer === 'string' ? previousAnswer : '',
@@ -312,12 +348,14 @@ async function envelopeCommand(service, p, envelope, turnAction) {
 }
 
 module.exports = {
+  wholeTurnEvidence,
   envelopeCommand,
   reflections,
   caseStateView,
   reflectionEnabled,
   reviewTurnReply,
   scheduleReflection,
+  scheduleCompletion,
   turnEvidence,
   updateTurnCaseState,
   withAddendum,
