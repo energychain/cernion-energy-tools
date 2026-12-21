@@ -44,13 +44,21 @@ function scheduleReflection(service, p, envelope, { caseState, recentTurns = [],
           .saveCaseState(service.conversationsDb, p, envelope, (current) =>
             mergeReflection(current || caseState, reflection)
           )
-          .then((merged) => {
+          .then(async (merged) => {
             logger?.info?.('Workbench case reflection', {
               ms: Date.now() - started,
               turn: reflection.turn,
               addendum: Boolean(reflection.addendum),
               stored: Boolean(merged),
             });
+            await require('./chat-delivery').deliverAddendum(
+              service,
+              p,
+              envelope,
+              merged,
+              reflection,
+              logger
+            );
             return merged;
           })
       )

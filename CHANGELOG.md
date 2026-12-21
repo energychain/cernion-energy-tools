@@ -9,6 +9,53 @@
 - A case hit of the turn is now review evidence, placed first, like material marked whole; the
   review and the authority gate see the case record (notes, tasks, origin) the answer was given.
 
+## Unreleased — CET delivers its addendum into the chat (Mitdenken E1)
+
+- Until now the addendum of the background reflection waited for the person's next message.
+  Decision E1 (19.12.): CET delivers messages by itself.
+- A reflection addendum about the last answer is queued for the person and their Open WebUI chat
+  (`services/chat-deliveries.service.js`). The new Open WebUI filter
+  `integrations/open-webui/cet_chat_delivery.py` claims it with the organisation's gateway token,
+  checks that the chat belongs to that person, appends it as an assistant message, marks the chat
+  unread and acknowledges. A delivered addendum is not repeated before the next answer; if the next
+  answer shows it first, the delivery is withdrawn.
+- Gateway tokens may use exactly `GET /api/workbench/deliveries` and
+  `POST /api/workbench/deliveries/:id/ack`; tenant and organisation come from the token. The notice
+  preference `off` also stops deliveries. `CET_CHAT_DELIVERY=off` disables queuing.
+## Unreleased — Original, extraction, interpretation and human addition stay apart outside the answer (FR-INT-004)
+
+- `GET /api/workbench/cases/:caseId/state` now also returns `provenance`. It lists every evidence
+  item, claim and correction of the case with its layer: `extraction` (text taken from an original
+  source, with the source name and a fingerprint of the extracted text), `interpretation` (derived
+  claims and hypotheses), `human_addition` / `human_confirmation` (what a person reported or
+  confirmed) and `human_correction`. A claim the person corrected keeps `replacedBy`; the
+  extraction of the original stays unchanged, so this can be checked.
+- The tenant exit package takes the case state from the same view, so the layers are part of the
+  export too.
+- The turn transcript records the layers of what each turn added to the case (without document
+  text, with fingerprints), and its evidence rows carry their `kind`. The chat response itself is
+  unchanged.
+
+## Unreleased — "Mach weiter" without a pending correction continues the conversation
+
+- A confirmation such as "Mach bitte weiter." or "Ja" was taken as confirming a correction even when
+  no correction was pending. Unless the conversation had an offer or an open question, the answer was
+  the dead end "Es liegt keine eindeutig aufgelöste Korrektur zur Bestätigung vor." That also
+  intercepted the continuation of missing parts from Mitdenken 1.3 before the content turn saw it.
+- Without a pending correction the correction memory now leaves the turn to the content turn,
+  which reads it with the understanding (continuing missing parts, next step). A pending correction
+  with open candidates still asks for a unique one.
+## Unreleased — The default data flow register covers every default endpoint of the code (SEC-004)
+
+- The default register from #269 lacked five destinations the code calls without configuration:
+  the Cernion MCP tools (`mcp.cernion.de`), the web search (`search.corrently.cloud`), Nominatim,
+  Overpass and Open-Meteo. In `enforce` mode those functions would have been cut off.
+- They are now declared with processor, role, purpose, data categories and storage location.
+- A test scans `src/` and `services/` for default endpoint URLs and fails when one is neither
+  declared nor listed as no outbound request.
+- The transparency document says how the operator register replaces the default one and that it
+  is checked in `observe` mode until nothing is undeclared, before approval and `enforce`.
+
 ## Unreleased — Exit package: taxonomies readable, case records kept without a case state (NFR-005)
 
 - The first export on production showed two defects of #268:

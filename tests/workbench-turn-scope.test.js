@@ -104,6 +104,8 @@ test.each([
       for (const message of messages) {
         const result = await turn(message);
         expect(result.cetCaseId).toBe(initial.cetCaseId);
+        // FR-INT-004: the provenance layers go to the turn transcript, not to the chat response.
+        expect(result).not.toHaveProperty('provenance');
         if (message.includes('fertig')) {
           expect(result.responseText).toMatch(/Variante A/);
           expect(result.responseText).toMatch(/Variante B/);

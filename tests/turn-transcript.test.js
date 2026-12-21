@@ -29,6 +29,71 @@ describe('turn transcripts', () => {
     metadata: { sourceFaults: [{ name: 'willi-mako', status: 'timeout' }], correlationId: 'c-1' },
   };
 
+  test('a transcript keeps the layers of what the turn added to the case (FR-INT-004)', () => {
+    const doc = transcripts.transcriptOf({
+      p,
+      envelope,
+      response: {
+        ...response,
+        evidence: [{ source: 'tenant-documents', title: 'Synthetisch', kind: 'source_observed' }],
+        provenance: {
+          evidence: [
+            {
+              id: 'E1',
+              kind: 'source_observed',
+              layer: 'extraction',
+              source: 'Dokument A',
+              content: 'x',
+              fingerprint: 'f1',
+              turn: 1,
+            },
+          ],
+          claims: [
+            {
+              id: 'C1',
+              statement: 'S',
+              basis: 'derived',
+              layer: 'interpretation',
+              evidenceIds: ['E1'],
+              replacedBy: '',
+            },
+          ],
+          corrections: [],
+        },
+      },
+      build: 'cet-test',
+      at: '2026-12-10T10:00:00.000Z',
+      id: 'tt:tenant-a:prov',
+      retentionDays: 14,
+    });
+    expect(doc.evidence[0].kind).toBe('source_observed');
+    expect(doc.provenance.evidence).toEqual([
+      {
+        id: 'E1',
+        kind: 'source_observed',
+        layer: 'extraction',
+        source: 'Dokument A',
+        fingerprint: 'f1',
+        turn: 1,
+      },
+    ]);
+    expect(doc.provenance.claims[0]).toMatchObject({
+      layer: 'interpretation',
+      evidenceIds: ['E1'],
+    });
+    expect(
+      transcripts.transcriptOf({
+        p,
+        envelope,
+        response,
+        build: 'b',
+        at: doc.at,
+        id: 'n',
+        retentionDays: 14,
+      }).provenance
+    ).toBeNull();
+  });
+
   test('a transcript keeps message, answer and diagnostics, and a pseudonym instead of the account', () => {
     const doc = transcripts.transcriptOf({
       p,

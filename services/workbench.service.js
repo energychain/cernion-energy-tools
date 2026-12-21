@@ -657,7 +657,7 @@ module.exports = {
     ),
     'cases.state': action(
       'GET /cases/:caseId/state',
-      'Case envelope, readiness, route, corrections and versions per turn of a visible case',
+      'Case envelope, readiness, route, corrections, versions and provenance layers of a visible case',
       async function (ctx) {
         const p = principal(ctx, ctx.params);
         await this.loadVisibleCase(ctx, p, ctx.params.caseId);
@@ -682,6 +682,9 @@ module.exports = {
           })),
           triageRequest: state.triageRequest || null,
           decisionRequest: state.decisionRequest || null,
+          // RFP FR-INT-004: evidence, claims and corrections with their layer (extraction,
+          // interpretation, human addition or correction) and the fingerprint of each extraction.
+          provenance: caseState.provenanceOf(state),
         };
       },
       { caseId: 'string' }
@@ -977,6 +980,27 @@ module.exports = {
         attentionOnly: { type: 'boolean', optional: true, convert: true },
       }
     ),
+    // A reflection addendum CET delivered into the chat (chat-deliveries, E1) is not shown again
+    // before the next answer; a newer addendum stays.
+    addendumDelivered: {
+      visibility: 'protected',
+      params: {
+        tenantId: { type: 'string', min: 1 },
+        actorId: { type: 'string', min: 1 },
+        conversationId: { type: 'string', min: 1 },
+        text: { type: 'string', min: 1 },
+      },
+      async handler(ctx) {
+        const { tenantId, actorId, conversationId, text } = ctx.params;
+        const cleared = await conversationAssistance.saveCaseState(
+          this.conversationsDb,
+          { tenantId, actorId },
+          { channel: 'open-webui', conversationId },
+          (current) => require('../src/chat-delivery').withoutDeliveredAddendum(current, text)
+        );
+        return { cleared: Boolean(cleared) };
+      },
+    },
     'events.ack': action(
       'POST /events/:eventId/ack',
       'Acknowledge a Workbench event after visible delivery',
@@ -2176,11 +2200,6 @@ module.exports = {
         ) {
           return contentTurn.discard(this, ctx, p, envelope, pending, correctionMeta);
         }
-        const confirmation = turnAction
-          ? turnAction.action === 'confirm'
-          : conversationAssistance.emptyConfirmation(envelope.userRequest);
-        const offeredContent =
-          pending?.offeredContent || conversationAssistance.substantiveMessage(ctx.params.messages);
         const caseLinkCorrection = await caseLinking.handleCaseLinkTurn(
           this,
           ctx,
@@ -2210,9 +2229,6 @@ module.exports = {
           {
             model: this.settings.systemActivityModel,
             ...(turnAction ? { intent: turnAction.correction } : {}),
-            allowUnmatchedConfirmation:
-              confirmation &&
-              !!(offeredContent || pending?.lastQuestion || pending?.askedQuestions?.length),
           }
         );
         if (correctionResult) {
