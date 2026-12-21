@@ -152,6 +152,59 @@ describe('GET /api/workbench/cases/:caseId/state', () => {
     expect(provenance.evidence[0].content).toBe(original);
   });
 
+  test('a newer document version replacing a value is a source correction, not a human one (FR-INT-004)', async () => {
+    const created = await app.create([{ kind: 'reference-a', value: 'ANON-STATE-INT4B' }]);
+    let state = applyCaseUpdate(
+      createCaseState(),
+      {
+        evidence: [
+          { ref: 'd1', kind: 'source_observed', source: 'Dokument v1', content: 'Betrag 1.240,00' },
+        ],
+      },
+      { turn: 1 }
+    );
+    state = applyCaseUpdate(
+      state,
+      {
+        evidence: [
+          {
+            ref: 'd2',
+            kind: 'source_observed',
+            source: 'Dokument v2',
+            content: 'Version 2 Betrag 1.420,00',
+          },
+        ],
+        corrections: [
+          {
+            subject: 'Rechnungsbetrag',
+            value: '1.420,00',
+            replaces: '1.240,00',
+            correctedBy: 'Dokument v2',
+            evidenceRefs: ['d2'],
+          },
+        ],
+      },
+      { turn: 2 }
+    );
+    await app.workbench.store.saveCaseState({
+      tenantId: 'tenant-a',
+      caseId: created.cetCaseId,
+      caseState: state,
+    });
+    const { provenance } = await app.call('workbench.cases.state', { caseId: created.cetCaseId });
+    expect(provenance.corrections).toEqual([
+      expect.objectContaining({
+        value: '1.420,00',
+        layer: 'source_correction',
+        evidenceIds: ['E2'],
+      }),
+    ]);
+    const [v1, v2] = provenance.evidence;
+    expect(v1).toMatchObject({ layer: 'extraction', content: 'Betrag 1.240,00' });
+    expect(v2).toMatchObject({ layer: 'extraction', turn: 2 });
+    expect(v2.fingerprint).not.toBe(v1.fingerprint);
+  });
+
   test('another tenant does not read the case state', async () => {
     const created = await app.create([{ kind: 'reference-a', value: 'ANON-STATE-2' }]);
     await app.workbench.store.saveCaseState({
