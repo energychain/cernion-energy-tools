@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — An attached table reaches the answer with its rows
+
+- When the attachments of a case together exceed what an answer can take verbatim, a table came
+  only as a digest of a few figures and quotes. An order that reconciles another document with the
+  table (a risk list against a deployment plan of 260 rows) could not be worked out.
+- A table is now carried with every row, made by format alone and without a model: repeated values
+  are written once as groups, each group names its row count, ranges and sums, and every row keeps
+  its number (`src/case-table-view.js`). Other text of the file is added as it stands.
+- A table that does not fit even so comes as counts and sums per value over all rows, next to its
+  digest; the list of attachments says that the single rows are not included.
+- The step that writes a missing work order or section now gets the files of the case, at the same
+  length as the answer. It had received only cases and company methods: the documents carry no
+  mark for the review, so the earlier fix for this step never reached them.
 ## Unreleased — A case named by its number is read alone and with its notes (RFP FR-COR-004)
 
 - A question about a case named by its number (F-12) read the summary and history of every visible
