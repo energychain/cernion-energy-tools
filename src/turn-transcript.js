@@ -39,6 +39,7 @@ function situationView(situation = {}) {
   return {
     concern: clip(situation.concern, 600),
     turnKind: situation.turnKind || '',
+    followupKind: situation.followupKind || '',
     outputKind: situation.outputKind || '',
     analysisRequest: situation.analysisRequest
       ? {
