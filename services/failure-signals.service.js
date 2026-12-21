@@ -48,6 +48,71 @@ const bundleId = (tenantId, key) =>
 const trailId = (tenantId, conversationId) =>
   `trail:${encodeURIComponent(tenantId)}:${encodeURIComponent(conversationId)}`;
 
+// The bundle a signal belongs to: the open one, or a new one once the window has passed.
+function bundleBase(existing, signal, { _id, key }) {
+  const expired =
+    existing &&
+    !existing.caseId &&
+    Date.parse(signal.at) - Date.parse(existing.lastSignalAt) > CASE_WINDOW_MS;
+  if (existing && !expired) return existing;
+  return {
+    _id,
+    ...(existing ? { _rev: existing._rev } : {}),
+    type: 'failure_case',
+    tenantId: signal.tenantId,
+    kind: signal.kind,
+    dedupKey: key,
+    createdAt: signal.at,
+  };
+}
+// Opens a due bundle as a case, or reopens a fixed or stale case that fails again (never a
+// duplicate); `changed` tells whether either happened.
+function advanceCase(merged, signal, thresholds) {
+  let doc = merged;
+  let changed = false;
+  if (!doc.caseId && doc.count >= cases.threshold(doc.kind, thresholds)) {
+    doc = {
+      ...doc,
+      caseId: randomUUID(),
+      status: 'open',
+      level: cases.PRIOR_LEVEL[doc.kind] || 'C',
+      levelReason: 'Vorschlag nach Signalart; Einstufung ausstehend.',
+      summary: cases.readable(doc),
+      reproduction: { steps: doc.steps, observed: cases.observed(doc), expected: '' },
+      anonymization: { state: 'pending', checks: [] },
+      refs: {},
+      openedAt: signal.at,
+    };
+    changed = true;
+  } else if (doc.caseId && TERMINAL.has(doc.status)) {
+    doc = { ...doc, status: 'open', reopenedAt: signal.at };
+    changed = true;
+  }
+  if (doc.caseId)
+    doc.reproduction = { ...doc.reproduction, steps: doc.steps, observed: cases.observed(doc) };
+  return { doc, changed };
+}
+// Unanswered turns and open questions in a row; a trail past its lifetime starts again.
+function trailCounts(existing, outcome, now) {
+  const fresh = existing && now - Date.parse(existing.at) < TRAIL_TTL_MS;
+  const next = (failed, before) => {
+    if (!failed) return 0;
+    return fresh ? before + 1 : 1;
+  };
+  return {
+    unanswered: next(outcome.unanswered, existing?.unanswered),
+    clarifications: next(outcome.openQuestions, existing?.clarifications),
+  };
+}
+function askedIn(question, asker) {
+  if (!question) return {};
+  if (!asker?.actorId) return { lastQuestion: question };
+  return {
+    lastQuestion: question,
+    lastAsker: { actorId: asker.actorId, askedAt: asker.askedAt },
+  };
+}
+
 module.exports = {
   name: 'failure-signals',
   mixins: [
@@ -367,50 +432,12 @@ module.exports = {
       const _id = bundleId(signal.tenantId, key);
       for (let attempt = 0; attempt < BUNDLE_ATTEMPTS; attempt++) {
         const existing = await this.db.get(_id).catch(() => null);
-        const expired =
-          existing &&
-          !existing.caseId &&
-          Date.parse(signal.at) - Date.parse(existing.lastSignalAt) > CASE_WINDOW_MS;
-        const base =
-          existing && !expired
-            ? existing
-            : {
-                _id,
-                ...(existing ? { _rev: existing._rev } : {}),
-                type: 'failure_case',
-                tenantId: signal.tenantId,
-                kind: signal.kind,
-                dedupKey: key,
-                createdAt: signal.at,
-              };
-        let doc = cases.merge(base, signal);
-        let changed = false;
-        const due = doc.count >= cases.threshold(doc.kind, this.settings.caseThresholds);
-        if (!doc.caseId && due) {
-          doc = {
-            ...doc,
-            caseId: randomUUID(),
-            status: 'open',
-            level: cases.PRIOR_LEVEL[doc.kind] || 'C',
-            levelReason: 'Vorschlag nach Signalart; Einstufung ausstehend.',
-            summary: cases.readable(doc),
-            reproduction: { steps: doc.steps, observed: cases.observed(doc), expected: '' },
-            anonymization: { state: 'pending', checks: [] },
-            refs: {},
-            openedAt: signal.at,
-          };
-          changed = true;
-        } else if (doc.caseId && TERMINAL.has(doc.status)) {
-          // A fixed or stale case that fails again is reopened, not duplicated.
-          doc = { ...doc, status: 'open', reopenedAt: signal.at };
-          changed = true;
-        }
-        if (doc.caseId)
-          doc.reproduction = {
-            ...doc.reproduction,
-            steps: doc.steps,
-            observed: cases.observed(doc),
-          };
+        const base = bundleBase(existing, signal, { _id, key });
+        const { doc, changed } = advanceCase(
+          cases.merge(base, signal),
+          signal,
+          this.settings.caseThresholds
+        );
         try {
           const { rev } = await this.db.put(doc);
           doc._rev = rev;
@@ -927,18 +954,13 @@ module.exports = {
       const now = Date.now();
       for (let attempt = 0; attempt < 3; attempt++) {
         const existing = await this.db.get(_id).catch(() => null);
-        const fresh = existing && now - Date.parse(existing.at) < TRAIL_TTL_MS;
         const trail = {
           _id,
           ...(existing ? { _rev: existing._rev } : {}),
           type: 'failure_signal_trail',
           tenantId,
-          unanswered: outcome.unanswered ? (fresh ? existing.unanswered : 0) + 1 : 0,
-          clarifications: outcome.openQuestions ? (fresh ? existing.clarifications : 0) + 1 : 0,
-          ...(question ? { lastQuestion: question } : {}),
-          ...(question && asker?.actorId
-            ? { lastAsker: { actorId: asker.actorId, askedAt: asker.askedAt } }
-            : {}),
+          ...trailCounts(existing, outcome, now),
+          ...askedIn(question, asker),
           at: new Date(now).toISOString(),
         };
         try {
