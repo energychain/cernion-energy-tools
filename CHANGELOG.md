@@ -8,6 +8,24 @@
 - It now gets the conversation history up to this turn (last four entries, shortened like the
   answer's history with the note naming cut-off sections), and its per-entry limit is 6,000
   characters so that note survives.
+## Unreleased — A query with $and stays inside its namespace; CET's own records are read in time
+
+- `object-store.query` added its namespace guard next to the caller's selector. pouchdb-find drops
+  a field that stands next to a top-level `$and` and keeps only the `$and`. Every selector with a
+  top-level `$and` therefore scanned the whole store and could return documents of other
+  namespaces. The tenant memory guard adds such an `$and` to every query of
+  `tenant:<tenant>:workbench_facts`, so:
+  - reading the tenant memory took about two seconds even for an empty namespace and ran past
+    its two-second tool budget; answers said the tenant memory was "nicht erreichbar", and with
+    it the notes of a case could be missing (UAT COR-004);
+  - such a query returned the tenant's own documents of other namespaces (file store, file
+    audit, knowledge chunks), past the guards of those namespaces. Documents of other tenants
+    were dropped by the tenant check on the payload.
+- The guard now sits inside the `$and`, so the query stays in its namespace and uses the
+  namespace index. Selectors without `$and` are built as before.
+- A read of CET's own records that runs out of its tool budget is reported as a timeout
+  ("Zeitbudget überschritten"), no longer as an outage. The source note names those sources in
+  German (Fälle, Dokumente, Tenant-Gedächtnis …) and never shows an internal identifier.
 
 ## Unreleased — CET reminds of a known deadline in the case (Mitdenken 2.2)
 
