@@ -1899,16 +1899,20 @@ function reviewEvidence(state, extra = []) {
 // A missing section or work order is written from the documents themselves: every whole document
 // of the turn within a budget, not only the first three the review sees (T5 chat10 on d63dfea8:
 // with 15 files, order 7 was declared not workable although both files it names were attached).
-const COMPLETION_EVIDENCE_ITEMS = 16;
-const COMPLETION_EVIDENCE_BUDGET = 64000;
+// The files of the case (caseDocuments) are listed for these steps only; the review itself keeps
+// its smaller selection. A table comes with all its rows (src/case-table-view.js), so an item may
+// be as long as the answer's own whole documents.
+const COMPLETION_EVIDENCE_ITEMS = 24;
+const COMPLETION_EVIDENCE_CHARS = 11000;
+const COMPLETION_EVIDENCE_BUDGET = 96000;
 
-function completionEvidence(state, extra = []) {
+function completionEvidence(state, { turnEvidence: whole, caseDocuments } = {}) {
   const documents = [];
   let used = 0;
-  list(extra)
+  [...list(whole), ...list(caseDocuments)]
     .slice(0, COMPLETION_EVIDENCE_ITEMS)
     .forEach((item, index) => {
-      const content = text(item?.content, TURN_EVIDENCE_CHARS);
+      const content = text(item?.content, COMPLETION_EVIDENCE_CHARS);
       if (!content.trim() || used + content.length > COMPLETION_EVIDENCE_BUDGET) return;
       used += content.length;
       documents.push({
@@ -2096,7 +2100,7 @@ async function completeAssignments(answer, state, options = {}) {
           ' Antworte ausschließlich als JSON nach Schema.',
         candidates,
         headings,
-        evidence: completionEvidence(state, options.turnEvidence),
+        evidence: completionEvidence(state, options),
         caseState: caseStateView(state),
         reply: answer,
       }),
@@ -2255,7 +2259,7 @@ async function completeSubQuestions(answer, state, options = {}) {
           COMPLETION_SOURCES +
           ' Antworte ausschließlich als JSON nach Schema.',
         missing,
-        evidence: completionEvidence(state, options.turnEvidence),
+        evidence: completionEvidence(state, options),
         caseState: caseStateView(state),
         reply: answer,
       }),

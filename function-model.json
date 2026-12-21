@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "bd0be06d73a5254c5d9cb9e2eab294cd67f45717f5dce5f5fcb72107b974cb97",
+  "sourceHash": "78f770e066c004586256d471a3a425bf79a256d947eb5caad6183dd3ba89f9fa",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -167303,6 +167303,10 @@
         {
           "kind": "service",
           "ref": "src/case-state.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-table-view.js"
         },
         {
           "kind": "service",
