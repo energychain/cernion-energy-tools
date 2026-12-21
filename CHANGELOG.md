@@ -13,6 +13,16 @@
 - The step that writes a missing work order or section now gets the files of the case, at the same
   length as the answer. It had received only cases and company methods: the documents carry no
   mark for the review, so the earlier fix for this step never reached them.
+## Unreleased — A case named by its number is read alone and with its notes (RFP FR-COR-004)
+
+- A question about a case named by its number (F-12) read the summary and history of every visible
+  case one after the other and then kept the named one. With 89 cases this exceeded the two-second
+  read budget, and the answer said the cases could not be read. Now only the named case is read.
+- The named case is bound the same way when the question was classified as a question about CET's
+  own knowledge instead of a case search. That path returned only the summary, without the notes
+  and tasks of the case.
+- Without a number the visible cases are read side by side. The diagnostic log for named numbers no
+  longer scans the whole case store and no longer delays the read.
 
 ## Unreleased — The background reflection sees the turns before the current one
 
