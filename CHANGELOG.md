@@ -14,6 +14,16 @@
 - Switch: `PENDING_COMPLETION` (on wherever the background reflection runs).
 - Also fixed: a delivered reflection addendum is now recognised with its label, so the next answer
   no longer repeats it.
+## Unreleased — "Mach weiter" after a complete answer is a next step, not a new analysis
+
+- After a complete ordered delivery, "Mach bitte weiter." was read as a new analysis assignment
+  (`analysisRequest.asked`), and CET wrote the whole analysis again (synthetic check MIT-PARTIAL
+  after #292: about 11,000 characters repeating parts A–F).
+- The understanding's descriptions now say it plainly: a request to continue work already begun or
+  delivered, without new sub-questions, evidence or findings, is no analysis assignment, and it is a
+  `next_step` follow-up like a question about how to go on. That also lets the continuation of
+  missing parts (Mitdenken 1.3) pick it up after a partial delivery.
+- The turn transcript now keeps `followupKind`, so this reading can be checked.
 
 ## Unreleased — CET delivers its addendum into the chat (Mitdenken E1)
 
@@ -39,8 +49,12 @@
 - The tenant exit package takes the case state from the same view, so the layers are part of the
   export too.
 - The turn transcript records the layers of what each turn added to the case (without document
-  text, with fingerprints), and its evidence rows carry their `kind`. The chat response itself is
-  unchanged.
+  text, with fingerprints). The chat response itself is unchanged.
+- A correction is `human_correction` only if a person stands behind it. If every item it cites
+  comes from a source (for example a newer document version), its layer is `source_correction`.
+- The case-state update now records every fact the person states in the message (for example a
+  reported payment) as their own evidence, even when a document comes with it. A claim about such a
+  fact is then `human_addition` instead of a cited-less hypothesis.
 
 ## Unreleased — "Mach weiter" without a pending correction continues the conversation
 
