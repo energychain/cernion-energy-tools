@@ -58,6 +58,100 @@ describe('GET /api/workbench/cases/:caseId/state', () => {
     expect(result.versions[0]).toMatchObject({ since: 1, orgModel: 'nicht verwendet' });
   });
 
+  test('keeps original, extraction, interpretation, human addition and correction apart (FR-INT-004)', async () => {
+    const created = await app.create([{ kind: 'reference-a', value: 'ANON-STATE-INT4' }]);
+    const original = 'Rechnung SYN-RE-4004 Betrag 1.240,00';
+    let state = applyCaseUpdate(
+      createCaseState(),
+      {
+        workIntent: { object: 'Rechnung SYN-RE-4004', task: 'prüfen' },
+        evidence: [
+          {
+            ref: 'd1',
+            kind: 'source_observed',
+            source: 'Dokument SYN-RE-4004.txt',
+            content: original,
+          },
+          {
+            ref: 'p1',
+            kind: 'user_reported',
+            source: 'Person',
+            content: 'Anzahlung 240,00 telefonisch',
+          },
+        ],
+        claims: [{ statement: 'Der Betrag ist netto.', basis: 'derived', evidenceRefs: ['d1'] }],
+      },
+      { turn: 1 }
+    );
+    state = applyCaseUpdate(
+      state,
+      {
+        claims: [
+          {
+            statement: 'Der Betrag ist brutto.',
+            basis: 'user_reported',
+            evidenceRefs: ['p2'],
+            replacesClaimId: 'C1',
+          },
+        ],
+        evidence: [
+          { ref: 'p2', kind: 'user_reported', source: 'Person', content: 'brutto, nicht netto' },
+        ],
+        corrections: [
+          {
+            subject: 'Steuerstatus des Betrags',
+            value: 'brutto',
+            replaces: 'netto',
+            correctedBy: 'Person',
+          },
+        ],
+      },
+      { turn: 2 }
+    );
+    await app.workbench.store.saveCaseState({
+      tenantId: 'tenant-a',
+      caseId: created.cetCaseId,
+      caseState: state,
+    });
+    const { provenance } = await app.call('workbench.cases.state', { caseId: created.cetCaseId });
+    const [document, payment, correction] = provenance.evidence;
+    expect(document).toMatchObject({
+      layer: 'extraction',
+      kind: 'source_observed',
+      content: original,
+      turn: 1,
+    });
+    expect(document.fingerprint).toBe(
+      require('node:crypto').createHash('sha256').update(original).digest('hex').slice(0, 16)
+    );
+    expect(payment).toMatchObject({ layer: 'human_addition', kind: 'user_reported' });
+    expect(correction).toMatchObject({ layer: 'human_addition', turn: 2 });
+    expect(provenance.claims).toEqual([
+      expect.objectContaining({
+        id: 'C1',
+        layer: 'interpretation',
+        replacedBy: 'C2',
+        evidenceIds: ['E1'],
+      }),
+      expect.objectContaining({
+        id: 'C2',
+        basis: 'user_reported',
+        layer: 'human_addition',
+        replacedBy: '',
+      }),
+    ]);
+    expect(provenance.corrections).toEqual([
+      expect.objectContaining({
+        value: 'brutto',
+        replaces: 'netto',
+        layer: 'human_correction',
+        turn: 2,
+      }),
+    ]);
+    // Correcting the interpretation leaves the original's extraction as it was.
+    expect(provenance.evidence[0].content).toBe(original);
+  });
+
   test('another tenant does not read the case state', async () => {
     const created = await app.create([{ kind: 'reference-a', value: 'ANON-STATE-2' }]);
     await app.workbench.store.saveCaseState({

@@ -58,6 +58,24 @@ uses its own env-only credential:
 - `cernion-process-intake-tool-server.js` — **draft-only** Process Intake preview (delegates to
   the existing Process Intake action). **This is not a production write path.**
 
+## CET-Zustellkanal: Nachrichten ohne neuen Turn (Mitdenken E1)
+
+`cet_chat_delivery.py` ist ein global aktivierter Filter, der keine Anfrage verändert. Eine
+Hintergrundschleife holt je Gateway-Token die anstehenden Zustellungen ab
+(`GET /api/workbench/deliveries`) und schreibt jede als Assistenten-Nachricht in den genannten Chat.
+
+- **Eigentum:** Geschrieben wird nur, wenn der Chat genau der Person gehört, die CET nennt
+  (Open-WebUI-Nutzer-ID, sonst E-Mail). Sonst quittiert der Filter `rejected`.
+- **Einmaligkeit:** Die Nachrichten-ID wird aus der Zustell-ID abgeleitet. Geht eine Quittung
+  verloren, entsteht beim nächsten Abholen keine zweite Kopie.
+- **Laufende Antwort:** Schreibt der Chat gerade, quittiert der Filter `retry`; die Nachricht kommt
+  in einer späteren Runde.
+- **Anzeige:** Der Chat wird als ungelesen markiert, und der Browser der Person lädt ihn neu.
+- **Valves:** `CET_URL`, `GATEWAY_TOKENS` (kommagetrennt, ein Gateway-Token je Organisation),
+  `POLL_SECONDS` (Standard 15), `ENABLED`. Mandant und Organisation leitet CET aus dem Token ab.
+- **Start:** Die Schleife startet beim Laden der Funktion oder mit der ersten Chat-Anfrage danach.
+- Geprüft gegen Open WebUI 0.12.5 (`tests/helpers/chat-delivery-filter-check.py` mit Attrappen).
+
 ## RC3 Cernion Workbench / Tenant-Gateway setup
 
 For customer-facing Open WebUI access, prefer the RC3 Workbench path over direct tool wiring. Open
