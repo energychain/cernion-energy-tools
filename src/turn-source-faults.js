@@ -16,7 +16,16 @@ const LABELS = {
   'analysis-planner': 'Analyseplanung',
   'capability-read': 'Fachsystem-Abfrage',
   pipeline: 'Quellensuche',
+  // Sources of CET's own records (src/workbench-self-knowledge.js).
+  cases: 'Fälle',
+  'tenant-memory': 'Tenant-Gedächtnis',
+  documents: 'Dokumente',
+  datasets: 'Datensätze',
+  'knowledge-register': 'Wissensbedarfe',
+  'self-improvement': 'Selbst erkannte Fehler',
 };
+// A source without a German name is never shown by its internal identifier.
+const sourceLabel = (name) => LABELS[name] || 'eine weitere Quelle';
 const FAULTS = new Set(['timeout', 'unavailable']);
 
 function sourceFaults(sources = []) {
@@ -38,7 +47,7 @@ function sourceFaultNote(sources, { requestId } = {}) {
     : randomUUID();
   const named = faults.map(
     (row) =>
-      `${LABELS[row.name] || row.name} (${row.status === 'timeout' ? 'Zeitbudget überschritten' : 'nicht erreichbar'})`
+      `${sourceLabel(row.name)} (${row.status === 'timeout' ? 'Zeitbudget überschritten' : 'nicht erreichbar'})`
   );
   return {
     correlationId,
@@ -50,4 +59,4 @@ function sourceFaultNote(sources, { requestId } = {}) {
   };
 }
 
-module.exports = { sourceFaults, sourceFaultNote };
+module.exports = { sourceFaults, sourceFaultNote, sourceLabel };
