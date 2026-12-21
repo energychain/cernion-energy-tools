@@ -53,7 +53,8 @@ function handoverText(item, row) {
     item.action === 'escalated'
       ? 'Eine Freigabe ist nach Fristablauf an deine Rolle eskaliert'
       : 'Eine Freigabe wurde an deine Rolle weitergeleitet';
-  return `${head}${reason ? ` (${reason})` : ''}${dueText}. Du kannst sie bei deinen offenen Freigaben entscheiden.`;
+  const reasonText = reason ? ` (${reason})` : '';
+  return `${head}${reasonText}${dueText}. Du kannst sie bei deinen offenen Freigaben entscheiden.`;
 }
 
 function eligibleNotices(doc, model) {
