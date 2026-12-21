@@ -549,7 +549,7 @@ module.exports = {
         });
         await this.caseChanged(next);
         if (replay.passed) {
-          await this.announceReplay(next, stored);
+          await this.announceReplay(next, stored, replay);
           await this.forgetQuestion(next);
           await this.journalResolution(ctx, next, {
             action: 'tenant_data_replay',
@@ -564,9 +564,13 @@ module.exports = {
     },
     // Mitdenken 3.1: the person who asked learns at their next turn that the question can now be
     // answered. Only their own question is quoted; the replay's answer is never passed on, since
-    // the replay ran with the context of whoever supplied the new facts. Never breaks the replay.
-    async announceReplay(doc, stored) {
+    // the replay ran with the context of whoever supplied the new facts. The asker is only told
+    // when their clearance at asking covers the sensitivity of the facts the answer used, so the
+    // notice does not reveal that restricted knowledge exists. Never breaks the replay.
+    async announceReplay(doc, stored, replay = {}) {
       if (!stored?.actorId || !doc?.caseId || !this.broker.getLocalService('notices')) return;
+      const clearance = stored.principal?.clearance || [];
+      if (!(replay.usedFlags || []).every((flag) => clearance.includes(flag))) return;
       try {
         await this.broker.call('notices.enqueueReplay', {
           tenantId: stored.tenantId,
@@ -574,7 +578,7 @@ module.exports = {
           caseId: doc.caseId,
           askedAt: stored.askedAt || stored.at,
           excerpt: questionExcerpt(stored.question),
-          clearance: stored.principal?.clearance || [],
+          clearance,
         });
       } catch (error) {
         this.logger.warn('Replay notice not queued', { errorClass: error.type || error.name });

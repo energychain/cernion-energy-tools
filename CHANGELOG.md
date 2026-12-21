@@ -17,6 +17,9 @@
 - Shown once, only to the asker in their tenant, only while their clearance still covers the one
   they had when asking, and only with the notice preference `all`. A failing notice is logged and
   does not stop the replay.
+- No notice when the new facts the replay used carry sensitivity flags beyond the asker's
+  clearance at asking: the notice alone would tell them that restricted knowledge exists. The
+  replay passes on only those flags (`usedFlags`, from tenant memory's `flagsByKey`), never text.
 
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 

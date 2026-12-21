@@ -161,6 +161,22 @@ test('a passed replay tells the asker once and no one else, without the answer',
   expect(await replayQuestions()).toEqual([]);
 });
 
+test('new facts above the asker clearance give no notice', async () => {
+  await openCase();
+  replay.shadowReplay.mockResolvedValue(passed({ usedFlags: ['flag-y'] }));
+  await supplyFacts();
+  expect(replay.shadowReplay).toHaveBeenCalledTimes(1);
+  expect((await noticeTurn(ASKER, 'a1')).block).toBe('');
+  expect(await replayQuestions()).toEqual([]);
+});
+
+test('new facts within the asker clearance give the notice', async () => {
+  await openCase();
+  replay.shadowReplay.mockResolvedValue(passed({ usedFlags: ['flag-x'] }));
+  await supplyFacts();
+  expect((await noticeTurn(ASKER, 'a1')).block).toContain('kann ich jetzt beantworten');
+});
+
 test('a failed replay queues nothing', async () => {
   await openCase();
   replay.shadowReplay.mockResolvedValue(passed({ passed: false, usedFacts: [] }));
