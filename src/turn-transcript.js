@@ -115,8 +115,25 @@ function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
         source: row?.source || '',
         title: clip(row?.title, 200),
         retrievalSource: row?.retrievalSource || '',
+        kind: row?.kind || '',
       })),
+    // RFP FR-INT-004: what this turn added to the case, each with its layer (extraction,
+    // interpretation, human addition or correction).
+    provenance: provenanceView(response?.provenance),
     retrievalTrace: clip(JSON.stringify(response?.retrievalTrace || []), LIMITS.trace),
+  };
+}
+
+function provenanceView(value) {
+  if (!value || typeof value !== 'object') return null;
+  const rows = (key, fields) =>
+    list(value[key])
+      .slice(0, LIMITS.evidence)
+      .map((row) => Object.fromEntries(fields.map((field) => [field, row?.[field] ?? ''])));
+  return {
+    evidence: rows('evidence', ['id', 'kind', 'layer', 'source', 'fingerprint', 'turn']),
+    claims: rows('claims', ['id', 'statement', 'basis', 'layer', 'evidenceIds', 'replacedBy']),
+    corrections: rows('corrections', ['subject', 'value', 'replaces', 'correctedBy', 'layer']),
   };
 }
 
