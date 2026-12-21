@@ -10,8 +10,11 @@ function noticeKey(source, event) {
     .digest('hex');
 }
 
+// Kinds that name no function of the model: they are shown whatever the turn is about.
+const PERSONAL_KINDS = ['memory', 'quota', 'handover'];
+
 function resolvedNotice(item, model) {
-  if (['memory', 'quota'].includes(item.kind)) return item;
+  if (PERSONAL_KINDS.includes(item.kind)) return item;
   const candidates = resolveFunctionId(item.functionId, { model });
   const matches =
     item.modelSourceHash === model.sourceHash
@@ -34,6 +37,25 @@ function renderNoticeBlock(items, remaining = 0, model) {
   return `Hinweise für dich:\n${lines.join('\n')}`;
 }
 
+// A HITL item that now lies with the person's role (Mitdenken 2.2c): escalated after its due
+// date or redirected to it. Reason only when it reads as plain German for a person.
+function handoverText(item, row) {
+  const due = Date.parse(row?.dueAt || '');
+  const dueText = Number.isFinite(due)
+    ? `, Frist ${new Date(due).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })}`
+    : '';
+  const raw = String(
+    (item.action === 'redirected' ? item.reason : row?.payload?.reason) || ''
+  ).trim();
+  const reason =
+    raw.length <= 160 && require('./workbench-chat-presentation').humanNoticeText(raw) ? raw : '';
+  const head =
+    item.action === 'escalated'
+      ? 'Eine Freigabe ist nach Fristablauf an deine Rolle eskaliert'
+      : 'Eine Freigabe wurde an deine Rolle weitergeleitet';
+  return `${head}${reason ? ` (${reason})` : ''}${dueText}. Du kannst sie bei deinen offenen Freigaben entscheiden.`;
+}
+
 function eligibleNotices(doc, model) {
   return doc.queue
     .filter((item) => doc.turn - item.turn < doc.expireAfterTurns)
@@ -41,7 +63,7 @@ function eligibleNotices(doc, model) {
     .filter(Boolean)
     .filter(
       (item) =>
-        ['memory', 'proposal', 'gap', 'signal'].includes(item.kind) ||
+        ['memory', 'proposal', 'gap', 'signal', 'handover'].includes(item.kind) ||
         (typeof item.text === 'string' && Boolean(item.text.trim()))
     )
     .filter(
@@ -79,4 +101,6 @@ module.exports = {
   noticeText,
   renderNoticeBlock,
   eligibleNotices,
+  handoverText,
+  PERSONAL_KINDS,
 };

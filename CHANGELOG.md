@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
+
+- A governance item escalated after its due date, or redirected to another role, was visible
+  only in the HITL list. Nobody holding the new role was told.
+- The notices service now records both events per tenant (`hitl.item.escalated`, and
+  `hitl.item.decision` with `redirected`). At the next turn of a person holding the new role, the
+  answer carries a notice: "Eine Freigabe ist nach Fristablauf an deine Rolle eskaliert" or
+  "… an deine Rolle weitergeleitet", with the reason when it reads as plain German, the new due
+  date and, for a case, its reference.
+- Shown once per person, only while the item is open and still lies with that role. Persons
+  without the role see nothing. Entries older than 14 days are not adopted.
+- The organisation model names functions, never persons, so the role is matched at the turn
+  against the person's own roles; no person directory is added.
+
 ## Unreleased — CET asks the question with the greatest value of clarification (Mitdenken 1.4)
 
 - CET asks at most one question per turn (three when the person asked for questions). Until now,

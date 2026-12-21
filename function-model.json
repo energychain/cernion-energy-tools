@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "7ea4c07478220045da9d137a0705fa420b4bcee2fa46a9b79486dabf370f2fde",
+  "sourceHash": "b1567021d73dcd01a31a435a1ad5eb40e4281dc488af1e3dc69fe298c6859556",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -212279,7 +212279,7 @@
       },
       {
         "service": "notices",
-        "ref": "services/shared-service-notices.service.js:421: spread event handlers"
+        "ref": "services/shared-service-notices.service.js:451: spread event handlers"
       },
       {
         "service": "notices",
