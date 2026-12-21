@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — CET tells the person whose question it can now answer (Mitdenken 3.1)
+
+- A failed question is replayed in the background once new tenant facts arrive. A passed replay
+  resolved the case, but the person who asked never learned of it.
+- The remembered question now also keeps who asked it: `actorId`, a snapshot of roles and
+  clearance, and `askedAt`. A rejection keeps the asker of the rejected question only when the
+  same person rejects it.
+- On a passed replay the failure register queues one notice for that person
+  (`notices.enqueueReplay`, kind `replay`, ref `W-`), deduplicated per case and asking time. At
+  their next turn in any conversation the answer starts with "Deine Frage vom 12.12. („…“) kann
+  ich jetzt beantworten – inzwischen liegt neues Wissen dazu vor. Stell sie gern noch einmal."
+- The notice quotes only the start of the person's own question (about 120 characters, cut at a
+  word). The replay's answer and the new facts are never passed on: the replay ran with the
+  context of whoever supplied them. A quote that would not read as a notice is left out.
+- Shown once, only to the asker in their tenant, only while their clearance still covers the one
+  they had when asking, and only with the notice preference `all`. A failing notice is logged and
+  does not stop the replay.
+
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible

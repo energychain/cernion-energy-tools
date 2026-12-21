@@ -8,6 +8,7 @@ const { randomUUID } = require('node:crypto');
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { principal, deny } = require('../src/domain-router-policy');
 const { KINDS } = require('../src/failure-signals');
+const { questionExcerpt } = require('../src/shared-service-notices');
 const cases = require('../src/failure-cases');
 
 const RETENTION_MS = Number(process.env.FAILURE_SIGNAL_RETENTION_DAYS || 90) * 24 * 3600 * 1000;
@@ -328,7 +329,7 @@ module.exports = {
     await this.idle();
   },
   methods: {
-    async record(input, { question } = {}) {
+    async record(input, { question, asker } = {}) {
       const at = new Date().toISOString();
       const signal = {
         _id: `${prefix(input.tenantId)}${at}:${randomUUID()}`,
@@ -355,13 +356,13 @@ module.exports = {
       await this.db.put(signal);
       const view = this.view(signal);
       await this.broker.emit('self-improvement.signal.v1', view);
-      await this.bundle(view, question).catch((error) =>
+      await this.bundle(view, question, asker).catch((error) =>
         this.logger.warn('Failure signal not bundled', error.message)
       );
       return view;
     },
     // Merge a signal into the bundle of its key; at the threshold the bundle becomes a case.
-    async bundle(signal, question) {
+    async bundle(signal, question, asker) {
       const key = cases.dedupKey(signal);
       const _id = bundleId(signal.tenantId, key);
       for (let attempt = 0; attempt < BUNDLE_ATTEMPTS; attempt++) {
@@ -417,7 +418,7 @@ module.exports = {
           if (error.status === 409) continue;
           throw error;
         }
-        if (question) await this.rememberQuestion(doc, signal, question);
+        if (question) await this.rememberQuestion(doc, signal, question, asker);
         if (changed) {
           await this.caseChanged(doc);
           const classified = this.classifyCase(doc.tenantId, _id);
@@ -445,8 +446,9 @@ module.exports = {
       budget.set(key, used + 1);
       return true;
     },
-    // The latest failed question of a bundle, tenant-internal, only for its shadow replay.
-    async rememberQuestion(doc, signal, question) {
+    // The latest failed question of a bundle, tenant-internal, only for its shadow replay; with
+    // the person who asked it, who alone learns of a passed replay (Mitdenken 3.1).
+    async rememberQuestion(doc, signal, question, asker) {
       const _id = `replay:${doc._id}`;
       const existing = await this.db.get(_id).catch(() => null);
       await this.db
@@ -458,6 +460,16 @@ module.exports = {
           question,
           // The replay reads with the conversation scope of the failed turn, like the turn did.
           ...(signal.conversationId ? { conversationId: signal.conversationId } : {}),
+          ...(asker?.actorId
+            ? {
+                actorId: asker.actorId,
+                principal: {
+                  roles: [...(asker.principal?.roles || [])],
+                  clearance: [...(asker.principal?.clearance || [])],
+                },
+                askedAt: asker.askedAt || signal.at,
+              }
+            : {}),
           at: signal.at,
         })
         .catch((error) => {
@@ -537,6 +549,7 @@ module.exports = {
         });
         await this.caseChanged(next);
         if (replay.passed) {
+          await this.announceReplay(next, stored);
           await this.forgetQuestion(next);
           await this.journalResolution(ctx, next, {
             action: 'tenant_data_replay',
@@ -548,6 +561,24 @@ module.exports = {
         results.push(this.caseView(next));
       }
       return results;
+    },
+    // Mitdenken 3.1: the person who asked learns at their next turn that the question can now be
+    // answered. Only their own question is quoted; the replay's answer is never passed on, since
+    // the replay ran with the context of whoever supplied the new facts. Never breaks the replay.
+    async announceReplay(doc, stored) {
+      if (!stored?.actorId || !doc?.caseId || !this.broker.getLocalService('notices')) return;
+      try {
+        await this.broker.call('notices.enqueueReplay', {
+          tenantId: stored.tenantId,
+          actorId: stored.actorId,
+          caseId: doc.caseId,
+          askedAt: stored.askedAt || stored.at,
+          excerpt: questionExcerpt(stored.question),
+          clearance: stored.principal?.clearance || [],
+        });
+      } catch (error) {
+        this.logger.warn('Replay notice not queued', { errorClass: error.type || error.name });
+      }
     },
     // Records one replay attempt; a passed replay resolves the case at runtime.
     async storeReplay(_id, replay) {
@@ -808,6 +839,7 @@ module.exports = {
       turnRef,
       outcome,
       question,
+      asker,
       capturedFacts = [],
       replayCtx,
     }) {
@@ -817,21 +849,18 @@ module.exports = {
       const earlier = conversationId
         ? await this.db.get(trailId(tenantId, conversationId)).catch(() => null)
         : null;
-      const previousQuestion =
-        earlier && Date.now() - Date.parse(earlier.at) < TRAIL_TTL_MS
-          ? earlier.lastQuestion
-          : undefined;
-      const extra = { question };
+      const current = { question, asker: asker && { ...asker, askedAt: started } };
+      const previous = this.previousQuestion(earlier, current.asker);
       const recorded = [];
       if (outcome.unanswered)
         recorded.push(
-          await this.record({ ...base, kind: 'unanswered', reason: outcome.reason }, extra)
+          await this.record({ ...base, kind: 'unanswered', reason: outcome.reason }, current)
         );
       if (outcome.disagreement)
         recorded.push(
           await this.record(
             { ...base, kind: 'user_correction', reason: 'answer_rejected' },
-            { question: previousQuestion || question }
+            previous || current
           )
         );
       if (outcome.timeouts.length)
@@ -860,22 +889,36 @@ module.exports = {
         tenantId,
         conversationId,
         outcome,
-        outcome.disagreement ? previousQuestion || question : question
+        (outcome.disagreement && previous) || current
       );
       if (outcome.unanswered && trail.unanswered === REPEAT_TURNS)
         recorded.push(
-          await this.record({ ...base, kind: 'repeated_question', streak: trail.unanswered }, extra)
+          await this.record(
+            { ...base, kind: 'repeated_question', streak: trail.unanswered },
+            current
+          )
         );
       if (outcome.openQuestions && trail.clarifications === CLARIFICATION_TURNS)
         recorded.push(
           await this.record(
             { ...base, kind: 'clarification_loop', streak: trail.clarifications },
-            extra
+            current
           )
         );
       return recorded;
     },
-    async updateTrail(tenantId, conversationId, outcome, question) {
+    // The question a rejection refers to. Its asker is kept only when the same person rejects;
+    // otherwise the question stays without an asker and no one is told of a passed replay.
+    previousQuestion(earlier, asker) {
+      if (!earlier?.lastQuestion || Date.now() - Date.parse(earlier.at) >= TRAIL_TTL_MS)
+        return undefined;
+      const same = asker && earlier.lastAsker?.actorId === asker.actorId;
+      return {
+        question: earlier.lastQuestion,
+        asker: same ? { ...asker, askedAt: earlier.lastAsker.askedAt } : undefined,
+      };
+    },
+    async updateTrail(tenantId, conversationId, outcome, { question, asker } = {}) {
       const _id = trailId(tenantId, conversationId);
       const now = Date.now();
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -889,6 +932,9 @@ module.exports = {
           unanswered: outcome.unanswered ? (fresh ? existing.unanswered : 0) + 1 : 0,
           clarifications: outcome.openQuestions ? (fresh ? existing.clarifications : 0) + 1 : 0,
           ...(question ? { lastQuestion: question } : {}),
+          ...(question && asker?.actorId
+            ? { lastAsker: { actorId: asker.actorId, askedAt: asker.askedAt } }
+            : {}),
           at: new Date(now).toISOString(),
         };
         try {
