@@ -106,6 +106,28 @@ describe('work orders inside ordered parts', () => {
     expect(covered.generateStructured).toHaveBeenCalledTimes(1);
   });
 
+  test('the completion reads every document of the turn, not only the first three (T5 chat10)', async () => {
+    const llm = {
+      generateStructured: jest
+        .fn()
+        .mockResolvedValueOnce({ issues: [], revisedReply: '' })
+        .mockResolvedValueOnce({ assignments: [] }),
+    };
+    const turnEvidence = Array.from({ length: 15 }, (_, index) => ({
+      source: `SYN-D${String(index + 1).padStart(2, '0')}.md`,
+      content: `Inhalt ${index + 1}`,
+    }));
+    await reviewAnswer(draft, state(), { llm, assignments: orders, turnEvidence });
+    expect(sent(llm, 0).evidence.filter((item) => item.id.startsWith('w'))).toHaveLength(3);
+    const evidence = sent(llm, 1).evidence;
+    expect(evidence.map((item) => item.source)).toEqual(
+      expect.arrayContaining(['SYN-D05.md', 'SYN-D14.md'])
+    );
+    expect(evidence.filter((item) => item.id.startsWith('w'))).toHaveLength(15);
+    expect(sent(llm, 1).instruction).toMatch(/Nenne im Text nie die Namen dieser Eingabefelder/u);
+    expect(sent(llm, 1).instruction).toMatch(/Prüfe jedes Dokument in evidence/u);
+  });
+
   test('a failed completion keeps the answer', async () => {
     const llm = {
       generateStructured: jest
