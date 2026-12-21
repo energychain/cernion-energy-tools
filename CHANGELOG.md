@@ -9,6 +9,17 @@
   answer's history with the note naming cut-off sections), and its per-entry limit is 6,000
   characters so that note survives.
 
+## Unreleased — A missing work order or sub-question is written from the documents
+
+- When the answer review adds a work order or sub-question that the draft did not answer, it saw
+  at most three documents of the turn (and none at all for sub-questions). In a synthetic
+  15-file consultation it therefore wrote that the material for "risks against the deployment
+  plan" was missing although both files were attached, and its text named the prompt's input
+  fields ("reply, evidence und caseState").
+- Both completions now get every whole document of the turn (up to 16, within 64,000 characters)
+  next to the case evidence. They check every document before calling something missing, cite
+  file or source names, and never name their input fields.
+
 ## Unreleased — A shortened earlier answer no longer looks unfinished
 
 - In the conversation history, earlier entries are cut to a character limit (recent turns 4,000
