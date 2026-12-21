@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — A follow-up date is not read as the case deadline
+
+- In practice, a request to set a follow-up ("Wiedervorlage") for tomorrow produced two notices
+  the next day: the correct follow-up notice, and a deadline notice because the understanding had
+  also stored the date as the case deadline.
+- The understanding instruction now says that a date on which a task is to be brought up again or
+  chased is the task's `controlDate`, not a deadline of the case. No new gate.
+
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible
