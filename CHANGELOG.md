@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A file without text no longer fails the turn
+
+- In practice, a file sent while Open WebUI was still extracting its text ended the whole turn
+  with "Bitte aktiviere OCR …" (422), and the message itself went unanswered.
+- A chat file without readable text is now set aside before filing. It goes to the intake
+  clarification path (RFP FR-INT-005) with the reason (text recognition still running, or scanned
+  pages without text recognition), stays open in the case, and the rest of the message is
+  answered. Direct document filing through the API keeps its 422.
+
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible
