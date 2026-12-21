@@ -2070,7 +2070,15 @@ async function runContentTurn(
         });
     if (storageNote) reply = { ...reply, responseText: `${reply.responseText}\n\n${storageNote}` };
     // The addendum is checked together with the answer it precedes.
+    const beforeAddendum = caseState;
     ({ reply, caseState } = workbenchCaseState.withAddendum(reply, caseState));
+    require('./chat-delivery').withdrawAddendumDelivery(
+      service,
+      p,
+      envelope,
+      beforeAddendum,
+      caseState
+    );
     // Micro-agent tier (Phase 4): every checkable detail of the answer is looked up in the turn's
     // sources; sentences with a detail found nowhere go to the case review as unsourced.
     let unsourced = [];
