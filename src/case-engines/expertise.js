@@ -59,7 +59,7 @@ function updateExpertise(state = initialExpertise(), grade = {}, now = new Date(
   if (grade.preference === 'standard') next.preference = null;
   const substance = clamp(grade.substance);
   const parts = [clamp(grade.precision), clamp(grade.completeness), clamp(grade.judgement)];
-  if (substance === null || substance < MIN_SUBSTANCE || parts.some((p) => p === null)) {
+  if (substance === null || substance < MIN_SUBSTANCE || parts.includes(null)) {
     return { ...next, updatedAt: now.toISOString() };
   }
   const turnScore = 0.4 * parts[0] + 0.3 * parts[1] + 0.3 * parts[2];
