@@ -97,7 +97,7 @@
   },
   "homepage": "https://github.com/energychain/cernion-energy-tools#readme",
   "dependencies": {
-    "@fastify/busboy": "^3.2.2",
+    "@fastify/busboy": "^3.2.7",
     "@google/generative-ai": "^0.24.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@opentelemetry/api": "^1.9.0",
