@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `febd3bad45a35541b1e784a2c6096cc8e956b7a12e335b27ad73e1ef715e7731`
+Source SHA-256: `cec490fb43e7f748da39344e9853e9873120e83264b28b2fb7c344c395a03b26`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1101.
+Operation index entries without action: 20/1105.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.
@@ -483,7 +483,7 @@ None.
 - fn-vdmi-portfolio-gatekeeping
 - fn-vnb-100-tage-assessment
 
-## unresolvedStaticEvents (120)
+## unresolvedStaticEvents (122)
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:228: dynamic emission"}
@@ -545,6 +545,8 @@ None.
 - {"service":"knowledge-rag","ref":"services/knowledge-rag.service.js:137: dynamic emission"}
 - {"service":"knowledge-rag","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"knowledge-rag","ref":"src/llm-client.js:228: dynamic emission"}
+- {"service":"lotse","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"lotse","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"mastr-monitor","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"mastr-quality","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"model-activation","ref":"src/job-store.js:67: dynamic emission"}
@@ -583,7 +585,7 @@ None.
 - {"service":"journal","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"notices","ref":"services/shared-service-notices.service.js:451: spread event handlers"}
+- {"service":"notices","ref":"services/shared-service-notices.service.js:494: spread event handlers"}
 - {"service":"notices","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"notices","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"skill-index","ref":"src/job-store.js:67: dynamic emission"}

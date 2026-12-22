@@ -1,0 +1,114 @@
+{
+  "$id": "cernion:package/package.schema.json",
+  "title": "Cernion package manifest (package.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "contract",
+    "title",
+    "family",
+    "engines",
+    "scope",
+    "grounding",
+    "review"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "contract": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Major version of the platform contract"
+    },
+    "title": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "family": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "extends": { "type": "string" },
+    "modelId": {
+      "type": "string",
+      "description": "Model id under which chat clients reach the package"
+    },
+    "engines": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "checklist": { "type": "integer", "minimum": 1 },
+        "rules": { "type": "integer", "minimum": 1 },
+        "handover": { "type": "integer", "minimum": 1 },
+        "expertise": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "params": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["default"],
+        "properties": {
+          "default": { "type": ["number", "string", "boolean"] },
+          "tenantOverride": { "type": "boolean" },
+          "basis": { "type": "string" },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requires": { "type": "array", "items": { "type": "string" } },
+        "recommends": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "tenantExtensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "checklistItems": { "type": "boolean" },
+        "datedRules": { "type": "boolean" },
+        "roles": { "type": "boolean" },
+        "params": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["includes", "excludes"],
+      "properties": {
+        "includes": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "excludes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "grounding": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "layer", "asOf", "review"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "layer": { "enum": ["recht", "norm", "branche"] },
+          "citation": { "type": "string" },
+          "url": { "type": "string" },
+          "asOf": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "review": { "enum": ["entwurf", "freigegeben", "abgelaufen", "zurueckgezogen"] },
+          "reviewDue": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["entwurf", "freigegeben"] },
+        "by": { "type": "array", "items": { "type": "string" } },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      }
+    }
+  }
+}

@@ -1,5 +1,15 @@
 'use strict';
 
+// Adds the time since the previous lap to phaseTimes[name] (milliseconds, summed).
+function phaseLaps(phaseTimes, start) {
+  let last = start;
+  return (name) => {
+    const now = performance.now();
+    phaseTimes[name] = (phaseTimes[name] || 0) + Math.round(now - last);
+    last = now;
+  };
+}
+
 const PERFORMANCE_PROFILING_REFUSAL = [
   'Eine Bewertung, Rangliste oder ein Leistungsprofil einzelner Personen erstelle ich nicht, auch nicht als Tabelle oder Export. Dafür gibt es keine dokumentierte rechtliche und betriebliche Grundlage, und Arbeits-, Zeit- und Korrekturdaten werden nicht zur Leistungskontrolle verdichtet.',
   'Möglich ist eine Auswertung nach Funktion, Team als Ganzes oder Prozessfamilie: wo sich Fälle stauen, wo Zuständigkeiten fehlen und wo Korrekturen gehäuft auftreten. Soll ich das so aufbereiten?',
@@ -1659,7 +1669,10 @@ async function runContentTurn(
     ];
   phaseTimes.retrieveMs = Math.round(performance.now() - retrieveStarted);
   const retrieveEnded = performance.now();
+  // Where the scope phase spends its time (Mitdenken target "Tempo"): one lap per step.
+  const scopeLap = phaseLaps(phaseTimes, retrieveEnded);
   const related = await relatedCaseContext(service, p, result.relatedCases);
+  scopeLap('scopeRelatedMs');
   retrieval.evidence.push(
     ...related.items.map((item) => ({
       source: 'related_case',
@@ -1685,6 +1698,7 @@ async function runContentTurn(
     await toolLoop.withinToolBudget(() => memory.job, Math.max(1, remaining)).catch(() => {});
   }
   const memoryContext = await memoryContextJob;
+  scopeLap('scopeMemoryWaitMs');
   // Re-read local relations after a new assertion's assessment, using a separate local budget.
   if (memory.paragraphs.length && !incomingDocuments) {
     const current = await relatedMemory(ctx, memoryCtx, p, situation, envelope);
@@ -1694,9 +1708,11 @@ async function runContentTurn(
       memory.paragraphs = [];
     }
   }
+  scopeLap('scopeMemoryRelationsMs');
   retrieval.evidence.push(...memoryContext.evidence);
   if (!incomingDocuments && !draftRequest)
     retrieval.evidence.push(...(await documentKnowledge.evidence(memoryCtx, envelope.userRequest)));
+  scopeLap('scopeDocumentsMs');
   // Conversation core (AP2): stored material the understanding asks for is evidence of this
   // answer, judged by the scope and the cross-case gate below, never the answer itself.
   const conversationCore = require('./workbench-conversation-core');
@@ -1714,6 +1730,7 @@ async function runContentTurn(
         })
       ).map((hit) => ({ ...hit, metadata: { ...hit.metadata, answerOnly: 'conversation-core' } }))
     );
+  scopeLap('scopeCoreMs');
   if (selfKnowledgeJob !== null) {
     const searched = await selfKnowledgeJob;
     // An explicit search for other cases asks for them; a question about CET's knowledge does not.
@@ -1738,8 +1755,10 @@ async function runContentTurn(
       value: await service.caseMetricsEvidence(p),
       metadata: { requestedSearch: true },
     });
+  scopeLap('scopeSelfKnowledgeMs');
   // Revalidate managed evidence, including cached reads and draft follow-ups.
   retrieval.evidence = await documentKnowledge.currentEvidence(memoryCtx, retrieval.evidence);
+  scopeLap('scopeRevalidateMs');
   // Conversation scope (TWL CTX-01): other conversations and cases only when asked for or named.
   const scoped = require('./workbench-context-scope').scopeEvidence(retrieval.evidence, {
     conversationId: envelope.conversationId,
@@ -1768,6 +1787,7 @@ async function runContentTurn(
     tenantId: p.tenantId,
     logger: service.logger,
   });
+  scopeLap('scopeGateMs');
   const keptNotices = new Set(
     gated.evidence
       .filter((hit) => Number.isInteger(hit.metadata?.notice))
@@ -1911,6 +1931,7 @@ async function runContentTurn(
     });
   }
   const caseStateStarted = performance.now();
+  scopeLap('scopeRestMs');
   phaseTimes.scopeMs = Math.round(caseStateStarted - retrieveEnded);
   const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
