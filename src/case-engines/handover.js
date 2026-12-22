@@ -17,8 +17,8 @@
 
 const { evaluateCondition, renderTemplate, resolve } = require('./conditions');
 
-function roleLabels(handover = {}, extensions = {}) {
-  return { ...(handover.roles || {}), ...(extensions.roles || {}) };
+function roleLabels(handover, extensions) {
+  return { ...handover?.roles, ...extensions?.roles };
 }
 
 /**
@@ -30,7 +30,7 @@ function roleLabels(handover = {}, extensions = {}) {
  */
 function evaluateHandover(handover = {}, facts = {}, findings = [], options = {}) {
   const names = roleLabels(handover, options.extensions);
-  const scope = { ...(options.scope || {}), ...facts, $findings: findings };
+  const scope = { ...options.scope, ...facts, $findings: findings };
   const result = [];
   for (const trigger of handover.triggers || []) {
     if (!evaluateCondition(trigger.when, scope)) continue;
@@ -50,13 +50,14 @@ function factLines(noteFacts = [], facts = {}) {
   for (const spec of noteFacts) {
     let value = resolve(facts, spec.fact);
     if (Array.isArray(value)) {
-      value = value.map((v) => (spec.labels && spec.labels[v]) || v).join(', ');
-    } else if (spec.labels && value !== undefined && value !== null && spec.labels[value]) {
+      value = value.map((v) => spec.labels?.[v] || v).join(', ');
+    } else if (value !== undefined && value !== null && spec.labels?.[value]) {
       value = spec.labels[value];
     }
     if (value === null || value === undefined || value === '') continue;
     if (Array.isArray(spec.skip) && spec.skip.includes(value)) continue;
-    lines.push(`- ${spec.label}: ${value}${spec.unit ? ` ${spec.unit}` : ''}`);
+    const unit = spec.unit ? ' ' + spec.unit : '';
+    lines.push(`- ${spec.label}: ${value}${unit}`);
   }
   return lines;
 }
@@ -80,7 +81,7 @@ function handoverNote({ casetype = {}, facts = {}, checklist, findings = [], han
   const spec = casetype.contradictions || {};
   const stored = resolve(facts, spec.fact || 'widersprueche');
   const texts = (Array.isArray(stored) ? stored : [])
-    .map((w) => w && w[spec.text || 'beschreibung'])
+    .map((w) => w?.[spec.text || 'beschreibung'])
     .filter(Boolean);
   if (texts.length) lines.push('', '*Unstimmigkeiten*', ...texts.map((t) => `- ${t}`));
   return lines.join('\n');

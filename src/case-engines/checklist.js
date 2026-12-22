@@ -60,7 +60,7 @@ function tenantItems(extensions = {}) {
  */
 function evaluateChecklist(casetype, facts = {}, options = {}) {
   const types = caseTypes(casetype, facts);
-  const scope = { ...(options.scope || {}), ...facts };
+  const scope = { ...options.scope, ...facts };
   const items = [...(casetype.items || []), ...tenantItems(options.extensions)]
     .filter((item) => item.anchor === true || (types.length > 0 && appliesToCase(item, types)))
     .map((item) => ({
