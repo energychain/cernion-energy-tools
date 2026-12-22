@@ -9,6 +9,7 @@ const TokenManager = require('../services/token-manager.service');
 const Api = require('../services/api.service');
 const Workbench = require('../services/workbench.service');
 const OpenAi = require('../services/openai-compatible.service');
+const Packages = require('../services/packages.service');
 const { provisionToken } = require('../scripts/provision-token');
 const { provisionMapping } = require('../scripts/provision-workbench-mapping');
 const { rolesFromToken, validateRoles } = require('../src/auth/token-policy');
@@ -67,6 +68,10 @@ describe('Gateway identity over authenticated HTTP (#736)', () => {
       settings[key] = path.join(dir, key);
     broker.createService({ ...Workbench, settings });
     broker.createService(OpenAi);
+    broker.createService({
+      ...Packages,
+      settings: { ...Packages.settings, dbPath: path.join(dir, 'packages') },
+    });
     mappedCalls = [];
     broker.createService({
       name: 'personal-agent',
@@ -365,6 +370,40 @@ describe('Gateway identity over authenticated HTTP (#736)', () => {
         })
       ).status
     ).toBe(403);
+  });
+  test('the Netzanschluss-Lotse appears for the gateway only once the tenant enables it', async () => {
+    const lotse = {
+      ...complete({ openWebuiUserId: 'alice' }),
+      model: 'cernion-netzanschluss-lotse',
+      messages: [{ role: 'user', content: 'Kunde will eine PV-Anlage mit Speicher anschließen.' }],
+    };
+    const ids = async () =>
+      (await request('/v1/models', gateway.token)).body.data.map((entry) => entry.id);
+    expect(await ids()).toEqual(['cernion-governance-assistant']);
+    expect((await request('/v1/chat/completions', gateway.token, lotse)).status).toBe(403);
+    const put = await fetch(`${base}/api/packages/setup/netz-anschluss-begleiten`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${admin.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true, tenantName: 'Stadtwerk Muster' }),
+    });
+    expect(put.status).toBe(200);
+    expect(await ids()).toEqual(['cernion-governance-assistant', 'cernion-netzanschluss-lotse']);
+    const answer = await request('/v1/chat/completions', gateway.token, lotse);
+    expect(answer.status).toBe(200);
+    expect(answer.body.model).toBe('cernion-netzanschluss-lotse');
+    expect(answer.body.cernion).toMatchObject({
+      sourceAction: 'packages.chat',
+      package: 'netz-anschluss-begleiten',
+      tenantId: 'public',
+    });
+    expect(answer.body.choices[0].message.content).toMatch(/Prüfliste Netzanschlussbegehren|\S/);
+    // The gateway token itself cannot configure the product.
+    const denied = await fetch(`${base}/api/packages/setup/netz-anschluss-begleiten`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${gateway.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(denied.status).toBe(403);
   });
   test('missing, disabled and foreign-tenant mappings fail closed', async () => {
     expect((await request('/v1/chat/completions', gateway.token, complete())).status).toBe(403);

@@ -1,6 +1,7 @@
 'use strict';
 
 const { detailTokens } = require('./micro-agents/provenance');
+const { sourceLabel } = require('./turn-source-faults');
 
 /**
  * Domain-free case state of a work case (BK-01..04).
@@ -189,6 +190,11 @@ function createCaseState() {
     pendingCompletionTurn: 0,
     // The deadline stage already noticed in an answer (Mitdenken 2.2): day and stage.
     deadlineNoticeFor: '',
+    // Sources that failed in a turn and have not answered since (RFP IR-005): source, status,
+    // attempts, first and last time, reference, report item (src/case-source-gaps.js).
+    sourceOutages: [],
+    // Follow-up dates of open tasks already noticed (Mitdenken 2.2): action, day and stage.
+    followUpNoticesFor: [],
   };
 }
 
@@ -695,6 +701,7 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
         allowedFollowUps: text(row.allowedFollowUps, 300),
         blockedFollowUps: text(row.blockedFollowUps, 300),
         controlDate: text(row.controlDate, 200),
+        controlDay: calendarDate(row.controlDay),
         // Executed only with a tool result; the case update has none, so it stays a proposal.
         executionStatus:
           row.executionStatus === 'requested_by_person' ? 'requested_by_person' : 'proposed',
@@ -901,7 +908,7 @@ function keepTaskRegister(state, previousTasks, delta, turn) {
 // search space and period unless the update names the reason for the change (new evidence or a
 // correction); new tasks get the next free id. A silent narrowing or widening is reverted.
 const SCOPE_FIELDS = ['searchSpace', 'period'];
-const TASK_SCOPE_FIELDS = ['searchSpace', 'period', 'method', 'controlDate'];
+const TASK_SCOPE_FIELDS = ['searchSpace', 'period', 'method', 'controlDate', 'controlDay'];
 function keepActionScopes(state, rows, turn) {
   const previous = new Map(
     list(state.nextActions)
@@ -1389,6 +1396,7 @@ const CASE_UPDATE_SCHEMA = obj(
         allowedFollowUps: str(300),
         blockedFollowUps: str(300),
         controlDate: str(200),
+        controlDay: str(10),
         executionStatus: { type: 'string', enum: EXECUTION_STATES },
       }),
       LIMITS.nextActions
@@ -1538,7 +1546,7 @@ const UPDATE_INSTRUCTION = [
   'crossEvidence: Vergleiche entscheidungsrelevante Angaben verschiedener Quellen zum selben Objekt (Kennungen, Zeiträume, Status, Bezugsrahmen): agrees, contradicts, not_comparable, outdated oder unresolved, mit dem konkreten Unterschied, seiner fachlichen Auswirkung und der nötigen Klärung. Ähnliche Bezeichnungen nicht vorschnell gleichsetzen.',
   'openQuestions: höchstens die Rückfragen, deren Antwort die wichtigsten Hypothesen trennt oder den nächsten Schritt ermöglicht, mit der Unsicherheit, die sie klärt (resolves) und den betroffenen ids (targets). Nichts fragen, was bereits beantwortet ist.',
   'Aufträge zuerst gegen lastAnswer prüfen (falls vorhanden): liefert lastAnswer das Ergebnis eines Auftrags aus caseState.nextActions, den CET selbst erstellen konnte (eine verlangte Matrix, Übersicht, Gegenüberstellung, Liste, ein Ledger oder Entwurf), endet er in diesem Turn über taskUpdates mit done und dem Grund, dass die letzte Antwort ihn geliefert hat; er erscheint nicht mehr in nextActions. Suchen, Abgleiche und Prüfungen in Systemen oder Archiven, die nur eine Stelle oder die Person ausführen kann, bleiben offen, bis ihr Ergebnis berichtet wird. Berichtet die Person das Ergebnis, das ein Auftrag liefern sollte, auch als Teil neuer Evidenz und ohne den Auftrag zu nennen (etwa: Werte bestätigt, Fehler im Log gefunden), endet er in diesem Turn mit done und diesem Ergebnis als Grund; ein allgemeiner Prüfauftrag, dessen Teilergebnisse alle vorliegen, ebenso. Wird für einen Suchwert eine Suchvariante bekannt (eine Lesart, OCR- oder Schreibvariante), führt nextActions für sie einen eigenen Prüfauftrag mit genau diesem Suchwert, eigenem Suchraum und Zeitraum, bis sein Ergebnis berichtet ist. done gilt nur mit dem berichteten Ergebnis genau dieses Auftrags (sein Suchwert in seinem Suchraum und Zeitraum) oder wenn lastAnswer ihn geliefert hat; die Klärung eines anderen Gegenstands beendet ihn nicht, withdrawn nur, wenn seine eigene Grundlage widerlegt ist. Wird ein Zeitraum oder Suchraum durch eine Korrektur oder neue Evidenz größer, als die bisherigen Suchläufe abdecken, führt nextActions die nicht abgedeckten Teile je Suchraum als Prüfauftrag.',
-  'nextActions: unmittelbar ausführbare Arbeits- oder Prüfaufträge nach diesem Turn (was die Person in message gerade verlangt, liefert die Antwort dieses Turns selbst und ist kein nextAction), geordnet nach Wirkung und Abhängigkeit, mit benötigtem Input, benötigter Funktion in role (eine Person, Stelle, Fachrolle oder ein Gremium nur, wenn das Gespräch diese Zuständigkeit bestätigt; sieht eine Arbeitsmethode des Unternehmens in den Grundlagen für diese Aufgabe eine Rollenfamilie vor, diese Rollenfamilie mit ihrem Beitrag, die lokale Besetzung bleibt offen; sonst die Funktion über ihre Aufgabe in diesem Fall beschrieben (wer was prüft, liefert, freigibt oder entscheidet), nie ein allgemeiner Platzhalter für eine Stelle), erwartetem Ergebnis und Abschlusskriterium; kind unterscheidet reversible Prüfung, Empfehlung, folgenreiche Handlung und nötige menschliche Entscheidung. Noch nicht erledigte Prüfungen aus caseState (offene Suchräume, Suchvarianten, Abgleiche) bleiben in der Liste, bis die Person ihre Erledigung oder ihr Ergebnis berichtet; ein fortgeführter Auftrag behält Suchraum und Zeitraum (period) aus caseState, bis eine Korrektur oder neue Evidenz sie ändert, und wird nicht stillschweigend verengt, erweitert oder offen gestellt: schreibe einen bestehenden Auftrag mit seiner actionId aus caseState fort (neue Aufträge mit leerer actionId); ändert sich sein searchSpace oder period, nenne in scopeChangeReason die neue Evidenz oder Korrektur, die das trägt, sonst bleibt scopeChangeReason leer. Ein Auftrag endet nur über taskUpdates mit seiner actionId (done nach Bericht der Person oder wenn lastAnswer sein Ergebnis bereits geliefert hat, etwa eine Übersicht, Matrix, ein Ledger oder Entwurf, den CET selbst erstellen konnte; Prüfungen, die nur eine Stelle oder die Person ausführen kann, bleiben offen, bis ihr Ergebnis berichtet wird, withdrawn wenn seine Grundlage widerlegt oder er unzulässig ist, superseded wenn ein anderer ihn ersetzt), jeweils mit Grund in reason; ein Auftrag, der weder in nextActions noch in taskUpdates steht, bleibt aktiv. Ein Auftrag aus closedTasks kehrt nur mit reopenReason (neue Evidenz oder ausdrücklicher Auftrag der Person) zurück. Für Prüfaufträge zusätzlich searchSpace, period, method, returnFormat (etwa Suchraum – Suchwert – Zeitraum – Ergebnis – Belegreferenz – Restunsicherheit), stopCondition (Abbruch oder Eskalation), allowedFollowUps und blockedFollowUps, controlDate nur aus einer von der Person genannten oder in caseState belegten Frist, sonst festzulegen durch die benötigte Funktion (ein Datum aus Quellen, Belegen oder Suchzeiträumen ist kein controlDate, auch nicht vorschlagsweise); sonst leer. executionStatus: requested_by_person, wenn die Person den Schritt ausdrücklich beauftragt hat, sonst proposed.',
+  'nextActions: unmittelbar ausführbare Arbeits- oder Prüfaufträge nach diesem Turn (was die Person in message gerade verlangt, liefert die Antwort dieses Turns selbst und ist kein nextAction), geordnet nach Wirkung und Abhängigkeit, mit benötigtem Input, benötigter Funktion in role (eine Person, Stelle, Fachrolle oder ein Gremium nur, wenn das Gespräch diese Zuständigkeit bestätigt; sieht eine Arbeitsmethode des Unternehmens in den Grundlagen für diese Aufgabe eine Rollenfamilie vor, diese Rollenfamilie mit ihrem Beitrag, die lokale Besetzung bleibt offen; sonst die Funktion über ihre Aufgabe in diesem Fall beschrieben (wer was prüft, liefert, freigibt oder entscheidet), nie ein allgemeiner Platzhalter für eine Stelle), erwartetem Ergebnis und Abschlusskriterium; kind unterscheidet reversible Prüfung, Empfehlung, folgenreiche Handlung und nötige menschliche Entscheidung. Noch nicht erledigte Prüfungen aus caseState (offene Suchräume, Suchvarianten, Abgleiche) bleiben in der Liste, bis die Person ihre Erledigung oder ihr Ergebnis berichtet; ein fortgeführter Auftrag behält Suchraum und Zeitraum (period) aus caseState, bis eine Korrektur oder neue Evidenz sie ändert, und wird nicht stillschweigend verengt, erweitert oder offen gestellt: schreibe einen bestehenden Auftrag mit seiner actionId aus caseState fort (neue Aufträge mit leerer actionId); ändert sich sein searchSpace oder period, nenne in scopeChangeReason die neue Evidenz oder Korrektur, die das trägt, sonst bleibt scopeChangeReason leer. Ein Auftrag endet nur über taskUpdates mit seiner actionId (done nach Bericht der Person oder wenn lastAnswer sein Ergebnis bereits geliefert hat, etwa eine Übersicht, Matrix, ein Ledger oder Entwurf, den CET selbst erstellen konnte; Prüfungen, die nur eine Stelle oder die Person ausführen kann, bleiben offen, bis ihr Ergebnis berichtet wird, withdrawn wenn seine Grundlage widerlegt oder er unzulässig ist, superseded wenn ein anderer ihn ersetzt), jeweils mit Grund in reason; ein Auftrag, der weder in nextActions noch in taskUpdates steht, bleibt aktiv. Ein Auftrag aus closedTasks kehrt nur mit reopenReason (neue Evidenz oder ausdrücklicher Auftrag der Person) zurück. Für Prüfaufträge zusätzlich searchSpace, period, method, returnFormat (etwa Suchraum – Suchwert – Zeitraum – Ergebnis – Belegreferenz – Restunsicherheit), stopCondition (Abbruch oder Eskalation), allowedFollowUps und blockedFollowUps, controlDate nur aus einer von der Person genannten oder in caseState belegten Frist, sonst festzulegen durch die benötigte Funktion (ein Datum aus Quellen, Belegen oder Suchzeiträumen ist kein controlDate, auch nicht vorschlagsweise); sonst leer; controlDay ist der Kalendertag von controlDate als JJJJ-MM-TT, nur wenn controlDate Tag, Monat und Jahr nennt, sonst leer. executionStatus: requested_by_person, wenn die Person den Schritt ausdrücklich beauftragt hat, sonst proposed.',
   'Was CET selbst in einer Antwort liefern kann (Optionen, Entscheidungsvorlage, Entwurf, Übersicht, Zuordnung), ist nie ein Auftrag an CET oder eine Assistenzfunktion: verlangt die Person es jetzt, liefert es diese Antwort; hat lastAnswer es geliefert, endet der Auftrag mit done, und ein Entwurf wird als Prüfung und Freigabe durch die zuständige Funktion fortgeführt, nicht als zu erstellen.',
   'closureCriteria: woran erkennbar ist, dass der Fall geklärt ist, oder welche Entscheidung offen bleibt.',
   'dependsOn: bei Empfehlungen in claims und nextActions die ids der Hypothesen, auf denen sie beruhen; fällt eine davon weg, gilt die Empfehlung als zurückgenommen.',
@@ -1980,16 +1988,20 @@ function reviewEvidence(state, extra = []) {
 // A missing section or work order is written from the documents themselves: every whole document
 // of the turn within a budget, not only the first three the review sees (T5 chat10 on d63dfea8:
 // with 15 files, order 7 was declared not workable although both files it names were attached).
-const COMPLETION_EVIDENCE_ITEMS = 16;
-const COMPLETION_EVIDENCE_BUDGET = 64000;
+// The files of the case (caseDocuments) are listed for these steps only; the review itself keeps
+// its smaller selection. A table comes with all its rows (src/case-table-view.js), so an item may
+// be as long as the answer's own whole documents.
+const COMPLETION_EVIDENCE_ITEMS = 24;
+const COMPLETION_EVIDENCE_CHARS = 11000;
+const COMPLETION_EVIDENCE_BUDGET = 96000;
 
-function completionEvidence(state, extra = []) {
+function completionEvidence(state, { turnEvidence: whole, caseDocuments } = {}) {
   const documents = [];
   let used = 0;
-  list(extra)
+  [...list(whole), ...list(caseDocuments)]
     .slice(0, COMPLETION_EVIDENCE_ITEMS)
     .forEach((item, index) => {
-      const content = text(item?.content, TURN_EVIDENCE_CHARS);
+      const content = text(item?.content, COMPLETION_EVIDENCE_CHARS);
       if (!content.trim() || used + content.length > COMPLETION_EVIDENCE_BUDGET) return;
       used += content.length;
       documents.push({
@@ -2177,7 +2189,7 @@ async function completeAssignments(answer, state, options = {}) {
           ' Antworte ausschließlich als JSON nach Schema.',
         candidates,
         headings,
-        evidence: completionEvidence(state, options.turnEvidence),
+        evidence: completionEvidence(state, options),
         caseState: caseStateView(state),
         reply: answer,
       }),
@@ -2336,7 +2348,7 @@ async function completeSubQuestions(answer, state, options = {}) {
           COMPLETION_SOURCES +
           ' Antworte ausschließlich als JSON nach Schema.',
         missing,
-        evidence: completionEvidence(state, options.turnEvidence),
+        evidence: completionEvidence(state, options),
         caseState: caseStateView(state),
         reply: answer,
       }),
@@ -3022,6 +3034,7 @@ function routeNoteSection(state) {
     list(route.contestedBy).length
       ? `konkurrierende Deutungen: ${route.contestedBy.join(', ')}`
       : '',
+    route.sourceGap ? 'eine Quelle ist nicht erreichbar' : '',
   ].filter(Boolean);
   return [
     '### Routing-Hinweis',
@@ -3064,8 +3077,10 @@ const READINESS = {
   implementation: 'Umsetzung im führenden System durch die befugte Rolle',
 };
 const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET';
+const SOURCE_GAP_BLOCKED = 'bestätigte Einordnung oder Route, solange eine Quelle fehlt';
 // Version of the readiness rules above; raised when a level's criteria change (UAT EVI-004).
-const READINESS_RULES_VERSION = 'readiness-1';
+// readiness-2: an open source gap keeps the case at review (RFP IR-005).
+const READINESS_RULES_VERSION = 'readiness-2';
 function readinessOf(state) {
   const s = state || {};
   const observed = list(s.evidence).some((row) =>
@@ -3081,13 +3096,19 @@ function readinessOf(state) {
   // anyone would invent the owner.
   const envelope = envelopeOf(s);
   const ownerGap = Boolean(envelope.route?.ownerGap);
+  // A source that failed and has not answered since keeps the case at review (RFP IR-005): no
+  // classification or route counts as confirmed while that evidence may be missing.
+  const sourceGaps = list(s.sourceOutages);
   let level = 'processing';
   if (!s.workIntent?.task || ownerGap) level = 'triage';
-  else if (!observed || contested.length) level = 'review';
+  else if (!observed || contested.length || sourceGaps.length) level = 'review';
   else if (open.length) level = 'decision';
   else if (taken && !boundaries.length) level = 'implementation';
   const missing = [
     ...(ownerGap ? ['eine benannte zuständige Stelle'] : []),
+    ...[...new Set(sourceGaps.map((row) => sourceLabel(row.source)))].map(
+      (label) => `${label} wieder erreichbar`
+    ),
     ...list(envelope.missingMandatory).filter((row) => !CLASSIFICATION_GAPS.has(row)),
     ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
     ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
@@ -3109,7 +3130,11 @@ function readinessOf(state) {
     allowedUse: READINESS[level],
     met,
     missing,
-    blocked: [...boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
+    blocked: [
+      ...boundaries.map((row) => row.action).filter(Boolean),
+      READINESS_BLOCKED,
+      ...(sourceGaps.length ? [SOURCE_GAP_BLOCKED] : []),
+    ],
     ruleVersion: READINESS_RULES_VERSION,
     computedAtTurn: Number.isInteger(s.turn) ? s.turn : null,
   };
@@ -3337,17 +3362,19 @@ function routeConfidenceThreshold(env = process.env) {
   return Number.isFinite(value) && value > 0 && value <= 1 ? value : 0.6;
 }
 
-function provisionalRoute(route, intent = {}) {
+function provisionalRoute(route, intent = {}, { sourceGap = false } = {}) {
   if (!route.primary) return route;
   const lowConfidence =
     Number.isFinite(route.confidence) && route.confidence < routeConfidenceThreshold();
   // Readings the case itself keeps open (features pointing in different directions) also make
   // the route provisional (UAT ROU-003 on cc9021d6: two readings, route stated as foreseen).
   const contested = list(intent.alternativeReadings).length > 0;
-  if (!lowConfidence && intent.ambiguous !== true && !contested) return route;
+  // So does a source that failed and has not answered since (RFP IR-005).
+  if (!lowConfidence && intent.ambiguous !== true && !contested && !sourceGap) return route;
   return {
     ...route,
     provisional: true,
+    ...(sourceGap ? { sourceGap: true } : {}),
     threshold: routeConfidenceThreshold(),
     ...(contested
       ? { contestedBy: list(intent.alternativeReadings).map((row) => row.reading) }
@@ -3499,7 +3526,8 @@ function envelopeOf(state) {
         },
         state?.orgRoute
       ),
-      intent
+      intent,
+      { sourceGap: list(state?.sourceOutages).length > 0 }
     ),
     origin: Object.fromEntries(
       ENVELOPE_FIELDS.map((field) => [field, latest.has(field) ? 'human' : 'model'])

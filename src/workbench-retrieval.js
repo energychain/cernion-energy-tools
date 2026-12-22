@@ -6,6 +6,7 @@ const { getFunctionModel } = require('./function-model');
 const { createHash } = require('node:crypto');
 const { normalizePhrase } = require('./function-resolver');
 const { readKinds } = require('./shared-service-agent-policy');
+const faultInjection = require('./fault-injection');
 
 function selectSources(
   situation,
@@ -290,6 +291,10 @@ async function collectEvidence(
       .map(async (source) => {
         const started = performance.now();
         try {
+          // A test run may make this source fail on purpose (RFP IR-005, src/fault-injection.js).
+          faultInjection.failIfInjected(faultInjection.callTenant(ctx), source, {
+            requestId: ctx.requestID,
+          });
           const config = catalog.sources.find((entry) => entry.id === source);
           const configured = Number(config.timeoutMs || 4000);
           const budget = Math.min(
