@@ -94,7 +94,10 @@ function renderStatus(conversation, { checklist, findings, handovers, note, styl
     ...handoverLines(status, handovers, note),
     ...checklistLines(status, checklist, style),
   ];
-  if (sources.length) lines.push(`_${status.sources}: ${sources.map((s) => `[${s}]`).join(', ')}_`);
+  if (sources.length) {
+    const cited = sources.map((s) => '[' + s + ']').join(', ');
+    lines.push(`_${status.sources}: ${cited}_`);
+  }
   return lines.join('\n').trim();
 }
 

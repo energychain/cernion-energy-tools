@@ -147,7 +147,8 @@ function sanitizeParams(value, pkg) {
 }
 
 /** Validate and normalise a setup for a loaded package. Unknown fields are dropped. */
-function sanitizeSetup(input = {}, pkg) {
+function sanitizeSetup(rawInput, pkg) {
+  const input = rawInput || {};
   const allowed = pkg.manifest.tenantExtensions || {};
   const types = caseTypeIds(pkg);
   const kbIds = list(input.knowledgeBaseIds, 'knowledgeBaseIds', LIMITS.knowledgeBaseIds).map(

@@ -69,7 +69,8 @@ function knowledgeQuery(conversation, casetype, facts, message) {
   const labels = new Map(casetype.types.map((t) => [t.id, t.label]));
   const topic = (facts[casetype.typesFact] || []).map((id) => labels.get(id) || id).join(', ');
   const hint = conversation.knowledgeHint || casetype.label;
-  return `${message}\n(${hint}${topic ? `: ${topic}` : ''})`;
+  const suffix = topic ? ': ' + topic : '';
+  return `${message}\n(${hint}${suffix})`;
 }
 
 function setupExtensions(setup = {}) {

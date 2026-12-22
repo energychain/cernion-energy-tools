@@ -492,7 +492,7 @@ module.exports = {
     // A task package of the catalog (newest version); with requireChat it must have a conversation.
     chatPackage(packageId, { requireChat }) {
       const pkg = this.catalog.get(packageId);
-      if (!pkg || pkg.kind !== 'task') fail('Package not found.', 404, 'PACKAGE_NOT_FOUND');
+      if (pkg?.kind !== 'task') fail('Package not found.', 404, 'PACKAGE_NOT_FOUND');
       if (requireChat && !pkg.conversation)
         fail('This package has no conversation.', 404, 'PACKAGE_NOT_FOUND');
       return pkg;
