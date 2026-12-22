@@ -17,6 +17,15 @@
   rules and handover moved from code into the package; answers are unchanged (20,000 generated
   cases compared old against new). Rules a tenant adds now carry `kind: tenant`.
 
+## Unreleased — An ordered result asks its follow-up question once
+
+- When a person orders a result (e.g. "Bereite die Korrektur vor") and CET still needs one answer,
+  the system renders that question once ahead of the result. The model wrote the same question
+  into the result as well, so the answer asked it twice.
+- The result instruction now says what the other answer paths already said: questions to the
+  person stay in the understanding's open points, not in the delivered text. Questions that are
+  part of the ordered output (questions to third parties, a question list) stay content.
+
 ## Unreleased — Notices reach chats from the Open WebUI interface again
 
 - Chats from the Open WebUI interface carried no next-turn notice: no handover of a HITL item
