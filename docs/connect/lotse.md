@@ -1,5 +1,9 @@
 # Netzanschluss-Lotse (Cernion-Chat)
 
+Since contract 1.0.0 the checklist, rules and handover triggers are the package
+`packages/netz-anschluss-begleiten/`, evaluated by the generic case engines (see
+`docs/packages/contract.md`). The sections below describe the content of that package.
+
 The Netzanschluss-Lotse is a Cernion-Chat product for clerks in the Netz-Kundenservice of a
 Stadtwerk. A clerk talks through a customer's grid connection request (Netzanschlussbegehren). The
 Lotse asks back, explains briefly and keeps an eye on missing data, contradictions, deadlines and
