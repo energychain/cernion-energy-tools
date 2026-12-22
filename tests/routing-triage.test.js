@@ -30,7 +30,9 @@ test('an open responsibility goes to human triage once per case (FR-ROU-003/004)
     { meta: { tenantId: 't' } }
   );
   expect(first.caseState.triageRequest).toMatchObject({ itemId: 'item-1', role: 'ROLE_TRIAGE' });
-  expect(first.note).toContain('Triage an ROLE_TRIAGE übergeben');
+  // The answer names the role readably; the item keeps the id.
+  expect(first.note).toContain('Triage an Triage übergeben');
+  expect(first.note).not.toContain('ROLE_');
   const second = await requestTriage({ call }, {}, { caseId: 'c1', caseState: first.caseState });
   expect(call).toHaveBeenCalledTimes(1);
   expect(second.note).toBe('');
@@ -96,6 +98,7 @@ describe('a decision assigned by the organisation model (UAT ROU-005)', () => {
       { meta: {} }
     );
     expect(first.note).toContain('bei Teamleitung Abrechnung');
+    expect(first.note).toContain('als Prüfpunkt an Prozessverantwortung übergeben');
     expect(first.caseState.decisionRequest).toMatchObject({ itemId: 'd-1' });
     await requestDecision({ call }, {}, { caseId: 'c9', caseState: first.caseState });
     expect(call).toHaveBeenCalledTimes(1);

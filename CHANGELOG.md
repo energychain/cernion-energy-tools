@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — Confidence during a source outage and readable role names (RFP IR-005)
+
+- A practice check of the IR-005 safe state found two side findings: the case reported a
+  confidence of 0.95 or 1.0 while a required source was down, and the role id `ROLE_TENANT_ADMIN`
+  appeared verbatim in the answer.
+- While the case has an open source gap (`sourceOutages`), the case envelope caps the reported
+  confidence at 0.6 (`SOURCE_GAP_CONFIDENCE_CAP` in `src/case-source-gaps.js`), the lowest value of
+  the band "mittel", so the case never reads "hoch". `envelopeOf` applies the cap to
+  `envelope.confidence` and `envelope.route.confidence` and adds `confidenceCap` (`max`,
+  `sources` with German labels). Answers, views, `cases.state`, case priorities and the model's own
+  case view therefore read the capped value; the classification keeps its value in `workIntent`,
+  so the cap is gone once the source answers again. Whether a route is below the routing threshold
+  is still judged on the classification's own value.
+- The safe-state note says that the assessment is provisional because the named source is
+  unavailable and that its confidence is capped at 0,6 (mittel). The route note and the envelope
+  section name the missing sources and the cap.
+- Role ids are shown as readable German role names wherever answer or notice text is composed from
+  them: the source-outage report, the triage and decision hand-over notes, a person's correction
+  in the envelope section and follow-up notices. New `src/role-labels.js` (`roleLabel`,
+  `roleLabels`) labels every token role; an unknown id is shown in a readable form, other values
+  pass through. Stored items, permissions and API fields keep the role ids.
+
 ## Unreleased — Stored material in the conversation core: parallel reads, sub-laps and a time budget
 
 - Two prod turns that named a case (UAT tenant, 2026-12-22) spent 74–83 s in `scopeMs`, almost all

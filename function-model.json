@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "c479d4249cafaa2c7ef2e22cbd3963273bcd9e7a77eebb552321e9b27cda4f3b",
+  "sourceHash": "8063be759e59f8572daa3fd50d674e73c9b6a6192bd271d2c95c32421b3f983b",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -9320,6 +9320,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -9773,6 +9777,10 @@
         {
           "kind": "service",
           "ref": "src/receipt-grounded-presentation-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -13287,6 +13295,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -13732,6 +13744,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -21946,6 +21962,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -22407,6 +22427,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -32940,6 +32964,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -33397,6 +33425,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -37209,6 +37241,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -37678,6 +37714,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -57628,6 +57668,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -58073,6 +58117,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -68258,6 +68306,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -68715,6 +68767,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -74241,6 +74297,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -74678,6 +74738,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -80000,6 +80064,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -80457,6 +80525,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -86364,6 +86436,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -86817,6 +86893,10 @@
         {
           "kind": "service",
           "ref": "src/receipt-grounded-presentation-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -89654,6 +89734,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -90091,6 +90175,10 @@
         {
           "kind": "service",
           "ref": "src/receipt-grounded-presentation-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -92617,6 +92705,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -93098,6 +93190,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -101782,6 +101878,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -102263,6 +102363,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -115871,6 +115975,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -116344,6 +116452,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -128793,6 +128905,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -129426,6 +129542,10 @@
         {
           "kind": "service",
           "ref": "src/receipt-grounded-presentation-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -132322,6 +132442,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -132759,6 +132883,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -137776,6 +137904,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -138245,6 +138377,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -142609,6 +142745,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -143082,6 +143222,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -147574,6 +147718,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -148019,6 +148167,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -152574,6 +152726,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -153011,6 +153167,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -167894,6 +168054,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -177525,6 +177689,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -178050,6 +178218,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -185092,6 +185264,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -185557,6 +185733,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -207792,6 +207972,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -208261,6 +208445,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",

@@ -5,11 +5,14 @@
 
 const gaps = require('../src/case-source-gaps');
 const {
+  caseStateView,
   createCaseState,
   envelopeOf,
+  envelopeSection,
   normalizeCaseState,
   readinessOf,
   readinessNote,
+  routeNoteSection,
 } = require('../src/case-state');
 
 const read = (source, status) => ({ source, called: true, status, hitCount: 0, ms: 5 });
@@ -158,16 +161,17 @@ describe('safe-state note', () => {
     ]);
     const note = gaps.safeStateNote(state);
     expect(note).toBe(
-      'Sicherer Zustand: Solange Tenant-Gedächtnis, Marktkommunikationswissen und eine weitere ' +
-        'Quelle nicht erreichbar sind, bleiben Einordnung und Route vorläufig; nichts wird ' +
-        'freigegeben oder versendet.'
+      'Sicherer Zustand: Die Einschätzung ist vorläufig, weil Tenant-Gedächtnis, ' +
+        'Marktkommunikationswissen und eine weitere Quelle nicht erreichbar sind. Bis dahin ist ' +
+        'ihre Konfidenz auf höchstens 0,6 (mittel) begrenzt, Einordnung und Route bleiben ' +
+        'vorläufig, und nichts wird freigegeben oder versendet.'
     );
     expect(note).not.toMatch(/tenant-memory|willi-mako|internal-source-x9/u);
   });
 
   test('one source reads in the singular; no gap, no note', () => {
     const state = gaps.trackSourceGaps(createCaseState(), [read('documents', 'unavailable')]);
-    expect(gaps.safeStateNote(state)).toContain('Solange Dokumente nicht erreichbar ist,');
+    expect(gaps.safeStateNote(state)).toContain('weil Dokumente nicht erreichbar ist.');
     expect(gaps.safeStateNote(createCaseState())).toBe('');
     expect(gaps.safeStateNote(null)).toBe('');
   });
@@ -219,7 +223,7 @@ describe('report of a persistent gap', () => {
     expect(caseState.sourceOutages[0]).toMatchObject({ attempts: 5, escalatedItemId: 'item-42' });
     expect(notes.filter(Boolean)).toEqual([
       'Tenant-Gedächtnis ist nach wiederholten Versuchen weiterhin nicht erreichbar; ich habe ' +
-        'das an die zuständige Rolle (ROLE_TENANT_ADMIN) gemeldet.',
+        'das an die zuständige Rolle (Mandanten-Administration) gemeldet.',
     ]);
     expect(notes.findIndex(Boolean)).toBe(2);
   });
@@ -251,10 +255,75 @@ describe('report of a persistent gap', () => {
       responsibleRole: 'ROLE_OPS',
       requiredResolverRoles: ['ROLE_OPS'],
     });
-    expect(report.note).toContain('(ROLE_OPS)');
+    // An id without a label is shown in a readable form, never verbatim.
+    expect(report.note).toContain('(Ops)');
+    expect(report.note).not.toContain('ROLE_');
     expect(gaps.retryLimit({})).toBe(3);
     expect(gaps.retryLimit({ CET_SOURCE_OUTAGE_RETRY_LIMIT: '0' })).toBe(3);
     const below = await gaps.reportPersistentGaps(call, { caseState: state, env: {}, now: NOW });
     expect(below).toEqual({ caseState: state, note: '' });
+  });
+});
+
+describe('confidence while a gap is open (UAT IR-005 side findings recheck)', () => {
+  const sure = (confidence) =>
+    readyCase({
+      workIntent: {
+        ...createCaseState().workIntent,
+        task: 'Prüfung SYN-1',
+        primaryRoute: 'Team A',
+        confidence,
+      },
+    });
+
+  test('the reported confidence is capped at 0.6 in envelope and route, with the sources', () => {
+    expect(gaps.SOURCE_GAP_CONFIDENCE_CAP).toBe(0.6);
+    for (const value of [0.95, 1]) {
+      const open = gaps.trackSourceGaps(sure(value), [read('knowledge-gateway', 'unavailable')]);
+      const envelope = envelopeOf(open);
+      expect(envelope.confidence).toBe(0.6);
+      expect(envelope.confidenceCap).toEqual({ max: 0.6, sources: ['Unternehmenswissen'] });
+      expect(envelope.route).toMatchObject({ confidence: 0.6, provisional: true, sourceGap: true });
+      // The model's own case view reads the capped value too, never the uncapped one.
+      const view = JSON.stringify(caseStateView(open).envelope);
+      expect(view).not.toContain(`:${value},`);
+      expect(view).not.toContain(`:${value}}`);
+    }
+  });
+
+  test('a value below the cap stays; the cap alone is no low confidence', () => {
+    const low = gaps.trackSourceGaps(sure(0.4), [read('documents', 'timeout')]);
+    expect(envelopeOf(low).confidence).toBe(0.4);
+    const capped = gaps.trackSourceGaps(sure(0.95), [read('documents', 'timeout')]);
+    const note = routeNoteSection(capped);
+    expect(note).not.toContain('unter der Schwelle');
+    expect(note).toContain(
+      'Vorläufige Route: Team A (Konfidenz 0,6; Einschätzung vorläufig, weil Dokumente nicht ' +
+        'erreichbar ist; Konfidenz bis dahin höchstens 0,6).'
+    );
+  });
+
+  test('the envelope section shows the capped value and why', () => {
+    const open = gaps.trackSourceGaps(sure(0.95), [
+      read('documents', 'timeout'),
+      read('cases', 'unavailable'),
+    ]);
+    const section = envelopeSection(open);
+    expect(section).toContain(
+      '| Konfidenz | 0.6 | Einordnung durch CET, vorläufig: höchstens 0.6, solange Dokumente und ' +
+        'Fälle nicht erreichbar sind | – |'
+    );
+    expect(section).not.toContain('0.95');
+  });
+
+  test('after recovery the classification counts again; without a value nothing is invented', () => {
+    const open = gaps.trackSourceGaps(sure(0.95), [read('documents', 'timeout')]);
+    const recovered = gaps.trackSourceGaps(open, [read('documents', 'available')]);
+    expect(envelopeOf(recovered).confidence).toBe(0.95);
+    expect(envelopeOf(recovered).confidenceCap).toBeUndefined();
+    expect(envelopeOf(recovered).route.confidence).toBe(0.95);
+    const none = gaps.trackSourceGaps(sure(null), [read('documents', 'timeout')]);
+    expect(envelopeOf(none).confidence).toBeNull();
+    expect(envelopeOf(none).route.confidence).toBeNull();
   });
 });
