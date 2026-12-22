@@ -177,6 +177,26 @@ describe('Workbench understands, answers with evidence, and keeps the case in th
     expect(Math.abs(sum - phaseTimes.scopeMs)).toBeLessThanOrEqual(parts.length);
   });
 
+  test('conversation core: the stored-material step shows its sub-laps in phaseTimes', async () => {
+    process.env.WORKBENCH_CONVERSATION_CORE = 'tenant-a';
+    try {
+      // A named case number asks for stored material (case search).
+      const { phaseTimes } = await call(`${productionMail} Siehe Fall F-1.`, 'core-laps-clock');
+      expect(phaseTimes).toEqual(
+        expect.objectContaining({
+          scopeCoreMs: expect.any(Number),
+          scopeCoreCandidatesMs: expect.any(Number),
+          scopeCoreCaseSourceMs: expect.any(Number),
+          scopeCoreMemorySourceMs: expect.any(Number),
+        })
+      );
+      // Sub-laps lie within the step they split.
+      expect(phaseTimes.scopeCoreCandidatesMs).toBeLessThanOrEqual(phaseTimes.scopeCoreMs + 1);
+    } finally {
+      delete process.env.WORKBENCH_CONVERSATION_CORE;
+    }
+  });
+
   afterEach(async () => {
     await broker.stop();
     fs.rmSync(dir, { recursive: true, force: true });
