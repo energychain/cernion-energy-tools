@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Where the scope phase spends its time
+
+- Over the last 40 turns of a test tenant, the scope phase (between retrieval and the case state
+  update) took 34 % of the mean turn time: under 3 s in some turns, 15–70 s in more than half.
+- `phaseTimes` now splits it into its steps: related cases, waiting for the memory job, memory
+  relations, documents, conversation core, self-knowledge search, revalidation, cross-case gate and
+  the rest (`scope…Ms`). The steps add up to `scopeMs`. Diagnostics only; no behaviour change.
 ## Unreleased — Netzanschluss-Lotse: a coaching chat for the Netz-Kundenservice (Cernion Connect)
 
 - New Cernion-Chat product `cernion-netzanschluss-lotse`: a clerk in the customer service of a
