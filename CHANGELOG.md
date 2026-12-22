@@ -8,6 +8,24 @@
 - The result instruction now says what the other answer paths already said: questions to the
   person stay in the understanding's open points, not in the delivered text. Questions that are
   part of the ordered output (questions to third parties, a question list) stay content.
+## Unreleased — Notices reach chats from the Open WebUI interface again
+
+- Chats from the Open WebUI interface carried no next-turn notice: no handover of a HITL item
+  (Mitdenken 2.2c), no memory or quota notice. Only an explicit question about what is waiting
+  listed them.
+- Cause: Open WebUI 0.12 declares its builtin tools (time, ask_user, knowledge browsing) with
+  every chat from its UI, even with no tool installed. The governance path counted any declared
+  tool as a structured answer and suppressed the notice block. It never runs or answers caller
+  tools, though; its answer is always prose.
+- Now only a requested `response_format` keeps the block out of a governance answer. A notice is
+  still shown once per person, and an explicit queue request still lists everything open.
+## Unreleased — Where the scope phase spends its time
+
+- Over the last 40 turns of a test tenant, the scope phase (between retrieval and the case state
+  update) took 34 % of the mean turn time: under 3 s in some turns, 15–70 s in more than half.
+- `phaseTimes` now splits it into its steps: related cases, waiting for the memory job, memory
+  relations, documents, conversation core, self-knowledge search, revalidation, cross-case gate and
+  the rest (`scope…Ms`). The steps add up to `scopeMs`. Diagnostics only; no behaviour change.
 ## Unreleased — Netzanschluss-Lotse: a coaching chat for the Netz-Kundenservice (Cernion Connect)
 
 - New Cernion-Chat product `cernion-netzanschluss-lotse`: a clerk in the customer service of a

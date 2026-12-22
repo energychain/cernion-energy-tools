@@ -75,14 +75,17 @@ function eligibleNotices(doc, model) {
     .sort((a, b) => a.sequence - b.sequence || compareCanonicalStrings(a.ref, b.ref));
 }
 
-function noticeDeliveryOptions(ctx, tools) {
+// Delivery options for a governance turn. Its answer is always prose: caller tool declarations
+// are neither executed nor answered there (Open WebUI declares its builtin tools with every chat
+// from its UI), so only a requested response format makes the turn structured.
+function noticeDeliveryOptions(ctx) {
   if (!ctx.broker?.getLocalService?.('notices')) return [];
   return [
     {
       meta: {
         ...ctx.meta,
         sharedServiceNoticesDefer: true,
-        sharedServiceNoticesStructured: !!ctx.params.response_format || tools.length > 0,
+        sharedServiceNoticesStructured: !!ctx.params.response_format,
       },
     },
   ];
