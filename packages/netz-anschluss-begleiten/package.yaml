@@ -1,0 +1,94 @@
+# Cernion package: accompany a grid connection request (Netzanschlussbegehren) in the
+# Netz-Kundenservice. Configuration only; evaluated by the generic case engines.
+# Nothing in here is specific to one tenant: tenant rules, items and role names come from the
+# tenant setup (tenantExtensions).
+id: netz-anschluss-begleiten
+version: 0.1.0
+contract: 1
+title: Netzanschluss begleiten
+description: >-
+  Begleitet Sachbearbeitung im Netz-Kundenservice bei Netzanschlussbegehren für Erzeugungsanlagen,
+  Speicher und steuerbare Verbrauchseinrichtungen in der Niederspannung: Vollständigkeit,
+  Fristen mit Rechtsgrundlage, Reihenfolge, Übergabe an den Fachbereich.
+family: netz
+modelId: cernion-netzanschluss-lotse
+engines:
+  checklist: 1
+  rules: 1
+  handover: 1
+  expertise: 1
+params:
+  smallPlantKw:
+    default: 30
+    basis: § 8 Abs. 1 Satz 2 EEG 2023
+    description: Leistungsgrenze für vereinfachte Regeln auf einem Grundstück mit bestehendem Anschluss
+  controllableKw:
+    default: 4.2
+    basis: § 14a EnWG; BNetzA BK6-22-300
+    description: Ab dieser Leistung gilt ein Gerät als steuerbare Verbrauchseinrichtung
+  handoverThresholdKw:
+    default: 30
+    tenantOverride: true
+    description: Ab dieser Erzeugungsleistung geht der Fall an die Netzplanung
+setup:
+  requires:
+    - operator.marketRole:VNB
+  recommends:
+    - roles.netzplanung
+    - knowledge.tab
+tenantExtensions:
+  checklistItems: true
+  datedRules: true
+  roles: true
+  params:
+    - handoverThresholdKw
+scope:
+  includes:
+    - Netzanschlussbegehren in der Niederspannung für PV, Steckersolargeräte, Speicher, Wallboxen, Wärmepumpen, Baustrom, neue Hausanschlüsse und Leistungserhöhungen
+    - Vollständigkeit der Angaben nach dem Anmeldeformular (VDE-AR-N 4100/4105)
+    - Fristen nach EEG und MaStRV mit Rechtsgrundlage
+    - Übergabe an den Fachbereich mit Übergabenotiz
+  excludes:
+    - verbindliche Aussagen zu Kosten, Baukostenzuschuss oder Verträgen
+    - Netzplanung und Netzverträglichkeitsprüfung selbst
+    - Einreichung oder Bearbeitung im System des Netzbetreibers
+grounding:
+  - id: eeg_2023
+    title: Erneuerbare-Energien-Gesetz 2023, § 8
+    layer: recht
+    citation: § 8 Abs. 1, 5, 6, 7 EEG 2023
+    url: https://www.gesetze-im-internet.de/eeg_2014/__8.html
+    asOf: 2026-12-22
+    review: entwurf
+  - id: mastrv
+    title: Marktstammdatenregisterverordnung, § 5
+    layer: recht
+    citation: § 5 Abs. 5 MaStRV
+    url: https://www.gesetze-im-internet.de/mastrv/__5.html
+    asOf: 2026-12-22
+    review: entwurf
+  - id: enwg_14a
+    title: § 14a EnWG und Festlegung BK6-22-300
+    layer: recht
+    citation: § 14a EnWG; BNetzA BK6-22-300
+    asOf: 2026-12-22
+    review: entwurf
+  - id: nav
+    title: Niederspannungsanschlussverordnung, § 13
+    layer: recht
+    citation: § 13 Abs. 2 NAV
+    url: https://www.gesetze-im-internet.de/nav/__13.html
+    asOf: 2026-12-22
+    review: entwurf
+  - id: vde_4100_4105
+    title: VDE-AR-N 4100/4105, Anhang E (Anmeldeformulare)
+    layer: norm
+    asOf: 2026-12-22
+    review: entwurf
+  - id: bdew_tab_2023
+    title: BDEW-Muster TAB 2023
+    layer: branche
+    asOf: 2026-12-22
+    review: entwurf
+review:
+  status: entwurf

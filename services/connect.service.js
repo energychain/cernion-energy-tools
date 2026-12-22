@@ -80,6 +80,10 @@ function requireFullAccess(ctx) {
 module.exports = {
   name: 'connect',
 
+  // REST paths of the actions are complete (/connect/...); without this the gateway would prefix
+  // the service name a second time (/api/connect/connect/...).
+  settings: { rest: '/' },
+
   mixins: [
     createPouchDbLifecycleMixin({
       dbPathEnvVar: 'CONNECT_DB_PATH',

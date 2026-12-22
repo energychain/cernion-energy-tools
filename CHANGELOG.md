@@ -20,6 +20,71 @@
 - No notice when the new facts the replay used carry sensitivity flags beyond the asker's
   clearance at asking: the notice alone would tell them that restricted knowledge exists. The
   replay passes on only those flags (`usedFlags`, from tenant memory's `flagsByKey`), never text.
+## Unreleased — Packages: configuration on generic case engines (contract 1.0.0)
+
+- A package (`packages/<id>/`) is configuration, not code: a manifest, case types with their
+  checklist, rules with legal basis and review state, handover triggers, triggers (the typical
+  inputs a case starts with) and test cases, all as YAML. A package names the sources each rule
+  rests on and what a tenant may add or override.
+- New generic engines in `src/case-engines/` evaluate packages: declarative conditions, checklist,
+  deadline and sequence rules, handover with note, and the expertise profile. They know no subject
+  and are covered by the domain-free core check.
+- New platform contract in `src/case-packages/` (JSON schemas, major version 1): a package with an
+  unknown operator, role, case type or source, without triggers or without test cases is not
+  loaded. `npm run check:package-contract` and a unit test run every package's own test cases on
+  every change.
+- The Netzanschluss-Lotse now runs as the first package (`netz-anschluss-begleiten`). Checklist,
+  rules and handover moved from code into the package; answers are unchanged (20,000 generated
+  cases compared old against new). Rules a tenant adds now carry `kind: tenant`.
+
+## Unreleased — An ordered result asks its follow-up question once
+
+- When a person orders a result (e.g. "Bereite die Korrektur vor") and CET still needs one answer,
+  the system renders that question once ahead of the result. The model wrote the same question
+  into the result as well, so the answer asked it twice.
+- The result instruction now says what the other answer paths already said: questions to the
+  person stay in the understanding's open points, not in the delivered text. Questions that are
+  part of the ordered output (questions to third parties, a question list) stay content.
+
+## Unreleased — Notices reach chats from the Open WebUI interface again
+
+- Chats from the Open WebUI interface carried no next-turn notice: no handover of a HITL item
+  (Mitdenken 2.2c), no memory or quota notice. Only an explicit question about what is waiting
+  listed them.
+- Cause: Open WebUI 0.12 declares its builtin tools (time, ask_user, knowledge browsing) with
+  every chat from its UI, even with no tool installed. The governance path counted any declared
+  tool as a structured answer and suppressed the notice block. It never runs or answers caller
+  tools, though; its answer is always prose.
+- Now only a requested `response_format` keeps the block out of a governance answer. A notice is
+  still shown once per person, and an explicit queue request still lists everything open.
+
+## Unreleased — Where the scope phase spends its time
+
+- Over the last 40 turns of a test tenant, the scope phase (between retrieval and the case state
+  update) took 34 % of the mean turn time: under 3 s in some turns, 15–70 s in more than half.
+- `phaseTimes` now splits it into its steps: related cases, waiting for the memory job, memory
+  relations, documents, conversation core, self-knowledge search, revalidation, cross-case gate and
+  the rest (`scope…Ms`). The steps add up to `scopeMs`. Diagnostics only; no behaviour change.
+## Unreleased — Netzanschluss-Lotse: a coaching chat for the Netz-Kundenservice (Cernion Connect)
+
+- New Cernion-Chat product `cernion-netzanschluss-lotse`: a clerk in the customer service of a
+  Stadtwerk talks through a grid connection request; the Lotse asks back, explains briefly and
+  checks the request from all sides. The general assistant is unchanged.
+- Off per tenant until the tenant administration enables it (`PUT /api/lotse/profile`); only then
+  does the Cernion-Chat discovery (`GET /v1/models` with a gateway token) list it.
+- Checklist after the registration form (VDE-AR-N 4100/4105, Anhang E), extended by the
+  Stadtwerk's own items; deadlines and sequences as fixed rules with their legal basis (§ 8 Abs.
+  5–7 EEG 2023, § 5 Abs. 5 MaStRV, § 14a EnWG, § 13 Abs. 2 NAV) plus dated Stadtwerk rules (e.g. a
+  TAB supplement from a cut-off date). Every rule is marked as not yet reviewed until a specialist
+  signs it off.
+- Fixed handover triggers (above 30 kW or the Stadtwerk's threshold, medium voltage, flexible
+  connection contracts, costs, operation without registration, contradicting Stadtwerk
+  documents, complaints) with a handover note.
+- The Lotse starts every employee as junior and adapts to the expertise it measures from the
+  quality of the answers (graded model signals, no keywords), stored per employee. Cases are kept
+  per employee and conversation; the buyer configures the profile and sees no content.
+- Fixed: the Connect admin endpoints (`/api/connect/connections`, `/api/connect/usage`, …) were
+  only reachable under a doubled prefix (`/api/connect/connect/…`).
 
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
