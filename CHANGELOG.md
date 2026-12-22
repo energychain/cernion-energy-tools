@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — API for the CET Companion and image reading on its own provider
+
+- A user can now call CET in next to an application window shared in the browser (usually a
+  RemoteApp over RDP, such as Schleupen, SAP or Wilken). The companion client lives in its own
+  repository; CET adds only the API, behind `COMPANION_ENABLED` (default off).
+- `POST /api/companion/screen/analyze` reads a screenshot: describe the screen, locate a described
+  element, name the element under a click (to record routines), or propose exactly one next step
+  toward a goal. CET never sends input itself. Every proposed step is confirmed by the user in the
+  companion; typing, Enter and anything the model does not rate as read-only is marked for caution.
+  The model's own read-only rating is only a hint: in tests it missed a "Speichern" button.
+- Routines the user demonstrates are stored per tenant as steps with target descriptions, not
+  screen positions (`/api/companion/routines`). Typed values are literal text or a named variable
+  asked for at replay. A step journal records proposed, confirmed, rejected, executed and taken-over
+  steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
+- Image reading can use a provider other than the text provider: `LLM_VISION_PROVIDER`,
+  `LLM_VISION_BASE_URL`, `LLM_VISION_API_KEY`, `LLM_VISION_MODEL`. The OpenAI-compatible adapter
+  reads images when `LLM_VISION_MODEL` is set. Unset, nothing changes. Set, screenshots from the
+  OWUI file channel and the personal agent go to that provider too.
+- Checked on a synthetic screen (1280x800, ten elements) with `Qwen2.5-VL-72B-Instruct` on an
+  OpenAI-compatible endpoint: ten of ten elements found in three runs, about 1.5 s to locate one
+  element and 6 s for a next-step proposal.
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible

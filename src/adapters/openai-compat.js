@@ -27,11 +27,17 @@ function buildHeaders() {
   return headers;
 }
 
-async function post(path, body) {
+// A connection override ({ baseUrl, apiKey }) lets image reading use its own endpoint
+// (LLM_VISION_*) while text generation keeps LLM_BASE_URL/LLM_API_KEY.
+async function post(path, body, connection = {}) {
   // RFP SEC-006: chat requests are never stored by the provider for training or evaluation.
   const payload = path === '/chat/completions' ? { ...body, store: false } : body;
-  const response = await axios.post(`${getBaseUrl()}${path}`, payload, {
-    headers: buildHeaders(),
+  const baseUrl = (connection.baseUrl || getBaseUrl()).replace(/\/$/, '');
+  const headers = connection.apiKey
+    ? { 'Content-Type': 'application/json', Authorization: `Bearer ${connection.apiKey}` }
+    : buildHeaders();
+  const response = await axios.post(`${baseUrl}${path}`, payload, {
+    headers,
     timeout: Number(process.env.LLM_TIMEOUT_MS) || 30000,
   });
   return response.data;
@@ -152,11 +158,51 @@ async function generateChat(messages, options = {}) {
   };
 }
 
+// Image reading needs a vision model. LLM_VISION_MODEL names it; LLM_VISION_BASE_URL and
+// LLM_VISION_API_KEY point at its endpoint when it differs from the text endpoint.
+function getVisionModelName() {
+  return String(process.env.LLM_VISION_MODEL || '').trim();
+}
+
+function visionConnection() {
+  return {
+    baseUrl: process.env.LLM_VISION_BASE_URL || undefined,
+    apiKey: process.env.LLM_VISION_API_KEY || undefined,
+  };
+}
+
+// Reads an image next to a text instruction. The image travels as an OpenAI-style data URL;
+// the instruction is the already scrubbed prompt.
+async function describeImage(image, prompt, options = {}) {
+  const data = await post(
+    '/chat/completions',
+    {
+      model: options.model || getVisionModelName() || getModelName(),
+      temperature: 0,
+      ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image_url',
+              image_url: { url: `data:${image.mimeType};base64,${image.base64}` },
+            },
+            { type: 'text', text: prompt },
+          ],
+        },
+      ],
+    },
+    visionConnection()
+  );
+  return data?.choices?.[0]?.message?.content || '';
+}
+
 function capabilities() {
   return {
     structured: true,
     embeddings: true,
-    vision: false,
+    vision: Boolean(getVisionModelName()),
     imageGeneration: true,
     toolCalling: true,
     contextWindow: null,
@@ -171,5 +217,7 @@ module.exports = {
   embeddings,
   generateImage,
   generateChat,
+  describeImage,
+  getVisionModelName,
   capabilities,
 };

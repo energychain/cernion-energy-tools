@@ -2,17 +2,17 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "e7671ea85a458a04b1c4c642293e1b26a52daeb9d00de76aea2ed9e9ddc510fa",
+  "sourceOpenApiHash": "d9658966349e02ebd4f3d3468d2cea44d77d20709a8e5429a1ce49f45b9919d5",
   "coverage": {
-    "rawOperationCount": 1363,
-    "operationCount": 1098,
-    "agentableCount": 1096,
+    "rawOperationCount": 1370,
+    "operationCount": 1105,
+    "agentableCount": 1103,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 488,
+      "data_read": 491,
       "admin": 25,
-      "object_store_write": 296,
-      "process_step": 28,
+      "object_store_write": 299,
+      "process_step": 29,
       "process_start": 56,
       "advisory_plan": 49,
       "draft_write": 20,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1078,
+    "resolvedActionCount": 1085,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -11510,6 +11510,438 @@
       "aliases": [
         "PUT /api/company/companies/:id/confirm"
       ]
+    },
+    {
+      "operationId": "companion_listRoutines",
+      "method": "GET",
+      "path": "/api/companion/routines",
+      "service": "companion",
+      "action": "companion.listRoutines",
+      "summary": "List the tenant's CET Companion routines",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.list_routines"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "list",
+          "routines",
+          "tenant's",
+          "cet"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me list the tenant's cet companion routines"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_createRoutine",
+      "method": "POST",
+      "path": "/api/companion/routines",
+      "service": "companion",
+      "action": "companion.createRoutine",
+      "summary": "Save a routine the user taught the CET Companion",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_step",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.create_routine"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "advances_process_state"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Check for a companion reject/cancel/rollback operation on the same resource before treating this as final.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "create",
+          "routine",
+          "save",
+          "user",
+          "taught",
+          "cet"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please save a routine the user taught the cet companion"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_deleteRoutine",
+      "method": "DELETE",
+      "path": "/api/companion/routines/:id",
+      "service": "companion",
+      "action": "companion.deleteRoutine",
+      "summary": "Delete a CET Companion routine",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.delete_routine"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "delete",
+          "routine",
+          "cet"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please delete a cet companion routine"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_getRoutine",
+      "method": "GET",
+      "path": "/api/companion/routines/:id",
+      "service": "companion",
+      "action": "companion.getRoutine",
+      "summary": "Get one CET Companion routine",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.get_routine"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "routine",
+          "one",
+          "cet"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me get one cet companion routine"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_analyze",
+      "method": "POST",
+      "path": "/api/companion/screen/analyze",
+      "service": "companion",
+      "action": "companion.analyze",
+      "summary": "Read a shared application screen and propose one step (CET Companion)",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.analyze"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "analyze",
+          "read",
+          "shared",
+          "application",
+          "screen",
+          "propose",
+          "one",
+          "step",
+          "(cet",
+          "companion)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please read a shared application screen and propose one step (cet companion)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_listSteps",
+      "method": "GET",
+      "path": "/api/companion/sessions/:sessionId/steps",
+      "service": "companion",
+      "action": "companion.listSteps",
+      "summary": "Read the CET Companion journal of one session",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.list_steps"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "list",
+          "steps",
+          "read",
+          "cet",
+          "journal",
+          "one",
+          "session"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me read the cet companion journal of one session"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_recordStep",
+      "method": "POST",
+      "path": "/api/companion/sessions/:sessionId/steps",
+      "service": "companion",
+      "action": "companion.recordStep",
+      "summary": "Record a step in the CET Companion journal",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.record_step"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "record",
+          "step",
+          "in",
+          "cet",
+          "journal"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please record a step in the cet companion journal"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
     },
     {
       "operationId": "connect_listConnections",

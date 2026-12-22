@@ -7291,6 +7291,150 @@
         "description": "Primary entrypoint for consumer-oriented queries regarding PV, balcony solar, dynamic tariffs, and §14a EnWG."
       }
     },
+    "/api/companion/screen/analyze": {
+      "post": {
+        "operationId": "companion_analyze",
+        "summary": "Read a shared application screen and propose one step (CET Companion)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored."
+      }
+    },
+    "/api/companion/routines": {
+      "post": {
+        "operationId": "companion_createRoutine",
+        "summary": "Save a routine the user taught the CET Companion",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A routine is a list of steps with target descriptions (not screen positions), recorded while the user performed it. Replaying it locates each target again and still asks the user to confirm every step. Typed values are either literal text or a named variable asked for at replay; passwords are never stored."
+      },
+      "get": {
+        "operationId": "companion_listRoutines",
+        "summary": "List the tenant's CET Companion routines",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/routines/:id": {
+      "get": {
+        "operationId": "companion_getRoutine",
+        "summary": "Get one CET Companion routine",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "companion_deleteRoutine",
+        "summary": "Delete a CET Companion routine",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/sessions/:sessionId/steps": {
+      "post": {
+        "operationId": "companion_recordStep",
+        "summary": "Record a step in the CET Companion journal",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Journal of what was proposed, confirmed, rejected, executed or taken over by the user. Typed text and screenshots are never recorded."
+      },
+      "get": {
+        "operationId": "companion_listSteps",
+        "summary": "Read the CET Companion journal of one session",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/company/companies": {
       "post": {
         "operationId": "company_create",
