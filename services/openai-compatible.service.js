@@ -667,7 +667,7 @@ module.exports = {
               correlationId: metadata.correlationId,
               ...(isReadOnlyIntent(intentMode) ? { cetCaseId: metadata.cetCaseId } : {}),
             },
-            ...noticeDeliveryOptions(ctx, tools)
+            ...noticeDeliveryOptions(ctx)
           );
           const rendered = compactMarkdown(
             renderWorkbenchResponse(workbench, intentMode, followup),

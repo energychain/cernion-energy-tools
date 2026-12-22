@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Notices reach chats from the Open WebUI interface again
+
+- Chats from the Open WebUI interface carried no next-turn notice: no handover of a HITL item
+  (Mitdenken 2.2c), no memory or quota notice. Only an explicit question about what is waiting
+  listed them.
+- Cause: Open WebUI 0.12 declares its builtin tools (time, ask_user, knowledge browsing) with
+  every chat from its UI, even with no tool installed. The governance path counted any declared
+  tool as a structured answer and suppressed the notice block. It never runs or answers caller
+  tools, though; its answer is always prose.
+- Now only a requested `response_format` keeps the block out of a governance answer. A notice is
+  still shown once per person, and an explicit queue request still lists everything open.
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible
