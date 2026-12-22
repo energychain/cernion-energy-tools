@@ -682,6 +682,11 @@ module.exports = {
           })),
           triageRequest: state.triageRequest || null,
           decisionRequest: state.decisionRequest || null,
+          // RFP FR-INT-005: every input issue with its original reference; open ones with their
+          // clarification path, resolved ones with the version that resolved them.
+          inputClarifications: require('../src/input-clarification').inputRecord(state, {
+            route: caseState.envelopeOf(state).route,
+          }),
           // RFP FR-INT-004: evidence, claims and corrections with their layer (extraction,
           // interpretation, human addition or correction) and the fingerprint of each extraction.
           provenance: caseState.provenanceOf(state),
@@ -841,6 +846,62 @@ module.exports = {
         ...caseParams,
         ...toolRunViewParams,
         evidenceLimit: { type: 'number', optional: true, convert: true, integer: true, min: 1 },
+      }
+    ),
+    // Open input clarifications across the cases the caller may see (RFP FR-INT-005): reason,
+    // next step, responsible function or the gap, deadline, whether it has passed and the
+    // escalation. Read-only; the same visibility as the case list, cases whose content the caller
+    // may not read are left out.
+    'inputClarifications.list': action(
+      'GET /input-clarifications',
+      'Open input clarifications of the visible cases with responsible function, next step, deadline and escalation (read-only)',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        const visible = new Map(
+          (await this.visibleDomainStates(p))
+            .filter((state) => rawContentAllowed(p, state))
+            .map((state) => [state.cetCaseId, state])
+        );
+        const inputs = require('../src/input-clarification');
+        const now = Date.now();
+        const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+        const cases = docs
+          .filter((doc) => visible.has(doc.caseId))
+          .map((doc) => ({
+            state: visible.get(doc.caseId),
+            rows: inputs.caseClarifications(doc.caseState, { now }),
+          }))
+          .filter((entry) => entry.rows.length);
+        const router = this.broker.getLocalService('domain-router');
+        const items = await Promise.all(
+          cases.map(async ({ state, rows }) => {
+            if (state.actorId !== p.actorId) await router.auditCaseAccess(p, state);
+            const displayRef = await this.store.existingDisplayRef({
+              tenantId: p.tenantId,
+              caseId: state.cetCaseId,
+            });
+            return rows.map((row) => ({ caseId: state.cetCaseId, displayRef, ...row }));
+          })
+        );
+        const limit = Number(ctx.params.limit) || 100;
+        return {
+          items: items
+            .flat()
+            .sort((a, b) => String(a.dueAt || '\uffff').localeCompare(String(b.dueAt || '\uffff')))
+            .slice(0, limit),
+          generatedAt: new Date(now).toISOString(),
+        };
+      },
+      {
+        limit: {
+          type: 'number',
+          optional: true,
+          convert: true,
+          integer: true,
+          min: 1,
+          max: 200,
+          default: 100,
+        },
       }
     ),
     'cases.list': action(

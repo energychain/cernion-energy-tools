@@ -1102,7 +1102,9 @@ function caseStateView(state) {
       })),
     openQuestions: s.openQuestions,
     // Files that could not or only partly be read: the case names them as open clarification.
-    eingangsklaerung: require('./input-clarification').openInputs(s),
+    eingangsklaerung: require('./input-clarification').openInputs(s, {
+      route: envelopeOf(s).route,
+    }),
     nextActions: s.nextActions.filter((action) => !weakened(action)),
     // Ended tasks with their reason: named as done or withdrawn, never as open (REG-01 T14).
     closedTasks: list(s.closedTasks).map(({ action, status, reason, closedAtTurn }) => ({
@@ -2992,29 +2994,38 @@ const READINESS = {
 };
 const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET';
 // Version of the readiness rules above; raised when a level's criteria change (UAT EVI-004).
-const READINESS_RULES_VERSION = 'readiness-1';
-function readinessOf(state) {
-  const s = state || {};
-  const observed = list(s.evidence).some((row) =>
-    ['source_observed', 'confirmed'].includes(row.kind)
-  );
-  const contested = list(s.contradictions).filter((row) =>
-    ['contradicts', 'unresolved'].includes(row.relation)
-  );
-  const open = list(s.decisions).filter((row) => !SETTLED_DECISIONS.has(row.status));
-  const taken = list(s.decisions).some((row) => row.status === 'taken');
-  const boundaries = list(s.boundaries);
+// readiness-2: an open input clarification (RFP FR-INT-005) keeps the case at review at most.
+const READINESS_RULES_VERSION = 'readiness-2';
+// The case facts the readiness rests on.
+function readinessFacts(s) {
   // Without a named responsibility the case stays in triage (RFP FR-ROU-004): routing it to
   // anyone would invent the owner.
   const envelope = envelopeOf(s);
-  const ownerGap = Boolean(envelope.route?.ownerGap);
-  let level = 'processing';
-  if (!s.workIntent?.task || ownerGap) level = 'triage';
-  else if (!observed || contested.length) level = 'review';
-  else if (open.length) level = 'decision';
-  else if (taken && !boundaries.length) level = 'implementation';
-  const missing = [
+  return {
+    envelope,
+    ownerGap: Boolean(envelope.route?.ownerGap),
+    observed: list(s.evidence).some((row) => VERIFYING_KINDS.has(row.kind)),
+    contested: list(s.contradictions).filter((row) => WITHIN_ONE.has(row.relation)),
+    open: list(s.decisions).filter((row) => !SETTLED_DECISIONS.has(row.status)),
+    taken: list(s.decisions).some((row) => row.status === 'taken'),
+    boundaries: list(s.boundaries),
+    // Inputs that could not or only partly be read (RFP FR-INT-005): a processing fact, not an
+    // assessment. While one is open the case is not complete.
+    inputs: require('./input-clarification').openInputs(s),
+  };
+}
+function readinessLevel(s, facts) {
+  if (!s.workIntent?.task || facts.ownerGap) return 'triage';
+  if (!facts.observed || facts.contested.length || facts.inputs.length) return 'review';
+  if (facts.open.length) return 'decision';
+  if (facts.taken && !facts.boundaries.length) return 'implementation';
+  return 'processing';
+}
+function readinessMissing(s, facts) {
+  const { envelope, ownerGap, observed, contested, open, inputs } = facts;
+  return [
     ...(ownerGap ? ['eine benannte zuständige Stelle'] : []),
+    ...inputs.map((row) => `lesbare Fassung von „${row.name}“`),
     ...list(envelope.missingMandatory).filter((row) => !CLASSIFICATION_GAPS.has(row)),
     ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
     ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
@@ -3023,20 +3034,30 @@ function readinessOf(state) {
     ...list(s.openQuestions).map((row) => row.question),
     ...open.map((row) => `Entscheidung: ${row.statement}`),
   ].slice(0, 6);
-  // The criteria already met, so a status names what it rests on (UAT EVI-004).
-  const met = [
+}
+// The criteria already met, so a status names what it rests on (UAT EVI-004). Input clarifications
+// count as met only when the case had some and none is open.
+function readinessMet(s, facts) {
+  const hadInputs = list(s.inputIssues).length > 0;
+  return [
     s.workIntent?.task ? 'Aufgabe benannt' : '',
-    ownerGap ? '' : 'zuständige Stelle benannt',
-    observed ? 'Beleg in einer Quelle gesehen oder bestätigt' : '',
-    contested.length ? '' : 'keine offenen Widersprüche',
-    open.length ? '' : 'keine offene Entscheidung',
+    facts.ownerGap ? '' : 'zuständige Stelle benannt',
+    facts.observed ? 'Beleg in einer Quelle gesehen oder bestätigt' : '',
+    facts.contested.length ? '' : 'keine offenen Widersprüche',
+    facts.open.length ? '' : 'keine offene Entscheidung',
+    hadInputs && !facts.inputs.length ? 'Eingangsklärung abgeschlossen' : '',
   ].filter(Boolean);
+}
+function readinessOf(state) {
+  const s = state || {};
+  const facts = readinessFacts(s);
+  const level = readinessLevel(s, facts);
   return {
     level,
     allowedUse: READINESS[level],
-    met,
-    missing,
-    blocked: [...boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
+    met: readinessMet(s, facts),
+    missing: readinessMissing(s, facts),
+    blocked: [...facts.boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
     ruleVersion: READINESS_RULES_VERSION,
     computedAtTurn: Number.isInteger(s.turn) ? s.turn : null,
   };
