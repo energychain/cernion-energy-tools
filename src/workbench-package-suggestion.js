@@ -129,13 +129,16 @@ function pendingSuggestion(suggestion, envelope) {
   };
 }
 
+// Trailing full stops, exclamation marks and spaces are ignored (no regular expression: linear).
+function withoutTrailingMarks(text) {
+  let end = text.length;
+  while (end > 0 && ['.', '!', ' ', '\t', '\n', '\r'].includes(text[end - 1])) end -= 1;
+  return text.slice(0, end);
+}
+
 function isCommand(message) {
-  return (
-    String(message || '')
-      .trim()
-      .replace(/[.!\s]+$/u, '')
-      .toLocaleLowerCase('de') === COMMAND.toLocaleLowerCase('de')
-  );
+  const text = withoutTrailingMarks(String(message || '').trim());
+  return text.toLocaleLowerCase('de') === COMMAND.toLocaleLowerCase('de');
 }
 
 /**
