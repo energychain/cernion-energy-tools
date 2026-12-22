@@ -19,11 +19,12 @@
   fingerprint of the reviewed content). The person who added the item cannot review it. Roles:
   `CET_EVIDENCE_REVIEW_ROLES`, else `CET_CORRECTION_REVIEW_ROLES`. A review made while a turn is
   pending is carried into that turn.
-- Readiness: an item seen in a source or confirmed now supports the case only with its validity
-  scope and when no review rejected it. A case whose only such items lack a scope stays at review,
-  and the missing list names "der Gültigkeitsbereich der gesehenen oder bestätigten Belege". One
-  complete item is enough; a person's statement confirmed through the review counts too.
+- Readiness: an item a review rejected no longer supports the case; a person's statement
+  confirmed through the review now does. A missing validity scope is marked in the provenance view
+  (`status: incomplete`) but does not change readiness yet: how often live items carry a scope is
+  measured first, through this view.
 - Answer prompts are unchanged.
+
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible

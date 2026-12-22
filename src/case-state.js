@@ -3002,10 +3002,9 @@ const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET
 const READINESS_RULES_VERSION = 'readiness-1';
 function readinessOf(state) {
   const s = state || {};
-  // RFP FR-EVI-003: an item seen in a source or confirmed supports the case only with its validity
-  // scope and a reliability no review rejected.
-  const support = evidenceSupport(s);
-  const observed = support.observed;
+  // RFP FR-EVI-003: an item seen in a source or confirmed supports the case unless a review rejected
+  // it. A missing validity scope is marked in the provenance view, not here (scope fill rate first).
+  const observed = evidenceSupports(s);
   const contested = list(s.contradictions).filter((row) =>
     ['contradicts', 'unresolved'].includes(row.relation)
   );
@@ -3024,7 +3023,7 @@ function readinessOf(state) {
   const missing = [
     ...(ownerGap ? ['eine benannte zuständige Stelle'] : []),
     ...list(envelope.missingMandatory).filter((row) => !CLASSIFICATION_GAPS.has(row)),
-    ...(observed ? [] : [observedGap(support)]),
+    ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
     ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
     // An empty classification field follows the evidence the next stage needs.
     ...list(envelope.missingMandatory).filter((row) => CLASSIFICATION_GAPS.has(row)),
@@ -3050,22 +3049,14 @@ function readinessOf(state) {
   };
 }
 
-// Whether one evidence item supports readiness: seen in a source or confirmed, with its validity
-// scope. Items seen or confirmed without a scope are named as such in the missing list.
-function evidenceSupport(state) {
+// Whether one evidence item supports readiness: seen in a source or confirmed, and not rejected by
+// a review.
+function evidenceSupports(state) {
   const reviews = latestEvidenceReviews(state);
-  let unscoped = false;
-  for (const row of list(state?.evidence)) {
-    if (!VERIFYING_KINDS.has(reliabilityOf(row, reviewOf(row, reviews)))) continue;
-    if (row.scope) return { observed: true, unscoped: false };
-    unscoped = true;
-  }
-  return { observed: false, unscoped };
+  return list(state?.evidence).some((row) =>
+    VERIFYING_KINDS.has(reliabilityOf(row, reviewOf(row, reviews)))
+  );
 }
-const observedGap = (support) =>
-  support.unscoped
-    ? 'der Gültigkeitsbereich der gesehenen oder bestätigten Belege'
-    : 'ein in einer Quelle gesehener oder bestätigter Beleg';
 
 // The readiness of the case as a fixed block after the answer (RFP FR-GAT-005, FR-EVI-004/005):
 // what the case is ready for, what the next stage needs and which actions stay blocked. Used when a
@@ -3401,7 +3392,7 @@ function evidenceOrigin(item, review, route) {
     reviewId: review?.id || null,
     status: missing.length ? 'incomplete' : 'complete',
     missing,
-    supportsReadiness: Boolean(scope) && VERIFYING_KINDS.has(reliability),
+    supportsReadiness: VERIFYING_KINDS.has(reliability),
   };
 }
 function provenanceOf(state, { turn } = {}) {

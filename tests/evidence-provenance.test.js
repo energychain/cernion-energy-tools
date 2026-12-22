@@ -109,33 +109,23 @@ describe('evidence provenance in the case record (FR-EVI-003)', () => {
     state.evidence.push({ ...state.evidence[0], id: 'E2', kind: 'other', scope: 'Objekt A' });
     const [unscoped, unknown] = provenanceOf(state).evidence;
     expect(unscoped).toMatchObject({ status: 'incomplete', missing: ['scope'] });
-    expect(unscoped.supportsReadiness).toBe(false);
+    expect(unscoped.supportsReadiness).toBe(true);
     expect(unknown).toMatchObject({ reliability: 'unknown', missing: ['reliability'] });
   });
 });
 
-describe('readiness counts only complete evidence (FR-EVI-003)', () => {
-  test('a seen item without validity scope does not lift the case out of review', () => {
+describe('readiness and incomplete evidence (FR-EVI-003)', () => {
+  test('a seen item without validity scope is marked incomplete but readiness is unchanged', () => {
     const state = applyCaseUpdate(
       createCaseState(),
       { ...intent, evidence: [seen({ scope: '' })] },
       { turn: 1 }
     );
-    const readiness = readinessOf(state);
-    expect(readiness.level).toBe('review');
-    expect(readiness.missing).toContain(
-      'der Gültigkeitsbereich der gesehenen oder bestätigten Belege'
-    );
-    expect(readiness.met).not.toContain('Beleg in einer Quelle gesehen oder bestätigt');
-  });
-
-  test('one complete item keeps the level although other items lack their scope', () => {
-    const state = applyCaseUpdate(
-      createCaseState(),
-      { ...intent, evidence: [seen({ scope: '' }), seen({ ref: 'n2', content: 'Wert 14' })] },
-      { turn: 1 }
-    );
     expect(readinessOf(state).level).toBe('processing');
+    expect(provenanceOf(state).evidence[0]).toMatchObject({
+      status: 'incomplete',
+      missing: expect.arrayContaining(['scope']),
+    });
   });
 
   test('a rejected item no longer counts; a confirmed statement of a person does', () => {
