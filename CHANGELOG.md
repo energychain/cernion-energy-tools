@@ -8,12 +8,28 @@
 - On a request to carry on, CET says in one sentence what is there, chooses the step that brings
   the task furthest with the information at hand, and works it out in the same answer. A question
   about the next step stays short, and parts missing from a partial delivery still come first.
+## Unreleased — Packages: catalog, import, registry and model ids from the catalog
+
+- Packages can be imported: `POST /api/packages/import` takes a file map, checks it against the
+  platform contract and stores it; a version is immutable. Only contract files are accepted.
+- Base packages (`kind: base`) carry params, sources and role labels a family shares; a task
+  package names one with `extends` and may cite its sources.
+- The registry role distributes packages like skills: signed catalog and file maps; a customer
+  instance verifies hash and signature before the import.
+- Chat model ids now come from the package catalog instead of a fixed list. `/v1/models` offers a
+  package's model to a gateway tenant by package assignment and setup; the Netzanschluss-Lotse is
+  offered exactly as before while a tenant has no assignment.
+- SonarCloud findings of the case engines and the contract (from #332 and this change) are fixed:
+  explicit sort order, smaller functions, `node:` imports. Engine results are unchanged (20,000
+  generated cases compared).
+
 ## Unreleased — Package contract check sorts with an explicit comparison
 
 - `scripts/check-package-contract.js` sorted package directories and handover ids with the default
   `sort()`, which SonarCloud rates as a critical reliability bug (S2871). On main that failed the
   quality gate (reliability rating D on new code), and the deploy wrapper then blocked every deploy.
   Both sorts now use `localeCompare`; the order of the plain ASCII ids is unchanged.
+
 
 ## Unreleased — A failed source leaves a visible gap and a safe state in the case (RFP IR-005)
 
@@ -38,6 +54,7 @@
   otherwise 404. Kept in memory per process; every call is logged without tokens.
 - The self-knowledge sources report a code-504 failure as `timeout`. `GET /cases/:caseId/state`
   shows `sourceOutages`.
+
 ## Unreleased — CET tells the person whose question it can now answer (Mitdenken 3.1)
 
 - A failed question is replayed in the background once new tenant facts arrive. A passed replay
@@ -58,6 +75,7 @@
 - No notice when the new facts the replay used carry sensitivity flags beyond the asker's
   clearance at asking: the notice alone would tell them that restricted knowledge exists. The
   replay passes on only those flags (`usedFlags`, from tenant memory's `flagsByKey`), never text.
+
 ## Unreleased — Packages: configuration on generic case engines (contract 1.0.0)
 
 - A package (`packages/<id>/`) is configuration, not code: a manifest, case types with their
