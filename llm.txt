@@ -246,17 +246,17 @@ Agents resolving capabilities/recipes/operations do not need to read past this p
 - `tests/vdmi-blueprint-pack-seeds.test.js` — 15 new tests for #591 covering the MaKo/M2C Resolution Value Review seed: catalog lookup/list registration, the six `source_hint_only` read-model references and `metadata_only` command hints, full validator coverage (required roles/evidence/data classes/forbidden actions), qualitative-only Resolution Value framing with positive missing-evidence follow-ups, the explicit HITL boundary/no-call guard, non-executing workbench-clarification-item mapping for `ROLE_MAKO_OWNER`, the exact four-row canonical matrix (roles, gate outcomes, pending downstream sync) via `buildDemoProcessMatrixSync`/`buildLandingRegistryDraftFromBlueprintSeed`, and five negative cases (missing required evidence key, non-role matrix cell, wrong `roleLegend.M`, an executable command hint, and a missing forbidden/consequential-action guard). Full suite: `tests/vdmi-blueprint-pack-seeds.test.js` — 1 suite / 87 tests pass.
 
 ## Source File Hashes
-- CHANGELOG.md: 38022cdc22347148ea51824e708a01ee0d3056ab1792f3795e0aa4b2d4a50c64
+- CHANGELOG.md: ad21eb0796d6bbe9cc8b71fe6c9bd763175c1b2a62ec04bc6299486472a2ea86
 - README.md: 8dd8b39a40499bc83191c6120bdb3c8a47108586cff42aa5f71de20d238e0a5a
 - docs/BACKEND_CONTEXT.md: 3e9bf1425ed08e0741b0832e8fa4df8469975642712b79c8078a3f4c66893ac8
 - src/cookbook-recipes.js: 9e48573ca263ef129bc3944a83b013cff25157e25afc703be0ada62d5af8163d
 - src/capability-catalog.js: d8c6398f801cc233ea13bf66a2ae66598896bd94787c382ee248075ec60b74c5
-- openapi-export.json: 21d5ae56842a6e4e875d687a906593e1c0026511cc9cd69ea6703f956e235f02
+- openapi-export.json: c3149522289020352efaf9c993d4bb7ddac19bea4766c459a2b3aafb74248b12
 
 ## OpenAPI Surface (full contract, not embedded)
-- path_count: 1243
+- path_count: 1242
 - operation_count: 1380
 - full_spec: openapi-export.json (repo root) or GET /api/openapi.json
 
 ## Integrity
-- llm_txt_sha256: 4d301719d8d70240ea5b659dbfaa713fe487b8305a30a4bd6d1d34442af10013
+- llm_txt_sha256: 7c0b603103ad8a87ef828c16b26d9c565af54abf6ae9ec21bf0218c4bacf5605

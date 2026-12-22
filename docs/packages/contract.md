@@ -9,7 +9,8 @@ data, not code. Generic engines evaluate it; the platform stays one build for ev
 packages/<id>/
   package.yaml          manifest: version, contract major, engines, params, tenant extensions,
                         scope, grounding sources, review
-  casetypes/*.yaml      case types: types, derived values, checklist items, handover note facts
+  casetypes/*.yaml      case types: types, facts, derived values, checklist items, handover note facts
+  conversation.yaml     texts of the chat turn (task packages with a modelId only)
   rules/*.yaml          deadline, hint and sequence rules with basis, sources and review state
   handover.yaml         roles (default names) and handover triggers
   triggers/*.yaml       typical inputs a case starts with, and what the first answer covers
@@ -90,13 +91,52 @@ before the task packages that extend it.
 ## Model ids and assignment
 
 A chat model id resolves to a package (`src/package-models.js`): the task package that declares it
-as `modelId`, if a turn adapter exists for the package (`src/package-turn-adapters.js`; a generic
-package turn does not exist yet). `/v1/models` for a gateway token lists a package's model id when
+as `modelId`. Such a package must carry a conversation (below), and every one of them answers
+through the same generic package turn (`src/package-turn-adapters.js`); there is no per-package
+code. `/v1/models` for a gateway token lists a package's model id when
 
 - the tenant's assignment names the package, or the tenant has no assignment yet, and
-- the turn adapter reports the tenant's setup complete.
+- the tenant's setup for the package is enabled (`packages.setupEnabled`).
 
 `PUT|DELETE /api/packages/assignments/:tenantId` (platform administration) set or remove the
 assignment; `GET /api/packages/assignment` shows a tenant administration its own. A chat request
 for a model the assignment excludes is refused (403 `model_not_enabled`). Without the packages
-service, the built-in catalog answers and no tenant has an assignment.
+service, the built-in catalog answers, no tenant has an assignment and no setup is enabled, so no
+package model is offered.
+
+## Conversation
+
+A task package with a `modelId` has a `conversation.yaml` (schema
+`src/case-packages/schemas/conversation.schema.json`), and the other way round; a base package has
+none. It names the case type the conversation fills and holds every text of the turn:
+
+- `understanding` – the instruction for the structured understanding call and the text for a
+  changed value (`{{label}}`, `{{from}}`, `{{to}}`, `{{unit}}`);
+- `answer` – answer rules, one style per level (`junior`, `fortgeschritten`, `experte`), the
+  header (`{{today}}`, `{{tenant}}`) and the intros;
+- `status` – the labels of the status block the code renders below every answer.
+
+The facts the understanding may fill come from the case type's `facts`: name → `type` (`number`,
+`boolean`, `date`, `enum` with `values`, `types` for the list of case-type-specific project
+types), optional `description` and `change: { label, unit }` for values whose change is reported.
+The contract check requires the case type to exist and to declare facts.
+
+One turn (`src/package-turn/turn.js`): load case and expertise → search the tenant's knowledge
+bases → understanding (phase `package_understanding`) → checklist, rules, handover, expertise
+through the case runtime → answer (phase `package_answer`) → deterministic status block. A failing
+answer call still returns the status block.
+
+## Tenant setup
+
+`GET|PUT /api/packages/setup/:packageId` (tenant administration, own tenant only) holds the
+tenant's setup of a package: `enabled`, `tenantName`, `knowledgeBaseIds`, and – only as far as the
+manifest's `tenantExtensions` allow – `rules` (dated, `appliesTo` must name the package's case
+types), `extraChecklist`, `roles` (known roles only) and `params` (only parameters with
+`tenantOverride`, same type, positive and at most 1e6). Anything else is refused (422
+`PACKAGE_SETUP_INVALID`, `src/case-packages/setup.js`).
+
+The chat (`packages.chat`) refuses a package the assignment excludes (403
+`PACKAGE_NOT_ASSIGNED`) or the setup does not enable (403 `PACKAGE_NOT_ENABLED`). Cases are
+stored per tenant, package, user and conversation, expertise per tenant, package and user;
+`GET|DELETE /api/packages/me/:packageId` shows a user their own level or resets it. The setup
+holds no conversation content.
