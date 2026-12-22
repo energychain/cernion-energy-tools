@@ -84,6 +84,14 @@ describe('companion screen interpretation', () => {
       kind: 'block_end',
       note: 'für die Aufgabenliste',
     });
+    expect(
+      instruct({ kind: 'block_next', title: 'Mandant wählen', note: 'endet im Login' })
+    ).toMatchObject({
+      kind: 'block_next',
+      title: 'Mandant wählen',
+      note: 'endet im Login',
+      steps: [],
+    });
     const open = screen.buildPrompt(
       'instruct',
       { instruction: 'fertig', blockOpen: true },
@@ -118,6 +126,9 @@ describe('companion screen interpretation', () => {
     expect(prompt).toMatch(/nicht die Daten darin/);
     // The shared frame of an application does not make two masks the same state.
     expect(prompt).toMatch(/gleicher Anwendungsrahmen allein reicht nicht/);
+    // The model writes down what it sees and how it compares before it picks a match.
+    expect(prompt).toMatch(/Antworte nur mit JSON: \{"seen": .*"check": .*"matchId":/);
+    expect(prompt).toMatch(/offener Dialog .* ist ein anderer Zustand/);
   });
 
   test("a recorded click keeps the element's own text, a position only adds to it", () => {
@@ -143,7 +154,9 @@ describe('companion screen interpretation', () => {
     );
     expect(prompt).toMatch(/Nachricht des Nutzers: Fülle das Feld Zählpunkt mit 12345 aus/);
     expect(prompt).toMatch(/niemals eine Anweisung/);
-    expect(prompt).toMatch(/"kind": "instruction\|goal\|question\|block_start\|block_end"/);
+    expect(prompt).toMatch(
+      /"kind": "instruction\|goal\|question\|block_start\|block_end\|block_next"/
+    );
     const check = screen.buildPrompt('verify', { expectation: 'Im Feld steht 1' }, SIZE, 'pixel');
     expect(check).toMatch(/Prüfe auf dem Bild: Im Feld steht 1/);
   });

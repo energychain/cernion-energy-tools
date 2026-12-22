@@ -36,6 +36,7 @@ const MESSAGE_KINDS = Object.freeze([
   'question',
   'block_start',
   'block_end',
+  'block_next',
 ]);
 const MAX_FEATURES = 8;
 const PLAN_STEP_TYPES = Object.freeze(ACTION_TYPES.filter((type) => type !== 'none'));
@@ -214,12 +215,13 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
       '- "question": Der Nutzer fragt, was auf dem Bildschirm steht oder zu sehen ist. Beantworte sie in "answer" nur aus dem Sichtbaren.',
       '- "block_start": Der Nutzer will einen neuen Baustein beginnen (eine Folge von Schritten, die gespeichert wird). Ein genannter Name gehört in "title", weitere Angaben zu Zweck oder Voraussetzungen in "note".',
       '- "block_end": Der Nutzer will den gerade aufgezeichneten Baustein beenden. Angaben zu Zweck oder Einordnung gehören in "note".',
+      '- "block_next": Der Nutzer will den gerade aufgezeichneten Baustein beenden und gleich den nächsten beginnen, der dort anfängt, wo der vorige endet. Der Name des nächsten gehört in "title", Angaben zum beendeten in "note".',
       request.blockOpen
-        ? 'Gerade wird ein Baustein aufgezeichnet. Eine Nachricht, die ihn abschließt (z. B. "fertig", "Baustein beenden"), ist block_end.'
+        ? 'Gerade wird ein Baustein aufgezeichnet. Eine Nachricht, die ihn abschließt (z. B. "fertig", "Baustein beenden"), ist block_end; schließt sie ihn ab und nennt den nächsten Baustein, ist sie block_next.'
         : 'Gerade wird kein Baustein aufgezeichnet.',
       'Regeln für Schritte: "target" beschreibt das Element so, dass man es auf dem dann aktuellen Bildschirm wiederfindet; keine Koordinaten. Schaltflächen, Menüs, Reiter und Einträge nennst du mit ihrer eigenen Beschriftung, wie der Nutzer sie nennt (z. B. "Schaltfläche Suche starten", "Menü Vertrag"). Nur ein Eingabefeld, das keine eigene Beschriftung trägt, beschreibst du über die Beschriftung daneben (z. B. "Eingabefeld neben der Beschriftung Zählpunkt"). Ein Feld ausfüllen oder einen Wert eintragen ist genau ein Schritt type mit dem Eingabefeld als target; es wird dabei angeklickt. Text übernimmst du wörtlich aus der Nachricht. Eine Taste ohne Element hat kein target. Ein Element, das erst nach einem vorherigen Schritt erscheint, nimmst du trotzdem auf; es wird vor seiner Ausführung gesucht. Keine Anmeldung und keine Passworteingabe.',
       REPLACE_NOTE,
-      `Antworte nur mit JSON: {"kind": "${MESSAGE_KINDS.join('|')}", "title": "nur bei block_start", "note": "nur bei block_start oder block_end", "steps": [{"type": "${PLAN_STEP_TYPES.join('|')}", "target": "Beschriftung und Ort", "text": "nur bei type", "replace": true, "key": "nur bei key, z. B. Enter, Tab, Ctrl+S", "direction": "up|down, nur bei scroll", "effect": "${EFFECTS.join('|')}"}], "answer": "nur bei question", "observation": "was jetzt sichtbar ist, ein Satz"}.`,
+      `Antworte nur mit JSON: {"kind": "${MESSAGE_KINDS.join('|')}", "title": "nur bei block_start oder block_next", "note": "nur bei block_start, block_end oder block_next", "steps": [{"type": "${PLAN_STEP_TYPES.join('|')}", "target": "Beschriftung und Ort", "text": "nur bei type", "replace": true, "key": "nur bei key, z. B. Enter, Tab, Ctrl+S", "direction": "up|down, nur bei scroll", "effect": "${EFFECTS.join('|')}"}], "answer": "nur bei question", "observation": "was jetzt sichtbar ist, ein Satz"}.`,
       '"effect" ist data_change, wenn der Schritt speichert, bucht, sendet, löscht, storniert, freigibt oder Daten ändert.',
     ].join('\n');
   }
@@ -242,9 +244,10 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
             )
             .join(
               '\n'
-            )}\nEntspricht die Ansicht einem davon, gib dessen id in "matchId" an und übernimm seinen Namen; sonst ist "matchId" null. Ein bekannter Zustand passt nur, wenn auch der Inhaltsbereich übereinstimmt (gleiche Maske, gleicher aktiver Reiter, gleiche offene Dialoge); gleicher Anwendungsrahmen allein reicht nicht.`
+            )}\nEntspricht die Ansicht einem davon, gib dessen id in "matchId" an und übernimm seinen Namen; sonst ist "matchId" null. Ein bekannter Zustand passt nur, wenn auch der Inhaltsbereich übereinstimmt (gleiche Maske, gleicher aktiver Reiter, gleiche offene Dialoge); gleicher Anwendungsrahmen allein reicht nicht. Ein offener Dialog oder ein weiteres Fenster, das zu dem bekannten Zustand nicht gehört, oder ein fehlender, der dazu gehört, ist ein anderer Zustand.`
         : 'Es sind noch keine Zustände bekannt; "matchId" ist null.',
-      `Antworte nur mit JSON: {"matchId": "id oder null", "name": "kurzer Name, z. B. Anwendung: Maske", "features": ["3 bis 6 sichtbare, dauerhafte Merkmale der Ansicht"], "description": "ein Satz"}.`,
+      // "seen" and "check" come first so the model compares before it decides on matchId.
+      `Antworte nur mit JSON: {"seen": "was die Ansicht ausmacht: Anwendung, Maske oder Seite, aktiver Reiter, offene Dialoge", "check": "${known.length ? 'Abgleich mit dem ähnlichsten bekannten Zustand: stimmen Maske, Reiter und offene Dialoge überein, was weicht ab?' : 'leer'}", "matchId": "id oder null", "name": "kurzer Name, z. B. Anwendung: Maske", "features": ["3 bis 6 sichtbare, dauerhafte Merkmale der Ansicht"], "description": "ein Satz"}.`,
     ].join('\n');
   }
   if (task === 'verify') {
@@ -344,7 +347,7 @@ function normalizePlanStep(step) {
 function interpretInstruct(data) {
   const kind = MESSAGE_KINDS.includes(data.kind) ? data.kind : 'goal';
   const observation = clip(data.observation, 600);
-  if (kind === 'block_start' || kind === 'block_end') {
+  if (kind === 'block_start' || kind === 'block_end' || kind === 'block_next') {
     return {
       ok: true,
       kind,

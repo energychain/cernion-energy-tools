@@ -225,6 +225,83 @@ describe('companion service', () => {
     ).rejects.toMatchObject({ type: 'STATE_REQUIRED' });
   });
 
+  test('recording a block again adds a version that becomes active only when chosen', async () => {
+    const conn = 'version-test';
+    const v1 = await broker.call('companion.createBlock', block({ connectionKey: conn }), authed());
+    expect(v1).toMatchObject({ version: 1, active: true, previousId: null });
+    const steps = block().steps.map((step, index) =>
+      index === 0 ? { ...step, target: 'Eintrag in der Liste oben links' } : step
+    );
+    const v2 = await broker.call(
+      'companion.createBlock',
+      block({ connectionKey: conn, name: 'vertragssuche ÖFFNEN', steps }),
+      authed()
+    );
+    expect(v2).toMatchObject({ version: 2, active: false, previousId: v1.id });
+
+    const judge = jest.spyOn(llm, 'generateStructured').mockResolvedValue({
+      pairs: [{ id: 0, sameElement: 'unclear', clearer: 'old', reason: 'neu ohne Beschriftung' }],
+    });
+    const result = await broker.call(
+      'companion.compareBlocks',
+      { baseId: v1.id, candidateId: v2.id },
+      authed()
+    );
+    // Only the pair whose descriptions differ goes to the model.
+    expect(judge).toHaveBeenCalledTimes(1);
+    expect(judge.mock.calls[0][1]).toMatch(/id 0: alt „Menü 'Vertrag' in der Menüleiste“/);
+    expect(result.start.same).toBe(true);
+    expect(result.end.same).toBe(true);
+    expect(result.steps[0]).toMatchObject({ verdict: 'unsharp', reasons: ['description'] });
+    expect(result.steps[0].judgement.clearer).toBe('old');
+    expect(result.summary).toEqual({ stable: 3, unsharp: 1, missing: 0, added: 0 });
+    expect(result.judged).toBe(true);
+
+    await broker.call('companion.activateBlock', { id: v2.id }, authed());
+    let listed = (await broker.call('companion.listBlocks', { connectionKey: conn }, authed()))
+      .blocks;
+    expect(listed.map((b) => [b.version, b.active, b.versions])).toEqual([
+      [2, true, 2],
+      [1, false, 2],
+    ]);
+    // Deleting the active version makes the newest remaining one active.
+    const removed = await broker.call('companion.deleteBlock', { id: v2.id }, authed());
+    expect(removed.activated).toBe(v1.id);
+    listed = (await broker.call('companion.listBlocks', { connectionKey: conn }, authed())).blocks;
+    expect(listed.map((b) => [b.version, b.active])).toEqual([[1, true]]);
+  });
+
+  test('a comparison without a model answer marks differing descriptions as unclear', async () => {
+    const conn = 'compare-fallback';
+    const a = await broker.call('companion.createBlock', block({ connectionKey: conn }), authed());
+    const b = await broker.call(
+      'companion.createBlock',
+      block({
+        connectionKey: conn,
+        end: { name: 'Abrechnung: Startseite' },
+        steps: [{ action: { type: 'click' }, target: 'Menü Vertrag' }],
+      }),
+      authed()
+    );
+    jest.spyOn(llm, 'generateStructured').mockRejectedValue(new Error('down'));
+    const result = await broker.call(
+      'companion.compareBlocks',
+      { baseId: a.id, candidateId: b.id },
+      authed()
+    );
+    expect(result.judged).toBe(false);
+    expect(result.end).toMatchObject({ same: false });
+    expect(result.steps.map((row) => row.verdict)).toEqual([
+      'unsharp',
+      'missing',
+      'missing',
+      'missing',
+    ]);
+    await expect(
+      broker.call('companion.compareBlocks', { baseId: a.id, candidateId: b.id }, authed('t-x'))
+    ).rejects.toMatchObject({ code: 404 });
+  });
+
   test('blocks refuse clicks without target, bad keys and ambiguous typing', async () => {
     const bad = [
       [{ action: { type: 'click' } }],

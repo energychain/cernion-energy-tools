@@ -27,6 +27,8 @@
  *   listBlocks      GET    /api/companion/blocks
  *   getBlock        GET    /api/companion/blocks/:id
  *   deleteBlock     DELETE /api/companion/blocks/:id
+ *   activateBlock   POST   /api/companion/blocks/:id/activate
+ *   compareBlocks   POST   /api/companion/blocks/compare
  *   listStates      GET    /api/companion/states
  *   deleteState     DELETE /api/companion/states/:id
  *   recordStep      POST   /api/companion/sessions/:sessionId/steps
@@ -39,6 +41,7 @@ const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin'
 const { getTenantId } = require('../src/tenant-context');
 const llm = require('../src/llm-client');
 const screen = require('../src/companion/screen');
+const compare = require('../src/companion/compare');
 
 const OPENAPI_TAG = 'Companion';
 const BLOCK_PREFIX = 'cb:';
@@ -156,6 +159,9 @@ function publicBlock(doc, states = new Map()) {
     end: stateOf(doc.endStateId),
     steps: doc.steps,
     variables: doc.variables || [],
+    // Blocks recorded before versions existed are version 1 and active.
+    version: doc.version || 1,
+    active: doc.active !== false,
     createdBy: doc.createdBy || null,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
@@ -164,6 +170,13 @@ function publicBlock(doc, states = new Map()) {
 
 function sameName(a, b) {
   return String(a).trim().toLocaleLowerCase('de') === String(b).trim().toLocaleLowerCase('de');
+}
+
+// Versions of one block: same connection, same name (case-insensitive).
+function versionsOf(blocks, name) {
+  return blocks
+    .filter((doc) => sameName(doc.name, name))
+    .sort((a, b) => (b.version || 1) - (a.version || 1));
 }
 
 function validateBlockSteps(steps) {
@@ -274,7 +287,7 @@ module.exports = {
       openapi: {
         summary: 'Read a shared application screen and propose one step (CET Companion)',
         description:
-          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start or block_end; for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -430,7 +443,7 @@ module.exports = {
       openapi: {
         summary: 'Save a building block the user taught the CET Companion',
         description:
-          'A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored.',
+          'A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored. Blocks are not edited: saving under an existing name of the connection adds a new, inactive version (previousId names the active one to compare with); POST /blocks/compare compares two versions and POST /blocks/:id/activate makes one active.',
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -489,6 +502,13 @@ module.exports = {
           userId,
         });
         const end = await this.resolveState(ctx.params.end, { tenantId, connectionKey, userId });
+        // Recording a block again under its name adds a version instead of a second block. The
+        // active version stays active until the user has compared and chosen.
+        const versions = versionsOf(
+          await this.findDocs(tenantId, 'block', connectionKey),
+          ctx.params.name
+        );
+        const previous = versions.find((doc) => doc.active !== false) || versions[0] || null;
         const at = nowIso();
         const doc = {
           _id: `${BLOCK_PREFIX}${crypto.randomUUID()}`,
@@ -501,18 +521,23 @@ module.exports = {
           endStateId: end._id.slice(STATE_PREFIX.length),
           steps,
           variables,
+          version: versions.length ? (versions[0].version || 1) + 1 : 1,
+          active: versions.length === 0,
           createdBy: userId,
           createdAt: at,
           updatedAt: at,
         };
         await this.db.put(doc);
-        return publicBlock(
-          doc,
-          new Map([
-            [doc.startStateId, start],
-            [doc.endStateId, end],
-          ])
-        );
+        return {
+          ...publicBlock(
+            doc,
+            new Map([
+              [doc.startStateId, start],
+              [doc.endStateId, end],
+            ])
+          ),
+          previousId: previous ? previous._id.slice(BLOCK_PREFIX.length) : null,
+        };
       },
     },
 
@@ -521,6 +546,8 @@ module.exports = {
       params: { connectionKey: { ...CONNECTION_KEY, optional: true } },
       openapi: {
         summary: "List the tenant's CET Companion blocks, optionally of one connection",
+        description:
+          'Every version is listed with version, active and the number of versions of its name; a companion shows the active ones.',
         tags: [OPENAPI_TAG],
         parameters: [
           {
@@ -541,8 +568,14 @@ module.exports = {
         const byId = new Map(states.map((doc) => [doc._id.slice(STATE_PREFIX.length), doc]));
         return {
           blocks: blocks
-            .map((doc) => publicBlock(doc, byId))
-            .sort((a, b) => a.name.localeCompare(b.name, 'de')),
+            .map((doc) => ({
+              ...publicBlock(doc, byId),
+              versions: blocks.filter(
+                (other) =>
+                  other.connectionKey === doc.connectionKey && sameName(other.name, doc.name)
+              ).length,
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name, 'de') || b.version - a.version),
         };
       },
     },
@@ -582,7 +615,133 @@ module.exports = {
         const { tenantId } = guard(ctx);
         const doc = await this.loadOwned(BLOCK_PREFIX, ctx.params.id, tenantId);
         await this.db.remove(doc);
-        return { deleted: true, id: ctx.params.id };
+        // Deleting the active version makes the newest remaining one active.
+        let activated = null;
+        if (doc.active !== false) {
+          const [next] = versionsOf(
+            await this.findDocs(tenantId, 'block', doc.connectionKey),
+            doc.name
+          );
+          if (next) {
+            await this.db.put({ ...next, active: true, updatedAt: nowIso() });
+            activated = next._id.slice(BLOCK_PREFIX.length);
+          }
+        }
+        return { deleted: true, id: ctx.params.id, activated };
+      },
+    },
+
+    activateBlock: {
+      rest: 'POST /blocks/:id/activate',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Make one version of a CET Companion block the active one',
+        description:
+          'The other versions with the same name in the connection become inactive; they stay for later comparisons.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(BLOCK_PREFIX, ctx.params.id, tenantId);
+        const at = nowIso();
+        const versions = versionsOf(
+          await this.findDocs(tenantId, 'block', doc.connectionKey),
+          doc.name
+        );
+        for (const other of versions) {
+          const active = other._id === doc._id;
+          if ((other.active !== false) !== active) {
+            await this.db.put({ ...other, active, updatedAt: at });
+          }
+        }
+        return { activated: ctx.params.id, version: doc.version || 1 };
+      },
+    },
+
+    compareBlocks: {
+      rest: 'POST /blocks/compare',
+      params: { baseId: { type: 'uuid' }, candidateId: { type: 'uuid' } },
+      openapi: {
+        summary: 'Compare two recordings of a CET Companion block',
+        description:
+          'Shows where a block is imprecise: steps both recordings agree on are stable; a step whose target is described differently, sits elsewhere or types something else is unsharp; steps only one recording has are missing or added. Steps are aligned by action and recorded position; whether two different target descriptions mean the same element is judged by the language model. Also reports whether start and end state are the same.',
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['baseId', 'candidateId'],
+                properties: {
+                  baseId: { type: 'string', format: 'uuid' },
+                  candidateId: { type: 'string', format: 'uuid' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const base = await this.loadOwned(BLOCK_PREFIX, ctx.params.baseId, tenantId);
+        const candidate = await this.loadOwned(BLOCK_PREFIX, ctx.params.candidateId, tenantId);
+        if (base.connectionKey !== candidate.connectionKey) {
+          throw new MoleculerClientError(
+            'Blocks belong to different connections.',
+            422,
+            'BLOCK_CONNECTION_MISMATCH'
+          );
+        }
+        const states = await this.findDocs(tenantId, 'state', base.connectionKey);
+        const nameOf = new Map(states.map((doc) => [doc._id.slice(STATE_PREFIX.length), doc.name]));
+        const rows = compare.alignSteps(base.steps, candidate.steps);
+        const pairs = compare.pairsToJudge(rows, base.steps, candidate.steps);
+        let judged = true;
+        let judgements = new Map();
+        if (pairs.length) {
+          try {
+            const data = await llm.generateStructured(
+              compare.JUDGE_SCHEMA,
+              compare.buildJudgePrompt(pairs),
+              { tenantId, logger: this.logger }
+            );
+            judgements = compare.readJudgements(data, pairs);
+          } catch (err) {
+            if (err.type === 'LLM_QUOTA_EXCEEDED' || err.code === 429) throw err;
+            this.logger.warn('companion: block comparison judgement failed', {
+              message: String(err.message || '').slice(0, 200),
+            });
+            judged = false;
+          }
+        }
+        const steps = compare.compareSteps(base.steps, candidate.steps, rows, judgements);
+        const stateOf = (id) => ({ id, name: nameOf.get(id) || null });
+        return {
+          base: { id: ctx.params.baseId, version: base.version || 1, name: base.name },
+          candidate: {
+            id: ctx.params.candidateId,
+            version: candidate.version || 1,
+            name: candidate.name,
+          },
+          start: {
+            same: base.startStateId === candidate.startStateId,
+            base: stateOf(base.startStateId),
+            candidate: stateOf(candidate.startStateId),
+          },
+          end: {
+            same: base.endStateId === candidate.endStateId,
+            base: stateOf(base.endStateId),
+            candidate: stateOf(candidate.endStateId),
+          },
+          steps,
+          summary: compare.summarize(steps),
+          // false: descriptions that differ could not be judged and count as unclear.
+          judged,
+        };
       },
     },
 
