@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Packages: configuration on generic case engines (contract 1.0.0)
+
+- A package (`packages/<id>/`) is configuration, not code: a manifest, case types with their
+  checklist, rules with legal basis and review state, handover triggers, triggers (the typical
+  inputs a case starts with) and test cases, all as YAML. A package names the sources each rule
+  rests on and what a tenant may add or override.
+- New generic engines in `src/case-engines/` evaluate packages: declarative conditions, checklist,
+  deadline and sequence rules, handover with note, and the expertise profile. They know no subject
+  and are covered by the domain-free core check.
+- New platform contract in `src/case-packages/` (JSON schemas, major version 1): a package with an
+  unknown operator, role, case type or source, without triggers or without test cases is not
+  loaded. `npm run check:package-contract` and a unit test run every package's own test cases on
+  every change.
+- The Netzanschluss-Lotse now runs as the first package (`netz-anschluss-begleiten`). Checklist,
+  rules and handover moved from code into the package; answers are unchanged (20,000 generated
+  cases compared old against new). Rules a tenant adds now carry `kind: tenant`.
+
 ## Unreleased — An ordered result asks its follow-up question once
 
 - When a person orders a result (e.g. "Bereite die Korrektur vor") and CET still needs one answer,
@@ -8,6 +25,7 @@
 - The result instruction now says what the other answer paths already said: questions to the
   person stay in the understanding's open points, not in the delivered text. Questions that are
   part of the ordered output (questions to third parties, a question list) stay content.
+
 ## Unreleased — Notices reach chats from the Open WebUI interface again
 
 - Chats from the Open WebUI interface carried no next-turn notice: no handover of a HITL item
@@ -19,6 +37,7 @@
   tools, though; its answer is always prose.
 - Now only a requested `response_format` keeps the block out of a governance answer. A notice is
   still shown once per person, and an explicit queue request still lists everything open.
+
 ## Unreleased — Where the scope phase spends its time
 
 - Over the last 40 turns of a test tenant, the scope phase (between retrieval and the case state
