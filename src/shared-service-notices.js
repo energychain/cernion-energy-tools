@@ -69,9 +69,9 @@ function handoverText(item, row) {
 
 // What an open HITL item is about: the latest redirect reason, else its own stated reason.
 function openApprovalReason(row) {
-  const redirect = (Array.isArray(row?.agent_interventions) ? row.agent_interventions : [])
-    .filter((entry) => entry?.action === 'redirected')
-    .at(-1);
+  const redirect = (
+    Array.isArray(row?.agent_interventions) ? row.agent_interventions : []
+  ).findLast((entry) => entry?.action === 'redirected');
   const payload = row?.payload || {};
   return (
     [redirect?.comment, payload.reason, payload.title, payload.summary]
