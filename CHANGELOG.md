@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — The main chat offers to continue an input as a case of a package
+
+- When the tenant uses a chat package (assigned, enabled in the setup), the main chat's
+  understanding also grades the package's triggers (score 0..1 from the trigger description, in the
+  same model call; no keyword routing). Without such packages the understanding is unchanged.
+- At or above `PACKAGE_TRIGGER_THRESHOLD` (default 0.7) the answer ends with an offer to continue
+  the input as a case, once per conversation and trigger. Only the explicit answer
+  "Als Fall bearbeiten" accepts it: the package turn starts the case with the original input and
+  the conversation continues under the package's model id.
+- New internal actions `packages.triggers` and `packages.chatFor` (local only, same assignment and
+  setup checks as the chat).
+
 ## Unreleased — Packages answer in the chat through one generic turn
 
 - A task package with a model id carries a `conversation.yaml` (texts of the turn) and declares

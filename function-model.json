@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "071f006e043518889d5f4e32f33ffd08ba84a6ba12b22b629bd5a3d8e82d4850",
+  "sourceHash": "a69a664a607d8a206c1f25bcfbf1518215f1993668bd213c97ad572f55cc1fad",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -9964,6 +9964,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -10029,6 +10033,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -13919,6 +13927,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -13984,6 +13996,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -22598,6 +22614,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -22663,6 +22683,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -33588,6 +33612,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -33653,6 +33681,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -37869,6 +37901,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -37934,6 +37970,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -58260,6 +58300,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -58325,6 +58369,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -68906,6 +68954,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -68971,6 +69023,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -74865,6 +74921,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -74930,6 +74990,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -80648,6 +80712,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -80713,6 +80781,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -87008,6 +87080,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -87073,6 +87149,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -90278,6 +90358,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -90343,6 +90427,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -93289,6 +93377,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -93354,6 +93446,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -102454,6 +102550,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -102519,6 +102619,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -116535,6 +116639,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -116600,6 +116708,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -129629,6 +129741,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -129694,6 +129810,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -132954,6 +133074,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -133019,6 +133143,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -138436,6 +138564,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -138501,6 +138633,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -143273,6 +143409,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -143338,6 +143478,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -148206,6 +148350,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -148271,6 +148419,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -153202,6 +153354,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -153267,6 +153423,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -168250,6 +168410,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-partial-delivery.js"
         },
         {
@@ -178237,6 +178401,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -178302,6 +178470,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -185748,6 +185920,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -185813,6 +185989,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -208452,6 +208632,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -208517,6 +208701,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
