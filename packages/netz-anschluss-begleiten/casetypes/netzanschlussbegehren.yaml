@@ -9,6 +9,38 @@ tenantSourceLabel: Unterlagen des Stadtwerks
 tenantRuleTexts:
   startsBeforePlanned: 'Achtung: Die Regel gilt ab {{validFrom}}, also vor der geplanten Inbetriebnahme am {{planned}}.'
   endsBeforePlanned: 'Achtung: Die Regel gilt nur bis {{validUntil}}, die Inbetriebnahme ist für {{planned}} geplant.'
+# Facts the understanding step reads from a message (null = not mentioned). `change` marks values
+# whose change between messages is asked back as a contradiction.
+facts:
+  vorhaben: { type: types }
+  pvLeistungKwp: { type: number, change: { label: PV-Leistung, unit: kWp } }
+  wechselrichterKva: { type: number, change: { label: Wechselrichterleistung, unit: kVA } }
+  speicherKwh: { type: number, change: { label: Speicherkapazität, unit: kWh } }
+  speicherKw: { type: number, change: { label: Speicherleistung, unit: kW } }
+  speicherNetzbezug: { type: boolean }
+  wallboxKw: { type: number, change: { label: Wallbox-Leistung, unit: kW } }
+  waermepumpeKw: { type: number, change: { label: Wärmepumpen-Leistung, unit: kW } }
+  einspeisung: { type: enum, values: [ueberschuss, voll, null_einspeisung, unbekannt] }
+  spannungsebene: { type: enum, values: [niederspannung, mittelspannung, unbekannt] }
+  hausanschlussVorhanden: { type: boolean }
+  anschlussnehmerBekannt: { type: boolean }
+  anlagenadresseBekannt: { type: boolean }
+  installateurBenannt: { type: boolean }
+  installateurEingetragen: { type: boolean }
+  datenblaetterVorhanden: { type: boolean }
+  lageplanVorhanden: { type: boolean }
+  zaehlerkonzeptGeklaert: { type: boolean }
+  steuerbarkeitGeklaert: { type: boolean }
+  geplanteInbetriebnahme: { type: date, change: { label: geplante Inbetriebnahme } }
+  antragEingangsdatum: { type: date, change: { label: Eingang des Antrags } }
+  unterlagenVollstaendigDatum: { type: date }
+  anmeldungErfolgt: { type: boolean }
+  bereitsInBetrieb: { type: boolean }
+  mastrRegistriert: { type: boolean }
+  flexiblerVertragThema: { type: boolean }
+  kostenFrage: { type: boolean }
+  beschwerdeOderStreit: { type: boolean }
+  nutzerWuenschtUebergabe: { type: boolean }
 types:
   - { id: pv, label: PV-Anlage }
   - { id: balkon_pv, label: Steckersolargerät }
@@ -182,4 +214,4 @@ noteFacts:
   - { label: Geplante Inbetriebnahme, fact: geplanteInbetriebnahme }
 contradictions:
   fact: widersprueche
-  text: beschreibung
+  text: text

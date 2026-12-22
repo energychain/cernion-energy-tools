@@ -31,6 +31,7 @@ const SCHEMA_NAMES = Object.freeze([
   'handover',
   'trigger',
   'tests',
+  'conversation',
 ]);
 
 let validators = null;
@@ -58,7 +59,7 @@ class PackageContractError extends Error {
 // Files a package may contain. Anything else (scripts, binaries, other folders) is refused: a
 // package is configuration only.
 const FILE_PATTERN =
-  /^(package\.yaml|handover\.yaml|README\.md|(casetypes|rules|triggers|tests)\/[a-z0-9][a-z0-9_.-]*\.ya?ml)$/;
+  /^(package\.yaml|handover\.yaml|conversation\.yaml|README\.md|(casetypes|rules|triggers|tests)\/[a-z0-9][a-z0-9_.-]*\.ya?ml)$/;
 // Code-point order: deterministic on every platform and locale (the content hash depends on it).
 const byCodePoint = (a, b) => (a < b ? -1 : Number(a > b));
 
@@ -70,7 +71,7 @@ function readPackageFiles(packageDir) {
   const add = (rel) => {
     files[rel] = fs.readFileSync(path.join(packageDir, rel), 'utf8');
   };
-  for (const name of ['package.yaml', 'handover.yaml', 'README.md'])
+  for (const name of ['package.yaml', 'handover.yaml', 'conversation.yaml', 'README.md'])
     if (fs.existsSync(path.join(packageDir, name))) add(name);
   for (const sub of ['casetypes', 'rules', 'triggers', 'tests']) {
     const dir = path.join(packageDir, sub);
@@ -257,12 +258,36 @@ function checkBase(manifest, base, errors) {
   return base;
 }
 
+// A conversation needs a case type with a fact schema whose types fact lists the case types.
+function checkConversation(conversation, casetypes, manifest, errors) {
+  if (!conversation) {
+    if (manifest.modelId) errors.push('conversation.yaml: a package with a modelId needs one');
+    return;
+  }
+  if (!manifest.modelId) errors.push('conversation.yaml: the package declares no modelId');
+  const casetype = casetypes[conversation.casetype];
+  if (!casetype) {
+    errors.push(`conversation.yaml: unknown case type ${conversation.casetype}`);
+    return;
+  }
+  const facts = casetype.facts || {};
+  if (!Object.keys(facts).length)
+    errors.push(`casetypes/${casetype.id}: a conversation needs a facts schema`);
+  else if (facts[casetype.typesFact]?.type !== 'types')
+    errors.push(`casetypes/${casetype.id}: fact ${casetype.typesFact} must have type types`);
+  for (const [name, spec] of Object.entries(facts))
+    if (spec.type === 'enum' && !spec.values?.length)
+      errors.push(`casetypes/${casetype.id}.facts.${name}: an enum needs values`);
+}
+
 const fail = (errors) => ({ ok: false, errors, pkg: null });
 
 // Parse every YAML file of the map; throws on a syntax error.
 function parseFiles(files) {
   const hasHandover = typeof files['handover.yaml'] === 'string';
+  const hasConversation = typeof files['conversation.yaml'] === 'string';
   return {
+    conversation: hasConversation ? YAML.parse(files['conversation.yaml']) : null,
     manifest: YAML.parse(files['package.yaml']),
     hasHandover,
     handover: hasHandover ? YAML.parse(files['handover.yaml']) : { roles: {}, triggers: [] },
@@ -287,6 +312,8 @@ function schemaCheck(parsed) {
       errors.push(...schemaErrors(schema, data, `${dirName}/${file}`));
   if (parsed.hasHandover)
     errors.push(...schemaErrors('handover', parsed.handover, 'handover.yaml'));
+  if (parsed.conversation)
+    errors.push(...schemaErrors('conversation', parsed.conversation, 'conversation.yaml'));
   return errors;
 }
 
@@ -301,6 +328,7 @@ function kindCheck(kind, parsed) {
     if (manifest?.modelId) errors.push('package.yaml: a base package has no modelId');
     if (parsed.hasHandover && handover?.triggers?.length)
       errors.push('handover.yaml: a base package defines roles only');
+    if (parsed.conversation) errors.push('conversation.yaml: a base package has no conversation');
     return errors;
   }
   if (!casetypeFiles.length) errors.push('casetypes/: at least one case type is required');
@@ -342,6 +370,7 @@ function crossCheck({ manifest, handover }, parsed) {
   checkRefs(triggers, casetypes, 'triggers', errors);
   const tests = parsed.testFiles.flatMap(({ data }) => data.cases);
   checkRefs(tests, casetypes, 'tests', errors);
+  checkConversation(parsed.conversation, casetypes, manifest, errors);
   return { errors, casetypes, rules, triggers, tests };
 }
 
@@ -392,6 +421,7 @@ function inspectFiles(files, { resolveBase, dir = null } = {}) {
       handover: merged.handover,
       triggers,
       tests,
+      conversation: parsed.conversation,
       base: base ? { id: base.manifest.id, version: base.manifest.version } : null,
       contentHash: contentHash(files),
     },

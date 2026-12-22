@@ -131,19 +131,19 @@ describe('package catalog', () => {
     expect(catalog.add(files)).toMatchObject({ ok: true, unchanged: true });
     const changed = { ...files, 'README.md': 'changed' };
     expect(catalog.add(changed).errors).toEqual([
-      'netz-anschluss-begleiten 0.1.0 exists with other content; raise the version',
+      'netz-anschluss-begleiten 0.2.0 exists with other content; raise the version',
     ]);
   });
 
   it('serves the newest version of a model id and keeps model ids unique', () => {
     const catalog = createPackageCatalog();
     catalog.add(taskFiles());
-    catalog.add(taskFiles((m) => ({ ...m, version: '0.2.0' })));
-    expect(catalog.byModel('cernion-netzanschluss-lotse').manifest.version).toBe('0.2.0');
-    expect(catalog.get('netz-anschluss-begleiten', '0.1.0').manifest.version).toBe('0.1.0');
+    catalog.add(taskFiles((m) => ({ ...m, version: '0.3.0' })));
+    expect(catalog.byModel('cernion-netzanschluss-lotse').manifest.version).toBe('0.3.0');
+    expect(catalog.get('netz-anschluss-begleiten', '0.2.0').manifest.version).toBe('0.2.0');
     expect(catalog.list()[0]).toMatchObject({
       id: 'netz-anschluss-begleiten',
-      versions: ['0.2.0', '0.1.0'],
+      versions: ['0.3.0', '0.2.0'],
     });
     const taken = catalog.add(taskFiles((m) => ({ ...m, id: 'other-package' })));
     expect(taken.errors).toEqual([

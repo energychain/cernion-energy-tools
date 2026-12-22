@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `304fc738795844ac3af4887ecf7b38e8009aba387cb53448c1331ab1d7e04e7c`
+Source SHA-256: `d3f7e7aaeee3c257695cd0b3abd7b86f640cedeac072d2aefa27dec42228ecae`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -545,8 +545,6 @@ None.
 - {"service":"knowledge-rag","ref":"services/knowledge-rag.service.js:137: dynamic emission"}
 - {"service":"knowledge-rag","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"knowledge-rag","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"lotse","ref":"src/job-store.js:67: dynamic emission"}
-- {"service":"lotse","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"mastr-monitor","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"mastr-quality","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"model-activation","ref":"src/job-store.js:67: dynamic emission"}
@@ -560,6 +558,8 @@ None.
 - {"service":"openai-compatible","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"operations-runbook","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"osm-geo","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"packages","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"packages","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"personal-agent-work-out-loud-listener","ref":"services/personal-agent-work-out-loud-listener.service.js:30: dynamic listener"}
 - {"service":"personal-agent","ref":"services/personal-agent/methods-part-08-of-11.js:31: dynamic emission"}
 - {"service":"personal-agent","ref":"src/job-store.js:67: dynamic emission"}

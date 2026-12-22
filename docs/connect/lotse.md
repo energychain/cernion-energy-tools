@@ -1,8 +1,10 @@
 # Netzanschluss-Lotse (Cernion-Chat)
 
-Since contract 1.0.0 the checklist, rules and handover triggers are the package
-`packages/netz-anschluss-begleiten/`, evaluated by the generic case engines (see
-`docs/packages/contract.md`). The sections below describe the content of that package.
+The Netzanschluss-Lotse is the package `packages/netz-anschluss-begleiten/` (version 0.2.0). It has
+no code of its own: the generic case engines evaluate its checklist, rules and handover triggers,
+and the generic package turn (`src/package-turn/`) holds the conversation, with the texts and
+facts from `conversation.yaml` and the case type (see `docs/packages/contract.md`). The sections
+below describe the content of that package.
 
 The Netzanschluss-Lotse is a Cernion-Chat product for clerks in the Netz-Kundenservice of a
 Stadtwerk. A clerk talks through a customer's grid connection request (Netzanschlussbegehren). The
@@ -13,35 +15,38 @@ statements on costs or contracts.
 ## How it is reached
 
 - Model id `cernion-netzanschluss-lotse` on the OpenAI-compatible facade (`POST /v1/chat/completions`).
-  The facade checks the caller and the Cernion-Chat identity, then hands the turn to
-  `lotse.chat` (`src/lotse/completion.js`). The governance assistant is not involved.
-- With a gateway token, `GET /v1/models` lists the Lotse only for a tenant whose profile enables
-  it. The static catalog without a gateway token does not list it.
+  The facade checks the caller and the Cernion-Chat identity, resolves the model id through the
+  package catalog and hands the turn to `packages.chat` (`src/package-turn/completion.js`). The
+  governance assistant is not involved.
+- With a gateway token, `GET /v1/models` lists the Lotse only for a tenant whose package
+  assignment admits it and whose package setup enables it. The static catalog without a gateway
+  token does not list it.
 
 ## Turn
 
-`src/lotse/turn.js`, one turn:
+`src/package-turn/turn.js`, one turn:
 
 1. Load the case (tenant + employee + conversation) and the employee's expertise.
 2. Search the Stadtwerk's knowledge bases (`knowledge-gateway.searchReadOnly`, access checked
    again by the gateway) for the message.
-3. Understanding (`src/lotse/understanding.js`, one structured model call, phase `lotse_understanding`): the facts the message
-   states, contradictions, a graded expertise assessment. Facts never include names, addresses or
-   contact data – only whether they are present.
-4. Deterministic: checklist, rules, handover, expertise level.
-5. Answer (one model call, phase `lotse_answer`) in the style of the level. Below it a fixed status block: deadlines and
-   sequence, handover with handover note, checklist, sources. That block is rendered by code, so it
-   appears even if the model leaves it out or fails.
+3. Understanding (`src/package-turn/understanding.js`, one structured model call, phase
+   `package_understanding`): the facts the message states (the schema comes from the case type's
+   `facts`), contradictions, a graded expertise assessment. Facts never include names, addresses
+   or contact data – only whether they are present.
+4. Deterministic: checklist, rules, handover, expertise level (generic case engines).
+5. Answer (one model call, phase `package_answer`) in the style of the level. Below it a fixed
+   status block: deadlines and sequence, handover with handover note, checklist, sources. That
+   block is rendered by code, so it appears even if the model leaves it out or fails.
 
 ## Checklist
 
-`src/lotse/checklist.js`. Items follow the registration form (VDE-AR-N 4100/4105, Anhang E) and
-apply by project type (PV, storage, heat pump, wallbox, construction power, new connection, power
-increase). A Stadtwerk adds items of its own via `profile.extraChecklist`.
+`casetypes/netzanschlussbegehren.yaml`. Items follow the registration form (VDE-AR-N 4100/4105,
+Anhang E) and apply by project type (PV, storage, heat pump, wallbox, construction power, new
+connection, power increase). A Stadtwerk adds items of its own via the setup's `extraChecklist`.
 
 ## Rules
 
-`src/lotse/rules.js`. Every rule carries its legal basis and `review: 'entwurf'` until a specialist
+`rules/*.yaml`. Every rule carries its legal basis and `review: 'entwurf'` until a specialist
 signs it off; the answer then says "Regel noch nicht fachlich abgenommen".
 
 | Rule                                  | Basis                       | What it says                                                                                                       |
@@ -54,34 +59,35 @@ signs it off; the answer then says "Regel noch nicht fachlich abgenommen".
 | `reihenfolge_installateur`            | § 13 Abs. 2 NAV             | Work only by a registered installer                                                                                |
 | `reihenfolge_unterlagen_vor_pruefung` | § 8 Abs. 6 EEG 2023         | The review period starts only with complete information                                                            |
 
-Stadtwerk rules (`profile.rules`) have a validity window. A rule whose cut-off date lies between
-today and the planned commissioning is reported as a warning.
+Stadtwerk rules (the setup's `rules`) have a validity window. A rule whose cut-off date lies
+between today and the planned commissioning is reported as a warning.
 
 ## Handover
 
-`src/lotse/handover.js`. Fixed triggers on the structured facts: generation above 30 kW (or the
-Stadtwerk's `handover.thresholdKw`), medium voltage, flexible connection contract, costs /
+`handover.yaml`. Fixed triggers on the structured facts: generation above 30 kW (or the
+Stadtwerk's `params.handoverThresholdKw`), medium voltage, flexible connection contract, costs /
 Baukostenzuschuss, operation without registration, contradicting Stadtwerk documents, complaint,
 explicit wish. The handover note carries facts, open items, deadlines and contradictions – no
 conversation text.
 
 ## Expertise
 
-`src/lotse/expertise.js`. Everyone starts as junior. Each substantive message is graded
+Generic expertise engine. Everyone starts as junior. Each substantive message is graded
 (precision, completeness, judgement); a moving average with hysteresis sets junior /
 fortgeschritten / experte. An explicit wish for more or fewer explanations wins. The level is
-stored per tenant and employee; `GET /api/lotse/me` shows it to the employee,
-`DELETE /api/lotse/me/expertise` resets it.
+stored per tenant, package and employee; `GET /api/packages/me/netz-anschluss-begleiten` shows it
+to the employee, `DELETE /api/packages/me/netz-anschluss-begleiten` resets it.
 
-## Profile and isolation
+## Setup and isolation
 
-- `GET|PUT /api/lotse/profile` – tenant administration only (`ROLE_TENANT_ADMIN`/`ROLE_ADMIN`):
-  `enabled`, `stadtwerkName`, `knowledgeBaseIds`, `rules`, `extraChecklist`, `handover`.
-  Stadtwerk documents (TAB supplement, forms, contract models such as flexible connection
-  contracts) go into a knowledge base of the tenant; the profile names it.
-- Cases and levels are keyed by tenant and the employee (and conversation). No action
+- `GET|PUT /api/packages/setup/netz-anschluss-begleiten` – tenant administration only
+  (`ROLE_TENANT_ADMIN`/`ROLE_ADMIN`), own tenant: `enabled`, `tenantName`, `knowledgeBaseIds`,
+  `rules`, `extraChecklist`, `roles`, `params` – each only as far as the package's
+  `tenantExtensions` allow. Stadtwerk documents (TAB supplement, forms, contract models such as
+  flexible connection contracts) go into a knowledge base of the tenant; the setup names it.
+- Cases and levels are keyed by tenant, package and the employee (and conversation). No action
   lists them for anyone else; the buyer sees the configuration only.
-- Persistence: PouchDB at `LOTSE_DB_PATH` (default `./data/lotse`).
+- Persistence: the packages service's PouchDB at `PACKAGES_DB_PATH` (default `./data/packages`).
 
 ## Limits
 

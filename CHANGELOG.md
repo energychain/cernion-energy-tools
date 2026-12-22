@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Packages answer in the chat through one generic turn
+
+- A task package with a model id carries a `conversation.yaml` (texts of the turn) and declares
+  the facts of its case type. Every such package answers in the chat through the same generic
+  package turn (`src/package-turn/`); there is no per-package code anymore.
+- The Netzanschluss-Lotse is now only the package `netz-anschluss-begleiten` (version 0.2.0):
+  `services/lotse.service.js` and `src/lotse/` are removed. Same model id, same answers and status
+  block; model call phases are now `package_understanding` and `package_answer`.
+- Tenant setup per package: `GET|PUT /api/packages/setup/:packageId` (tenant administration, own
+  tenant), limited to what the package's `tenantExtensions` allow. `GET|DELETE
+  /api/packages/me/:packageId` show or reset the caller's own level. They replace
+  `/api/lotse/profile` and `/api/lotse/me`; the Lotse service had not been deployed, so there is
+  no stored profile to migrate.
+- `/v1/models` offers a package model when the assignment admits it and the tenant's setup
+  enables it.
+
 ## Unreleased — "Continue" yields the next piece of work
 
 - After a complete delivery, "Mach bitte weiter." was read as a question about the next step and
