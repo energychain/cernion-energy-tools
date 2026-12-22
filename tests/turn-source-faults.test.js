@@ -1,6 +1,11 @@
 'use strict';
 
-const { sourceFaults, sourceFaultNote } = require('../src/turn-source-faults');
+const {
+  correlationReference,
+  sourceFaults,
+  sourceFaultNote,
+  sourceLabel,
+} = require('../src/turn-source-faults');
 
 describe('turn source faults', () => {
   const sources = [
@@ -29,6 +34,21 @@ describe('turn source faults', () => {
   it('creates a reference when the request id is unusable', () => {
     const note = sourceFaultNote(sources, { requestId: 'bad id' });
     expect(note.correlationId).toMatch(/^[0-9a-f-]{36}$/u);
+  });
+
+  it('names an unknown source generically, never by its internal id', () => {
+    const note = sourceFaultNote([{ name: 'op-internal-read-7', status: 'unavailable' }], {
+      requestId: 'req-12345678',
+    });
+    expect(note.text).toContain('eine weitere Quelle (nicht erreichbar)');
+    expect(note.text).not.toContain('op-internal-read-7');
+    expect(sourceLabel('tenant-memory')).toBe('Tenant-Gedächtnis');
+    expect(sourceLabel('constructor')).toBe('eine weitere Quelle');
+  });
+
+  it('keeps a well-formed reference and replaces an unusable one', () => {
+    expect(correlationReference('req-12345678')).toBe('req-12345678');
+    expect(correlationReference('bad id')).toMatch(/^[0-9a-f-]{36}$/u);
   });
 
   it('stays silent when every source answered or was skipped', () => {

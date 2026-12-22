@@ -15,6 +15,30 @@
   explicit sort order, smaller functions, `node:` imports. Engine results are unchanged (20,000
   generated cases compared).
 
+## Unreleased — A failed source leaves a visible gap and a safe state in the case (RFP IR-005)
+
+- A source that fails in a turn of a case (timeout or not reachable) is now kept in the case
+  (`sourceOutages`: source, status, attempts, first and last time, reference). The next turn of the
+  case reads its sources again; each further failed read counts as a retry (`attempts`). A source
+  that answers again, with or without hits, has recovered and its entry goes.
+- While an entry is open the case stays at review (readiness rules `readiness-2`): the missing
+  list names "<Quelle> wieder erreichbar", the blocked list adds "bestätigte Einordnung oder
+  Route, solange eine Quelle fehlt", and the route is provisional.
+- The answer of such a turn says: "Sicherer Zustand: Solange … nicht erreichbar ist, bleiben
+  Einordnung und Route vorläufig; nichts wird freigegeben oder versendet." Sources are named by
+  their German label; an unknown source is "eine weitere Quelle", never an internal id.
+- At `CET_SOURCE_OUTAGE_RETRY_LIMIT` failed reads (default 3) the gap is reported once per case and
+  episode as a HITL item (`kind: source-outage`, role `CET_SOURCE_OUTAGE_ROLE`, default
+  `ROLE_TENANT_ADMIN`, due in 24 h). The payload holds case, source label, attempts, first time
+  and reference only. The answer says once that it was reported. A failed report is logged and
+  tried again with the next turn; it never breaks the turn.
+- Fault injection for acceptance tests: `POST/GET/DELETE /api/workbench/fault-injection`
+  (`{ source, mode: timeout|unavailable, turns: 1..10 }`) makes a source of the own tenant fail on
+  purpose. Only for tenants in `CET_FAULT_INJECTION_TENANTS` and for tenant or platform admins;
+  otherwise 404. Kept in memory per process; every call is logged without tokens.
+- The self-knowledge sources report a code-504 failure as `timeout`. `GET /cases/:caseId/state`
+  shows `sourceOutages`.
+
 ## Unreleased — CET tells the person whose question it can now answer (Mitdenken 3.1)
 
 - A failed question is replayed in the background once new tenant facts arrive. A passed replay
