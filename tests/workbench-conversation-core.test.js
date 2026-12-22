@@ -64,3 +64,86 @@ test('a failing stored-material read leaves the evidence empty', async () => {
   ).resolves.toEqual([]);
   expect(logger.warn).toHaveBeenCalled();
 });
+
+describe('stored material within its time budget (scope phase tempo)', () => {
+  const { sourceMetadata } = require('../src/workbench-retrieval');
+  const { sourceFaultNote } = require('../src/turn-source-faults');
+  const args = (extra = {}) => ({
+    envelope: { userRequest: 'Zeig mir alle Notizen von Fall F-7.', conversationId: 'c' },
+    pending: {},
+    meta: {},
+    situation: { caseSearch: { requested: true } },
+    ...extra,
+  });
+
+  test('the budget defaults to 20 s and follows settings or the environment', () => {
+    const { storedEvidenceBudgetMs } = require('../src/workbench-conversation-core');
+    expect(storedEvidenceBudgetMs({}, {})).toBe(20000);
+    expect(storedEvidenceBudgetMs({}, { WORKBENCH_CONVERSATION_CORE_BUDGET_MS: '7000' })).toBe(
+      7000
+    );
+    expect(storedEvidenceBudgetMs({ settings: { conversationCore: { budgetMs: 50 } } }, {})).toBe(
+      50
+    );
+    expect(storedEvidenceBudgetMs({}, { WORKBENCH_CONVERSATION_CORE_BUDGET_MS: 'x' })).toBe(20000);
+  });
+
+  test('an exhausted budget is a timeout fault of the source, never an empty finding', async () => {
+    let lateLap = null;
+    evidence.projectManifestAnswer.mockImplementation(async (_ctx, _question, options) => {
+      lateLap = options.laps(performance.now());
+      // Never settles within the budget.
+      return new Promise(() => {});
+    });
+    const trace = [];
+    const phaseTimes = {};
+    const logger = { warn: jest.fn() };
+    const started = performance.now();
+    const result = await storedEvidence(
+      { settings: { conversationCore: { budgetMs: 30 } }, logger },
+      { call: jest.fn() },
+      args({
+        trace,
+        laps: () => (name) => {
+          phaseTimes[name] = (phaseTimes[name] || 0) + 1;
+        },
+      })
+    );
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(result).toEqual([]);
+    expect(trace).toEqual([
+      expect.objectContaining({ source: 'stored-material', called: true, status: 'timeout' }),
+    ]);
+    // The answer names the source as not usable (same note as the self-knowledge sources).
+    const note = sourceFaultNote(sourceMetadata(trace), { requestId: 'request-123' });
+    expect(note.faults).toEqual([{ name: 'stored-material', status: 'timeout' }]);
+    expect(note.text).toContain('Abgelegtes Material (Zeitbudget überschritten)');
+    // A step still running after the budget writes no laps of this turn any more.
+    lateLap('scopeCoreReadMs');
+    expect(phaseTimes).toEqual({});
+  });
+
+  test('sub-laps of the step reach the turn and a failure stays silent as before', async () => {
+    evidence.projectManifestAnswer.mockImplementation(async (_ctx, _question, options) => {
+      const lap = options.laps(performance.now());
+      lap('scopeCoreCandidatesMs');
+      lap('scopeCoreReadMs');
+      return { evidence: [{ source: 'Akte', value: 'Bestand', metadata: {} }] };
+    });
+    const trace = [];
+    const phaseTimes = {};
+    const result = await storedEvidence(
+      { settings: {} },
+      { call: jest.fn() },
+      args({
+        trace,
+        laps: (start) => (name) => {
+          phaseTimes[name] = Math.round(performance.now() - start);
+        },
+      })
+    );
+    expect(result).toHaveLength(1);
+    expect(Object.keys(phaseTimes)).toEqual(['scopeCoreCandidatesMs', 'scopeCoreReadMs']);
+    expect(trace).toEqual([]);
+  });
+});

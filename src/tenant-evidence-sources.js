@@ -13,13 +13,25 @@ function registerEvidenceSource(source) {
   if (sources.has(source.type)) throw new Error('Duplicate evidence source adapter');
   sources.set(source.type, Object.freeze({ ...source }));
 }
-async function evidenceCandidates(ctx, question) {
-  const candidates = [];
-  for (const source of sources.values()) {
+function sourceLapName(type) {
+  return 'scopeCore' + type.charAt(0).toUpperCase() + type.slice(1) + 'SourceMs';
+}
+// The sources are independent reads: they run side by side; the result keeps the source order.
+// `laps` (optional) starts a phase lap per source, so a slow source shows in the turn's phaseTimes.
+async function evidenceCandidates(ctx, question, { laps } = {}) {
+  const available = [...sources.values()].filter((source) => {
     const service = ctx.broker?.getLocalService?.(source.service);
-    if (!service || (source.action && !service.schema?.actions?.[source.action])) continue;
-    candidates.push(...(await source.candidates(ctx, question)));
-  }
+    return service && (!source.action || service.schema?.actions?.[source.action]);
+  });
+  const perSource = await Promise.all(
+    available.map(async (source) => {
+      const lap = laps?.(performance.now());
+      const found = await source.candidates(ctx, question);
+      lap?.(sourceLapName(source.type));
+      return found;
+    })
+  );
+  const candidates = perSource.flat();
   // Legacy sessions lack derivation metadata: suppress duplicate candidates for their uploads.
   const uploads = candidates.filter((candidate) =>
     ['document', 'dataset'].includes(candidate.sourceType)

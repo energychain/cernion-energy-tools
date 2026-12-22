@@ -23,6 +23,8 @@ const LABELS = {
   datasets: 'Datensätze',
   'knowledge-register': 'Wissensbedarfe',
   'self-improvement': 'Selbst erkannte Fehler',
+  // Stored material of the conversation core (src/workbench-conversation-core.js).
+  'stored-material': 'Abgelegtes Material',
 };
 // A source without a German name is never shown by its internal identifier.
 const sourceLabel = (name) => LABELS[name] || 'eine weitere Quelle';
