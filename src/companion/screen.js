@@ -26,10 +26,18 @@ const TASKS = Object.freeze([
   'describe_point',
   'instruct',
   'verify',
+  'capture_state',
 ]);
 // What a chat message is: concrete steps the user names, an open goal, or a question about the
 // screen. The model decides this from the wording; no keyword rules.
-const MESSAGE_KINDS = Object.freeze(['instruction', 'goal', 'question']);
+const MESSAGE_KINDS = Object.freeze([
+  'instruction',
+  'goal',
+  'question',
+  'block_start',
+  'block_end',
+]);
+const MAX_FEATURES = 8;
 const PLAN_STEP_TYPES = Object.freeze(ACTION_TYPES.filter((type) => type !== 'none'));
 const TARGETED_ACTIONS = new Set(['click', 'double_click', 'right_click']);
 const MAX_PLAN_STEPS = 10;
@@ -135,7 +143,7 @@ function coordinateHint(screen, mode = coordinateMode()) {
     : `Koordinaten in Pixeln des Bildes (${screen.width}x${screen.height}), [x, y], Ursprung oben links, Mittelpunkt des Elements.`;
 }
 
-// Where the element was when the routine was recorded: a hint only, the description decides.
+// Where the element was when the block was recorded: a hint only, the description decides.
 function nearHint(near, screen, mode) {
   if (!near || !(near.x < screen.width) || !(near.y < screen.height)) return '';
   const point =
@@ -203,17 +211,45 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
       '- "instruction": Der Nutzer sagt konkret, was zu tun ist (klicken, auswählen, ein Feld ausfüllen, eine Taste drücken), auch mehrere Schritte nacheinander. Gib genau diese Schritte in dieser Reihenfolge zurück, keinen zusätzlichen.',
       '- "goal": Der Nutzer nennt ein Ziel, ohne die Schritte zu nennen. Gib keine Schritte zurück.',
       '- "question": Der Nutzer fragt, was auf dem Bildschirm steht oder zu sehen ist. Beantworte sie in "answer" nur aus dem Sichtbaren.',
+      '- "block_start": Der Nutzer will einen neuen Baustein beginnen (eine Folge von Schritten, die gespeichert wird). Ein genannter Name gehört in "title", weitere Angaben zu Zweck oder Voraussetzungen in "note".',
+      '- "block_end": Der Nutzer will den gerade aufgezeichneten Baustein beenden. Angaben zu Zweck oder Einordnung gehören in "note".',
+      request.blockOpen
+        ? 'Gerade wird ein Baustein aufgezeichnet. Eine Nachricht, die ihn abschließt (z. B. "fertig", "Baustein beenden"), ist block_end.'
+        : 'Gerade wird kein Baustein aufgezeichnet.',
       'Regeln für Schritte: "target" beschreibt das Element so, dass man es auf dem dann aktuellen Bildschirm wiederfindet; keine Koordinaten. Schaltflächen, Menüs, Reiter und Einträge nennst du mit ihrer eigenen Beschriftung, wie der Nutzer sie nennt (z. B. "Schaltfläche Suche starten", "Menü Vertrag"). Nur ein Eingabefeld, das keine eigene Beschriftung trägt, beschreibst du über die Beschriftung daneben (z. B. "Eingabefeld neben der Beschriftung Zählpunkt"). Ein Feld ausfüllen oder einen Wert eintragen ist genau ein Schritt type mit dem Eingabefeld als target; es wird dabei angeklickt. Text übernimmst du wörtlich aus der Nachricht. Eine Taste ohne Element hat kein target. Ein Element, das erst nach einem vorherigen Schritt erscheint, nimmst du trotzdem auf; es wird vor seiner Ausführung gesucht. Keine Anmeldung und keine Passworteingabe.',
       REPLACE_NOTE,
-      `Antworte nur mit JSON: {"kind": "${MESSAGE_KINDS.join('|')}", "steps": [{"type": "${PLAN_STEP_TYPES.join('|')}", "target": "Beschriftung und Ort", "text": "nur bei type", "replace": true, "key": "nur bei key, z. B. Enter, Tab, Ctrl+S", "direction": "up|down, nur bei scroll", "effect": "${EFFECTS.join('|')}"}], "answer": "nur bei question", "observation": "was jetzt sichtbar ist, ein Satz"}.`,
+      `Antworte nur mit JSON: {"kind": "${MESSAGE_KINDS.join('|')}", "title": "nur bei block_start", "note": "nur bei block_start oder block_end", "steps": [{"type": "${PLAN_STEP_TYPES.join('|')}", "target": "Beschriftung und Ort", "text": "nur bei type", "replace": true, "key": "nur bei key, z. B. Enter, Tab, Ctrl+S", "direction": "up|down, nur bei scroll", "effect": "${EFFECTS.join('|')}"}], "answer": "nur bei question", "observation": "was jetzt sichtbar ist, ein Satz"}.`,
       '"effect" ist data_change, wenn der Schritt speichert, bucht, sendet, löscht, storniert, freigibt oder Daten ändert.',
+    ].join('\n');
+  }
+  if (task === 'capture_state') {
+    const known = (Array.isArray(request.knownStates) ? request.knownStates : []).slice(0, 60);
+    return [
+      'Du siehst ein Bildschirmfoto einer Anwendung. Halte fest, in welchem Zustand sie gerade ist, so dass man diesen Zustand später auf einem ähnlichen Bildschirm wiedererkennt.',
+      DATA_NOTICE,
+      'Ein Zustand beschreibt die Ansicht, nicht die Daten darin: welche Anwendung, welche Seite oder Maske, welcher Reiter aktiv ist, welche Dialoge offen sind. Merkmale sind dauerhafte Bestandteile dieser Ansicht: Fenster- oder Seitentitel, Menüs, Reiter, Überschriften, Beschriftungen von Feldern und Schaltflächen. Nicht dazu gehören Werte (Namen, Nummern, Beträge, Datumsangaben, Listeninhalte, Feldinhalte) und Status- oder Meldungstexte, die sich ändern.',
+      known.length
+        ? `Bekannte Zustände:\n${known
+            .map(
+              (state) =>
+                `- id ${clip(state.id, 64)}: ${clip(state.name, 120)}${
+                  state.features?.length
+                    ? ` (Merkmale: ${state.features.map((f) => clip(f, 200)).join('; ')})`
+                    : ''
+                }`
+            )
+            .join(
+              '\n'
+            )}\nEntspricht die Ansicht einem davon, gib dessen id in "matchId" an und übernimm seinen Namen; sonst ist "matchId" null.`
+        : 'Es sind noch keine Zustände bekannt; "matchId" ist null.',
+      `Antworte nur mit JSON: {"matchId": "id oder null", "name": "kurzer Name, z. B. Anwendung: Maske", "features": ["3 bis 6 sichtbare, dauerhafte Merkmale der Ansicht"], "description": "ein Satz"}.`,
     ].join('\n');
   }
   if (task === 'verify') {
     return [
       'Du siehst ein Bildschirmfoto einer Anwendung.',
       DATA_NOTICE,
-      `Prüfe auf dem Bild: ${clip(request.expectation, 500)}`,
+      `Prüfe auf dem Bild: ${clip(request.expectation, 1500)}`,
       'Antworte nur mit JSON: {"matches": true|false, "observed": "was an dieser Stelle tatsächlich zu sehen ist, wörtlich"}. Setze matches=false, wenn du es nicht eindeutig erkennst.',
     ].join('\n');
   }
@@ -306,6 +342,16 @@ function normalizePlanStep(step) {
 function interpretInstruct(data) {
   const kind = MESSAGE_KINDS.includes(data.kind) ? data.kind : 'goal';
   const observation = clip(data.observation, 600);
+  if (kind === 'block_start' || kind === 'block_end') {
+    return {
+      ok: true,
+      kind,
+      title: clip(data.title, 120),
+      note: clip(data.note, 1000),
+      observation,
+      steps: [],
+    };
+  }
   if (kind === 'question') {
     return { ok: true, kind, answer: clip(data.answer, 2000), observation, steps: [] };
   }
@@ -339,8 +385,39 @@ function cautionFor(action, effect, { explicit = false } = {}) {
   return false;
 }
 
+// A match only counts for an id the companion actually sent; anything else is a new state.
+function interpretState(data, request) {
+  const known = Array.isArray(request.knownStates) ? request.knownStates : [];
+  // Models sometimes echo the listing ("id abc") or drop the id but take
+  // over the name as asked; both still point at exactly one known state.
+  const rawId =
+    data.matchId == null
+      ? ''
+      : String(data.matchId)
+          .trim()
+          .replace(/^id\s+/i, '');
+  const byId =
+    rawId && rawId.toLowerCase() !== 'null' ? known.find((state) => state.id === rawId) : null;
+  const name = clip(data.name, 120);
+  const byName = name
+    ? known.filter((state) => String(state.name || '').toLowerCase() === name.toLowerCase())
+    : [];
+  const matchId = byId ? byId.id : byName.length === 1 ? byName[0].id : null;
+  const features = (Array.isArray(data.features) ? data.features : [])
+    .map((feature) => clip(feature, 200))
+    .filter(Boolean)
+    .slice(0, MAX_FEATURES);
+  return {
+    ok: true,
+    matchId,
+    name: name || 'Unbenannter Zustand',
+    features,
+    description: clip(data.description, 500),
+  };
+}
+
 /** Turns raw model output into a validated result for the given task. */
-function interpret(task, raw, screen, mode = coordinateMode()) {
+function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
   const data = parseModelJson(raw);
   if (!data || typeof data !== 'object') {
     return { ok: false, error: 'model_output_unreadable' };
@@ -373,6 +450,7 @@ function interpret(task, raw, screen, mode = coordinateMode()) {
     };
   }
   if (task === 'instruct') return interpretInstruct(data);
+  if (task === 'capture_state') return interpretState(data, request);
   if (task === 'verify') {
     return { ok: true, matches: data.matches === true, observed: clip(data.observed, 300) };
   }

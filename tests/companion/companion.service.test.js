@@ -48,14 +48,14 @@ describe('companion service', () => {
 
   test('is off unless enabled', async () => {
     process.env.COMPANION_ENABLED = 'false';
-    await expect(broker.call('companion.listRoutines', {}, authed())).rejects.toMatchObject({
+    await expect(broker.call('companion.listBlocks', {}, authed())).rejects.toMatchObject({
       code: 404,
       type: 'COMPANION_DISABLED',
     });
   });
 
   test('requires an authenticated caller', async () => {
-    await expect(broker.call('companion.listRoutines', {}, { meta: {} })).rejects.toMatchObject({
+    await expect(broker.call('companion.listBlocks', {}, { meta: {} })).rejects.toMatchObject({
       code: 401,
     });
   });
@@ -115,43 +115,117 @@ describe('companion service', () => {
     ).rejects.toMatchObject({ type: 'EXPECTATION_REQUIRED' });
   });
 
-  test('routines are stored per tenant with variables and normalized keys', async () => {
-    const created = await broker.call(
-      'companion.createRoutine',
+  const CONN = 'rds.example.test / ||Abrechnung';
+  const START = { name: 'Abrechnung: Startseite', features: ['Menüleiste mit Vertrag'] };
+  const SEARCH = { name: 'Abrechnung: Vertragssuche', features: ['Dialog Vertragssuche'] };
+  const block = (extra = {}) => ({
+    connectionKey: CONN,
+    name: 'Vertragssuche öffnen',
+    description: 'Öffnet die Suche über das Menü.',
+    start: START,
+    end: SEARCH,
+    steps: [
+      { action: { type: 'click' }, target: "Menü 'Vertrag' in der Menüleiste" },
       {
-        name: 'Vertragssuche öffnen',
-        steps: [
-          { action: { type: 'click' }, target: "Menü 'Vertrag' in der Menüleiste" },
-          {
-            action: { type: 'click' },
-            target: 'Eintrag Suche im Menü Vertrag',
-            hint: { x: 168, y: 65, width: 1280, height: 800 },
-          },
-          { action: { type: 'type', variable: 'zaehlpunkt' }, target: 'Feld Zählpunkt' },
-          { action: { type: 'key', key: 'enter' } },
-        ],
+        action: { type: 'click' },
+        target: 'Eintrag Suche im Menü Vertrag',
+        hint: { x: 168, y: 65, width: 1280, height: 800 },
       },
-      authed()
-    );
+      { action: { type: 'type', variable: 'zaehlpunkt', replace: true }, target: 'Feld Zählpunkt' },
+      { action: { type: 'key', key: 'enter' } },
+    ],
+    ...extra,
+  });
+
+  test('blocks are stored per tenant with their start and end state', async () => {
+    const created = await broker.call('companion.createBlock', block(), authed());
     expect(created.variables).toEqual(['zaehlpunkt']);
     expect(created.steps[3].action.key).toBe('Enter');
     expect(created.steps[1].hint).toEqual({ x: 168, y: 65, width: 1280, height: 800 });
+    expect(created.steps[2].action.replace).toBe(true);
+    expect(created.start).toMatchObject({ name: START.name, features: START.features });
+    expect(created.end.name).toBe(SEARCH.name);
 
-    const own = await broker.call('companion.listRoutines', {}, authed());
-    expect(own.routines.map((r) => r.id)).toContain(created.id);
-    const other = await broker.call('companion.listRoutines', {}, authed('tenant-b'));
-    expect(other.routines).toEqual([]);
+    const own = await broker.call('companion.listBlocks', { connectionKey: CONN }, authed());
+    expect(own.blocks.map((b) => b.id)).toContain(created.id);
+    expect(own.blocks[0].start.name).toBe(START.name);
+    const otherConnection = await broker.call(
+      'companion.listBlocks',
+      { connectionKey: 'other-host' },
+      authed()
+    );
+    expect(otherConnection.blocks).toEqual([]);
+    const otherTenant = await broker.call('companion.listBlocks', {}, authed('tenant-b'));
+    expect(otherTenant.blocks).toEqual([]);
     await expect(
-      broker.call('companion.getRoutine', { id: created.id }, authed('tenant-b'))
+      broker.call('companion.getBlock', { id: created.id }, authed('tenant-b'))
     ).rejects.toMatchObject({ code: 404 });
 
-    await broker.call('companion.deleteRoutine', { id: created.id }, authed());
+    await broker.call('companion.deleteBlock', { id: created.id }, authed());
     await expect(
-      broker.call('companion.getRoutine', { id: created.id }, authed())
+      broker.call('companion.getBlock', { id: created.id }, authed())
     ).rejects.toMatchObject({ code: 404 });
+    const states = await broker.call('companion.listStates', { connectionKey: CONN }, authed());
+    expect(states.states.map((state) => state.name)).toEqual([START.name, SEARCH.name]);
   });
 
-  test('routines refuse clicks without target, bad keys and ambiguous typing', async () => {
+  test('a state can only be deleted once no block uses it', async () => {
+    const created = await broker.call(
+      'companion.createBlock',
+      block({ connectionKey: 'delete-test', start: { name: 'A' }, end: { name: 'B' } }),
+      authed()
+    );
+    await expect(
+      broker.call('companion.deleteState', { id: created.start.id }, authed())
+    ).rejects.toMatchObject({ code: 409, type: 'STATE_IN_USE' });
+    await broker.call('companion.deleteBlock', { id: created.id }, authed());
+    await broker.call('companion.deleteState', { id: created.start.id }, authed());
+    const left = await broker.call(
+      'companion.listStates',
+      { connectionKey: 'delete-test' },
+      authed()
+    );
+    expect(left.states.map((state) => state.name)).toEqual(['B']);
+  });
+
+  test('blocks fit together through shared states of the same connection', async () => {
+    const first = await broker.call('companion.createBlock', block(), authed());
+    // Same state names, other spelling: the states are reused, not duplicated.
+    const second = await broker.call(
+      'companion.createBlock',
+      block({
+        name: 'Suche starten',
+        start: { name: 'abrechnung: vertragssuche' },
+        end: { id: first.end.id },
+        steps: [{ action: { type: 'click' }, target: 'Schaltfläche Suche starten' }],
+      }),
+      authed()
+    );
+    expect(second.start.id).toBe(first.end.id);
+    expect(second.end.id).toBe(first.end.id);
+    const states = await broker.call('companion.listStates', { connectionKey: CONN }, authed());
+    expect(states.states).toHaveLength(2);
+    // A state id of another connection or tenant does not fit.
+    await expect(
+      broker.call(
+        'companion.createBlock',
+        block({ connectionKey: 'other-host', start: { id: first.start.id } }),
+        authed()
+      )
+    ).rejects.toMatchObject({ type: 'STATE_CONNECTION_MISMATCH' });
+    await expect(
+      broker.call(
+        'companion.createBlock',
+        block({ start: { id: first.start.id } }),
+        authed('tenant-b')
+      )
+    ).rejects.toMatchObject({ code: 404 });
+    await expect(
+      broker.call('companion.createBlock', block({ start: { features: ['x'] } }), authed())
+    ).rejects.toMatchObject({ type: 'STATE_REQUIRED' });
+  });
+
+  test('blocks refuse clicks without target, bad keys and ambiguous typing', async () => {
     const bad = [
       [{ action: { type: 'click' } }],
       [{ action: { type: 'key', key: 'Win+R' } }],
@@ -160,7 +234,7 @@ describe('companion service', () => {
     ];
     for (const steps of bad) {
       await expect(
-        broker.call('companion.createRoutine', { name: 'x', steps }, authed())
+        broker.call('companion.createBlock', block({ steps }), authed())
       ).rejects.toMatchObject({ code: 422 });
     }
   });

@@ -7310,7 +7310,7 @@
             }
           }
         },
-        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal or question; for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start or block_end; for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7332,7 +7332,8 @@
                       "next_step",
                       "describe_point",
                       "instruct",
-                      "verify"
+                      "verify",
+                      "capture_state"
                     ],
                     "example": "locate"
                   },
@@ -7417,6 +7418,32 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "knownStates": {
+                    "type": "array",
+                    "description": "capture_state only: known states of the connection",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string",
+                          "example": "Abrechnung: Vertragssuche"
+                        },
+                        "features": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "blockOpen": {
+                    "type": "boolean",
+                    "description": "instruct only: a block is currently being recorded"
                   }
                 }
               }
@@ -7425,10 +7452,10 @@
         }
       }
     },
-    "/api/companion/routines": {
+    "/api/companion/blocks": {
       "post": {
-        "operationId": "companion_createRoutine",
-        "summary": "Save a routine the user taught the CET Companion",
+        "operationId": "companion_createBlock",
+        "summary": "Save a building block the user taught the CET Companion",
         "tags": [
           "Companion"
         ],
@@ -7444,7 +7471,7 @@
             }
           }
         },
-        "description": "A routine is a list of steps with target descriptions (not screen positions), recorded while the user performed it. Replaying it locates each target again and still asks the user to confirm every step. Typed values are either literal text or a named variable asked for at replay; passwords are never stored.",
+        "description": "A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7452,36 +7479,57 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "connectionKey",
                   "name",
+                  "start",
+                  "end",
                   "steps"
                 ],
                 "properties": {
+                  "connectionKey": {
+                    "type": "string",
+                    "example": "rds.example.test / ||Abrechnung"
+                  },
                   "name": {
                     "type": "string",
-                    "example": "Vertragssuche nach Zählpunkt"
+                    "example": "Vertragssuche öffnen"
                   },
                   "description": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Öffnet die Vertragssuche über das Menü Vertrag."
+                  },
+                  "start": {
+                    "type": "object",
+                    "example": {
+                      "name": "Abrechnung: Startseite",
+                      "features": [
+                        "Menüleiste"
+                      ]
+                    }
+                  },
+                  "end": {
+                    "type": "object",
+                    "example": {
+                      "id": "0f9c2a1e-3b7d-4c55-9d1e-2a6b8c4d5e6f"
+                    }
                   },
                   "steps": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "required": [
-                        "action",
-                        "target"
+                        "action"
                       ],
                       "properties": {
                         "action": {
                           "type": "object",
                           "example": {
-                            "type": "type",
-                            "variable": "zaehlpunkt"
+                            "type": "click"
                           }
                         },
                         "target": {
                           "type": "string",
-                          "example": "Eingabefeld 'Zählpunkt'"
+                          "example": "Menü 'Vertrag'"
                         },
                         "hint": {
                           "type": "object",
@@ -7502,8 +7550,8 @@
         }
       },
       "get": {
-        "operationId": "companion_listRoutines",
-        "summary": "List the tenant's CET Companion routines",
+        "operationId": "companion_listBlocks",
+        "summary": "List the tenant's CET Companion blocks, optionally of one connection",
         "tags": [
           "Companion"
         ],
@@ -7518,13 +7566,24 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
       }
     },
-    "/api/companion/routines/:id": {
+    "/api/companion/blocks/:id": {
       "get": {
-        "operationId": "companion_getRoutine",
-        "summary": "Get one CET Companion routine",
+        "operationId": "companion_getBlock",
+        "summary": "Get one CET Companion block with its start and end state",
         "tags": [
           "Companion"
         ],
@@ -7553,8 +7612,73 @@
         ]
       },
       "delete": {
-        "operationId": "companion_deleteRoutine",
-        "summary": "Delete a CET Companion routine",
+        "operationId": "companion_deleteBlock",
+        "summary": "Delete a CET Companion block (its states stay for other blocks)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/states": {
+      "get": {
+        "operationId": "companion_listStates",
+        "summary": "List the known screen states of one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "States are what blocks start and end in. The companion passes them to capture_state so a screen that was seen before is recognised as the same state.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/states/:id": {
+      "delete": {
+        "operationId": "companion_deleteState",
+        "summary": "Delete a screen state that no block uses any more",
         "tags": [
           "Companion"
         ],
@@ -7648,7 +7772,7 @@
                   "goal": {
                     "type": "string"
                   },
-                  "routineId": {
+                  "blockId": {
                     "type": "string",
                     "format": "uuid"
                   },

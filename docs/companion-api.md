@@ -18,19 +18,38 @@ whatever the window shows is read from screenshots.
 
 All endpoints need an authenticated caller and `COMPANION_ENABLED=true`; data is tenant-scoped.
 
-| Endpoint                                                                | Purpose                                                                                                                                                                                                                                                                       |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/companion/screen/analyze`                                    | `task`: `describe`, `locate` (`target`, optional `near`, `purpose: type`), `describe_point` (`point`), `next_step` (`goal`, `history`), `instruct` (`instruction`, `history`), `verify` (`expectation`). Body carries `image` (base64), `mimeType`, `screen` {width, height}. |
-| `POST /api/companion/routines`                                          | Save a demonstrated routine: steps with `action` and a `target` description. Typed values as `text` or `variable`.                                                                                                                                                            |
-| `GET /api/companion/routines`, `GET/DELETE /api/companion/routines/:id` | List, read, delete routines of the tenant.                                                                                                                                                                                                                                    |
-| `POST /api/companion/sessions/:sessionId/steps`                         | Journal entry: `proposed`, `confirmed`, `rejected`, `executed`, `user_took_over`, `failed`, `note`.                                                                                                                                                                           |
-| `GET /api/companion/sessions/:sessionId/steps`                          | Journal of one session.                                                                                                                                                                                                                                                       |
+| Endpoint                                                                            | Purpose                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/companion/screen/analyze`                                                | `task`: `describe`, `locate` (`target`, optional `near`, `purpose: type`), `describe_point` (`point`), `next_step` (`goal`, `history`), `instruct` (`instruction`, `history`, `blockOpen`), `verify` (`expectation`), `capture_state` (`knownStates`). Body carries `image` (base64), `mimeType`, `screen` {width, height}. |
+| `POST /api/companion/blocks`                                                        | Save a building block (Baustein) of one connection (`connectionKey`): `name`, `description`, `start` and `end` state, `steps` with `action`, `target` description and optional recorded `hint`. Typed values as `text` or `variable`. A state is referenced by `id` or given new as `name`, `features`, `description`.      |
+| `GET /api/companion/blocks?connectionKey=…`, `GET/DELETE /api/companion/blocks/:id` | List, read, delete blocks of the tenant.                                                                                                                                                                                                                                                                                    |
+| `GET /api/companion/states?connectionKey=…`, `DELETE /api/companion/states/:id`     | States of one connection. A state still used by a block cannot be deleted (409 `STATE_IN_USE`).                                                                                                                                                                                                                             |
+| `POST /api/companion/sessions/:sessionId/steps`                                     | Journal entry: `proposed`, `confirmed`, `rejected`, `executed`, `user_took_over`, `failed`, `note`.                                                                                                                                                                                                                         |
+| `GET /api/companion/sessions/:sessionId/steps`                                      | Journal of one session.                                                                                                                                                                                                                                                                                                     |
 
 `instruct` classifies a chat message as `instruction`, `goal` or `question`. For an instruction it returns
 exactly the named `steps` as target descriptions without points; the companion locates each target right
 before proposing it. If one step is unusable, `rejected` lists it and no step is returned. `verify`
 answers `matches` and `observed`, e.g. after typing into a field. A `type` step with `replace: true`
 (the default) replaces the field's content.
+
+### Building blocks and states
+
+A building block (Baustein) is a recorded sequence of steps between two states of one connection
+(`connectionKey`, e.g. host and RemoteApp). The user marks start and end, with the button or in the
+chat (`instruct` returns `block_start` or `block_end`, optionally with `title` and `note`). At both
+marks the companion calls `capture_state`: the model describes the view (application, page or mask,
+active tab, open dialogs) with up to eight permanent features. Values, list contents and status or
+message texts are not part of a state. If the view matches one of the `knownStates`, `matchId`
+names it, so the same state is reused. A new state with the name of an existing one in the same
+connection is reused as well.
+
+Blocks fit together through their states: the end state of one block is the start state of the
+next. Before running a block the companion checks the start state with `capture_state` and asks
+the user if it does not match. After the last step it checks the end state. Every step is still
+located on the current screen and confirmed by the user. Neither states nor blocks store
+screenshots or typed values; a typed value is literal text the user entered while recording or a
+variable that is asked for at replay.
 
 Points are screen pixels of the submitted image, origin top left. `next_step` returns at most one
 action: `click`, `double_click`, `right_click`, `type`, `key` (allowlisted keys and Ctrl/Alt/Shift

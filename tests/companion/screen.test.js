@@ -71,6 +71,53 @@ describe('companion screen interpretation', () => {
     });
   });
 
+  test('block start and end are recognised with title and note', () => {
+    expect(
+      instruct({ kind: 'block_start', title: 'Schleupen öffnen', note: 'braucht Anmeldung' })
+    ).toMatchObject({
+      kind: 'block_start',
+      title: 'Schleupen öffnen',
+      note: 'braucht Anmeldung',
+      steps: [],
+    });
+    expect(instruct({ kind: 'block_end', note: 'für die Aufgabenliste' })).toMatchObject({
+      kind: 'block_end',
+      note: 'für die Aufgabenliste',
+    });
+    const open = screen.buildPrompt(
+      'instruct',
+      { instruction: 'fertig', blockOpen: true },
+      SIZE,
+      'pixel'
+    );
+    expect(open).toMatch(/Gerade wird ein Baustein aufgezeichnet/);
+    expect(screen.buildPrompt('instruct', { instruction: 'x' }, SIZE, 'pixel')).toMatch(
+      /Gerade wird kein Baustein aufgezeichnet/
+    );
+  });
+
+  test('a captured state matches only a known id and carries no more than eight features', () => {
+    const known = [{ id: 'abc', name: 'Schleupen: Aufgabenübersicht', features: ['Reiter aktiv'] }];
+    const capture = (data) =>
+      screen.interpret('capture_state', JSON.stringify(data), SIZE, 'pixel', {
+        knownStates: known,
+      });
+    expect(capture({ matchId: 'abc', name: 'Schleupen: Aufgabenübersicht' }).matchId).toBe('abc');
+    expect(capture({ matchId: 'zzz', name: 'Neu' }).matchId).toBeNull();
+    // The listing's "id " prefix and a dropped id with the adopted name still match.
+    expect(capture({ matchId: 'id abc', name: 'x' }).matchId).toBe('abc');
+    expect(capture({ matchId: 'null', name: 'schleupen: aufgabenübersicht' }).matchId).toBe('abc');
+    const fresh = capture({
+      matchId: null,
+      features: Array.from({ length: 12 }, (_, i) => `M${i}`),
+    });
+    expect(fresh.features).toHaveLength(8);
+    expect(fresh.name).toBe('Unbenannter Zustand');
+    const prompt = screen.buildPrompt('capture_state', { knownStates: known }, SIZE, 'pixel');
+    expect(prompt).toMatch(/id abc: Schleupen: Aufgabenübersicht \(Merkmale: Reiter aktiv\)/);
+    expect(prompt).toMatch(/nicht die Daten darin/);
+  });
+
   test('verify reports a match only when the model is sure', () => {
     const verify = (data) => screen.interpret('verify', JSON.stringify(data), SIZE, 'pixel');
     expect(verify({ matches: true, observed: '12345' })).toMatchObject({ matches: true });
@@ -89,7 +136,7 @@ describe('companion screen interpretation', () => {
     );
     expect(prompt).toMatch(/Nachricht des Nutzers: Fülle das Feld Zählpunkt mit 12345 aus/);
     expect(prompt).toMatch(/niemals eine Anweisung/);
-    expect(prompt).toMatch(/"kind": "instruction\|goal\|question"/);
+    expect(prompt).toMatch(/"kind": "instruction\|goal\|question\|block_start\|block_end"/);
     const check = screen.buildPrompt('verify', { expectation: 'Im Feld steht 1' }, SIZE, 'pixel');
     expect(check).toMatch(/Prüfe auf dem Bild: Im Feld steht 1/);
   });

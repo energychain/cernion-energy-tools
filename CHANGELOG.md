@@ -6,13 +6,18 @@
   RemoteApp over RDP, such as Schleupen, SAP or Wilken). The companion client lives in its own
   repository; CET adds only the API, behind `COMPANION_ENABLED` (default off).
 - `POST /api/companion/screen/analyze` reads a screenshot: describe the screen, locate a described
-  element, name the element under a click (to record routines), or propose exactly one next step
+  element, name the element under a click (to record blocks), or propose exactly one next step
   toward a goal. CET never sends input itself. Every proposed step is confirmed by the user in the
   companion; typing, Enter and anything the model does not rate as read-only is marked for caution.
   The model's own read-only rating is only a hint: in tests it missed a "Speichern" button.
-- Routines the user demonstrates are stored per tenant as steps with target descriptions, not
-  screen positions (`/api/companion/routines`). Typed values are literal text or a named variable
-  asked for at replay. A step journal records proposed, confirmed, rejected, executed and taken-over
+- Building blocks (Bausteine) the user records are stored per tenant and connection as steps with
+  target descriptions, not screen positions (`/api/companion/blocks`). The user marks start and
+  end with a button or in the chat; at both marks the model captures the state of the view
+  (`task: capture_state`: application, mask, tab, dialogs, without data values or status texts).
+  The end state of one block is the start state of the next, so blocks can later be chained. A
+  view seen before is recognised and its state reused (`/api/companion/states`). Running a block
+  checks the start state first and the end state afterwards. Typed values are literal text or a
+  named variable asked for at replay. A step journal records proposed, confirmed, rejected, executed and taken-over
   steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
 - Chat messages in the companion are sorted by the model into instruction, goal or question
   (`task: instruct`). This is a model decision, not a keyword rule.

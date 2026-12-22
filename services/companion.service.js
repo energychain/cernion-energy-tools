@@ -7,20 +7,28 @@
  * window the user shares in the browser (usually a RemoteApp over RDP). The companion client
  * (separate repository) owns the RDP session, shows every proposed step to the user and only
  * sends input after the user confirms it. This service never touches the remote application:
- * it reads screenshots through the LLM facade, stores routines the user taught, and keeps a
- * step journal.
+ * it reads screenshots through the LLM facade, stores the building blocks the user taught
+ * together with the screen states they start and end in, and keeps a step journal.
+ *
+ * A block (Baustein) is a short sequence of steps that starts in one named screen state and
+ * ends in another. Blocks fit together where one block's end state is the next one's start
+ * state. States and blocks belong to one connection (connectionKey), because a block for one
+ * system is not valid for another. A state is stored as a name plus visible, stable features,
+ * never as a screenshot and without the data shown on screen.
  *
  * Off unless COMPANION_ENABLED=true. Screenshots go to the vision provider
  * (LLM_VISION_PROVIDER, otherwise LLM_PROVIDER) and are not stored.
  *
- * Persistence: PouchDB at data/companion/ (doc prefixes cr: routines, cj: journal).
+ * Persistence: PouchDB at data/companion/ (doc prefixes cb: blocks, cs: states, cj: journal).
  *
  * Actions:
  *   analyze         POST   /api/companion/screen/analyze
- *   createRoutine   POST   /api/companion/routines
- *   listRoutines    GET    /api/companion/routines
- *   getRoutine      GET    /api/companion/routines/:id
- *   deleteRoutine   DELETE /api/companion/routines/:id
+ *   createBlock     POST   /api/companion/blocks
+ *   listBlocks      GET    /api/companion/blocks
+ *   getBlock        GET    /api/companion/blocks/:id
+ *   deleteBlock     DELETE /api/companion/blocks/:id
+ *   listStates      GET    /api/companion/states
+ *   deleteState     DELETE /api/companion/states/:id
  *   recordStep      POST   /api/companion/sessions/:sessionId/steps
  *   listSteps       GET    /api/companion/sessions/:sessionId/steps
  */
@@ -33,7 +41,8 @@ const llm = require('../src/llm-client');
 const screen = require('../src/companion/screen');
 
 const OPENAPI_TAG = 'Companion';
-const ROUTINE_PREFIX = 'cr:';
+const BLOCK_PREFIX = 'cb:';
+const STATE_PREFIX = 'cs:';
 const JOURNAL_PREFIX = 'cj:';
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
 const MAX_STEPS = 100;
@@ -47,6 +56,28 @@ const STEP_KINDS = Object.freeze([
   'note',
 ]);
 const SESSION_ID = { type: 'string', pattern: /^[A-Za-z0-9_-]{8,64}$/ };
+const CONNECTION_KEY = { type: 'string', min: 1, max: 300, trim: true };
+const MAX_FEATURES = 8;
+const STATE_FIELDS = {
+  name: { type: 'string', min: 1, max: 120, trim: true },
+  features: {
+    type: 'array',
+    optional: true,
+    max: MAX_FEATURES,
+    items: { type: 'string', max: 200 },
+  },
+  description: { type: 'string', optional: true, max: 500 },
+};
+// A block's start or end: an existing state (id) or a new one (name, features, description).
+const STATE_REF = {
+  type: 'object',
+  props: {
+    id: { type: 'uuid', optional: true },
+    name: { ...STATE_FIELDS.name, optional: true },
+    features: STATE_FIELDS.features,
+    description: STATE_FIELDS.description,
+  },
+};
 
 function enabled() {
   return String(process.env.COMPANION_ENABLED || '').toLowerCase() === 'true';
@@ -71,7 +102,7 @@ function guard(ctx) {
   return { tenantId: getTenantId(ctx), userId: actorOf(ctx) };
 }
 
-const ROUTINE_STEP = {
+const BLOCK_STEP = {
   type: 'object',
   props: {
     action: {
@@ -101,11 +132,28 @@ const ROUTINE_STEP = {
   },
 };
 
-function publicRoutine(doc) {
+function publicState(doc) {
   return {
-    id: doc._id.slice(ROUTINE_PREFIX.length),
+    id: doc._id.slice(STATE_PREFIX.length),
+    connectionKey: doc.connectionKey,
+    name: doc.name,
+    features: doc.features || [],
+    description: doc.description || '',
+  };
+}
+
+function publicBlock(doc, states = new Map()) {
+  const stateOf = (id) => {
+    const state = states.get(id);
+    return state ? publicState(state) : { id, name: null, features: [], description: '' };
+  };
+  return {
+    id: doc._id.slice(BLOCK_PREFIX.length),
+    connectionKey: doc.connectionKey,
     name: doc.name,
     description: doc.description || '',
+    start: stateOf(doc.startStateId),
+    end: stateOf(doc.endStateId),
     steps: doc.steps,
     variables: doc.variables || [],
     createdBy: doc.createdBy || null,
@@ -114,7 +162,11 @@ function publicRoutine(doc) {
   };
 }
 
-function validateRoutineSteps(steps) {
+function sameName(a, b) {
+  return String(a).trim().toLocaleLowerCase('de') === String(b).trim().toLocaleLowerCase('de');
+}
+
+function validateBlockSteps(steps) {
   const variables = new Set();
   for (const [index, step] of steps.entries()) {
     const { action } = step;
@@ -123,18 +175,18 @@ function validateRoutineSteps(steps) {
       throw new MoleculerClientError(
         `Step ${index + 1}: a click needs a target description.`,
         422,
-        'INVALID_ROUTINE'
+        'INVALID_BLOCK'
       );
     }
     if (action.type === 'key' && !screen.normalizeKey(action.key)) {
-      throw new MoleculerClientError(`Step ${index + 1}: key not allowed.`, 422, 'INVALID_ROUTINE');
+      throw new MoleculerClientError(`Step ${index + 1}: key not allowed.`, 422, 'INVALID_BLOCK');
     }
     if (action.type === 'type') {
       if (Boolean(action.text) === Boolean(action.variable)) {
         throw new MoleculerClientError(
           `Step ${index + 1}: typing needs either text or a variable.`,
           422,
-          'INVALID_ROUTINE'
+          'INVALID_BLOCK'
         );
       }
       if (action.variable) variables.add(action.variable);
@@ -178,7 +230,7 @@ module.exports = {
         goal: { type: 'string', optional: true, max: 1000 },
         target: { type: 'string', optional: true, max: 300 },
         instruction: { type: 'string', optional: true, max: 1000 },
-        expectation: { type: 'string', optional: true, max: 500 },
+        expectation: { type: 'string', optional: true, max: 1500 },
         purpose: { type: 'enum', values: ['click', 'type'], optional: true },
         point: {
           type: 'object',
@@ -197,11 +249,32 @@ module.exports = {
           },
         },
         history: { type: 'array', optional: true, max: 50, items: { type: 'string', max: 300 } },
+        // capture_state: the connection's known states, so a screen seen before is recognised.
+        knownStates: {
+          type: 'array',
+          optional: true,
+          max: 60,
+          items: {
+            type: 'object',
+            props: {
+              id: { type: 'string', max: 64 },
+              name: { type: 'string', max: 120 },
+              features: {
+                type: 'array',
+                optional: true,
+                max: MAX_FEATURES,
+                items: { type: 'string', max: 200 },
+              },
+            },
+          },
+        },
+        // instruct: a block is being recorded, so "fertig" can mean ending it.
+        blockOpen: { type: 'boolean', optional: true },
       },
       openapi: {
         summary: 'Read a shared application screen and propose one step (CET Companion)',
         description:
-          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal or question; for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start or block_end; for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -252,6 +325,22 @@ module.exports = {
                     properties: { x: { type: 'integer' }, y: { type: 'integer' } },
                   },
                   history: { type: 'array', items: { type: 'string' } },
+                  knownStates: {
+                    type: 'array',
+                    description: 'capture_state only: known states of the connection',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        name: { type: 'string', example: 'Abrechnung: Vertragssuche' },
+                        features: { type: 'array', items: { type: 'string' } },
+                      },
+                    },
+                  },
+                  blockOpen: {
+                    type: 'boolean',
+                    description: 'instruct only: a block is currently being recorded',
+                  },
                 },
               },
             },
@@ -319,7 +408,7 @@ module.exports = {
           });
           throw new MoleculerError('Vision provider failed.', 502, 'VISION_FAILED');
         }
-        const result = screen.interpret(p.task, raw, p.screen, mode);
+        const result = screen.interpret(p.task, raw, p.screen, mode, p);
         if (!result.ok) {
           throw new MoleculerError('Vision model answer was unreadable.', 502, result.error);
         }
@@ -328,17 +417,20 @@ module.exports = {
       },
     },
 
-    createRoutine: {
-      rest: 'POST /routines',
+    createBlock: {
+      rest: 'POST /blocks',
       params: {
+        connectionKey: CONNECTION_KEY,
         name: { type: 'string', min: 1, max: 120, trim: true },
-        description: { type: 'string', optional: true, max: 1000 },
-        steps: { type: 'array', min: 1, max: MAX_STEPS, items: ROUTINE_STEP },
+        description: { type: 'string', optional: true, max: 2000 },
+        start: STATE_REF,
+        end: STATE_REF,
+        steps: { type: 'array', min: 1, max: MAX_STEPS, items: BLOCK_STEP },
       },
       openapi: {
-        summary: 'Save a routine the user taught the CET Companion',
+        summary: 'Save a building block the user taught the CET Companion',
         description:
-          'A routine is a list of steps with target descriptions (not screen positions), recorded while the user performed it. Replaying it locates each target again and still asks the user to confirm every step. Typed values are either literal text or a named variable asked for at replay; passwords are never stored.',
+          'A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored.',
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -346,21 +438,27 @@ module.exports = {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['name', 'steps'],
+                required: ['connectionKey', 'name', 'start', 'end', 'steps'],
                 properties: {
-                  name: { type: 'string', example: 'Vertragssuche nach Zählpunkt' },
-                  description: { type: 'string' },
+                  connectionKey: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+                  name: { type: 'string', example: 'Vertragssuche öffnen' },
+                  description: {
+                    type: 'string',
+                    example: 'Öffnet die Vertragssuche über das Menü Vertrag.',
+                  },
+                  start: {
+                    type: 'object',
+                    example: { name: 'Abrechnung: Startseite', features: ['Menüleiste'] },
+                  },
+                  end: { type: 'object', example: { id: '0f9c2a1e-3b7d-4c55-9d1e-2a6b8c4d5e6f' } },
                   steps: {
                     type: 'array',
                     items: {
                       type: 'object',
-                      required: ['action', 'target'],
+                      required: ['action'],
                       properties: {
-                        action: {
-                          type: 'object',
-                          example: { type: 'type', variable: 'zaehlpunkt' },
-                        },
-                        target: { type: 'string', example: "Eingabefeld 'Zählpunkt'" },
+                        action: { type: 'object', example: { type: 'click' } },
+                        target: { type: 'string', example: "Menü 'Vertrag'" },
                         hint: {
                           type: 'object',
                           example: { x: 350, y: 160, width: 1280, height: 800 },
@@ -376,6 +474,7 @@ module.exports = {
       },
       async handler(ctx) {
         const { tenantId, userId } = guard(ctx);
+        const { connectionKey } = ctx.params;
         const steps = ctx.params.steps.map((step) => ({
           ...step,
           action: {
@@ -383,14 +482,23 @@ module.exports = {
             ...(step.action.key ? { key: screen.normalizeKey(step.action.key) } : {}),
           },
         }));
-        const variables = validateRoutineSteps(steps);
+        const variables = validateBlockSteps(steps);
+        const start = await this.resolveState(ctx.params.start, {
+          tenantId,
+          connectionKey,
+          userId,
+        });
+        const end = await this.resolveState(ctx.params.end, { tenantId, connectionKey, userId });
         const at = nowIso();
         const doc = {
-          _id: `${ROUTINE_PREFIX}${crypto.randomUUID()}`,
-          type: 'routine',
+          _id: `${BLOCK_PREFIX}${crypto.randomUUID()}`,
+          type: 'block',
           tenantId,
+          connectionKey,
           name: ctx.params.name,
           description: ctx.params.description || '',
+          startStateId: start._id.slice(STATE_PREFIX.length),
+          endStateId: end._id.slice(STATE_PREFIX.length),
           steps,
           variables,
           createdBy: userId,
@@ -398,30 +506,52 @@ module.exports = {
           updatedAt: at,
         };
         await this.db.put(doc);
-        return publicRoutine(doc);
+        return publicBlock(
+          doc,
+          new Map([
+            [doc.startStateId, start],
+            [doc.endStateId, end],
+          ])
+        );
       },
     },
 
-    listRoutines: {
-      rest: 'GET /routines',
-      params: {},
-      openapi: { summary: "List the tenant's CET Companion routines", tags: [OPENAPI_TAG] },
+    listBlocks: {
+      rest: 'GET /blocks',
+      params: { connectionKey: { ...CONNECTION_KEY, optional: true } },
+      openapi: {
+        summary: "List the tenant's CET Companion blocks, optionally of one connection",
+        tags: [OPENAPI_TAG],
+        parameters: [
+          {
+            name: 'connectionKey',
+            in: 'query',
+            required: false,
+            schema: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+          },
+        ],
+      },
       async handler(ctx) {
         const { tenantId } = guard(ctx);
-        const result = await this.db.find({ selector: { tenantId, type: 'routine' } });
+        const { connectionKey } = ctx.params;
+        const [blocks, states] = await Promise.all([
+          this.findDocs(tenantId, 'block', connectionKey),
+          this.findDocs(tenantId, 'state', connectionKey),
+        ]);
+        const byId = new Map(states.map((doc) => [doc._id.slice(STATE_PREFIX.length), doc]));
         return {
-          routines: result.docs
-            .map(publicRoutine)
+          blocks: blocks
+            .map((doc) => publicBlock(doc, byId))
             .sort((a, b) => a.name.localeCompare(b.name, 'de')),
         };
       },
     },
 
-    getRoutine: {
-      rest: 'GET /routines/:id',
+    getBlock: {
+      rest: 'GET /blocks/:id',
       params: { id: { type: 'uuid' } },
       openapi: {
-        summary: 'Get one CET Companion routine',
+        summary: 'Get one CET Companion block with its start and end state',
         tags: [OPENAPI_TAG],
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
@@ -429,15 +559,20 @@ module.exports = {
       },
       async handler(ctx) {
         const { tenantId } = guard(ctx);
-        return publicRoutine(await this.loadRoutine(ctx.params.id, tenantId));
+        const doc = await this.loadOwned(BLOCK_PREFIX, ctx.params.id, tenantId);
+        const states = await this.findDocs(tenantId, 'state', doc.connectionKey);
+        return publicBlock(
+          doc,
+          new Map(states.map((state) => [state._id.slice(STATE_PREFIX.length), state]))
+        );
       },
     },
 
-    deleteRoutine: {
-      rest: 'DELETE /routines/:id',
+    deleteBlock: {
+      rest: 'DELETE /blocks/:id',
       params: { id: { type: 'uuid' } },
       openapi: {
-        summary: 'Delete a CET Companion routine',
+        summary: 'Delete a CET Companion block (its states stay for other blocks)',
         tags: [OPENAPI_TAG],
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
@@ -445,7 +580,63 @@ module.exports = {
       },
       async handler(ctx) {
         const { tenantId } = guard(ctx);
-        const doc = await this.loadRoutine(ctx.params.id, tenantId);
+        const doc = await this.loadOwned(BLOCK_PREFIX, ctx.params.id, tenantId);
+        await this.db.remove(doc);
+        return { deleted: true, id: ctx.params.id };
+      },
+    },
+
+    listStates: {
+      rest: 'GET /states',
+      params: { connectionKey: CONNECTION_KEY },
+      openapi: {
+        summary: 'List the known screen states of one connection',
+        description:
+          'States are what blocks start and end in. The companion passes them to capture_state so a screen that was seen before is recognised as the same state.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          {
+            name: 'connectionKey',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+          },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const states = await this.findDocs(tenantId, 'state', ctx.params.connectionKey);
+        return {
+          states: states.map(publicState).sort((a, b) => a.name.localeCompare(b.name, 'de')),
+        };
+      },
+    },
+
+    deleteState: {
+      rest: 'DELETE /states/:id',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Delete a screen state that no block uses any more',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(STATE_PREFIX, ctx.params.id, tenantId);
+        const blocks = await this.findDocs(tenantId, 'block', doc.connectionKey);
+        const users = blocks.filter(
+          (block) => block.startStateId === ctx.params.id || block.endStateId === ctx.params.id
+        );
+        if (users.length) {
+          throw new MoleculerClientError(
+            `State is used by ${users.length} block(s).`,
+            409,
+            'STATE_IN_USE',
+            { blocks: users.map((block) => block.name) }
+          );
+        }
         await this.db.remove(doc);
         return { deleted: true, id: ctx.params.id };
       },
@@ -467,7 +658,7 @@ module.exports = {
         },
         target: { type: 'string', optional: true, max: 300 },
         goal: { type: 'string', optional: true, max: 1000 },
-        routineId: { type: 'uuid', optional: true },
+        blockId: { type: 'uuid', optional: true },
         note: { type: 'string', optional: true, max: 1000 },
       },
       openapi: {
@@ -488,7 +679,7 @@ module.exports = {
                   action: { type: 'object', example: { type: 'click' } },
                   target: { type: 'string' },
                   goal: { type: 'string' },
-                  routineId: { type: 'string', format: 'uuid' },
+                  blockId: { type: 'string', format: 'uuid' },
                   note: { type: 'string' },
                 },
               },
@@ -498,7 +689,7 @@ module.exports = {
       },
       async handler(ctx) {
         const { tenantId, userId } = guard(ctx);
-        const { sessionId, kind, action, target, goal, routineId, note } = ctx.params;
+        const { sessionId, kind, action, target, goal, blockId, note } = ctx.params;
         const at = nowIso();
         const doc = {
           _id: `${JOURNAL_PREFIX}${sessionId}:${at}:${crypto.randomBytes(4).toString('hex')}`,
@@ -510,7 +701,7 @@ module.exports = {
           ...(action ? { action } : {}),
           ...(target ? { target } : {}),
           ...(goal ? { goal } : {}),
-          ...(routineId ? { routineId } : {}),
+          ...(blockId ? { blockId } : {}),
           ...(note ? { note } : {}),
           at,
         };
@@ -542,14 +733,56 @@ module.exports = {
   },
 
   methods: {
-    async loadRoutine(id, tenantId) {
+    async loadOwned(prefix, id, tenantId) {
       try {
-        const doc = await this.db.get(`${ROUTINE_PREFIX}${id}`);
+        const doc = await this.db.get(`${prefix}${id}`);
         if (doc.tenantId === tenantId) return doc;
       } catch (err) {
         if (err.status !== 404) throw err;
       }
-      throw new MoleculerClientError('Routine not found.', 404, 'NOT_FOUND');
+      throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+    },
+
+    async findDocs(tenantId, type, connectionKey) {
+      const result = await this.db.find({ selector: { tenantId, type } });
+      return connectionKey
+        ? result.docs.filter((doc) => doc.connectionKey === connectionKey)
+        : result.docs;
+    },
+
+    // An existing state of the same connection, or a new one; a new state with the name of an
+    // existing one is that state, so blocks recorded at different times still fit together.
+    async resolveState(ref, { tenantId, connectionKey, userId }) {
+      if (ref.id) {
+        const doc = await this.loadOwned(STATE_PREFIX, ref.id, tenantId);
+        if (doc.connectionKey !== connectionKey) {
+          throw new MoleculerClientError(
+            'State belongs to another connection.',
+            422,
+            'STATE_CONNECTION_MISMATCH'
+          );
+        }
+        return doc;
+      }
+      if (!ref.name) {
+        throw new MoleculerClientError('A state needs an id or a name.', 422, 'STATE_REQUIRED');
+      }
+      const known = await this.findDocs(tenantId, 'state', connectionKey);
+      const existing = known.find((doc) => sameName(doc.name, ref.name));
+      if (existing) return existing;
+      const doc = {
+        _id: `${STATE_PREFIX}${crypto.randomUUID()}`,
+        type: 'state',
+        tenantId,
+        connectionKey,
+        name: ref.name,
+        features: (ref.features || []).map((feature) => feature.trim()).filter(Boolean),
+        description: ref.description || '',
+        createdBy: userId,
+        createdAt: nowIso(),
+      };
+      await this.db.put(doc);
+      return doc;
     },
   },
 };

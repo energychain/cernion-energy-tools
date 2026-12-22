@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "2244748f2e5d376f64330738a7e0dd50b17548c4d22d596c45b7bec0c27c60f2",
+  "sourceOpenApiHash": "405023447a1116ae9b937d94901a38b28a29e77e5433c1ad78ede1e1a52ddf6b",
   "coverage": {
-    "rawOperationCount": 1370,
-    "operationCount": 1105,
-    "agentableCount": 1103,
+    "rawOperationCount": 1372,
+    "operationCount": 1107,
+    "agentableCount": 1105,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 491,
+      "data_read": 492,
       "admin": 25,
-      "object_store_write": 298,
-      "process_step": 29,
-      "process_start": 56,
+      "object_store_write": 299,
+      "process_step": 28,
+      "process_start": 57,
       "advisory_plan": 50,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1085,
+    "resolvedActionCount": 1087,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -11512,12 +11512,12 @@
       ]
     },
     {
-      "operationId": "companion_listRoutines",
+      "operationId": "companion_listBlocks",
       "method": "GET",
-      "path": "/api/companion/routines",
+      "path": "/api/companion/blocks",
       "service": "companion",
-      "action": "companion.listRoutines",
-      "summary": "List the tenant's CET Companion routines",
+      "action": "companion.listBlocks",
+      "summary": "List the tenant's CET Companion blocks, optionally of one connection",
       "tags": [
         "Companion"
       ],
@@ -11529,7 +11529,7 @@
       "agentable": true,
       "nonAgentableReason": null,
       "capabilityCandidates": [
-        "companion.list_routines"
+        "companion.list_blocks"
       ],
       "domains": [
         "platform"
@@ -11546,19 +11546,31 @@
       "rollbackHint": null,
       "parameters": {
         "required": [],
-        "optional": []
+        "optional": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
       },
       "rankingSignals": {
         "positiveKeywords": [
           "companion",
           "list",
-          "routines",
+          "blocks",
           "tenant's",
-          "cet"
+          "cet",
+          "blocks,",
+          "optionally",
+          "one",
+          "connection"
         ],
         "negativeCues": [],
         "examples": [
-          "Show me list the tenant's cet companion routines"
+          "Show me list the tenant's cet companion blocks, optionally of one connection"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -11570,24 +11582,24 @@
       "aliases": []
     },
     {
-      "operationId": "companion_createRoutine",
+      "operationId": "companion_createBlock",
       "method": "POST",
-      "path": "/api/companion/routines",
+      "path": "/api/companion/blocks",
       "service": "companion",
-      "action": "companion.createRoutine",
-      "summary": "Save a routine the user taught the CET Companion",
+      "action": "companion.createBlock",
+      "summary": "Save a building block the user taught the CET Companion",
       "tags": [
         "Companion"
       ],
       "uiPage": null,
       "oeoClass": null,
-      "operationKind": "process_step",
-      "consequenceLevel": "medium",
-      "recommendedExecutionMode": "prepare",
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
       "agentable": true,
       "nonAgentableReason": null,
       "capabilityCandidates": [
-        "companion.create_routine"
+        "companion.create_block"
       ],
       "domains": [
         "platform"
@@ -11602,18 +11614,39 @@
         "companion"
       ],
       "sideEffects": [
-        "advances_process_state"
+        "starts_new_process_instance"
       ],
       "idempotency": "not_idempotent",
-      "rollbackHint": "Check for a companion reject/cancel/rollback operation on the same resource before treating this as final.",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
       "parameters": {
         "required": [
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
           {
             "name": "name",
             "in": "body",
             "type": "string",
             "description": null,
             "extractionHint": null
+          },
+          {
+            "name": "start",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": "date_range_start"
+          },
+          {
+            "name": "end",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": "date_range_end"
           },
           {
             "name": "steps",
@@ -11637,15 +11670,16 @@
         "positiveKeywords": [
           "companion",
           "create",
-          "routine",
+          "block",
           "save",
+          "building",
           "user",
           "taught",
           "cet"
         ],
         "negativeCues": [],
         "examples": [
-          "Please save a routine the user taught the cet companion"
+          "Please save a building block the user taught the cet companion"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -11657,12 +11691,12 @@
       "aliases": []
     },
     {
-      "operationId": "companion_deleteRoutine",
+      "operationId": "companion_deleteBlock",
       "method": "DELETE",
-      "path": "/api/companion/routines/:id",
+      "path": "/api/companion/blocks/:id",
       "service": "companion",
-      "action": "companion.deleteRoutine",
-      "summary": "Delete a CET Companion routine",
+      "action": "companion.deleteBlock",
+      "summary": "Delete a CET Companion block (its states stay for other blocks)",
       "tags": [
         "Companion"
       ],
@@ -11674,7 +11708,7 @@
       "agentable": true,
       "nonAgentableReason": null,
       "capabilityCandidates": [
-        "companion.delete_routine"
+        "companion.delete_block"
       ],
       "domains": [
         "platform"
@@ -11711,12 +11745,17 @@
         "positiveKeywords": [
           "companion",
           "delete",
-          "routine",
-          "cet"
+          "block",
+          "cet",
+          "(its",
+          "states",
+          "stay",
+          "other",
+          "blocks)"
         ],
         "negativeCues": [],
         "examples": [
-          "Please delete a cet companion routine"
+          "Please delete a cet companion block (its states stay for other blocks)"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -11728,12 +11767,12 @@
       "aliases": []
     },
     {
-      "operationId": "companion_getRoutine",
+      "operationId": "companion_getBlock",
       "method": "GET",
-      "path": "/api/companion/routines/:id",
+      "path": "/api/companion/blocks/:id",
       "service": "companion",
-      "action": "companion.getRoutine",
-      "summary": "Get one CET Companion routine",
+      "action": "companion.getBlock",
+      "summary": "Get one CET Companion block with its start and end state",
       "tags": [
         "Companion"
       ],
@@ -11745,7 +11784,7 @@
       "agentable": true,
       "nonAgentableReason": null,
       "capabilityCandidates": [
-        "companion.get_routine"
+        "companion.get_block"
       ],
       "domains": [
         "platform"
@@ -11777,13 +11816,18 @@
       "rankingSignals": {
         "positiveKeywords": [
           "companion",
-          "routine",
+          "block",
           "one",
-          "cet"
+          "cet",
+          "with",
+          "its",
+          "start",
+          "end",
+          "state"
         ],
         "negativeCues": [],
         "examples": [
-          "Show me get one cet companion routine"
+          "Show me get one cet companion block with its start and end state"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -11913,6 +11957,20 @@
             "in": "body",
             "type": "array",
             "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "knownStates",
+            "in": "body",
+            "type": "array",
+            "description": "capture_state only: known states of the connection",
+            "extractionHint": null
+          },
+          {
+            "name": "blockOpen",
+            "in": "body",
+            "type": "boolean",
+            "description": "instruct only: a block is currently being recorded",
             "extractionHint": null
           }
         ]
@@ -12094,7 +12152,7 @@
             "extractionHint": null
           },
           {
-            "name": "routineId",
+            "name": "blockId",
             "in": "body",
             "type": "string",
             "description": null,
@@ -12121,6 +12179,151 @@
         "negativeCues": [],
         "examples": [
           "Please record a step in the cet companion journal"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_listStates",
+      "method": "GET",
+      "path": "/api/companion/states",
+      "service": "companion",
+      "action": "companion.listStates",
+      "summary": "List the known screen states of one connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.list_states"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "list",
+          "states",
+          "known",
+          "screen",
+          "one",
+          "connection"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me list the known screen states of one connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_deleteState",
+      "method": "DELETE",
+      "path": "/api/companion/states/:id",
+      "service": "companion",
+      "action": "companion.deleteState",
+      "summary": "Delete a screen state that no block uses any more",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.delete_state"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "delete",
+          "state",
+          "screen",
+          "that",
+          "no",
+          "block",
+          "uses",
+          "any",
+          "more"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please delete a screen state that no block uses any more"
         ],
         "synonyms": [
           "agent infrastructure",
