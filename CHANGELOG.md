@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Delivery status instead of a guess after an outlined delivery
+
+- A practice check (synthetic) delivered an outline A–F: part E was short and part F lacked an
+  ordered section. Nothing was missing by heading, so no `pendingParts` were kept. On "Mach bitte
+  weiter." the answer then guessed the status ("E und F noch ausstehend"), although both had been
+  delivered and were only thin.
+- An outlined delivery (two or more ordered parts) now leaves `deliveryRecord` in the case state:
+  per part `delivered` (its title stands as a heading, compared with `sameHeading`), `chars` (size
+  of its section), `missingSections` (ordered sections without a heading) and `thin` (ordered
+  sections missing, or the section below half the median size of the delivered parts). A format
+  comparison of the outline only; the content is not read.
+- On the turn right after it that goes on without an order of its own (`continue` or
+  `next_step`), the answer gets the record as `delivery` in the case view. A new case-view rule
+  says: delivered parts are named delivered, never pending; thin parts are named "knapp – ich
+  vertiefe sie" and are worked out first. Missing parts keep their path (`pendingParts`,
+  `resumePending`) unchanged.
+- `median` from `src/pilot-metrics.js` is exported and reused.
 ## Unreleased — Stored material in the conversation core: parallel reads, sub-laps and a time budget
 
 - Two prod turns that named a case (UAT tenant, 2026-12-22) spent 74–83 s in `scopeMs`, almost all
