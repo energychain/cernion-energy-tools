@@ -214,7 +214,10 @@ function caseClarifications(caseState, { now = Date.now(), env = process.env } =
 }
 
 // Open issues that need a person now, not yet handed over: overdue, or nobody is responsible.
+// Only for a case with a named task: in a conversation without one, the person writing is the one
+// who can send a readable version, and the input note already asks them.
 function dueEscalations(state, { route, now = Date.now(), env = process.env } = {}) {
+  if (!state?.workIntent?.task) return [];
   return list(state?.inputIssues)
     .filter((issue) => isOpen(issue) && !issue.escalation)
     .map((issue) => ({ issue, path: clarificationPath(issue, { route, env }) }))

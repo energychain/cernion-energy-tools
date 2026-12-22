@@ -14,7 +14,8 @@
   stored before keep an unknown deadline.
 - An open input that is overdue, or has nobody responsible, creates exactly one HITL item of kind
   `input_clarification` (to the access role of the responsible function, else the triage role
-  `CET_TRIAGE_ROLE`), checked on each turn of the case; the issue keeps
+  `CET_TRIAGE_ROLE`), checked on each turn of a case with a named task (in a conversation without
+  one, the person writing is asked by the input note instead); the issue keeps
   `escalation: { hitlItemId, at, reason }`. The item is a clarification task, never an approval.
   `CET_INPUT_CLARIFICATION_ESCALATION=off` switches it off.
 - Resubmissions are versioned: `attempts` counts unreadable resubmissions of the same file, and

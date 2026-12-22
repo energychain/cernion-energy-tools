@@ -360,6 +360,21 @@ describe('(d) unknown file type without a responsible function', () => {
       escalation: { hitlItemId: 'hitl-gap', reason: 'owner_gap' },
     });
   });
+
+  test('a conversation without a named task hands nothing over: the person writing is asked', async () => {
+    const state = inputs.recordInputs(
+      { turn: 1 },
+      { issues: [unreadable('scan.pdf', A)], now: RECORDED }
+    );
+    const call = jest.fn();
+    const result = await inputs.escalateInputs(
+      { call },
+      {},
+      { caseId: 'c-chat', caseState: state, now: new Date('2026-12-05T08:00:00.000Z') }
+    );
+    expect(call).not.toHaveBeenCalled();
+    expect(result.caseState).toBe(state);
+  });
 });
 
 describe('(e) GET /api/workbench/input-clarifications', () => {
