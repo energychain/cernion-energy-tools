@@ -322,6 +322,8 @@ async function readSessionEvidence(ctx, selected) {
     const priorHead = priorAnswer
       ? `Frühere CET-Antwort (nachrangig, Stand ${row.provenance.at}):\n`
       : '';
+    const caseRef = row.provenance.displayRef ? `Fall ${row.provenance.displayRef}; ` : '';
+    const conversation = row.provenance.conversationId ? 'früheres Gespräch' : 'nicht dokumentiert';
     return {
       title: row.title,
       gaps: [],
@@ -329,7 +331,7 @@ async function readSessionEvidence(ctx, selected) {
       evidence: [
         {
           source: kind === 'case' ? 'workbench.turnMemory' : 'tenant-memory.statement',
-          value: `${priorHead}${row.conclusion}\nHerkunft: ${sourceLabel}; ${row.provenance.displayRef ? `Fall ${row.provenance.displayRef}; ` : ''}Gespräch: ${row.provenance.conversationId ? 'früheres Gespräch' : 'nicht dokumentiert'}; Zeitpunkt: ${row.provenance.at}; Fundstelle: ${location}.`,
+          value: `${priorHead}${row.conclusion}\nHerkunft: ${sourceLabel}; ${caseRef}Gespräch: ${conversation}; Zeitpunkt: ${row.provenance.at}; Fundstelle: ${location}.`,
           metadata: {
             tenantId: p.tenantId,
             evidenceQuality: 'validated',
