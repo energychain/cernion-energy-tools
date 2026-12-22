@@ -59,6 +59,9 @@ class PackageContractError extends Error {
 // package is configuration only.
 const FILE_PATTERN =
   /^(package\.yaml|handover\.yaml|README\.md|(casetypes|rules|triggers|tests)\/[a-z0-9][a-z0-9_.-]*\.ya?ml)$/;
+// Code-point order: deterministic on every platform and locale (the content hash depends on it).
+const byCodePoint = (a, b) => (a < b ? -1 : Number(a > b));
+
 const FILE_LIMITS = Object.freeze({ files: 64, fileBytes: 256 * 1024, totalBytes: 1024 * 1024 });
 
 /** Reads a package directory into a file map { relativePath: text } of contract files. */
@@ -72,7 +75,8 @@ function readPackageFiles(packageDir) {
   for (const sub of ['casetypes', 'rules', 'triggers', 'tests']) {
     const dir = path.join(packageDir, sub);
     if (!fs.existsSync(dir)) continue;
-    for (const name of fs.readdirSync(dir).sort()) if (/\.ya?ml$/.test(name)) add(`${sub}/${name}`);
+    for (const name of fs.readdirSync(dir).sort(byCodePoint))
+      if (/\.ya?ml$/.test(name)) add(`${sub}/${name}`);
   }
   return files;
 }
@@ -104,14 +108,14 @@ function fileMapErrors(files) {
 /** sha256 over the sorted file map; identifies one package version's content. */
 function contentHash(files) {
   const hash = crypto.createHash('sha256');
-  for (const rel of Object.keys(files).sort()) hash.update(`${rel}\n${files[rel]}\n\0`);
+  for (const rel of Object.keys(files).sort(byCodePoint)) hash.update(`${rel}\n${files[rel]}\n\0`);
   return hash.digest('hex');
 }
 
 function parseYamlGroup(files, sub) {
   return Object.keys(files)
     .filter((rel) => rel.startsWith(`${sub}/`))
-    .sort()
+    .sort(byCodePoint)
     .map((rel) => ({ file: rel.slice(sub.length + 1), data: YAML.parse(files[rel]) }));
 }
 
@@ -394,6 +398,7 @@ module.exports = {
   SUPPORTED_MAJORS,
   ENGINE_VERSIONS,
   FILE_LIMITS,
+  byCodePoint,
   PackageContractError,
   contentHash,
   inspectFiles,

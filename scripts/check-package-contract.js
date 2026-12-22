@@ -11,6 +11,7 @@ const path = require('path');
 const YAML = require('yaml');
 const {
   inspectPackage,
+  byCodePoint,
   readPackageFiles,
   CONTRACT_VERSION,
 } = require('../src/case-packages/contract');
@@ -26,7 +27,7 @@ function listPackages(dir = PACKAGES_DIR) {
     .readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => path.join(dir, entry.name))
-    .sort();
+    .sort(byCodePoint);
 }
 
 /** @returns {string[]} failures of one test case */
@@ -64,8 +65,8 @@ function checkCase(runtime, testCase) {
   if ('complete' in expect && result.checklist.complete !== expect.complete)
     failures.push(`checklist complete ${result.checklist.complete}, expected ${expect.complete}`);
   if (expect.handover) {
-    const got = result.handovers.map((h) => h.id).sort();
-    const want = [...expect.handover].sort();
+    const got = result.handovers.map((h) => h.id).sort(byCodePoint);
+    const want = [...expect.handover].sort(byCodePoint);
     if (JSON.stringify(got) !== JSON.stringify(want))
       failures.push(`handover ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
   }

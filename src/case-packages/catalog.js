@@ -14,7 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const YAML = require('yaml');
-const { inspectFiles, readPackageFiles, PackageContractError } = require('./contract');
+const { byCodePoint, inspectFiles, readPackageFiles, PackageContractError } = require('./contract');
 const { createPackageRuntime } = require('./runtime');
 
 const BUILTIN_DIR = path.join(__dirname, '..', '..', 'packages');
@@ -100,7 +100,7 @@ function createPackageCatalog() {
       .readdirSync(root, { withFileTypes: true })
       .filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'package.yaml')))
       .map((d) => path.join(root, d.name))
-      .sort();
+      .sort(byCodePoint);
     const loaded = dirs.map((dir) => ({ dir, files: readPackageFiles(dir) }));
     loaded.sort(
       (a, b) =>
@@ -140,7 +140,7 @@ function createPackageCatalog() {
 
   /** One entry per package id (newest version) with the versions known. */
   function list() {
-    return [...byId.keys()].sort().map((id) => {
+    return [...byId.keys()].sort(byCodePoint).map((id) => {
       const versions = versionsOf(id);
       return { ...summary(versions[0]), versions: versions.map((e) => e.pkg.manifest.version) };
     });
