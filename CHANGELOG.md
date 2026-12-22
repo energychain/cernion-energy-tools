@@ -30,7 +30,10 @@
   ends, so a chain is recorded in one go from a fixed start.
 - When recognising a state, the model now first notes what it sees and compares it with the
   closest known state; an extra or missing dialog is a different state. Before, a dialog opened
-  over the start page was taken for the start page. A step journal records proposed, confirmed, rejected, executed and taken-over
+  over the start page was taken for the start page.
+- "Scroll until X is visible" is one step: `instruct` returns `until` with the scroll step, and
+  `locate`/`describe_point` take `purpose: scroll` (a point inside the scrollable content, or a
+  description of the scrolled area). Scrolling is never marked for caution. A step journal records proposed, confirmed, rejected, executed and taken-over
   steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
 - Chat messages in the companion are sorted by the model into instruction, goal or question
   (`task: instruct`). This is a model decision, not a keyword rule.

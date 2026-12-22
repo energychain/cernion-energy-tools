@@ -180,6 +180,7 @@ function publicStep(step) {
     ...(step.target ? { target: step.target } : {}),
     ...(action.key ? { key: action.key } : {}),
     ...(action.direction ? { direction: action.direction } : {}),
+    ...(action.until ? { until: action.until } : {}),
     ...(action.type === 'type' ? typedValue(step) : {}),
   };
 }

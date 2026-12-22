@@ -117,6 +117,8 @@ const BLOCK_STEP = {
         replace: { type: 'boolean', optional: true },
         variable: { type: 'string', optional: true, pattern: /^[A-Za-z][A-Za-z0-9_]{0,39}$/ },
         direction: { type: 'enum', values: ['up', 'down'], optional: true },
+        // scroll: the element to scroll to; replay scrolls until it is visible.
+        until: { type: 'string', optional: true, max: 300 },
       },
     },
     target: { type: 'string', optional: true, max: 300 },
@@ -244,7 +246,7 @@ module.exports = {
         target: { type: 'string', optional: true, max: 300 },
         instruction: { type: 'string', optional: true, max: 1000 },
         expectation: { type: 'string', optional: true, max: 1500 },
-        purpose: { type: 'enum', values: ['click', 'type'], optional: true },
+        purpose: { type: 'enum', values: ['click', 'type', 'scroll'], optional: true },
         point: {
           type: 'object',
           optional: true,
@@ -320,8 +322,9 @@ module.exports = {
                   },
                   purpose: {
                     type: 'string',
-                    enum: ['click', 'type'],
-                    description: 'locate only: type = find the input field itself, not its label',
+                    enum: ['click', 'type', 'scroll'],
+                    description:
+                      'locate: type = find the input field itself, not its label; scroll = a point inside the scrollable content. describe_point: scroll = describe the scrolled area, not the entry under the point.',
                   },
                   expectation: {
                     type: 'string',

@@ -32,7 +32,9 @@ All endpoints need an authenticated caller and `COMPANION_ENABLED=true`; data is
 `instruct` classifies a chat message as `instruction`, `goal` or `question`. For an instruction it returns
 exactly the named `steps` as target descriptions without points; the companion locates each target right
 before proposing it. If one step is unusable, `rejected` lists it and no step is returned. `verify`
-answers `matches` and `observed`, e.g. after typing into a field. A `type` step with `replace: true`
+answers `matches` and `observed`, e.g. after typing into a field. A `scroll` step may carry `until` (the
+element to scroll to); `locate` with `purpose: scroll` returns a point inside the scrollable content,
+`describe_point` with `purpose: scroll` describes the scrolled area instead of the entry under it. A `type` step with `replace: true`
 (the default) replaces the field's content.
 
 ### Building blocks and states

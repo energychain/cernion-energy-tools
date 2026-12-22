@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "658eae076730d7dcc1e8320a08a6c4ffcd18e45cce11728e6d6ab560e2798a13",
+  "sourceOpenApiHash": "7673fc43a3d487336d690cf1c8383a7d568de1a32decff6fdc9a4fb993269ab0",
   "coverage": {
     "rawOperationCount": 1374,
     "operationCount": 1109,
@@ -12078,7 +12078,7 @@
             "name": "purpose",
             "in": "body",
             "type": "string",
-            "description": "locate only: type = find the input field itself, not its label",
+            "description": "locate: type = find the input field itself, not its label; scroll = a point inside the scrollable content. describe_point: scroll = describe the scrolled area, not the entry under the point.",
             "extractionHint": null
           },
           {

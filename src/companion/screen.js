@@ -188,6 +188,9 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
       request.purpose === 'type'
         ? 'Dort soll Text eingegeben werden: gib die Mitte des Eingabefeldes selbst an (die Fläche, in die man tippt), nicht seine Beschriftung daneben oder darüber.'
         : '',
+      request.purpose === 'scroll'
+        ? 'Dort soll gescrollt werden: gib einen Punkt mitten im scrollbaren Inhalt selbst an (in der Liste, dem Baum oder der Tabelle, zwischen den Einträgen), nicht die Beschriftung oder Überschrift darüber und nicht die Bildlaufleiste.'
+        : '',
       nearHint(request.near, screen, mode),
     ]
       .filter(Boolean)
@@ -200,8 +203,13 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
       `Der Nutzer hat bei Punkt [${request.point.x}, ${request.point.y}] geklickt (Pixel des Bildes, ${screen.width}x${screen.height}); die Stelle ist mit einem roten Kreis markiert.`,
       'Beschreibe genau das Element im roten Kreis so, dass man es später auf einem ähnlichen Bildschirm wiederfindet: seine sichtbare Beschriftung wörtlich (bei Eingabefeldern die Beschriftung daneben), Art und Ort (z. B. "Menüeintrag Vertragssuche im geöffneten Menü Vertrag"). Den roten Kreis selbst nicht erwähnen.',
       'Hat das Element einen eigenen sichtbaren Text (Schaltfläche, Listeneintrag, Reiter, Menüeintrag), gehört dieser Text wörtlich in "label" und in die Beschreibung. Eine Ortsangabe wie "unten rechts" oder "unter Zuletzt gestartet" ergänzt den Text nur und ersetzt ihn nie. Bei einem Symbol ohne Text beschreibe, was es darstellt (z. B. "Lupen-Symbol").',
+      request.purpose === 'scroll'
+        ? 'Hier wurde gescrollt: beschreibe nicht den einzelnen Eintrag, sondern den scrollbaren Bereich, in dem der Punkt liegt (z. B. "Liste unter der Beschriftung Element"), so dass man diesen Bereich wiederfindet.'
+        : '',
       'Antworte nur mit JSON: {"label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "description": "wiederauffindbare Beschreibung", "effect": "none|navigation|data_change|unknown"}.',
-    ].join('\n');
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
   if (task === 'instruct') {
     return [
@@ -220,8 +228,9 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
         ? 'Gerade wird ein Baustein aufgezeichnet. Eine Nachricht, die ihn abschließt (z. B. "fertig", "Baustein beenden"), ist block_end; schließt sie ihn ab und nennt den nächsten Baustein, ist sie block_next.'
         : 'Gerade wird kein Baustein aufgezeichnet.',
       'Regeln für Schritte: "target" beschreibt das Element so, dass man es auf dem dann aktuellen Bildschirm wiederfindet; keine Koordinaten. Schaltflächen, Menüs, Reiter und Einträge nennst du mit ihrer eigenen Beschriftung, wie der Nutzer sie nennt (z. B. "Schaltfläche Suche starten", "Menü Vertrag"). Nur ein Eingabefeld, das keine eigene Beschriftung trägt, beschreibst du über die Beschriftung daneben (z. B. "Eingabefeld neben der Beschriftung Zählpunkt"). Ein Feld ausfüllen oder einen Wert eintragen ist genau ein Schritt type mit dem Eingabefeld als target; es wird dabei angeklickt. Text übernimmst du wörtlich aus der Nachricht. Eine Taste ohne Element hat kein target. Ein Element, das erst nach einem vorherigen Schritt erscheint, nimmst du trotzdem auf; es wird vor seiner Ausführung gesucht. Keine Anmeldung und keine Passworteingabe.',
+      'Scrollen ist ein Schritt scroll; "target" ist der scrollbare Bereich selbst (z. B. "Liste unter Element"), nicht seine Beschriftung. Soll gescrollt werden, bis etwas sichtbar ist, gehört dieses Element in "until" (z. B. "Eintrag Werk_NETZ_SWU"); es wird dann so lange gescrollt, bis es zu sehen ist. Das ist ein einziger Schritt.',
       REPLACE_NOTE,
-      `Antworte nur mit JSON: {"kind": "${MESSAGE_KINDS.join('|')}", "title": "nur bei block_start oder block_next", "note": "nur bei block_start, block_end oder block_next", "steps": [{"type": "${PLAN_STEP_TYPES.join('|')}", "target": "Beschriftung und Ort", "text": "nur bei type", "replace": true, "key": "nur bei key, z. B. Enter, Tab, Ctrl+S", "direction": "up|down, nur bei scroll", "effect": "${EFFECTS.join('|')}"}], "answer": "nur bei question", "observation": "was jetzt sichtbar ist, ein Satz"}.`,
+      `Antworte nur mit JSON: {"kind": "${MESSAGE_KINDS.join('|')}", "title": "nur bei block_start oder block_next", "note": "nur bei block_start, block_end oder block_next", "steps": [{"type": "${PLAN_STEP_TYPES.join('|')}", "target": "Beschriftung und Ort", "text": "nur bei type", "replace": true, "key": "nur bei key, z. B. Enter, Tab, Ctrl+S", "direction": "up|down, nur bei scroll", "until": "nur bei scroll: Element, das sichtbar werden soll", "effect": "${EFFECTS.join('|')}"}], "answer": "nur bei question", "observation": "was jetzt sichtbar ist, ein Satz"}.`,
       '"effect" ist data_change, wenn der Schritt speichert, bucht, sendet, löscht, storniert, freigibt oder Daten ändert.',
     ].join('\n');
   }
@@ -325,7 +334,12 @@ function normalizePlanStep(step) {
   if (!PLAN_STEP_TYPES.includes(step.type)) return { invalid: 'type_not_allowed' };
   const out = { type: step.type, target: clip(step.target, MAX_LABEL) || null };
   if (TARGETED_ACTIONS.has(out.type) && !out.target) return { invalid: 'target_missing' };
-  if (out.type === 'scroll') out.direction = step.direction === 'up' ? 'up' : 'down';
+  if (out.type === 'scroll') {
+    out.direction = step.direction === 'up' ? 'up' : 'down';
+    // "Scroll until X is visible": the companion scrolls step by step and stops at X.
+    const until = clip(step.until, MAX_LABEL);
+    if (until) out.until = until;
+  }
   if (out.type === 'type') {
     const text = String(step.text ?? '');
     if (!text || text.length > MAX_TEXT || /[\r\n]/u.test(text)) {
@@ -384,6 +398,8 @@ function interpretInstruct(data) {
 // For a step the user named explicitly, an unknown effect is not flagged: the user asked for it,
 // and flagging every menu click would make the warning meaningless.
 function cautionFor(action, effect, { explicit = false } = {}) {
+  // Scrolling only moves the view.
+  if (action.type === 'scroll') return false;
   if (effect === 'data_change' || (effect === 'unknown' && !explicit)) return true;
   if (action.type === 'type') return true;
   if (action.type === 'key' && /(^|\+)(Enter|Delete)$/u.test(action.key)) return true;

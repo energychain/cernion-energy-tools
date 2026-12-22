@@ -7381,9 +7381,10 @@
                     "type": "string",
                     "enum": [
                       "click",
-                      "type"
+                      "type",
+                      "scroll"
                     ],
-                    "description": "locate only: type = find the input field itself, not its label"
+                    "description": "locate: type = find the input field itself, not its label; scroll = a point inside the scrollable content. describe_point: scroll = describe the scrolled area, not the entry under the point."
                   },
                   "expectation": {
                     "type": "string",

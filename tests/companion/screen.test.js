@@ -34,6 +34,39 @@ describe('companion screen interpretation', () => {
     expect(result.steps[0].point).toBeUndefined();
   });
 
+  test('scrolling until an element is visible is one step without caution', () => {
+    const result = instruct({
+      kind: 'instruction',
+      steps: [
+        {
+          type: 'scroll',
+          target: 'Liste unter Element',
+          direction: 'down',
+          until: 'Eintrag Werk_NETZ_SWU',
+          effect: 'unknown',
+        },
+      ],
+    });
+    expect(result.steps).toEqual([
+      expect.objectContaining({
+        type: 'scroll',
+        target: 'Liste unter Element',
+        direction: 'down',
+        until: 'Eintrag Werk_NETZ_SWU',
+        caution: false,
+      }),
+    ]);
+    const prompt = screen.buildPrompt('instruct', { instruction: 'Scrolle bis X' }, SIZE, 'pixel');
+    expect(prompt).toMatch(/gehört dieses Element in "until"/);
+    const locate = screen.buildPrompt(
+      'locate',
+      { target: 'Liste unter Element', purpose: 'scroll' },
+      SIZE,
+      'pixel'
+    );
+    expect(locate).toMatch(/mitten im scrollbaren Inhalt/);
+  });
+
   test('one unusable step blocks the whole instruction', () => {
     const result = instruct({
       kind: 'instruction',
@@ -134,6 +167,13 @@ describe('companion screen interpretation', () => {
   test("a recorded click keeps the element's own text, a position only adds to it", () => {
     const prompt = screen.buildPrompt('describe_point', { point: { x: 10, y: 20 } }, SIZE, 'pixel');
     expect(prompt).toMatch(/ersetzt ihn nie/);
+    const scrolled = screen.buildPrompt(
+      'describe_point',
+      { point: { x: 10, y: 20 }, purpose: 'scroll' },
+      SIZE,
+      'pixel'
+    );
+    expect(scrolled).toMatch(/den scrollbaren Bereich, in dem der Punkt liegt/);
   });
 
   test('verify reports a match only when the model is sure', () => {
