@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `112f0c287ef45b18d8f50567d0a08f6d7f6dab3797e1e8e3c576db8c977ffada`
+Source SHA-256: `ee2c26f83f2f54b4c1591634a221b26e657d70d18e8d0dccede1da59f612586a`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1103.
+Operation index entries without action: 20/1116.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.
@@ -487,7 +487,7 @@ None.
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"api","ref":"services/api.service.js:542: dynamic emission"}
+- {"service":"api","ref":"services/api.service.js:543: dynamic emission"}
 - {"service":"api","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"api","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"assets","ref":"src/job-store.js:67: dynamic emission"}
@@ -585,7 +585,7 @@ None.
 - {"service":"journal","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"notices","ref":"services/shared-service-notices.service.js:451: spread event handlers"}
+- {"service":"notices","ref":"services/shared-service-notices.service.js:494: spread event handlers"}
 - {"service":"notices","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"notices","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"skill-index","ref":"src/job-store.js:67: dynamic emission"}

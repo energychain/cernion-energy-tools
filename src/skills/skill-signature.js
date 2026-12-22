@@ -16,6 +16,12 @@ function signedMessage({ name, version, headerHash, contentHash }) {
   return Buffer.from(`cet-skill-v1\n${name}\n${version}\n${headerHash}\n${contentHash}`, 'utf8');
 }
 
+// Packages (docs/packages/contract.md) are signed with their own message prefix, so a skill
+// signature can never be presented as a package signature or the other way round.
+function signedPackageMessage({ id, version, contentHash }) {
+  return Buffer.from(`cet-package-v1\n${id}\n${version}\n${contentHash}`, 'utf8');
+}
+
 function loadPrivateKey(pemOrPath) {
   const pem = String(pemOrPath || '').includes('-----BEGIN')
     ? pemOrPath
@@ -45,6 +51,28 @@ function verify(entry, publicKeys = {}) {
   }
 }
 
+function signPackage(entry, privateKey) {
+  return crypto.sign(null, signedPackageMessage(entry), privateKey).toString('base64');
+}
+
+/** @param {object} entry id, version, contentHash, keyId, signature */
+function verifyPackage(entry, publicKeys = {}) {
+  const pem = publicKeys[entry.keyId];
+  if (!pem || typeof entry.signature !== 'string') return false;
+  try {
+    const key = crypto.createPublicKey(pem);
+    if (key.asymmetricKeyType !== 'ed25519') return false;
+    return crypto.verify(
+      null,
+      signedPackageMessage(entry),
+      key,
+      Buffer.from(entry.signature, 'base64')
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Parses SKILLS_REGISTRY_PUBLIC_KEYS: a JSON object keyId → PEM. */
 function parsePublicKeys(raw) {
   if (!raw) return {};
@@ -56,4 +84,13 @@ function parsePublicKeys(raw) {
   }
 }
 
-module.exports = { loadPrivateKey, parsePublicKeys, sign, signedMessage, verify };
+module.exports = {
+  loadPrivateKey,
+  parsePublicKeys,
+  sign,
+  signPackage,
+  signedMessage,
+  signedPackageMessage,
+  verify,
+  verifyPackage,
+};

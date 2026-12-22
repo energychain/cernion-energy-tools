@@ -1,0 +1,33 @@
+{
+  "$id": "cernion:package/trigger.schema.json",
+  "title": "Trigger (triggers/*.yaml): a typical input a case starts with",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "label", "inputKind", "casetype", "description", "firstAnswer"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "label": { "type": "string" },
+    "inputKind": {
+      "enum": ["nachricht", "formular", "email", "bescheid", "rechnung", "dokument", "anfrage"]
+    },
+    "casetype": { "type": "string" },
+    "description": {
+      "type": "string",
+      "description": "What the input is, for a graded language-model signal; not a keyword list"
+    },
+    "examples": { "type": "array", "items": { "type": "string" } },
+    "firstAnswer": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "was_es_ist",
+          "was_drinsteht",
+          "bedeutung_fuer_rolle",
+          "naechster_pruefschritt",
+          "fall_angebot"
+        ]
+      }
+    }
+  }
+}

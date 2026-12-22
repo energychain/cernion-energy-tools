@@ -1,6 +1,7 @@
 'use strict';
 
 const { detailTokens } = require('./micro-agents/provenance');
+const { sourceLabel } = require('./turn-source-faults');
 
 /**
  * Domain-free case state of a work case (BK-01..04).
@@ -186,6 +187,9 @@ function createCaseState() {
     pendingCompletionTurn: 0,
     // The deadline stage already noticed in an answer (Mitdenken 2.2): day and stage.
     deadlineNoticeFor: '',
+    // Sources that failed in a turn and have not answered since (RFP IR-005): source, status,
+    // attempts, first and last time, reference, report item (src/case-source-gaps.js).
+    sourceOutages: [],
     // Follow-up dates of open tasks already noticed (Mitdenken 2.2): action, day and stage.
     followUpNoticesFor: [],
   };
@@ -2951,6 +2955,7 @@ function routeNoteSection(state) {
     list(route.contestedBy).length
       ? `konkurrierende Deutungen: ${route.contestedBy.join(', ')}`
       : '',
+    route.sourceGap ? 'eine Quelle ist nicht erreichbar' : '',
   ].filter(Boolean);
   return [
     '### Routing-Hinweis',
@@ -2993,9 +2998,11 @@ const READINESS = {
   implementation: 'Umsetzung im führenden System durch die befugte Rolle',
 };
 const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET';
+const SOURCE_GAP_BLOCKED = 'bestätigte Einordnung oder Route, solange eine Quelle fehlt';
 // Version of the readiness rules above; raised when a level's criteria change (UAT EVI-004).
-// readiness-2: an open input clarification (RFP FR-INT-005) keeps the case at review at most.
-const READINESS_RULES_VERSION = 'readiness-2';
+// readiness-2: an open source gap keeps the case at review (RFP IR-005).
+// readiness-3: an open input clarification (RFP FR-INT-005) keeps the case at review at most.
+const READINESS_RULES_VERSION = 'readiness-3';
 // The case facts the readiness rests on.
 function readinessFacts(s) {
   // Without a named responsibility the case stays in triage (RFP FR-ROU-004): routing it to
@@ -3012,19 +3019,26 @@ function readinessFacts(s) {
     // Inputs that could not or only partly be read (RFP FR-INT-005): a processing fact, not an
     // assessment. While one is open the case is not complete.
     inputs: require('./input-clarification').openInputs(s),
+    // A source that failed and has not answered since keeps the case at review (RFP IR-005): no
+    // classification or route counts as confirmed while that evidence may be missing.
+    sourceGaps: list(s.sourceOutages),
   };
 }
 function readinessLevel(s, facts) {
   if (!s.workIntent?.task || facts.ownerGap) return 'triage';
-  if (!facts.observed || facts.contested.length || facts.inputs.length) return 'review';
+  if (!facts.observed || facts.contested.length || facts.inputs.length || facts.sourceGaps.length)
+    return 'review';
   if (facts.open.length) return 'decision';
   if (facts.taken && !facts.boundaries.length) return 'implementation';
   return 'processing';
 }
 function readinessMissing(s, facts) {
-  const { envelope, ownerGap, observed, contested, open, inputs } = facts;
+  const { envelope, ownerGap, observed, contested, open, inputs, sourceGaps } = facts;
   return [
     ...(ownerGap ? ['eine benannte zuständige Stelle'] : []),
+    ...[...new Set(sourceGaps.map((row) => sourceLabel(row.source)))].map(
+      (label) => `${label} wieder erreichbar`
+    ),
     ...inputs.map((row) => `lesbare Fassung von „${row.name}“`),
     ...list(envelope.missingMandatory).filter((row) => !CLASSIFICATION_GAPS.has(row)),
     ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
@@ -3057,7 +3071,11 @@ function readinessOf(state) {
     allowedUse: READINESS[level],
     met: readinessMet(s, facts),
     missing: readinessMissing(s, facts),
-    blocked: [...facts.boundaries.map((row) => row.action).filter(Boolean), READINESS_BLOCKED],
+    blocked: [
+      ...facts.boundaries.map((row) => row.action).filter(Boolean),
+      READINESS_BLOCKED,
+      ...(facts.sourceGaps.length ? [SOURCE_GAP_BLOCKED] : []),
+    ],
     ruleVersion: READINESS_RULES_VERSION,
     computedAtTurn: Number.isInteger(s.turn) ? s.turn : null,
   };
@@ -3284,17 +3302,19 @@ function routeConfidenceThreshold(env = process.env) {
   return Number.isFinite(value) && value > 0 && value <= 1 ? value : 0.6;
 }
 
-function provisionalRoute(route, intent = {}) {
+function provisionalRoute(route, intent = {}, { sourceGap = false } = {}) {
   if (!route.primary) return route;
   const lowConfidence =
     Number.isFinite(route.confidence) && route.confidence < routeConfidenceThreshold();
   // Readings the case itself keeps open (features pointing in different directions) also make
   // the route provisional (UAT ROU-003 on cc9021d6: two readings, route stated as foreseen).
   const contested = list(intent.alternativeReadings).length > 0;
-  if (!lowConfidence && intent.ambiguous !== true && !contested) return route;
+  // So does a source that failed and has not answered since (RFP IR-005).
+  if (!lowConfidence && intent.ambiguous !== true && !contested && !sourceGap) return route;
   return {
     ...route,
     provisional: true,
+    ...(sourceGap ? { sourceGap: true } : {}),
     threshold: routeConfidenceThreshold(),
     ...(contested
       ? { contestedBy: list(intent.alternativeReadings).map((row) => row.reading) }
@@ -3446,7 +3466,8 @@ function envelopeOf(state) {
         },
         state?.orgRoute
       ),
-      intent
+      intent,
+      { sourceGap: list(state?.sourceOutages).length > 0 }
     ),
     origin: Object.fromEntries(
       ENVELOPE_FIELDS.map((field) => [field, latest.has(field) ? 'human' : 'model'])

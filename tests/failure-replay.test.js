@@ -221,6 +221,7 @@ describe('shadow replay itself', () => {
         retrievalSource: 'tenant-memory',
         metadata: { key },
       })),
+      flagsByKey: { 'fact-new': ['flag-y'], 'fact-old': ['flag-z'] },
     });
     const ctx = {
       meta: { authUser: { tenantId: 'synthetic-a', userId: 'person-a', roles: ['ROLE_EDM'] } },
@@ -242,6 +243,8 @@ describe('shadow replay itself', () => {
       'personal-agent.collectWorkbenchEvidence',
     ]);
     expect(ctx.call.mock.calls[0][2].meta.workbenchEvidenceAccess).toBeUndefined();
+    // Only the flags of the new statements the answer used are passed on, never their text.
+    expect(result.usedFlags).toEqual(['flag-y']);
     expect((await run({ memoryKeys: ['fact-old'] })).result.passed).toBe(false);
     expect((await run({ answerStatus: 'fallback' })).result).toMatchObject({
       passed: false,

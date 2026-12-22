@@ -7,7 +7,7 @@
   a file was unread. An open input clarification now keeps the case at review at most (triage
   stays triage), each one is named as missing ("lesbare Fassung von „…“", after the owner gap),
   and "Eingangsklärung abgeschlossen" is met only once all of them are resolved. Readiness rules
-  `readiness-2`.
+  `readiness-3` (together with the source-gap rule of IR-005, which introduced `readiness-2`).
 - Each open input has a clarification path: the responsible function of the case from its route,
   or the owner gap (CET never invents an owner), the next step, and a deadline of
   `CET_INPUT_CLARIFICATION_HOURS` (default 48) from its first recording (`recordedAt`). Issues
@@ -29,6 +29,119 @@
   or owner gap, deadline, whether it has passed, and the escalation. The case export
   (`GET /api/workbench/cases/:caseId/state`) carries every input issue as `inputClarifications`.
 
+## Unreleased — Packages: catalog, import, registry and model ids from the catalog
+
+- Packages can be imported: `POST /api/packages/import` takes a file map, checks it against the
+  platform contract and stores it; a version is immutable. Only contract files are accepted.
+- Base packages (`kind: base`) carry params, sources and role labels a family shares; a task
+  package names one with `extends` and may cite its sources.
+- The registry role distributes packages like skills: signed catalog and file maps; a customer
+  instance verifies hash and signature before the import.
+- Chat model ids now come from the package catalog instead of a fixed list. `/v1/models` offers a
+  package's model to a gateway tenant by package assignment and setup; the Netzanschluss-Lotse is
+  offered exactly as before while a tenant has no assignment.
+- SonarCloud findings of the case engines and the contract (from #332 and this change) are fixed:
+  explicit sort order, smaller functions, `node:` imports. Engine results are unchanged (20,000
+  generated cases compared).
+
+## Unreleased — Package contract check sorts with an explicit comparison
+
+- `scripts/check-package-contract.js` sorted package directories and handover ids with the default
+  `sort()`, which SonarCloud rates as a critical reliability bug (S2871). On main that failed the
+  quality gate (reliability rating D on new code), and the deploy wrapper then blocked every deploy.
+  Both sorts now use `localeCompare`; the order of the plain ASCII ids is unchanged.
+
+
+## Unreleased — A failed source leaves a visible gap and a safe state in the case (RFP IR-005)
+
+- A source that fails in a turn of a case (timeout or not reachable) is now kept in the case
+  (`sourceOutages`: source, status, attempts, first and last time, reference). The next turn of the
+  case reads its sources again; each further failed read counts as a retry (`attempts`). A source
+  that answers again, with or without hits, has recovered and its entry goes.
+- While an entry is open the case stays at review (readiness rules `readiness-2`): the missing
+  list names "<Quelle> wieder erreichbar", the blocked list adds "bestätigte Einordnung oder
+  Route, solange eine Quelle fehlt", and the route is provisional.
+- The answer of such a turn says: "Sicherer Zustand: Solange … nicht erreichbar ist, bleiben
+  Einordnung und Route vorläufig; nichts wird freigegeben oder versendet." Sources are named by
+  their German label; an unknown source is "eine weitere Quelle", never an internal id.
+- At `CET_SOURCE_OUTAGE_RETRY_LIMIT` failed reads (default 3) the gap is reported once per case and
+  episode as a HITL item (`kind: source-outage`, role `CET_SOURCE_OUTAGE_ROLE`, default
+  `ROLE_TENANT_ADMIN`, due in 24 h). The payload holds case, source label, attempts, first time
+  and reference only. The answer says once that it was reported. A failed report is logged and
+  tried again with the next turn; it never breaks the turn.
+- Fault injection for acceptance tests: `POST/GET/DELETE /api/workbench/fault-injection`
+  (`{ source, mode: timeout|unavailable, turns: 1..10 }`) makes a source of the own tenant fail on
+  purpose. Only for tenants in `CET_FAULT_INJECTION_TENANTS` and for tenant or platform admins;
+  otherwise 404. Kept in memory per process; every call is logged without tokens.
+- The self-knowledge sources report a code-504 failure as `timeout`. `GET /cases/:caseId/state`
+  shows `sourceOutages`.
+
+## Unreleased — CET tells the person whose question it can now answer (Mitdenken 3.1)
+
+- A failed question is replayed in the background once new tenant facts arrive. A passed replay
+  resolved the case, but the person who asked never learned of it.
+- The remembered question now also keeps who asked it: `actorId`, a snapshot of roles and
+  clearance, and `askedAt`. A rejection keeps the asker of the rejected question only when the
+  same person rejects it.
+- On a passed replay the failure register queues one notice for that person
+  (`notices.enqueueReplay`, kind `replay`, ref `W-`), deduplicated per case and asking time. At
+  their next turn in any conversation the answer starts with "Deine Frage vom 12.12. („…“) kann
+  ich jetzt beantworten – inzwischen liegt neues Wissen dazu vor. Stell sie gern noch einmal."
+- The notice quotes only the start of the person's own question (about 120 characters, cut at a
+  word). The replay's answer and the new facts are never passed on: the replay ran with the
+  context of whoever supplied them. A quote that would not read as a notice is left out.
+- Shown once, only to the asker in their tenant, only while their clearance still covers the one
+  they had when asking, and only with the notice preference `all`. A failing notice is logged and
+  does not stop the replay.
+- No notice when the new facts the replay used carry sensitivity flags beyond the asker's
+  clearance at asking: the notice alone would tell them that restricted knowledge exists. The
+  replay passes on only those flags (`usedFlags`, from tenant memory's `flagsByKey`), never text.
+
+## Unreleased — Packages: configuration on generic case engines (contract 1.0.0)
+
+- A package (`packages/<id>/`) is configuration, not code: a manifest, case types with their
+  checklist, rules with legal basis and review state, handover triggers, triggers (the typical
+  inputs a case starts with) and test cases, all as YAML. A package names the sources each rule
+  rests on and what a tenant may add or override.
+- New generic engines in `src/case-engines/` evaluate packages: declarative conditions, checklist,
+  deadline and sequence rules, handover with note, and the expertise profile. They know no subject
+  and are covered by the domain-free core check.
+- New platform contract in `src/case-packages/` (JSON schemas, major version 1): a package with an
+  unknown operator, role, case type or source, without triggers or without test cases is not
+  loaded. `npm run check:package-contract` and a unit test run every package's own test cases on
+  every change.
+- The Netzanschluss-Lotse now runs as the first package (`netz-anschluss-begleiten`). Checklist,
+  rules and handover moved from code into the package; answers are unchanged (20,000 generated
+  cases compared old against new). Rules a tenant adds now carry `kind: tenant`.
+
+## Unreleased — An ordered result asks its follow-up question once
+
+- When a person orders a result (e.g. "Bereite die Korrektur vor") and CET still needs one answer,
+  the system renders that question once ahead of the result. The model wrote the same question
+  into the result as well, so the answer asked it twice.
+- The result instruction now says what the other answer paths already said: questions to the
+  person stay in the understanding's open points, not in the delivered text. Questions that are
+  part of the ordered output (questions to third parties, a question list) stay content.
+
+## Unreleased — Notices reach chats from the Open WebUI interface again
+
+- Chats from the Open WebUI interface carried no next-turn notice: no handover of a HITL item
+  (Mitdenken 2.2c), no memory or quota notice. Only an explicit question about what is waiting
+  listed them.
+- Cause: Open WebUI 0.12 declares its builtin tools (time, ask_user, knowledge browsing) with
+  every chat from its UI, even with no tool installed. The governance path counted any declared
+  tool as a structured answer and suppressed the notice block. It never runs or answers caller
+  tools, though; its answer is always prose.
+- Now only a requested `response_format` keeps the block out of a governance answer. A notice is
+  still shown once per person, and an explicit queue request still lists everything open.
+
+## Unreleased — Where the scope phase spends its time
+
+- Over the last 40 turns of a test tenant, the scope phase (between retrieval and the case state
+  update) took 34 % of the mean turn time: under 3 s in some turns, 15–70 s in more than half.
+- `phaseTimes` now splits it into its steps: related cases, waiting for the memory job, memory
+  relations, documents, conversation core, self-knowledge search, revalidation, cross-case gate and
+  the rest (`scope…Ms`). The steps add up to `scopeMs`. Diagnostics only; no behaviour change.
 ## Unreleased — Netzanschluss-Lotse: a coaching chat for the Netz-Kundenservice (Cernion Connect)
 
 - New Cernion-Chat product `cernion-netzanschluss-lotse`: a clerk in the customer service of a

@@ -1,0 +1,185 @@
+# Case type: grid connection request. The items follow the nationwide registration form
+# (VDE-AR-N 4100/4105, Anhang E). `order` is the processing order: what has to be clear first
+# comes first. Facts are filled by the understanding step; the engine evaluates them.
+id: netzanschlussbegehren
+label: Netzanschlussbegehren
+typesFact: vorhaben
+plannedDateFact: geplanteInbetriebnahme
+tenantSourceLabel: Unterlagen des Stadtwerks
+tenantRuleTexts:
+  startsBeforePlanned: 'Achtung: Die Regel gilt ab {{validFrom}}, also vor der geplanten Inbetriebnahme am {{planned}}.'
+  endsBeforePlanned: 'Achtung: Die Regel gilt nur bis {{validUntil}}, die Inbetriebnahme ist für {{planned}} geplant.'
+types:
+  - { id: pv, label: PV-Anlage }
+  - { id: balkon_pv, label: Steckersolargerät }
+  - { id: speicher, label: Speicher }
+  - { id: waermepumpe, label: Wärmepumpe }
+  - { id: wallbox, label: Wallbox }
+  - { id: baustrom, label: Baustrom }
+  - { id: hausanschluss_neu, label: neuer Hausanschluss }
+  - { id: leistungserhoehung, label: Leistungserhöhung }
+  - { id: sonstiges, label: Sonstiges }
+derived:
+  # Installed generation power that § 8 Abs. 1 Satz 2 EEG counts (kWp, else inverter kVA).
+  - id: generationKw
+    max: [pvLeistungKwp, wechselrichterKva]
+  - id: smallPlant
+    when:
+      all:
+        - lte: [generationKw, { param: smallPlantKw }]
+        - isTrue: hausanschlussVorhanden
+items:
+  - id: vorhaben
+    order: 1
+    anchor: true
+    label: Art des Vorhabens
+    appliesTo: always
+    mandatory: true
+    done: { nonEmpty: vorhaben }
+    explain: Was soll angeschlossen werden (z. B. PV-Anlage, Speicher, Wallbox)? Davon hängt ab, welche Unterlagen und Regeln gelten.
+    ask: Was genau soll angeschlossen oder geändert werden?
+  - id: anlagenadresse
+    order: 2
+    label: Anschlussort (Anlagenadresse)
+    appliesTo: always
+    mandatory: true
+    done: { isTrue: anlagenadresseBekannt }
+    explain: Der Netzbetreiber prüft den Anschluss immer für einen konkreten Ort; ohne Adresse kann er nicht prüfen, ob das Netz dort reicht.
+    ask: Liegt die Anlagenadresse vor?
+  - id: anschlussnehmer
+    order: 3
+    label: Anschlussnehmer (Eigentümer bzw. dessen Zustimmung)
+    appliesTo: always
+    mandatory: true
+    done: { isTrue: anschlussnehmerBekannt }
+    explain: Anschlussnehmer ist der Eigentümer des Grundstücks. Stellt jemand anderes den Antrag (z. B. Mieter), braucht es die Zustimmung des Eigentümers.
+    ask: Ist klar, wer Anschlussnehmer ist – und ob der Eigentümer zustimmt, falls jemand anderes anmeldet?
+  - id: pv_leistung
+    order: 4
+    label: PV-Modulleistung (kWp)
+    appliesTo: [pv, balkon_pv]
+    mandatory: true
+    done: { known: pvLeistungKwp }
+    explain: Die Modulleistung in kWp ist die Größe der Anlage. Bis 30 kW gelten vereinfachte Regeln (§ 8 Abs. 1 Satz 2 EEG), darüber prüft der Netzbetreiber genauer.
+    ask: Wie groß ist die PV-Anlage in kWp?
+  - id: wechselrichter
+    order: 5
+    label: Wechselrichterleistung (kVA)
+    appliesTo: [pv, speicher]
+    mandatory: true
+    done: { known: wechselrichterKva }
+    explain: Der Wechselrichter bestimmt, wie viel Leistung tatsächlich ins Netz fließen kann. Für die Netzprüfung zählt oft diese Zahl, nicht die kWp.
+    ask: Welche Leistung haben die Wechselrichter (kVA)?
+  - id: speicher
+    order: 6
+    label: 'Speicher: Kapazität, Leistung, Betriebsweise'
+    appliesTo: [speicher]
+    mandatory: true
+    done: { all: [{ known: speicherKwh }, { known: speicherKw }] }
+    explain: Beim Speicher zählen Kapazität (kWh), Lade-/Entladeleistung (kW) und ob er nur PV-Strom speichert oder auch aus dem Netz lädt.
+    ask: Welche Kapazität und Leistung hat der Speicher, und lädt er auch aus dem Netz?
+  - id: einspeisung
+    order: 7
+    label: Einspeiseart (Überschuss / Volleinspeisung)
+    appliesTo: [pv]
+    mandatory: true
+    done: { all: [{ known: einspeisung }, { ne: [einspeisung, unbekannt] }] }
+    explain: 'Überschusseinspeisung: erst selbst verbrauchen, den Rest einspeisen. Volleinspeisung: alles ins Netz. Das ändert Zählerkonzept und Vergütung.'
+    ask: Soll Überschuss eingespeist werden oder alles (Volleinspeisung)?
+  - id: verbraucher_leistung
+    order: 8
+    label: Leistung der Wallbox / Wärmepumpe (kW)
+    appliesTo: [waermepumpe, wallbox]
+    mandatory: true
+    done:
+      all:
+        - any: [{ not: { includes: [vorhaben, wallbox] } }, { known: wallboxKw }]
+        - any: [{ not: { includes: [vorhaben, waermepumpe] } }, { known: waermepumpeKw }]
+    explain: Ab 4,2 kW gilt ein Gerät als steuerbare Verbrauchseinrichtung nach § 14a EnWG – dann muss es steuerbar sein und angemeldet werden.
+    ask: Welche Anschlussleistung hat die Wallbox bzw. Wärmepumpe (kW)?
+  - id: steuerbarkeit_14a
+    order: 9
+    label: Steuerbarkeit nach § 14a EnWG geklärt
+    appliesTo: [speicher, waermepumpe, wallbox]
+    mandatory: false
+    done: { isTrue: steuerbarkeitGeklaert }
+    explain: Neue Wallboxen, Wärmepumpen und netzladende Speicher über 4,2 kW müssen vom Netzbetreiber steuerbar sein. Dafür gibt es reduzierte Netzentgelte.
+    ask: Ist geklärt, wie das Gerät nach § 14a steuerbar angebunden wird?
+  - id: hausanschluss
+    order: 10
+    label: Hausanschluss vorhanden / ausreichend
+    appliesTo: always
+    mandatory: true
+    done: { known: hausanschlussVorhanden }
+    explain: Gibt es schon einen Hausanschluss? Reicht er nicht oder fehlt er, braucht es einen neuen Anschluss oder eine Leistungserhöhung – das dauert länger.
+    ask: Gibt es bereits einen Hausanschluss, und reicht er für das Vorhaben?
+  - id: installateur
+    order: 11
+    label: Eingetragenes Installationsunternehmen benannt
+    appliesTo: [pv, speicher, waermepumpe, wallbox, baustrom, hausanschluss_neu, leistungserhoehung]
+    mandatory: true
+    done:
+      all:
+        - any: [{ isTrue: installateurBenannt }, { isTrue: installateurEingetragen }]
+        - not: { isFalse: installateurEingetragen }
+    explain: Arbeiten an der Kundenanlage darf nur ein im Installateurverzeichnis eines Netzbetreibers eingetragenes Unternehmen ausführen (§ 13 Abs. 2 NAV).
+    ask: Welches Installationsunternehmen führt die Arbeiten aus, und ist es im Installateurverzeichnis eingetragen?
+  - id: datenblaetter
+    order: 12
+    label: Datenblätter / Einheitenzertifikat
+    appliesTo: [pv, speicher, waermepumpe, wallbox]
+    mandatory: true
+    done: { isTrue: datenblaetterVorhanden }
+    explain: 'Der Netzbetreiber braucht die technischen Daten der Geräte (bei Erzeugung: Einheitenzertifikat bzw. Datenblätter nach Anhang E).'
+    ask: Liegen die Datenblätter (und bei Erzeugungsanlagen das Einheitenzertifikat) vor?
+  - id: lageplan
+    order: 13
+    label: Lageplan
+    appliesTo: [hausanschluss_neu, baustrom, leistungserhoehung]
+    mandatory: true
+    done: { isTrue: lageplanVorhanden }
+    explain: Für einen neuen oder geänderten Anschluss muss der Netzbetreiber sehen, wo er liegt.
+    ask: Liegt ein Lageplan vor?
+  - id: zaehlerkonzept
+    order: 14
+    label: Messkonzept / Zählerplatz geklärt
+    appliesTo: [pv, speicher, balkon_pv, waermepumpe, wallbox]
+    mandatory: true
+    done: { isTrue: zaehlerkonzeptGeklaert }
+    explain: Wie wird gemessen (z. B. Zweirichtungszähler, separater Zähler für § 14a)? Der Zählerplatz muss den TAB des Netzbetreibers entsprechen.
+    ask: Ist das Messkonzept geklärt und entspricht der Zählerplatz den TAB?
+  - id: inbetriebnahme
+    order: 15
+    label: Geplanter Inbetriebnahmetermin
+    appliesTo: always
+    mandatory: false
+    done: { known: geplanteInbetriebnahme }
+    explain: Am Termin hängen Fristen (z. B. Registrierung im Marktstammdatenregister) und welche Regeln des Stadtwerks dann gelten.
+    ask: Wann soll die Anlage in Betrieb gehen?
+noteFacts:
+  - label: Vorhaben
+    fact: vorhaben
+    labels:
+      pv: PV-Anlage
+      balkon_pv: Steckersolargerät
+      speicher: Speicher
+      waermepumpe: Wärmepumpe
+      wallbox: Wallbox
+      baustrom: Baustrom
+      hausanschluss_neu: neuer Hausanschluss
+      leistungserhoehung: Leistungserhöhung
+      sonstiges: Sonstiges
+  - { label: PV-Modulleistung, fact: pvLeistungKwp, unit: kWp }
+  - { label: Wechselrichter, fact: wechselrichterKva, unit: kVA }
+  - { label: Speicher, fact: speicherKwh, unit: kWh }
+  - { label: Speicherleistung, fact: speicherKw, unit: kW }
+  - { label: Wallbox, fact: wallboxKw, unit: kW }
+  - { label: Wärmepumpe, fact: waermepumpeKw, unit: kW }
+  - { label: Einspeisung, fact: einspeisung, skip: [unbekannt] }
+  - { label: Spannungsebene, fact: spannungsebene, skip: [unbekannt] }
+  - { label: Eingang Netzanschlussbegehren, fact: antragEingangsdatum }
+  - { label: Unterlagen vollständig seit, fact: unterlagenVollstaendigDatum }
+  - { label: Geplante Inbetriebnahme, fact: geplanteInbetriebnahme }
+contradictions:
+  fact: widersprueche
+  text: beschreibung

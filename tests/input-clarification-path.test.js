@@ -58,7 +58,7 @@ describe('(a) readiness with an open input clarification', () => {
     expect(readiness.level).toBe('review');
     expect(readiness.missing[0]).toBe('lesbare Fassung von „scan.pdf“');
     expect(readiness.met).not.toContain('Eingangsklärung abgeschlossen');
-    expect(readiness.ruleVersion).toBe('readiness-2');
+    expect(readiness.ruleVersion).toBe('readiness-3');
   });
 
   test('a triage case stays triage; the owner gap comes before the input', () => {
