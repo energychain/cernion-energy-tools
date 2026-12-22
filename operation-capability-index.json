@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "21d5ae56842a6e4e875d687a906593e1c0026511cc9cd69ea6703f956e235f02",
+  "sourceOpenApiHash": "c3149522289020352efaf9c993d4bb7ddac19bea4766c459a2b3aafb74248b12",
   "coverage": {
     "rawOperationCount": 1380,
     "operationCount": 1115,
@@ -67002,257 +67002,6 @@
       "aliases": []
     },
     {
-      "operationId": "lotse_meGet",
-      "method": "GET",
-      "path": "/api/lotse/me",
-      "service": "lotse",
-      "action": "lotse.meGet",
-      "summary": "The caller’s own expertise level in the Netzanschluss-Lotse",
-      "tags": [
-        "Netzanschluss-Lotse"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "data_read",
-      "consequenceLevel": "none",
-      "recommendedExecutionMode": "direct",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "lotse.me_get"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "lotse:read"
-      ],
-      "tenantScoped": true,
-      "writesTo": [],
-      "sideEffects": [],
-      "idempotency": "idempotent",
-      "rollbackHint": null,
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "lotse",
-          "me",
-          "caller’s",
-          "own",
-          "expertise",
-          "level",
-          "in",
-          "netzanschluss"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Show me the caller’s own expertise level in the netzanschluss-lotse"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "lotse_meReset",
-      "method": "DELETE",
-      "path": "/api/lotse/me/expertise",
-      "service": "lotse",
-      "action": "lotse.meReset",
-      "summary": "Reset the caller’s own expertise level to junior",
-      "tags": [
-        "Netzanschluss-Lotse"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "object_store_write",
-      "consequenceLevel": "medium",
-      "recommendedExecutionMode": "confirm",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "lotse.me_reset"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "lotse:write"
-      ],
-      "tenantScoped": true,
-      "writesTo": [
-        "lotse"
-      ],
-      "sideEffects": [
-        "deletes_stored_object"
-      ],
-      "idempotency": "idempotent",
-      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "lotse",
-          "me",
-          "reset",
-          "caller’s",
-          "own",
-          "expertise",
-          "level",
-          "to",
-          "junior",
-          "netzanschluss"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Please reset the caller’s own expertise level to junior"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "lotse_profileGet",
-      "method": "GET",
-      "path": "/api/lotse/profile",
-      "service": "lotse",
-      "action": "lotse.profileGet",
-      "summary": "Read the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
-      "tags": [
-        "Netzanschluss-Lotse"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "data_read",
-      "consequenceLevel": "none",
-      "recommendedExecutionMode": "direct",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "lotse.profile_get"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "lotse:read"
-      ],
-      "tenantScoped": true,
-      "writesTo": [],
-      "sideEffects": [],
-      "idempotency": "idempotent",
-      "rollbackHint": null,
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "lotse",
-          "profile",
-          "read",
-          "netzanschluss",
-          "caller’s",
-          "stadtwerk"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Show me read the netzanschluss-lotse profile of the caller’s stadtwerk"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "lotse_profilePut",
-      "method": "PUT",
-      "path": "/api/lotse/profile",
-      "service": "lotse",
-      "action": "lotse.profilePut",
-      "summary": "Set the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
-      "tags": [
-        "Netzanschluss-Lotse"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "object_store_write",
-      "consequenceLevel": "medium",
-      "recommendedExecutionMode": "prepare",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "lotse.profile_put"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "lotse:write"
-      ],
-      "tenantScoped": true,
-      "writesTo": [
-        "lotse"
-      ],
-      "sideEffects": [
-        "creates_or_modifies_stored_object"
-      ],
-      "idempotency": "idempotent",
-      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "lotse",
-          "profile",
-          "put",
-          "set",
-          "netzanschluss",
-          "caller’s",
-          "stadtwerk"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Please set the netzanschluss-lotse profile of the caller’s stadtwerk"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
       "operationId": "mastr-monitor_confirmSubscription",
       "method": "GET",
       "path": "/api/mastr-monitor/confirm/:token",
@@ -75792,6 +75541,293 @@
         "negativeCues": [],
         "examples": [
           "Please import a package version (platform admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_meReset",
+      "method": "DELETE",
+      "path": "/api/packages/me/:packageId",
+      "service": "packages",
+      "action": "packages.meReset",
+      "summary": "Reset the caller’s own expertise profile for a package",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.me_reset"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "packages"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "me",
+          "reset",
+          "caller’s",
+          "own",
+          "expertise",
+          "profile",
+          "package"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please reset the caller’s own expertise profile for a package"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_meGet",
+      "method": "GET",
+      "path": "/api/packages/me/:packageId",
+      "service": "packages",
+      "action": "packages.meGet",
+      "summary": "The caller’s own expertise profile for a package",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.me_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "me",
+          "caller’s",
+          "own",
+          "expertise",
+          "profile",
+          "package"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me the caller’s own expertise profile for a package"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_setupGet",
+      "method": "GET",
+      "path": "/api/packages/setup/:packageId",
+      "service": "packages",
+      "action": "packages.setupGet",
+      "summary": "Setup of a package for the caller’s tenant",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.setup_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "setup",
+          "package",
+          "caller’s",
+          "tenant"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me setup of a package for the caller’s tenant"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_setupPut",
+      "method": "PUT",
+      "path": "/api/packages/setup/:packageId",
+      "service": "packages",
+      "action": "packages.setupPut",
+      "summary": "Replace the setup of a package for the caller’s tenant",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.setup_put"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "packages"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "setup",
+          "put",
+          "replace",
+          "package",
+          "caller’s",
+          "tenant"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please replace the setup of a package for the caller’s tenant"
         ],
         "synonyms": [
           "agent infrastructure",

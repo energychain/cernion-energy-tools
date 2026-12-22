@@ -56034,112 +56034,6 @@
         }
       }
     },
-    "/api/lotse/profile": {
-      "get": {
-        "operationId": "lotse_profileGet",
-        "summary": "Read the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
-        "tags": [
-          "Netzanschluss-Lotse"
-        ],
-        "responses": {
-          "200": {
-            "description": "The profile (enabled=false when not configured)."
-          },
-          "403": {
-            "description": "Not allowed for the caller."
-          }
-        },
-        "description": "Tenant administration only. The profile switches the Lotse on and holds the Stadtwerk’s dated rules, extra checklist items, handover departments and knowledge bases. It contains no conversation content."
-      },
-      "put": {
-        "operationId": "lotse_profilePut",
-        "summary": "Set the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
-        "tags": [
-          "Netzanschluss-Lotse"
-        ],
-        "responses": {
-          "200": {
-            "description": "The stored profile."
-          },
-          "403": {
-            "description": "Not allowed for the caller."
-          },
-          "422": {
-            "description": "Invalid profile."
-          }
-        },
-        "description": "Tenant administration only. Replaces the profile: enabled, stadtwerkName, knowledgeBaseIds, rules (id, title, text, validFrom, validUntil, appliesTo, source, review), extraChecklist (id, label, explain, ask, appliesTo, mandatory, source) and handover (thresholdKw, departments).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              },
-              "example": {
-                "enabled": true,
-                "stadtwerkName": "Stadtwerk Musterstadt",
-                "knowledgeBaseIds": [
-                  "kb_example"
-                ],
-                "rules": [
-                  {
-                    "id": "tab-beiblatt-2027",
-                    "title": "TAB-Beiblatt ab 01.01.2027",
-                    "text": "Zählerplätze mit BKE-Befestigung, wenn das Stadtwerk Messstellenbetreiber ist.",
-                    "validFrom": "2027-01-01",
-                    "appliesTo": [
-                      "pv",
-                      "wallbox",
-                      "waermepumpe"
-                    ],
-                    "source": "TAB-Beiblatt des Stadtwerks"
-                  }
-                ],
-                "handover": {
-                  "thresholdKw": 30
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/lotse/me": {
-      "get": {
-        "operationId": "lotse_meGet",
-        "summary": "The caller’s own expertise level in the Netzanschluss-Lotse",
-        "tags": [
-          "Netzanschluss-Lotse"
-        ],
-        "responses": {
-          "200": {
-            "description": "Own level."
-          },
-          "403": {
-            "description": "Not allowed for the caller."
-          }
-        },
-        "description": "Returns only the caller’s own level (junior, fortgeschritten, experte) and answer preference. Nobody else can read it."
-      }
-    },
-    "/api/lotse/me/expertise": {
-      "delete": {
-        "operationId": "lotse_meReset",
-        "summary": "Reset the caller’s own expertise level to junior",
-        "tags": [
-          "Netzanschluss-Lotse"
-        ],
-        "responses": {
-          "200": {
-            "description": "Level reset."
-          },
-          "403": {
-            "description": "Not allowed for the caller."
-          }
-        }
-      }
-    },
     "/api/mastr-monitor/watches": {
       "post": {
         "operationId": "mastr-monitor_createWatch",
@@ -60780,6 +60674,115 @@
         "parameters": [
           {
             "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/packages/setup/:packageId": {
+      "get": {
+        "operationId": "packages_setupGet",
+        "summary": "Setup of a package for the caller’s tenant",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The setup (enabled=false when not configured)."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "Tenant administration only. enabled, tenantName, knowledgeBaseIds and what the package lets a tenant add: extraChecklist, rules (dated), roles (handover names), params (tenant values). No conversation content.",
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "packages_setupPut",
+        "summary": "Replace the setup of a package for the caller’s tenant",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored setup."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          },
+          "422": {
+            "description": "The setup does not fit the package."
+          }
+        },
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/packages/me/:packageId": {
+      "get": {
+        "operationId": "packages_meGet",
+        "summary": "The caller’s own expertise profile for a package",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The expertise profile."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "Level (junior, fortgeschritten, experte), answer preference and turn count. Only the user sees it; no case content.",
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "packages_meReset",
+        "summary": "Reset the caller’s own expertise profile for a package",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "Reset."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "parameters": [
+          {
+            "name": "packageId",
             "in": "path",
             "required": true,
             "schema": {

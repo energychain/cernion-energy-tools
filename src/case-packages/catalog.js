@@ -49,6 +49,7 @@ function summary(entry) {
     title: m.title,
     family: m.family,
     modelId: m.modelId || null,
+    chat: Boolean(pkg.conversation),
     extends: pkg.base,
     contract: m.contract,
     review: m.review.status,

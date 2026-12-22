@@ -1,11 +1,37 @@
 'use strict';
 
-const { evaluateChecklist } = require('../../src/lotse/checklist');
-const { evaluateRules } = require('../../src/lotse/rules');
-const { evaluateHandover, handoverNote } = require('../../src/lotse/handover');
-const { updateExpertise, answerStyle, initialExpertise } = require('../../src/lotse/expertise');
-const { mergeFacts } = require('../../src/lotse/understanding');
-const { sanitizeProfile } = require('../../src/lotse/profile');
+// The first package (netz-anschluss-begleiten) through the generic runtime: checklist, rules,
+// handover, expertise, fact merge and tenant setup. Ported from the former Lotse tests; the
+// scenarios and expectations are unchanged.
+
+const path = require('node:path');
+const { loadPackage } = require('../../src/case-packages/contract');
+const { createPackageRuntime } = require('../../src/case-packages/runtime');
+const { sanitizeSetup } = require('../../src/case-packages/setup');
+const {
+  updateExpertise,
+  answerStyle,
+  initialExpertise,
+} = require('../../src/case-engines/expertise');
+const { mergeFacts: mergeCaseFacts } = require('../../src/package-turn/understanding');
+
+const pkg = loadPackage(path.join(__dirname, '..', '..', 'packages', 'netz-anschluss-begleiten'));
+const runtime = createPackageRuntime(pkg);
+const casetype = runtime.casetype('netzanschlussbegehren');
+
+// Tenant setup → extensions, as the package turn passes them.
+const ext = (setup = {}) => ({
+  extraChecklist: setup.extraChecklist,
+  rules: setup.rules,
+  roles: setup.roles,
+  params: setup.params,
+});
+const evaluateChecklist = (facts, setup) => runtime.checklist(facts, ext(setup));
+const evaluateRules = (facts, { today, setup, mandatoryOpen = 0 } = {}) =>
+  runtime.rules(facts, { today, mandatoryOpen, extensions: ext(setup) });
+const evaluateHandover = (facts, findings, setup) => runtime.handover(facts, findings, ext(setup));
+const handoverNote = (input) => runtime.note(input);
+const mergeFacts = (previous, update) => mergeCaseFacts(casetype, previous, update);
 
 const pvWithStorage = {
   vorhaben: ['pv', 'speicher'],
@@ -14,7 +40,7 @@ const pvWithStorage = {
   hausanschlussVorhanden: true,
 };
 
-describe('Netzanschluss-Lotse checklist', () => {
+describe('netz-anschluss-begleiten checklist', () => {
   it('asks only for the project type while it is unknown', () => {
     const result = evaluateChecklist({});
     expect(result.items.map((i) => i.id)).toEqual(['vorhaben']);
@@ -42,18 +68,18 @@ describe('Netzanschluss-Lotse checklist', () => {
     expect([...orders].sort((a, b) => a - b)).toEqual(orders);
   });
 
-  it('adds Stadtwerk items from the profile', () => {
-    const profile = {
+  it('adds tenant items from the setup', () => {
+    const setup = {
       extraChecklist: [{ id: 'portal', label: 'Anmeldung im Netzkundenportal', appliesTo: ['pv'] }],
     };
-    const open = evaluateChecklist(pvWithStorage, profile).open.find((i) => i.id === 'sw_portal');
+    const open = evaluateChecklist(pvWithStorage, setup).open.find((i) => i.id === 'sw_portal');
     expect(open).toMatchObject({ tenant: true, mandatory: true });
-    const done = evaluateChecklist({ ...pvWithStorage, extra: { sw_portal: true } }, profile);
+    const done = evaluateChecklist({ ...pvWithStorage, extra: { sw_portal: true } }, setup);
     expect(done.done.some((i) => i.id === 'sw_portal')).toBe(true);
   });
 });
 
-describe('Netzanschluss-Lotse rules', () => {
+describe('netz-anschluss-begleiten rules', () => {
   it('computes the one-month deadline for small plants on an existing connection (§ 8 Abs. 7 EEG)', () => {
     const facts = { ...pvWithStorage, unterlagenVollstaendigDatum: '2027-02-01' };
     const finding = evaluateRules(facts, { today: '2027-02-10' }).find(
@@ -111,8 +137,8 @@ describe('Netzanschluss-Lotse rules', () => {
     expect(evaluateRules({ vorhaben: ['wallbox'], wallboxKw: 3.7 })).toEqual([]);
   });
 
-  it('warns when a Stadtwerk cut-off date falls before the planned commissioning', () => {
-    const profile = {
+  it('warns when a tenant cut-off date falls before the planned commissioning', () => {
+    const setup = {
       rules: [
         {
           id: 'beiblatt-2027',
@@ -124,7 +150,7 @@ describe('Netzanschluss-Lotse rules', () => {
       ],
     };
     const facts = { ...pvWithStorage, geplanteInbetriebnahme: '2027-03-01' };
-    const finding = evaluateRules(facts, { today: '2026-12-22', profile }).find(
+    const finding = evaluateRules(facts, { today: '2026-12-22', setup }).find(
       (f) => f.ruleId === 'sw_beiblatt-2027'
     );
     expect(finding.severity).toBe('warnung');
@@ -134,19 +160,17 @@ describe('Netzanschluss-Lotse rules', () => {
         { vorhaben: ['wallbox'], geplanteInbetriebnahme: '2027-03-01' },
         {
           today: '2026-12-22',
-          profile,
+          setup,
         }
       )
     ).toEqual([]);
   });
 });
 
-describe('Netzanschluss-Lotse handover', () => {
+describe('netz-anschluss-begleiten handover', () => {
   it('hands plants above the threshold to network planning, with a note', () => {
     const facts = { vorhaben: ['pv'], pvLeistungKwp: 99, flexiblerVertragThema: true };
-    const handovers = evaluateHandover(facts, [], {
-      handover: { departments: { netzplanung: 'NP' } },
-    });
+    const handovers = evaluateHandover(facts, [], { roles: { netzplanung: 'NP' } });
     expect(handovers.map((h) => h.id)).toEqual([
       'leistung_ueber_schwelle',
       'flexibler_netzanschluss',
@@ -162,14 +186,14 @@ describe('Netzanschluss-Lotse handover', () => {
     expect(note).toMatch(/PV-Modulleistung: 99 kWp/);
   });
 
-  it('respects a lower Stadtwerk threshold and stays quiet below it', () => {
+  it('respects a lower tenant threshold and stays quiet below it', () => {
     const facts = { vorhaben: ['pv'], pvLeistungKwp: 20 };
     expect(evaluateHandover(facts, [], {})).toEqual([]);
-    expect(evaluateHandover(facts, [], { handover: { thresholdKw: 15 } })).toHaveLength(1);
+    expect(evaluateHandover(facts, [], { params: { handoverThresholdKw: 15 } })).toHaveLength(1);
   });
 });
 
-describe('Netzanschluss-Lotse expertise', () => {
+describe('netz-anschluss-begleiten expertise', () => {
   it('starts junior and rises only with substantive, precise turns', () => {
     let state = initialExpertise();
     state = updateExpertise(state, { substance: 0, precision: 1, completeness: 1, judgement: 1 });
@@ -207,7 +231,7 @@ describe('Netzanschluss-Lotse expertise', () => {
   });
 });
 
-describe('Netzanschluss-Lotse fact merge', () => {
+describe('netz-anschluss-begleiten fact merge', () => {
   it('keeps known facts, adds new ones and records a changed value', () => {
     const { facts, changes } = mergeFacts(
       { vorhaben: ['pv'], pvLeistungKwp: 9.9 },
@@ -215,7 +239,7 @@ describe('Netzanschluss-Lotse fact merge', () => {
     );
     expect(facts).toMatchObject({ vorhaben: ['pv', 'speicher'], pvLeistungKwp: 12 });
     expect(facts.name).toBeUndefined();
-    expect(changes).toEqual([{ key: 'pvLeistungKwp', from: 9.9, to: 12 }]);
+    expect(changes).toEqual([{ name: 'pvLeistungKwp', from: 9.9, to: 12 }]);
   });
 
   it('drops invalid values', () => {
@@ -232,30 +256,39 @@ describe('Netzanschluss-Lotse fact merge', () => {
   });
 });
 
-describe('Netzanschluss-Lotse profile', () => {
-  it('normalises a valid profile and drops unknown fields', () => {
-    const profile = sanitizeProfile({
+describe('netz-anschluss-begleiten tenant setup', () => {
+  it('normalises a valid setup and drops unknown fields', () => {
+    const setup = sanitizeSetup(
+      {
+        enabled: true,
+        tenantName: ' Stadtwerk Musterstadt ',
+        knowledgeBaseIds: ['kb_1', 'kb_1'],
+        rules: [{ id: 'r1', title: 'T', text: 'X', validFrom: '2027-01-01', appliesTo: ['pv'] }],
+        roles: { netzplanung: 'NP' },
+        params: { handoverThresholdKw: 15 },
+        secret: 'x',
+      },
+      pkg
+    );
+    expect(setup).toMatchObject({
       enabled: true,
-      stadtwerkName: ' Stadtwerk Musterstadt ',
-      knowledgeBaseIds: ['kb_1', 'kb_1'],
-      rules: [{ id: 'r1', title: 'T', text: 'X', validFrom: '2027-01-01', appliesTo: ['pv'] }],
-      secret: 'x',
-    });
-    expect(profile).toMatchObject({
-      enabled: true,
-      stadtwerkName: 'Stadtwerk Musterstadt',
+      tenantName: 'Stadtwerk Musterstadt',
       knowledgeBaseIds: ['kb_1'],
+      roles: { netzplanung: 'NP' },
+      params: { handoverThresholdKw: 15 },
     });
-    expect(profile.rules[0]).toMatchObject({ review: 'entwurf', validUntil: null });
-    expect(profile.secret).toBeUndefined();
+    expect(setup.rules[0]).toMatchObject({ review: 'entwurf', validUntil: null });
+    expect(setup.secret).toBeUndefined();
   });
 
   it.each([
     [{ rules: [{ id: 'r', title: 'T', text: 'X', validFrom: '01.01.2027' }] }, /YYYY-MM-DD/],
-    [{ rules: [{ id: 'r', title: 'T', text: 'X', appliesTo: ['rakete'] }] }, /erlaubt/],
-    [{ handover: { thresholdKw: -1 } }, /thresholdKw/],
+    [{ rules: [{ id: 'r', title: 'T', text: 'X', appliesTo: ['rakete'] }] }, /allowed/],
+    [{ params: { handoverThresholdKw: -1 } }, /handoverThresholdKw/],
+    [{ params: { smallPlantKw: 10 } }, /not open/],
+    [{ roles: { einkauf: 'x' } }, /unknown role/],
     [{ extraChecklist: [{ id: 'A B', label: 'x' }] }, /id/],
   ])('rejects invalid input %#', (input, message) => {
-    expect(() => sanitizeProfile(input)).toThrow(message);
+    expect(() => sanitizeSetup(input, pkg)).toThrow(message);
   });
 });

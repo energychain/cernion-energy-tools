@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "ca09f70a8b0076113de88ed02bf2f70ebfce3a6918c35bd2e5594786a76e0021",
+  "sourceHash": "4286875e160795efb71c0ffceffb3cdcfebafa0a6b88256725f64f62ba3d4601",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -212330,14 +212330,6 @@
         "ref": "src/llm-client.js:228: dynamic emission"
       },
       {
-        "service": "lotse",
-        "ref": "src/job-store.js:67: dynamic emission"
-      },
-      {
-        "service": "lotse",
-        "ref": "src/llm-client.js:228: dynamic emission"
-      },
-      {
         "service": "mastr-monitor",
         "ref": "src/job-store.js:67: dynamic emission"
       },
@@ -212388,6 +212380,14 @@
       {
         "service": "osm-geo",
         "ref": "src/job-store.js:67: dynamic emission"
+      },
+      {
+        "service": "packages",
+        "ref": "src/job-store.js:67: dynamic emission"
+      },
+      {
+        "service": "packages",
+        "ref": "src/llm-client.js:228: dynamic emission"
       },
       {
         "service": "personal-agent-work-out-loud-listener",
