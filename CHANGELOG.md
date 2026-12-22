@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Packages: catalog, import, registry and model ids from the catalog
+
+- Packages can be imported: `POST /api/packages/import` takes a file map, checks it against the
+  platform contract and stores it; a version is immutable. Only contract files are accepted.
+- Base packages (`kind: base`) carry params, sources and role labels a family shares; a task
+  package names one with `extends` and may cite its sources.
+- The registry role distributes packages like skills: signed catalog and file maps; a customer
+  instance verifies hash and signature before the import.
+- Chat model ids now come from the package catalog instead of a fixed list. `/v1/models` offers a
+  package's model to a gateway tenant by package assignment and setup; the Netzanschluss-Lotse is
+  offered exactly as before while a tenant has no assignment.
+
 ## Unreleased — Packages: configuration on generic case engines (contract 1.0.0)
 
 - A package (`packages/<id>/`) is configuration, not code: a manifest, case types with their

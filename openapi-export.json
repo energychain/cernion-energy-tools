@@ -60636,6 +60636,159 @@
         }
       }
     },
+    "/api/packages/catalog": {
+      "get": {
+        "operationId": "packages_list",
+        "summary": "Package catalog",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The catalog."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "Every package of this instance (newest version per id): id, version, kind (task|base), title, family, model id, base package, review status, content hash and source (builtin, directory, import)."
+      }
+    },
+    "/api/packages/catalog/:id": {
+      "get": {
+        "operationId": "packages_get",
+        "summary": "One package: manifest after `extends`, case types, rule ids, roles, triggers",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The package."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          },
+          "404": {
+            "description": "Unknown package."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/packages/import": {
+      "post": {
+        "operationId": "packages_import",
+        "summary": "Import a package version (platform admin)",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "Imported (or unchanged when the same content was imported before)."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          },
+          "409": {
+            "description": "The version exists with other content, or the model id is taken."
+          },
+          "422": {
+            "description": "The package violates the contract; `data.errors` lists why."
+          }
+        },
+        "description": "Body: { files: { \"package.yaml\": \"...\", \"casetypes/x.yaml\": \"...\", ... } }. Only contract files are accepted (package.yaml, handover.yaml, README.md, casetypes/, rules/, triggers/, tests/ YAML). The whole package passes the contract check or nothing is stored; `extends` must name a base package of the same family already in the catalog. A stored version is immutable."
+      }
+    },
+    "/api/packages/assignment": {
+      "get": {
+        "operationId": "packages_assignmentRead",
+        "summary": "Packages assigned to the caller’s tenant",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The assignment."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "`assigned: null` means the tenant has no assignment yet and may use every package whose setup it has completed."
+      }
+    },
+    "/api/packages/assignments/:tenantId": {
+      "put": {
+        "operationId": "packages_assignmentPut",
+        "summary": "Set the packages of a tenant (platform admin)",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored assignment."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          },
+          "422": {
+            "description": "Unknown package or a base package."
+          }
+        },
+        "description": "Replaces the list. Every id must be a task package of the catalog.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "packages_assignmentDelete",
+        "summary": "Remove the assignment of a tenant (platform admin)",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed; the tenant is unassigned again."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/personal-agent/chat": {
       "post": {
         "operationId": "personal-agent_chat",
@@ -68430,6 +68583,50 @@
         }
       }
     },
+    "/api/skill-registry-client/skills/registry/packages": {
+      "get": {
+        "operationId": "skill-registry-client_packageCatalog",
+        "summary": "Verified package catalog of the registry (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Package versions the registry offers whose signature verifies; `rejected` lists ids that failed."
+      }
+    },
+    "/api/skill-registry-client/skills/registry/packages/import": {
+      "post": {
+        "operationId": "skill-registry-client_packageImport",
+        "summary": "Import one registry package version into the local catalog (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Fetches the file map, checks content hash and signature, then imports it through the platform contract check (packages.import). A base package named in `extends` must be imported first."
+      }
+    },
     "/api/skill-registry-client/skills/registry/sync": {
       "post": {
         "operationId": "skill-registry-client_syncNow",
@@ -68516,6 +68713,67 @@
             "required": true,
             "schema": {
               "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/skill-registry/registry/packages": {
+      "get": {
+        "operationId": "skill-registry_packages",
+        "summary": "Package catalog of the registry (licence token with scope skills-registry)",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every package version with id, kind, family, model id, base package, review status, content hash and Ed25519 signature over id, version and content hash."
+      }
+    },
+    "/api/skill-registry/registry/packages/:id/:version": {
+      "get": {
+        "operationId": "skill-registry_packageVersion",
+        "summary": "File map of one registry package version",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ]

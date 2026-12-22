@@ -8,7 +8,13 @@
 
 const fs = require('fs');
 const path = require('path');
-const { inspectPackage, CONTRACT_VERSION } = require('../src/case-packages/contract');
+const YAML = require('yaml');
+const {
+  inspectPackage,
+  readPackageFiles,
+  CONTRACT_VERSION,
+} = require('../src/case-packages/contract');
+const { createPackageCatalog } = require('../src/case-packages/catalog');
 const { createPackageRuntime } = require('../src/case-packages/runtime');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -66,8 +72,22 @@ function checkCase(runtime, testCase) {
   return failures;
 }
 
-function checkPackage(dir) {
-  const inspected = inspectPackage(dir);
+/** Catalog of the base packages in `dirs`, for `extends` (task packages are checked one by one). */
+function baseCatalog(dirs) {
+  const catalog = createPackageCatalog();
+  for (const dir of dirs) {
+    try {
+      const files = readPackageFiles(dir);
+      if (YAML.parse(files['package.yaml'] || '')?.kind === 'base') catalog.add(files, { dir });
+    } catch {
+      // reported when the directory itself is checked
+    }
+  }
+  return catalog;
+}
+
+function checkPackage(dir, { resolveBase } = {}) {
+  const inspected = inspectPackage(dir, { resolveBase });
   if (!inspected.ok) return { id: path.basename(dir), errors: inspected.errors, cases: 0 };
   const runtime = createPackageRuntime(inspected.pkg);
   const errors = [];
@@ -78,10 +98,11 @@ function checkPackage(dir) {
 
 function main() {
   const dirs = listPackages();
+  const { resolveBase } = baseCatalog(dirs);
   let failed = false;
   console.log(`Package contract ${CONTRACT_VERSION}: ${dirs.length} package(s)`);
   for (const dir of dirs) {
-    const result = checkPackage(dir);
+    const result = checkPackage(dir, { resolveBase });
     if (result.errors.length) {
       failed = true;
       console.log(`✗ ${result.id}`);
@@ -95,4 +116,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { listPackages, checkPackage, checkCase, PACKAGES_DIR };
+module.exports = { listPackages, baseCatalog, checkPackage, checkCase, PACKAGES_DIR };

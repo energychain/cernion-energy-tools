@@ -12,6 +12,7 @@
  * accepts every major in SUPPORTED_MAJORS, so a breaking change can run next to the old one.
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const Ajv = require('ajv');
@@ -54,17 +55,100 @@ class PackageContractError extends Error {
   }
 }
 
-function readYaml(file) {
-  return YAML.parse(fs.readFileSync(file, 'utf8'));
+// Files a package may contain. Anything else (scripts, binaries, other folders) is refused: a
+// package is configuration only.
+const FILE_PATTERN =
+  /^(package\.yaml|handover\.yaml|README\.md|(casetypes|rules|triggers|tests)\/[a-z0-9][a-z0-9_.-]*\.ya?ml)$/;
+const FILE_LIMITS = Object.freeze({ files: 64, fileBytes: 256 * 1024, totalBytes: 1024 * 1024 });
+
+/** Reads a package directory into a file map { relativePath: text } of contract files. */
+function readPackageFiles(packageDir) {
+  const files = {};
+  const add = (rel) => {
+    files[rel] = fs.readFileSync(path.join(packageDir, rel), 'utf8');
+  };
+  for (const name of ['package.yaml', 'handover.yaml', 'README.md'])
+    if (fs.existsSync(path.join(packageDir, name))) add(name);
+  for (const sub of ['casetypes', 'rules', 'triggers', 'tests']) {
+    const dir = path.join(packageDir, sub);
+    if (!fs.existsSync(dir)) continue;
+    for (const name of fs.readdirSync(dir).sort()) if (/\.ya?ml$/.test(name)) add(`${sub}/${name}`);
+  }
+  return files;
 }
 
-function readDirYaml(dir) {
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir)
-    .filter((name) => /\.ya?ml$/.test(name))
+function fileMapErrors(files) {
+  if (!files || typeof files !== 'object' || Array.isArray(files))
+    return ['files must be an object of path → text'];
+  const errors = [];
+  const entries = Object.entries(files);
+  if (entries.length > FILE_LIMITS.files)
+    errors.push(`too many files (${entries.length}, at most ${FILE_LIMITS.files})`);
+  let total = 0;
+  for (const [rel, text] of entries) {
+    if (!FILE_PATTERN.test(rel)) errors.push(`${rel}: not a package file`);
+    if (typeof text !== 'string') {
+      errors.push(`${rel}: content must be text`);
+      continue;
+    }
+    const bytes = Buffer.byteLength(text, 'utf8');
+    total += bytes;
+    if (bytes > FILE_LIMITS.fileBytes)
+      errors.push(`${rel}: larger than ${FILE_LIMITS.fileBytes} bytes`);
+  }
+  if (total > FILE_LIMITS.totalBytes)
+    errors.push(`package larger than ${FILE_LIMITS.totalBytes} bytes`);
+  return errors;
+}
+
+/** sha256 over the sorted file map; identifies one package version's content. */
+function contentHash(files) {
+  const hash = crypto.createHash('sha256');
+  for (const rel of Object.keys(files).sort()) hash.update(`${rel}\n${files[rel]}\n\0`);
+  return hash.digest('hex');
+}
+
+function parseYamlGroup(files, sub) {
+  return Object.keys(files)
+    .filter((rel) => rel.startsWith(`${sub}/`))
     .sort()
-    .map((name) => ({ file: name, data: readYaml(path.join(dir, name)) }));
+    .map((rel) => ({ file: rel.slice(sub.length + 1), data: YAML.parse(files[rel]) }));
+}
+
+/** "id" or "id@major" → { id, major|null }. */
+function parseBaseRef(ref) {
+  const [id, major] = String(ref).split('@');
+  return { id, major: major === undefined ? null : Number(major) };
+}
+
+function majorOf(version) {
+  return Number(String(version).split('.')[0]);
+}
+
+// A base contributes what task packages of one family share. The task package wins on conflicts.
+function mergeBase(manifest, handover, base) {
+  const byId = new Map(base.manifest.grounding.map((g) => [g.id, g]));
+  for (const g of manifest.grounding) byId.set(g.id, g);
+  const union = (a = [], b = []) => [...new Set([...a, ...b])];
+  return {
+    manifest: {
+      ...manifest,
+      params: { ...base.manifest.params, ...manifest.params },
+      grounding: [...byId.values()],
+      setup: {
+        requires: union(base.manifest.setup?.requires, manifest.setup?.requires),
+        recommends: union(base.manifest.setup?.recommends, manifest.setup?.recommends),
+      },
+      scope: {
+        includes: manifest.scope.includes,
+        excludes: union(base.manifest.scope.excludes, manifest.scope.excludes),
+      },
+    },
+    handover: {
+      roles: { ...base.handover.roles, ...handover.roles },
+      triggers: handover.triggers,
+    },
+  };
 }
 
 function schemaErrors(name, data, where) {
@@ -148,29 +232,57 @@ function checkHandover(handover, errors) {
   }
 }
 
+function checkBase(manifest, base, errors) {
+  if (manifest.kind === 'base') {
+    errors.push('package.yaml: a base package cannot extend another package');
+    return null;
+  }
+  const ref = parseBaseRef(manifest.extends);
+  if (!base) {
+    errors.push(`package.yaml: base package ${manifest.extends} not found`);
+    return null;
+  }
+  if (base.manifest.kind !== 'base') errors.push(`package.yaml: ${ref.id} is not a base package`);
+  if (ref.major !== null && majorOf(base.manifest.version) !== ref.major)
+    errors.push(
+      `package.yaml: base ${ref.id} ${base.manifest.version} does not match @${ref.major}`
+    );
+  if (base.manifest.family !== manifest.family)
+    errors.push(`package.yaml: base ${ref.id} belongs to family ${base.manifest.family}`);
+  if (base.manifest.contract !== manifest.contract)
+    errors.push(`package.yaml: base ${ref.id} was built for contract ${base.manifest.contract}`);
+  return base;
+}
+
 /**
- * Load and check a package directory.
+ * Check a package given as a file map { relativePath: text }.
+ * @param {object} files
+ * @param {object} [options]
+ * @param {(ref: {id: string, major: number|null}) => object|null} [options.resolveBase]
+ *   returns a loaded base package for `extends`
+ * @param {string} [options.dir] directory the files came from (kept on the result)
  * @returns {{ ok: boolean, errors: string[], pkg: object|null }}
  */
-function inspectPackage(packageDir) {
-  const errors = [];
-  const manifestFile = path.join(packageDir, 'package.yaml');
-  if (!fs.existsSync(manifestFile))
+function inspectFiles(files, { resolveBase, dir = null } = {}) {
+  const fileErrors = fileMapErrors(files);
+  if (fileErrors.length) return { ok: false, errors: fileErrors, pkg: null };
+  if (typeof files['package.yaml'] !== 'string')
     return { ok: false, errors: ['package.yaml missing'], pkg: null };
+  const errors = [];
   let manifest;
   let casetypeFiles;
   let ruleFiles;
   let handover;
   let triggerFiles;
   let testFiles;
+  const hasHandover = typeof files['handover.yaml'] === 'string';
   try {
-    manifest = readYaml(manifestFile);
-    casetypeFiles = readDirYaml(path.join(packageDir, 'casetypes'));
-    ruleFiles = readDirYaml(path.join(packageDir, 'rules'));
-    const handoverFile = path.join(packageDir, 'handover.yaml');
-    handover = fs.existsSync(handoverFile) ? readYaml(handoverFile) : { roles: {}, triggers: [] };
-    triggerFiles = readDirYaml(path.join(packageDir, 'triggers'));
-    testFiles = readDirYaml(path.join(packageDir, 'tests'));
+    manifest = YAML.parse(files['package.yaml']);
+    casetypeFiles = parseYamlGroup(files, 'casetypes');
+    ruleFiles = parseYamlGroup(files, 'rules');
+    handover = hasHandover ? YAML.parse(files['handover.yaml']) : { roles: {}, triggers: [] };
+    triggerFiles = parseYamlGroup(files, 'triggers');
+    testFiles = parseYamlGroup(files, 'tests');
   } catch (error) {
     return { ok: false, errors: [`YAML: ${error.message}`], pkg: null };
   }
@@ -182,18 +294,35 @@ function inspectPackage(packageDir) {
   ruleFiles.forEach(({ file, data }) =>
     errors.push(...schemaErrors('rules', data, `rules/${file}`))
   );
-  if (fs.existsSync(path.join(packageDir, 'handover.yaml')))
-    errors.push(...schemaErrors('handover', handover, 'handover.yaml'));
+  if (hasHandover) errors.push(...schemaErrors('handover', handover, 'handover.yaml'));
   triggerFiles.forEach(({ file, data }) =>
     errors.push(...schemaErrors('trigger', data, `triggers/${file}`))
   );
   testFiles.forEach(({ file, data }) =>
     errors.push(...schemaErrors('tests', data, `tests/${file}`))
   );
-  if (!casetypeFiles.length) errors.push('casetypes/: at least one case type is required');
-  if (!triggerFiles.length) errors.push('triggers/: at least one trigger is required');
-  if (!testFiles.length) errors.push('tests/: at least one test file is required');
+  const kind = manifest?.kind || 'task';
+  if (kind === 'base') {
+    // A base package carries shared params, grounding and roles; no case work of its own.
+    if (casetypeFiles.length || ruleFiles.length || triggerFiles.length || testFiles.length)
+      errors.push('a base package contains no case types, rules, triggers or tests');
+    if (manifest?.modelId) errors.push('package.yaml: a base package has no modelId');
+    if (hasHandover && handover?.triggers?.length)
+      errors.push('handover.yaml: a base package defines roles only');
+  } else {
+    if (!casetypeFiles.length) errors.push('casetypes/: at least one case type is required');
+    if (!triggerFiles.length) errors.push('triggers/: at least one trigger is required');
+    if (!testFiles.length) errors.push('tests/: at least one test file is required');
+  }
   if (errors.length) return { ok: false, errors, pkg: null };
+
+  let base = null;
+  if (manifest.extends) {
+    const ref = parseBaseRef(manifest.extends);
+    base = checkBase(manifest, resolveBase ? resolveBase(ref) : null, errors);
+    if (errors.length) return { ok: false, errors, pkg: null };
+    ({ manifest, handover } = mergeBase(manifest, handover, base));
+  }
 
   checkManifest(manifest, errors);
   const casetypes = {};
@@ -223,12 +352,39 @@ function inspectPackage(packageDir) {
   return {
     ok: true,
     errors: [],
-    pkg: { dir: packageDir, manifest, casetypes, rules, handover, triggers, tests },
+    pkg: {
+      dir,
+      kind,
+      manifest,
+      casetypes,
+      rules,
+      handover,
+      triggers,
+      tests,
+      base: base ? { id: base.manifest.id, version: base.manifest.version } : null,
+      contentHash: contentHash(files),
+    },
   };
 }
 
-function loadPackage(packageDir) {
-  const result = inspectPackage(packageDir);
+/**
+ * Load and check a package directory.
+ * @returns {{ ok: boolean, errors: string[], pkg: object|null }}
+ */
+function inspectPackage(packageDir, options = {}) {
+  if (!fs.existsSync(path.join(packageDir, 'package.yaml')))
+    return { ok: false, errors: ['package.yaml missing'], pkg: null };
+  let files;
+  try {
+    files = readPackageFiles(packageDir);
+  } catch (error) {
+    return { ok: false, errors: [`read: ${error.message}`], pkg: null };
+  }
+  return inspectFiles(files, { ...options, dir: packageDir });
+}
+
+function loadPackage(packageDir, options) {
+  const result = inspectPackage(packageDir, options);
   if (!result.ok) throw new PackageContractError(packageDir, result.errors);
   return result.pkg;
 }
@@ -237,7 +393,12 @@ module.exports = {
   CONTRACT_VERSION,
   SUPPORTED_MAJORS,
   ENGINE_VERSIONS,
+  FILE_LIMITS,
   PackageContractError,
+  contentHash,
+  inspectFiles,
   inspectPackage,
   loadPackage,
+  parseBaseRef,
+  readPackageFiles,
 };

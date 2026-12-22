@@ -15,17 +15,39 @@
     "review"
   ],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
-    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
     "contract": {
       "type": "integer",
       "minimum": 1,
       "description": "Major version of the platform contract"
     },
-    "title": { "type": "string", "minLength": 1 },
-    "description": { "type": "string" },
-    "family": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
-    "extends": { "type": "string" },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "family": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "kind": {
+      "enum": ["task", "base"],
+      "description": "task (default): a chat-facing package with case types; base: shared params, grounding and roles that task packages extend"
+    },
+    "extends": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*(@\\d+)?$",
+      "description": "Base package id, optionally with the required major version (id@1)"
+    },
     "modelId": {
       "type": "string",
       "description": "Model id under which chat clients reach the package"
@@ -34,10 +56,22 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "checklist": { "type": "integer", "minimum": 1 },
-        "rules": { "type": "integer", "minimum": 1 },
-        "handover": { "type": "integer", "minimum": 1 },
-        "expertise": { "type": "integer", "minimum": 1 }
+        "checklist": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rules": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "handover": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expertise": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "params": {
@@ -47,10 +81,18 @@
         "additionalProperties": false,
         "required": ["default"],
         "properties": {
-          "default": { "type": ["number", "string", "boolean"] },
-          "tenantOverride": { "type": "boolean" },
-          "basis": { "type": "string" },
-          "description": { "type": "string" }
+          "default": {
+            "type": ["number", "string", "boolean"]
+          },
+          "tenantOverride": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
         }
       }
     },
@@ -58,18 +100,39 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "requires": { "type": "array", "items": { "type": "string" } },
-        "recommends": { "type": "array", "items": { "type": "string" } }
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recommends": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "tenantExtensions": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "checklistItems": { "type": "boolean" },
-        "datedRules": { "type": "boolean" },
-        "roles": { "type": "boolean" },
-        "params": { "type": "array", "items": { "type": "string" } }
+        "checklistItems": {
+          "type": "boolean"
+        },
+        "datedRules": {
+          "type": "boolean"
+        },
+        "roles": {
+          "type": "boolean"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "scope": {
@@ -77,8 +140,19 @@
       "additionalProperties": false,
       "required": ["includes", "excludes"],
       "properties": {
-        "includes": { "type": "array", "minItems": 1, "items": { "type": "string" } },
-        "excludes": { "type": "array", "items": { "type": "string" } }
+        "includes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "excludes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "grounding": {
@@ -89,14 +163,32 @@
         "additionalProperties": false,
         "required": ["id", "title", "layer", "asOf", "review"],
         "properties": {
-          "id": { "type": "string" },
-          "title": { "type": "string" },
-          "layer": { "enum": ["recht", "norm", "branche"] },
-          "citation": { "type": "string" },
-          "url": { "type": "string" },
-          "asOf": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
-          "review": { "enum": ["entwurf", "freigegeben", "abgelaufen", "zurueckgezogen"] },
-          "reviewDue": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "layer": {
+            "enum": ["recht", "norm", "branche"]
+          },
+          "citation": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "asOf": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "review": {
+            "enum": ["entwurf", "freigegeben", "abgelaufen", "zurueckgezogen"]
+          },
+          "reviewDue": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
         }
       }
     },
@@ -105,9 +197,19 @@
       "additionalProperties": false,
       "required": ["status"],
       "properties": {
-        "status": { "enum": ["entwurf", "freigegeben"] },
-        "by": { "type": "array", "items": { "type": "string" } },
-        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+        "status": {
+          "enum": ["entwurf", "freigegeben"]
+        },
+        "by": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
       }
     }
   }

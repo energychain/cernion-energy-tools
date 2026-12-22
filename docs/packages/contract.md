@@ -40,3 +40,63 @@ parameters marked `tenantOverride`. Tenant content never flows back into a packa
 
 Planned next (not built): package import into the skill registry, model id → package resolution for
 any package, language-model replays of conversation cases before deploy.
+
+## Base packages and `extends`
+
+A package has `kind: task` (default) or `kind: base`. A base package carries what the task packages
+of one family share: params, grounding sources, setup requirements, scope exclusions and role labels
+(`handover.yaml` with `roles` and no triggers). It has no case types, rules, triggers, tests or
+model id.
+
+A task package names its base as `extends: <id>` or `extends: <id>@<major>`. The base must be in
+the catalog already, belong to the same family and contract major, and must not extend anything
+itself. Before the cross checks run, the base is merged in; the task package wins on every conflict:
+
+| Part                                                   | Merge                                                    |
+| ------------------------------------------------------ | -------------------------------------------------------- |
+| `params`                                               | base, then task (same name: task)                        |
+| `grounding`                                            | union by id (same id: task); rules may cite base sources |
+| `setup.requires`, `setup.recommends`, `scope.excludes` | union                                                    |
+| `scope.includes`                                       | task only                                                |
+| `handover.roles`                                       | base, then task                                          |
+
+## Catalog and import
+
+The catalog (`src/case-packages/catalog.js`) holds the built-in packages (`packages/`, plus
+directories in `CET_PACKAGES_DIRS`) and imported packages. Base packages load first.
+
+- `GET /api/packages/catalog`, `GET /api/packages/catalog/:id`: catalog and one package (tenant or
+  platform administration).
+- `POST /api/packages/import` with `{ files: { "package.yaml": "…", "casetypes/x.yaml": "…" } }`
+  (platform administration): only contract files (`package.yaml`, `handover.yaml`, `README.md`,
+  YAML in `casetypes/`, `rules/`, `triggers/`, `tests/`), at most 64 files, 256 KiB each, 1 MiB in
+  all. The package passes the whole contract check or nothing is stored. A version is immutable:
+  the same content again is a no-op, other content under the same version is refused (409).
+- A model id belongs to one package id; the newest version answers.
+
+## Distribution through the registry
+
+An instance with the registry role (`SKILLS_ROLE=registry`) lists its package versions at
+`GET /api/registry/packages` and serves the file map of one version at
+`GET /api/registry/packages/:id/:version`, under the same licence as skills. Each entry carries the
+content hash (sha256 over the sorted file map) and an Ed25519 signature over
+`cet-package-v1\n<id>\n<version>\n<contentHash>`, a message distinct from the skill signature.
+
+A customer instance lists the verified entries at `GET /api/skills/registry/packages` and imports
+one version with `POST /api/skills/registry/packages/import` `{ id, version }`: hash and signature
+are checked, then the file map goes through the same import as above. A base package is imported
+before the task packages that extend it.
+
+## Model ids and assignment
+
+A chat model id resolves to a package (`src/package-models.js`): the task package that declares it
+as `modelId`, if a turn adapter exists for the package (`src/package-turn-adapters.js`; a generic
+package turn does not exist yet). `/v1/models` for a gateway token lists a package's model id when
+
+- the tenant's assignment names the package, or the tenant has no assignment yet, and
+- the turn adapter reports the tenant's setup complete.
+
+`PUT|DELETE /api/packages/assignments/:tenantId` (platform administration) set or remove the
+assignment; `GET /api/packages/assignment` shows a tenant administration its own. A chat request
+for a model the assignment excludes is refused (403 `model_not_enabled`). Without the packages
+service, the built-in catalog answers and no tenant has an assignment.
