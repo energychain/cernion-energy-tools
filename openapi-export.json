@@ -75221,6 +75221,164 @@
         }
       }
     },
+    "/api/workbench/fault-injection": {
+      "post": {
+        "operationId": "workbench_faultInjection_set",
+        "summary": "Make a source of the own tenant fail on purpose for 1-10 turns (source, mode and turns are required; acceptance tests only)",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "knowledge-rag",
+                      "knowledge-rag-federated",
+                      "knowledge-gateway",
+                      "datapoint",
+                      "object-store",
+                      "willi-mako",
+                      "analysis-planner",
+                      "capability-read",
+                      "pipeline",
+                      "skills",
+                      "cases",
+                      "tenant-memory",
+                      "documents",
+                      "datasets",
+                      "knowledge-register",
+                      "self-improvement",
+                      "stored-material"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "timeout",
+                      "unavailable"
+                    ]
+                  },
+                  "turns": {
+                    "type": "number"
+                  }
+                }
+              },
+              "examples": {
+                "minimal": {
+                  "value": {
+                    "source": "tenant-memory",
+                    "mode": "unavailable",
+                    "turns": 3
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "workbench_faultInjection_list",
+        "summary": "Active fault injections of the own tenant (acceptance tests only)",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": []
+      },
+      "delete": {
+        "operationId": "workbench_faultInjection_clear",
+        "summary": "Remove all fault injections of the own tenant (acceptance tests only)",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": []
+      }
+    },
     "/api/workbench/exit/cases": {
       "get": {
         "operationId": "workbench_exit_cases",

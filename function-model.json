@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "023cd86d23f63690aeac7a61f1b6d9155da4759e632c697987d60c9988e15136",
+  "sourceHash": "497efb5a3d1bf12ae138652ccda0d42e978c53cbf6cd278fec218d01f785edcf",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1102,
+    "indexOperationCount": 1105,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -9500,6 +9500,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -13468,6 +13472,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -22131,6 +22139,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -33116,6 +33128,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -37386,6 +37402,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -57796,6 +57816,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -68426,6 +68450,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -74393,6 +74421,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -80161,6 +80193,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -86516,6 +86552,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -89794,6 +89834,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -92774,6 +92818,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -101931,6 +101979,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -116007,6 +116059,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -129021,6 +129077,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -132439,6 +132499,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -137908,6 +137972,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -142742,6 +142810,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -147683,6 +147755,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -152675,6 +152751,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -167302,6 +167382,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -167487,6 +167571,14 @@
         {
           "kind": "service",
           "ref": "src/failure-signals.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection-actions.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -177693,6 +177785,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -185189,6 +185285,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -207880,6 +207980,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -212387,7 +212491,7 @@
       },
       {
         "service": "notices",
-        "ref": "services/shared-service-notices.service.js:451: spread event handlers"
+        "ref": "services/shared-service-notices.service.js:494: spread event handlers"
       },
       {
         "service": "notices",

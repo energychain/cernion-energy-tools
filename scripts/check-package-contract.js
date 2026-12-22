@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * Check every package in packages/ against the platform contract and run its deterministic test
+ * cases through the generic engines. Exit code 1 on any violation or failed case.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { inspectPackage, CONTRACT_VERSION } = require('../src/case-packages/contract');
+const { createPackageRuntime } = require('../src/case-packages/runtime');
+
+const ROOT = path.resolve(__dirname, '..');
+const PACKAGES_DIR = path.join(ROOT, 'packages');
+
+function listPackages(dir = PACKAGES_DIR) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(dir, entry.name))
+    .sort((x, y) => x.localeCompare(y));
+}
+
+/** @returns {string[]} failures of one test case */
+function checkCase(runtime, testCase) {
+  const result = runtime.evaluateCase({
+    casetype: testCase.casetype,
+    facts: testCase.facts,
+    today: testCase.today,
+    extensions: testCase.extensions || {},
+  });
+  const failures = [];
+  const expect = testCase.expect || {};
+  for (const want of expect.findings || []) {
+    const got = result.findings.find((f) => f.ruleId === want.ruleId);
+    if (!got) {
+      failures.push(`finding ${want.ruleId} missing`);
+      continue;
+    }
+    if ('dueDate' in want && (got.dueDate ?? null) !== want.dueDate)
+      failures.push(`${want.ruleId}: dueDate ${got.dueDate ?? null}, expected ${want.dueDate}`);
+    if (want.severity && got.severity !== want.severity)
+      failures.push(`${want.ruleId}: severity ${got.severity}, expected ${want.severity}`);
+    if (want.messageIncludes && !String(got.message).includes(want.messageIncludes))
+      failures.push(`${want.ruleId}: message lacks "${want.messageIncludes}"`);
+  }
+  for (const id of expect.noFindings || [])
+    if (result.findings.some((f) => f.ruleId === id)) failures.push(`unexpected finding ${id}`);
+  const ids = (list) => list.map((i) => i.id);
+  for (const id of expect.checklistOpen || [])
+    if (!ids(result.checklist.open).includes(id)) failures.push(`checklist item ${id} not open`);
+  for (const id of expect.checklistDone || [])
+    if (!ids(result.checklist.done).includes(id)) failures.push(`checklist item ${id} not done`);
+  for (const id of expect.checklistAbsent || [])
+    if (ids(result.checklist.items).includes(id)) failures.push(`checklist item ${id} present`);
+  if ('complete' in expect && result.checklist.complete !== expect.complete)
+    failures.push(`checklist complete ${result.checklist.complete}, expected ${expect.complete}`);
+  if (expect.handover) {
+    const got = result.handovers.map((h) => h.id).sort((x, y) => x.localeCompare(y));
+    const want = [...expect.handover].sort((x, y) => x.localeCompare(y));
+    if (JSON.stringify(got) !== JSON.stringify(want))
+      failures.push(`handover ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+  }
+  return failures;
+}
+
+function checkPackage(dir) {
+  const inspected = inspectPackage(dir);
+  if (!inspected.ok) return { id: path.basename(dir), errors: inspected.errors, cases: 0 };
+  const runtime = createPackageRuntime(inspected.pkg);
+  const errors = [];
+  for (const testCase of inspected.pkg.tests)
+    for (const failure of checkCase(runtime, testCase)) errors.push(`${testCase.id}: ${failure}`);
+  return { id: inspected.pkg.manifest.id, errors, cases: inspected.pkg.tests.length };
+}
+
+function main() {
+  const dirs = listPackages();
+  let failed = false;
+  console.log(`Package contract ${CONTRACT_VERSION}: ${dirs.length} package(s)`);
+  for (const dir of dirs) {
+    const result = checkPackage(dir);
+    if (result.errors.length) {
+      failed = true;
+      console.log(`✗ ${result.id}`);
+      result.errors.forEach((e) => console.log(`  - ${e}`));
+    } else {
+      console.log(`✓ ${result.id} (${result.cases} test cases)`);
+    }
+  }
+  process.exit(failed ? 1 : 0);
+}
+
+if (require.main === module) main();
+
+module.exports = { listPackages, checkPackage, checkCase, PACKAGES_DIR };

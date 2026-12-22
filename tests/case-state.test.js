@@ -2015,7 +2015,7 @@ describe('readiness names what it rests on (UAT EVI-004)', () => {
       level: 'review',
       met: expect.arrayContaining(['Aufgabe benannt', 'zuständige Stelle benannt']),
       missing: expect.arrayContaining(['ein in einer Quelle gesehener oder bestätigter Beleg']),
-      ruleVersion: 'readiness-1',
+      ruleVersion: 'readiness-2',
       computedAtTurn: 3,
     });
   });
