@@ -75,7 +75,7 @@ stored per tenant and employee; `GET /api/lotse/me` shows it to the employee,
   `enabled`, `stadtwerkName`, `knowledgeBaseIds`, `rules`, `extraChecklist`, `handover`.
   Stadtwerk documents (TAB supplement, forms, contract models such as flexible connection
   contracts) go into a knowledge base of the tenant; the profile names it.
-- Cases and levels are keyed by tenant and a hash of the employee (and conversation). No action
+- Cases and levels are keyed by tenant and the employee (and conversation). No action
   lists them for anyone else; the buyer sees the configuration only.
 - Persistence: PouchDB at `LOTSE_DB_PATH` (default `./data/lotse`).
 

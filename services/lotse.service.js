@@ -23,7 +23,6 @@
  *   chat           (internal) one conversation turn, called by openai-compatible
  */
 
-const crypto = require('crypto');
 const { Errors } = require('moleculer');
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { principal } = require('../src/domain-router-policy');
@@ -34,14 +33,15 @@ const { initialExpertise } = require('../src/lotse/expertise');
 const OPENAPI_TAG = 'Netzanschluss-Lotse';
 const ADMIN_ROLES = ['ROLE_TENANT_ADMIN', 'ROLE_ADMIN'];
 
-const hash = (value) =>
-  crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 32);
+// Key segment for an identifier: an encoding that cannot collide and keeps ':' out of the key.
+// No hash: the actor id is no secret, and isolation comes from the key holding tenant and actor.
+const part = (value) => Buffer.from(String(value), 'utf8').toString('base64url');
 
 const key = {
   profile: (tenantId) => `lotse:profile:${tenantId}`,
   case: (tenantId, actorId, conversationId) =>
-    `lotse:case:${tenantId}:${hash(actorId)}:${hash(conversationId || 'default')}`,
-  expertise: (tenantId, actorId) => `lotse:expertise:${tenantId}:${hash(actorId)}`,
+    `lotse:case:${tenantId}:${part(actorId)}:${part(conversationId || 'default')}`,
+  expertise: (tenantId, actorId) => `lotse:expertise:${tenantId}:${part(actorId)}`,
 };
 
 function forbidden(message = 'Netzanschluss-Lotse: Zugriff nicht erlaubt.') {
