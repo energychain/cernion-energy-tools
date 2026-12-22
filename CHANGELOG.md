@@ -15,6 +15,14 @@
   explicit sort order, smaller functions, `node:` imports. Engine results are unchanged (20,000
   generated cases compared).
 
+## Unreleased — Package contract check sorts with an explicit comparison
+
+- `scripts/check-package-contract.js` sorted package directories and handover ids with the default
+  `sort()`, which SonarCloud rates as a critical reliability bug (S2871). On main that failed the
+  quality gate (reliability rating D on new code), and the deploy wrapper then blocked every deploy.
+  Both sorts now use `localeCompare`; the order of the plain ASCII ids is unchanged.
+
+
 ## Unreleased — A failed source leaves a visible gap and a safe state in the case (RFP IR-005)
 
 - A source that fails in a turn of a case (timeout or not reachable) is now kept in the case
