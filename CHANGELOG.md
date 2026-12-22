@@ -17,7 +17,9 @@
   The end state of one block is the start state of the next, so blocks can later be chained. A
   view seen before is recognised and its state reused (`/api/companion/states`). Running a block
   checks the start state first and the end state afterwards. Typed values are literal text or a
-  named variable asked for at replay. A step journal records proposed, confirmed, rejected, executed and taken-over
+  named variable asked for at replay. A recorded click keeps the element's own text (a position
+  only adds to it), and a state names what sets the view apart from other masks of the same
+  application, not only the shared frame. A step journal records proposed, confirmed, rejected, executed and taken-over
   steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
 - Chat messages in the companion are sorted by the model into instruction, goal or question
   (`task: instruct`). This is a model decision, not a keyword rule.

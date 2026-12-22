@@ -198,6 +198,7 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
       DATA_NOTICE,
       `Der Nutzer hat bei Punkt [${request.point.x}, ${request.point.y}] geklickt (Pixel des Bildes, ${screen.width}x${screen.height}); die Stelle ist mit einem roten Kreis markiert.`,
       'Beschreibe genau das Element im roten Kreis so, dass man es später auf einem ähnlichen Bildschirm wiederfindet: seine sichtbare Beschriftung wörtlich (bei Eingabefeldern die Beschriftung daneben), Art und Ort (z. B. "Menüeintrag Vertragssuche im geöffneten Menü Vertrag"). Den roten Kreis selbst nicht erwähnen.',
+      'Hat das Element einen eigenen sichtbaren Text (Schaltfläche, Listeneintrag, Reiter, Menüeintrag), gehört dieser Text wörtlich in "label" und in die Beschreibung. Eine Ortsangabe wie "unten rechts" oder "unter Zuletzt gestartet" ergänzt den Text nur und ersetzt ihn nie. Bei einem Symbol ohne Text beschreibe, was es darstellt (z. B. "Lupen-Symbol").',
       'Antworte nur mit JSON: {"label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "description": "wiederauffindbare Beschreibung", "effect": "none|navigation|data_change|unknown"}.',
     ].join('\n');
   }
@@ -228,6 +229,7 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
       'Du siehst ein Bildschirmfoto einer Anwendung. Halte fest, in welchem Zustand sie gerade ist, so dass man diesen Zustand später auf einem ähnlichen Bildschirm wiedererkennt.',
       DATA_NOTICE,
       'Ein Zustand beschreibt die Ansicht, nicht die Daten darin: welche Anwendung, welche Seite oder Maske, welcher Reiter aktiv ist, welche Dialoge offen sind. Merkmale sind dauerhafte Bestandteile dieser Ansicht: Fenster- oder Seitentitel, Menüs, Reiter, Überschriften, Beschriftungen von Feldern und Schaltflächen. Nicht dazu gehören Werte (Namen, Nummern, Beträge, Datumsangaben, Listeninhalte, Feldinhalte) und Status- oder Meldungstexte, die sich ändern.',
+      'Viele Masken einer Anwendung teilen denselben Rahmen (Seitenleiste, Kopfzeile, Suchfeld). Merkmale wie diese allein unterscheiden keine Ansicht. Nenne vor allem, was diese Ansicht von anderen derselben Anwendung unterscheidet: Titel der geöffneten Maske oder des aktiven Reiters im Inhaltsbereich, Überschriften, typische Feldbeschriftungen, offene Dialoge. Der Name nennt Anwendung und Maske, z. B. "Schleupen: Netznutzungsverträge Suche".',
       known.length
         ? `Bekannte Zustände:\n${known
             .map(
@@ -240,7 +242,7 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
             )
             .join(
               '\n'
-            )}\nEntspricht die Ansicht einem davon, gib dessen id in "matchId" an und übernimm seinen Namen; sonst ist "matchId" null.`
+            )}\nEntspricht die Ansicht einem davon, gib dessen id in "matchId" an und übernimm seinen Namen; sonst ist "matchId" null. Ein bekannter Zustand passt nur, wenn auch der Inhaltsbereich übereinstimmt (gleiche Maske, gleicher aktiver Reiter, gleiche offene Dialoge); gleicher Anwendungsrahmen allein reicht nicht.`
         : 'Es sind noch keine Zustände bekannt; "matchId" ist null.',
       `Antworte nur mit JSON: {"matchId": "id oder null", "name": "kurzer Name, z. B. Anwendung: Maske", "features": ["3 bis 6 sichtbare, dauerhafte Merkmale der Ansicht"], "description": "ein Satz"}.`,
     ].join('\n');

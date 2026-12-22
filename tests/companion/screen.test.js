@@ -116,6 +116,13 @@ describe('companion screen interpretation', () => {
     const prompt = screen.buildPrompt('capture_state', { knownStates: known }, SIZE, 'pixel');
     expect(prompt).toMatch(/id abc: Schleupen: Aufgabenübersicht \(Merkmale: Reiter aktiv\)/);
     expect(prompt).toMatch(/nicht die Daten darin/);
+    // The shared frame of an application does not make two masks the same state.
+    expect(prompt).toMatch(/gleicher Anwendungsrahmen allein reicht nicht/);
+  });
+
+  test("a recorded click keeps the element's own text, a position only adds to it", () => {
+    const prompt = screen.buildPrompt('describe_point', { point: { x: 10, y: 20 } }, SIZE, 'pixel');
+    expect(prompt).toMatch(/ersetzt ihn nie/);
   });
 
   test('verify reports a match only when the model is sure', () => {
