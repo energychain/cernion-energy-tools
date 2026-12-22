@@ -8,7 +8,7 @@
  * The Lotse profile of a tenant (see ./profile.js) maps onto the package's tenant extensions.
  */
 
-const path = require('path');
+const path = require('node:path');
 const { loadPackage } = require('../case-packages/contract');
 const { createPackageRuntime } = require('../case-packages/runtime');
 

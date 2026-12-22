@@ -11,6 +11,9 @@
 - Chat model ids now come from the package catalog instead of a fixed list. `/v1/models` offers a
   package's model to a gateway tenant by package assignment and setup; the Netzanschluss-Lotse is
   offered exactly as before while a tenant has no assignment.
+- SonarCloud findings of the case engines and the contract (from #332 and this change) are fixed:
+  explicit sort order, smaller functions, `node:` imports. Engine results are unchanged (20,000
+  generated cases compared).
 
 ## Unreleased — CET tells the person whose question it can now answer (Mitdenken 3.1)
 

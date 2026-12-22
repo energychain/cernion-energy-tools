@@ -11,8 +11,8 @@
  * A model id belongs to exactly one package id; the newest version answers.
  */
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 const YAML = require('yaml');
 const { byCodePoint, inspectFiles, readPackageFiles, PackageContractError } = require('./contract');
 const { createPackageRuntime } = require('./runtime');
@@ -36,6 +36,25 @@ function manifestKind(files) {
   } catch {
     return 'task';
   }
+}
+
+/** Catalog entry of one stored version. */
+function summary(entry) {
+  const { pkg, source } = entry;
+  const m = pkg.manifest;
+  return {
+    id: m.id,
+    version: m.version,
+    kind: pkg.kind,
+    title: m.title,
+    family: m.family,
+    modelId: m.modelId || null,
+    extends: pkg.base,
+    contract: m.contract,
+    review: m.review.status,
+    contentHash: pkg.contentHash,
+    source,
+  };
 }
 
 function createPackageCatalog() {
@@ -144,24 +163,6 @@ function createPackageCatalog() {
       const versions = versionsOf(id);
       return { ...summary(versions[0]), versions: versions.map((e) => e.pkg.manifest.version) };
     });
-  }
-
-  function summary(entry) {
-    const { pkg, source } = entry;
-    const m = pkg.manifest;
-    return {
-      id: m.id,
-      version: m.version,
-      kind: pkg.kind,
-      title: m.title,
-      family: m.family,
-      modelId: m.modelId || null,
-      extends: pkg.base,
-      contract: m.contract,
-      review: m.review.status,
-      contentHash: pkg.contentHash,
-      source,
-    };
   }
 
   function entries() {

@@ -47,7 +47,7 @@ function caller(ctx, roles) {
   } catch {
     p = null;
   }
-  if (!p || !p.roles.some((role) => roles.includes(role)))
+  if (!p?.roles.some((role) => roles.includes(role)))
     fail(`Requires ${roles.join(' or ')}.`, 403, 'PACKAGES_FORBIDDEN');
   return p;
 }

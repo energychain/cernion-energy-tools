@@ -204,6 +204,34 @@ function renderTemplate(template, scope = {}) {
   });
 }
 
+const PATH_OPERATORS = Object.freeze([
+  'known',
+  'isTrue',
+  'isFalse',
+  'nonEmpty',
+  'isDate',
+  'finding',
+]);
+
+function assertOperands(op, arg, where) {
+  if (op === 'all' || op === 'any') {
+    if (!Array.isArray(arg)) throw new Error(`${where}: ${op} needs a list`);
+    arg.forEach((c, i) => assertCondition(c, `${where}.${op}[${i}]`));
+  } else if (op === 'not') {
+    assertCondition(arg, `${where}.not`);
+  } else if (op === 'some') {
+    if (!Array.isArray(arg) || arg.length !== 2)
+      throw new Error(`${where}: some needs [path, condition]`);
+    assertCondition(arg[1], `${where}.some`);
+  } else if (PATH_OPERATORS.includes(op)) {
+    if (typeof arg !== 'string') throw new Error(`${where}: ${op} needs a path`);
+  } else if (!Array.isArray(arg) || arg.length !== 2 || typeof arg[0] !== 'string') {
+    throw new Error(`${where}: ${op} needs [path, value]`);
+  } else if (op === 'includesAny' && !Array.isArray(arg[1])) {
+    throw new Error(`${where}: includesAny needs a list of values`);
+  }
+}
+
 /** Throws on the first invalid operator; used by the contract check. */
 function assertCondition(condition, where = 'condition') {
   if (condition === undefined || condition === null || condition === true) return;
@@ -216,23 +244,7 @@ function assertCondition(condition, where = 'condition') {
   } catch {
     throw new Error(`${where}: unknown operator in ${JSON.stringify(condition)}`);
   }
-  const arg = condition[op];
-  if (op === 'all' || op === 'any') {
-    if (!Array.isArray(arg)) throw new Error(`${where}: ${op} needs a list`);
-    arg.forEach((c, i) => assertCondition(c, `${where}.${op}[${i}]`));
-  } else if (op === 'not') {
-    assertCondition(arg, `${where}.not`);
-  } else if (op === 'some') {
-    if (!Array.isArray(arg) || arg.length !== 2)
-      throw new Error(`${where}: some needs [path, condition]`);
-    assertCondition(arg[1], `${where}.some`);
-  } else if (['known', 'isTrue', 'isFalse', 'nonEmpty', 'isDate', 'finding'].includes(op)) {
-    if (typeof arg !== 'string') throw new Error(`${where}: ${op} needs a path`);
-  } else if (!Array.isArray(arg) || arg.length !== 2 || typeof arg[0] !== 'string') {
-    throw new Error(`${where}: ${op} needs [path, value]`);
-  } else if (op === 'includesAny' && !Array.isArray(arg[1])) {
-    throw new Error(`${where}: includesAny needs a list of values`);
-  }
+  assertOperands(op, condition[op], where);
 }
 
 module.exports = {

@@ -12,9 +12,9 @@
  * accepts every major in SUPPORTED_MAJORS, so a breaking change can run next to the old one.
  */
 
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const Ajv = require('ajv');
 const YAML = require('yaml');
 const { assertCondition } = require('../case-engines/conditions');
@@ -191,7 +191,7 @@ function checkManifest(manifest, errors) {
 }
 
 function checkCasetype(casetype, where, errors) {
-  const typeIds = casetype.types.map((t) => t.id);
+  const typeIds = new Set(casetype.types.map((t) => t.id));
   for (const id of duplicates(casetype.items.map((i) => i.id)))
     errors.push(`${where}: duplicate item ${id}`);
   if (!casetype.items.some((i) => i.anchor))
@@ -200,8 +200,7 @@ function checkCasetype(casetype, where, errors) {
     errors.push(...conditionErrors(item.done, `${where}.items.${item.id}.done`));
     if (Array.isArray(item.appliesTo))
       for (const type of item.appliesTo)
-        if (!typeIds.includes(type))
-          errors.push(`${where}.items.${item.id}: unknown case type ${type}`);
+        if (!typeIds.has(type)) errors.push(`${where}.items.${item.id}: unknown case type ${type}`);
   }
   for (const def of casetype.derived || [])
     if (def.when !== undefined)
@@ -258,6 +257,94 @@ function checkBase(manifest, base, errors) {
   return base;
 }
 
+const fail = (errors) => ({ ok: false, errors, pkg: null });
+
+// Parse every YAML file of the map; throws on a syntax error.
+function parseFiles(files) {
+  const hasHandover = typeof files['handover.yaml'] === 'string';
+  return {
+    manifest: YAML.parse(files['package.yaml']),
+    hasHandover,
+    handover: hasHandover ? YAML.parse(files['handover.yaml']) : { roles: {}, triggers: [] },
+    casetypeFiles: parseYamlGroup(files, 'casetypes'),
+    ruleFiles: parseYamlGroup(files, 'rules'),
+    triggerFiles: parseYamlGroup(files, 'triggers'),
+    testFiles: parseYamlGroup(files, 'tests'),
+  };
+}
+
+const GROUP_SCHEMAS = Object.freeze([
+  ['casetypeFiles', 'casetype', 'casetypes'],
+  ['ruleFiles', 'rules', 'rules'],
+  ['triggerFiles', 'trigger', 'triggers'],
+  ['testFiles', 'tests', 'tests'],
+]);
+
+function schemaCheck(parsed) {
+  const errors = schemaErrors('package', parsed.manifest, 'package.yaml');
+  for (const [group, schema, dirName] of GROUP_SCHEMAS)
+    for (const { file, data } of parsed[group])
+      errors.push(...schemaErrors(schema, data, `${dirName}/${file}`));
+  if (parsed.hasHandover)
+    errors.push(...schemaErrors('handover', parsed.handover, 'handover.yaml'));
+  return errors;
+}
+
+// What a package of its kind must (task) or must not (base) contain.
+function kindCheck(kind, parsed) {
+  const { manifest, handover, casetypeFiles, ruleFiles, triggerFiles, testFiles } = parsed;
+  const errors = [];
+  if (kind === 'base') {
+    // A base package carries shared params, grounding and roles; no case work of its own.
+    if (casetypeFiles.length || ruleFiles.length || triggerFiles.length || testFiles.length)
+      errors.push('a base package contains no case types, rules, triggers or tests');
+    if (manifest?.modelId) errors.push('package.yaml: a base package has no modelId');
+    if (parsed.hasHandover && handover?.triggers?.length)
+      errors.push('handover.yaml: a base package defines roles only');
+    return errors;
+  }
+  if (!casetypeFiles.length) errors.push('casetypes/: at least one case type is required');
+  if (!triggerFiles.length) errors.push('triggers/: at least one trigger is required');
+  if (!testFiles.length) errors.push('tests/: at least one test file is required');
+  return errors;
+}
+
+function collectCasetypes(casetypeFiles, errors) {
+  const casetypes = {};
+  for (const { file, data } of casetypeFiles) {
+    if (casetypes[data.id]) errors.push(`casetypes/${file}: duplicate case type ${data.id}`);
+    casetypes[data.id] = data;
+    checkCasetype(data, `casetypes/${file}`, errors);
+  }
+  return casetypes;
+}
+
+function checkRefs(entries, casetypes, label, errors) {
+  for (const entry of entries)
+    if (!casetypes[entry.casetype])
+      errors.push(`${label}.${entry.id}: unknown case type ${entry.casetype}`);
+}
+
+// Cross checks after `extends` is merged: manifest, case types, rules, handover, references.
+function crossCheck({ manifest, handover }, parsed) {
+  const errors = [];
+  checkManifest(manifest, errors);
+  const casetypes = collectCasetypes(parsed.casetypeFiles, errors);
+  const rules = parsed.ruleFiles.flatMap(({ data }) => data.rules);
+  checkRules(
+    rules,
+    Object.keys(casetypes),
+    manifest.grounding.map((g) => g.id),
+    errors
+  );
+  checkHandover(handover, errors);
+  const triggers = parsed.triggerFiles.map(({ data }) => data);
+  checkRefs(triggers, casetypes, 'triggers', errors);
+  const tests = parsed.testFiles.flatMap(({ data }) => data.cases);
+  checkRefs(tests, casetypes, 'tests', errors);
+  return { errors, casetypes, rules, triggers, tests };
+}
+
 /**
  * Check a package given as a file map { relativePath: text }.
  * @param {object} files
@@ -269,100 +356,40 @@ function checkBase(manifest, base, errors) {
  */
 function inspectFiles(files, { resolveBase, dir = null } = {}) {
   const fileErrors = fileMapErrors(files);
-  if (fileErrors.length) return { ok: false, errors: fileErrors, pkg: null };
-  if (typeof files['package.yaml'] !== 'string')
-    return { ok: false, errors: ['package.yaml missing'], pkg: null };
-  const errors = [];
-  let manifest;
-  let casetypeFiles;
-  let ruleFiles;
-  let handover;
-  let triggerFiles;
-  let testFiles;
-  const hasHandover = typeof files['handover.yaml'] === 'string';
+  if (fileErrors.length) return fail(fileErrors);
+  if (typeof files['package.yaml'] !== 'string') return fail(['package.yaml missing']);
+  let parsed;
   try {
-    manifest = YAML.parse(files['package.yaml']);
-    casetypeFiles = parseYamlGroup(files, 'casetypes');
-    ruleFiles = parseYamlGroup(files, 'rules');
-    handover = hasHandover ? YAML.parse(files['handover.yaml']) : { roles: {}, triggers: [] };
-    triggerFiles = parseYamlGroup(files, 'triggers');
-    testFiles = parseYamlGroup(files, 'tests');
+    parsed = parseFiles(files);
   } catch (error) {
-    return { ok: false, errors: [`YAML: ${error.message}`], pkg: null };
+    return fail([`YAML: ${error.message}`]);
   }
+  const kind = parsed.manifest?.kind || 'task';
+  const structural = [...schemaCheck(parsed), ...kindCheck(kind, parsed)];
+  if (structural.length) return fail(structural);
 
-  errors.push(...schemaErrors('package', manifest, 'package.yaml'));
-  casetypeFiles.forEach(({ file, data }) =>
-    errors.push(...schemaErrors('casetype', data, `casetypes/${file}`))
-  );
-  ruleFiles.forEach(({ file, data }) =>
-    errors.push(...schemaErrors('rules', data, `rules/${file}`))
-  );
-  if (hasHandover) errors.push(...schemaErrors('handover', handover, 'handover.yaml'));
-  triggerFiles.forEach(({ file, data }) =>
-    errors.push(...schemaErrors('trigger', data, `triggers/${file}`))
-  );
-  testFiles.forEach(({ file, data }) =>
-    errors.push(...schemaErrors('tests', data, `tests/${file}`))
-  );
-  const kind = manifest?.kind || 'task';
-  if (kind === 'base') {
-    // A base package carries shared params, grounding and roles; no case work of its own.
-    if (casetypeFiles.length || ruleFiles.length || triggerFiles.length || testFiles.length)
-      errors.push('a base package contains no case types, rules, triggers or tests');
-    if (manifest?.modelId) errors.push('package.yaml: a base package has no modelId');
-    if (hasHandover && handover?.triggers?.length)
-      errors.push('handover.yaml: a base package defines roles only');
-  } else {
-    if (!casetypeFiles.length) errors.push('casetypes/: at least one case type is required');
-    if (!triggerFiles.length) errors.push('triggers/: at least one trigger is required');
-    if (!testFiles.length) errors.push('tests/: at least one test file is required');
-  }
-  if (errors.length) return { ok: false, errors, pkg: null };
-
+  let merged = { manifest: parsed.manifest, handover: parsed.handover };
   let base = null;
-  if (manifest.extends) {
-    const ref = parseBaseRef(manifest.extends);
-    base = checkBase(manifest, resolveBase ? resolveBase(ref) : null, errors);
-    if (errors.length) return { ok: false, errors, pkg: null };
-    ({ manifest, handover } = mergeBase(manifest, handover, base));
+  if (parsed.manifest.extends) {
+    const baseErrors = [];
+    const ref = parseBaseRef(parsed.manifest.extends);
+    base = checkBase(parsed.manifest, resolveBase ? resolveBase(ref) : null, baseErrors);
+    if (baseErrors.length) return fail(baseErrors);
+    merged = mergeBase(parsed.manifest, parsed.handover, base);
   }
 
-  checkManifest(manifest, errors);
-  const casetypes = {};
-  for (const { file, data } of casetypeFiles) {
-    if (casetypes[data.id]) errors.push(`casetypes/${file}: duplicate case type ${data.id}`);
-    casetypes[data.id] = data;
-    checkCasetype(data, `casetypes/${file}`, errors);
-  }
-  const rules = ruleFiles.flatMap(({ data }) => data.rules);
-  checkRules(
-    rules,
-    Object.keys(casetypes),
-    manifest.grounding.map((g) => g.id),
-    errors
-  );
-  checkHandover(handover, errors);
-  const triggers = triggerFiles.map(({ data }) => data);
-  for (const trigger of triggers)
-    if (!casetypes[trigger.casetype])
-      errors.push(`triggers.${trigger.id}: unknown case type ${trigger.casetype}`);
-  const tests = testFiles.flatMap(({ data }) => data.cases);
-  for (const test of tests)
-    if (!casetypes[test.casetype])
-      errors.push(`tests.${test.id}: unknown case type ${test.casetype}`);
-
-  if (errors.length) return { ok: false, errors, pkg: null };
+  const { errors, casetypes, rules, triggers, tests } = crossCheck(merged, parsed);
+  if (errors.length) return fail(errors);
   return {
     ok: true,
     errors: [],
     pkg: {
       dir,
       kind,
-      manifest,
+      manifest: merged.manifest,
       casetypes,
       rules,
-      handover,
+      handover: merged.handover,
       triggers,
       tests,
       base: base ? { id: base.manifest.id, version: base.manifest.version } : null,

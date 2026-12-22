@@ -6,8 +6,8 @@
  * cases through the generic engines. Exit code 1 on any violation or failed case.
  */
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 const YAML = require('yaml');
 const {
   inspectPackage,
@@ -30,18 +30,10 @@ function listPackages(dir = PACKAGES_DIR) {
     .sort(byCodePoint);
 }
 
-/** @returns {string[]} failures of one test case */
-function checkCase(runtime, testCase) {
-  const result = runtime.evaluateCase({
-    casetype: testCase.casetype,
-    facts: testCase.facts,
-    today: testCase.today,
-    extensions: testCase.extensions || {},
-  });
+function findingFailures(findings, expect) {
   const failures = [];
-  const expect = testCase.expect || {};
   for (const want of expect.findings || []) {
-    const got = result.findings.find((f) => f.ruleId === want.ruleId);
+    const got = findings.find((f) => f.ruleId === want.ruleId);
     if (!got) {
       failures.push(`finding ${want.ruleId} missing`);
       continue;
@@ -54,23 +46,47 @@ function checkCase(runtime, testCase) {
       failures.push(`${want.ruleId}: message lacks "${want.messageIncludes}"`);
   }
   for (const id of expect.noFindings || [])
-    if (result.findings.some((f) => f.ruleId === id)) failures.push(`unexpected finding ${id}`);
-  const ids = (list) => list.map((i) => i.id);
-  for (const id of expect.checklistOpen || [])
-    if (!ids(result.checklist.open).includes(id)) failures.push(`checklist item ${id} not open`);
-  for (const id of expect.checklistDone || [])
-    if (!ids(result.checklist.done).includes(id)) failures.push(`checklist item ${id} not done`);
-  for (const id of expect.checklistAbsent || [])
-    if (ids(result.checklist.items).includes(id)) failures.push(`checklist item ${id} present`);
-  if ('complete' in expect && result.checklist.complete !== expect.complete)
-    failures.push(`checklist complete ${result.checklist.complete}, expected ${expect.complete}`);
-  if (expect.handover) {
-    const got = result.handovers.map((h) => h.id).sort(byCodePoint);
-    const want = [...expect.handover].sort(byCodePoint);
-    if (JSON.stringify(got) !== JSON.stringify(want))
-      failures.push(`handover ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
-  }
+    if (findings.some((f) => f.ruleId === id)) failures.push(`unexpected finding ${id}`);
   return failures;
+}
+
+function checklistFailures(checklist, expect) {
+  const ids = (list) => list.map((i) => i.id);
+  const failures = [];
+  for (const id of expect.checklistOpen || [])
+    if (!ids(checklist.open).includes(id)) failures.push(`checklist item ${id} not open`);
+  for (const id of expect.checklistDone || [])
+    if (!ids(checklist.done).includes(id)) failures.push(`checklist item ${id} not done`);
+  for (const id of expect.checklistAbsent || [])
+    if (ids(checklist.items).includes(id)) failures.push(`checklist item ${id} present`);
+  if ('complete' in expect && checklist.complete !== expect.complete)
+    failures.push(`checklist complete ${checklist.complete}, expected ${expect.complete}`);
+  return failures;
+}
+
+function handoverFailures(handovers, expect) {
+  if (!expect.handover) return [];
+  const got = handovers.map((h) => h.id).sort(byCodePoint);
+  const want = [...expect.handover].sort(byCodePoint);
+  return JSON.stringify(got) === JSON.stringify(want)
+    ? []
+    : [`handover ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`];
+}
+
+/** @returns {string[]} failures of one test case */
+function checkCase(runtime, testCase) {
+  const result = runtime.evaluateCase({
+    casetype: testCase.casetype,
+    facts: testCase.facts,
+    today: testCase.today,
+    extensions: testCase.extensions || {},
+  });
+  const expect = testCase.expect || {};
+  return [
+    ...findingFailures(result.findings, expect),
+    ...checklistFailures(result.checklist, expect),
+    ...handoverFailures(result.handovers, expect),
+  ];
 }
 
 /** Catalog of the base packages in `dirs`, for `extends` (task packages are checked one by one). */
