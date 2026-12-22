@@ -10,8 +10,11 @@ function noticeKey(source, event) {
     .digest('hex');
 }
 
+// Kinds that name no function of the model: they are shown whatever the turn is about.
+const PERSONAL_KINDS = ['memory', 'quota', 'handover', 'replay'];
+
 function resolvedNotice(item, model) {
-  if (['memory', 'quota'].includes(item.kind)) return item;
+  if (PERSONAL_KINDS.includes(item.kind)) return item;
   const candidates = resolveFunctionId(item.functionId, { model });
   const matches =
     item.modelSourceHash === model.sourceHash
@@ -34,6 +37,56 @@ function renderNoticeBlock(items, remaining = 0, model) {
   return `Hinweise für dich:\n${lines.join('\n')}`;
 }
 
+// A HITL item that now lies with the person's role (Mitdenken 2.2c): escalated after its due
+// date or redirected to it. Reason only when it reads as plain German for a person.
+function handoverText(item, row) {
+  const due = Date.parse(row?.dueAt || '');
+  const dueText = Number.isFinite(due)
+    ? `, Frist ${new Date(due).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })}`
+    : '';
+  const raw = String(
+    (item.action === 'redirected' ? item.reason : row?.payload?.reason) || ''
+  ).trim();
+  const reason =
+    raw.length <= 160 && require('./workbench-chat-presentation').humanNoticeText(raw) ? raw : '';
+  const head =
+    item.action === 'escalated'
+      ? 'Eine Freigabe ist nach Fristablauf an deine Rolle eskaliert'
+      : 'Eine Freigabe wurde an deine Rolle weitergeleitet';
+  const reasonText = reason ? ` (${reason})` : '';
+  return `${head}${reasonText}${dueText}. Du kannst sie bei deinen offenen Freigaben entscheiden.`;
+}
+
+// The start of a person's own question, cut at a word boundary (deterministic, no model).
+const EXCERPT_CHARS = 120;
+function questionExcerpt(question) {
+  const text = String(question || '')
+    .split(/\s+/u)
+    .filter(Boolean)
+    .join(' ');
+  if (text.length <= EXCERPT_CHARS) return text;
+  const cut = text.slice(0, EXCERPT_CHARS - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space >= EXCERPT_CHARS / 3 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+// A failed question of the person can now be answered (Mitdenken 3.1). The quote is dropped
+// when it would not read as a notice for a person (e.g. a formally worded question).
+function replayText(item) {
+  const asked = Date.parse(item.askedAt || '');
+  if (!Number.isFinite(asked)) return '';
+  const day = new Date(asked).toLocaleDateString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: 'Europe/Berlin',
+  });
+  const tail =
+    'kann ich jetzt beantworten – inzwischen liegt neues Wissen dazu vor. Stell sie gern noch einmal.';
+  const quoted = item.excerpt ? `Deine Frage vom ${day} („${item.excerpt}“) ${tail}` : '';
+  const { humanNoticeText } = require('./workbench-chat-presentation');
+  return quoted && humanNoticeText(quoted) ? quoted : `Deine Frage vom ${day} ${tail}`;
+}
+
 function eligibleNotices(doc, model) {
   return doc.queue
     .filter((item) => doc.turn - item.turn < doc.expireAfterTurns)
@@ -41,7 +94,7 @@ function eligibleNotices(doc, model) {
     .filter(Boolean)
     .filter(
       (item) =>
-        ['memory', 'proposal', 'gap', 'signal'].includes(item.kind) ||
+        ['memory', 'proposal', 'gap', 'signal', 'handover', 'replay'].includes(item.kind) ||
         (typeof item.text === 'string' && Boolean(item.text.trim()))
     )
     .filter(
@@ -52,14 +105,17 @@ function eligibleNotices(doc, model) {
     .sort((a, b) => a.sequence - b.sequence || compareCanonicalStrings(a.ref, b.ref));
 }
 
-function noticeDeliveryOptions(ctx, tools) {
+// Delivery options for a governance turn. Its answer is always prose: caller tool declarations
+// are neither executed nor answered there (Open WebUI declares its builtin tools with every chat
+// from its UI), so only a requested response format makes the turn structured.
+function noticeDeliveryOptions(ctx) {
   if (!ctx.broker?.getLocalService?.('notices')) return [];
   return [
     {
       meta: {
         ...ctx.meta,
         sharedServiceNoticesDefer: true,
-        sharedServiceNoticesStructured: !!ctx.params.response_format || tools.length > 0,
+        sharedServiceNoticesStructured: !!ctx.params.response_format,
       },
     },
   ];
@@ -79,4 +135,8 @@ module.exports = {
   noticeText,
   renderNoticeBlock,
   eligibleNotices,
+  handoverText,
+  questionExcerpt,
+  replayText,
+  PERSONAL_KINDS,
 };

@@ -591,10 +591,7 @@ async function documentReply(
     !reviewStateAsked
   )
     return {
-      caseDocuments: caseDocumentEvidence(
-        documents,
-        await caseDocumentDigests(service, p, documents)
-      ),
+      caseDocuments: await wholeCaseDocuments(service, p, documents),
       storageNote,
     };
   // A statement for the working context is not answered from document excerpts as if it were a
@@ -751,7 +748,8 @@ async function documentReply(
 // attachments the answer got the first 24 sections of four files and invented the rest).
 // First an inventory of every attachment with what this turn read of it; then each document's
 // digest (read whole, see src/case-document-digest.js) or, without one, its sections taken in
-// turns across all documents so that no file is left out for another's tail.
+// turns across all documents so that no file is left out for another's tail. A document that is a
+// table comes with its rows (src/case-table-view.js) instead of, or next to, a digest.
 const MAX_DOCUMENT_SECTIONS = 24;
 const DOCUMENT_INVENTORY_SOURCE = 'Anlagenverzeichnis des Falls';
 // Below this size the sections of all documents fit the answer whole and stay verbatim.
@@ -774,29 +772,60 @@ function documentSectionsOf(document) {
     .filter((hit) => hit.value.trim());
 }
 
-function readingStatus(document, sections, taken, digested) {
-  if (digested) return 'ganz gelesen, als Verdichtung beigefügt';
+function readingStatus({ digest, table, sections, taken }) {
+  if (table?.allRows) return `ganz gelesen, alle ${table.rows} Tabellenzeilen beigefügt`;
+  if (digest && table)
+    return `ganz gelesen, als Verdichtung mit Auswertung über alle ${table.rows} Tabellenzeilen beigefügt, Einzelzeilen nicht beigefügt`;
+  if (digest) return 'ganz gelesen, als Verdichtung beigefügt';
+  return sectionStatus(sections.length, taken);
+}
+
+function sectionStatus(sections, taken) {
   if (!sections) return 'kein lesbarer Text';
   if (taken === sections) return `ganz gelesen (${sections} Abschnitt(e))`;
   if (!taken) return `in diesem Schritt nicht gelesen (0 von ${sections} Abschnitten)`;
   return `teilweise gelesen (${taken} von ${sections} Abschnitten)`;
 }
 
-function caseDocumentEvidence(documents, digests = new Map()) {
+// A document that reaches the answer whole: its table with the rows, its digest, or both.
+function wholeDocumentText({ document, digest, table }) {
+  const size = `${String(document.text || '').length} Zeichen`;
+  const parts = [];
+  if (table?.allRows)
+    parts.push(`Tabelle ${document.name} (${size}) mit allen Zeilen, nach Werten geordnet:`);
+  else if (table)
+    parts.push(
+      `Auswertung über alle ${table.rows} Zeilen der Tabelle ${document.name} (${size}); die Einzelzeilen sind hier nicht beigefügt:`
+    );
+  if (table) parts.push(table.text);
+  if (digest) parts.push(`Verdichtung des ganzen Dokuments ${document.name} (${size}):`, digest);
+  return parts.join('\n');
+}
+
+function caseDocumentEvidence(documents, digests = new Map(), tables = new Map()) {
   const { documentHash } = require('./case-document-digest');
   const ordered = [...documents].sort((a, b) =>
     String(a.name || '').localeCompare(String(b.name || ''), 'de')
   );
   const rows = ordered.map((document) => {
     const digest = digests.get(documentHash(document));
-    return { document, digest, sections: digest ? [] : documentSectionsOf(document), taken: 0 };
+    const table = tables.get(documentHash(document));
+    const whole = Boolean(digest || table?.allRows);
+    return {
+      document,
+      digest,
+      table,
+      whole,
+      sections: whole ? [] : documentSectionsOf(document),
+      taken: 0,
+    };
   });
   const digestHits = rows
-    .filter((row) => row.digest)
-    .map(({ document, digest }) => ({
+    .filter((row) => row.whole)
+    .map(({ document, digest, table }) => ({
       source: document.name,
       retrievalSource: 'documents',
-      value: `Verdichtung des ganzen Dokuments ${document.name} (${String(document.text || '').length} Zeichen):\n${digest}`,
+      value: wholeDocumentText({ document, digest, table }),
       metadata: {
         name: document.name,
         sourceId: document.id || document.name,
@@ -818,7 +847,6 @@ function caseDocumentEvidence(documents, digests = new Map()) {
     }
     round += 1;
   }
-  const total = (row) => (row.digest ? 0 : row.sections.length);
   const inventory = {
     source: DOCUMENT_INVENTORY_SOURCE,
     retrievalSource: 'documents',
@@ -826,7 +854,7 @@ function caseDocumentEvidence(documents, digests = new Map()) {
       `Beigefügte Dateien dieses Falls, vollständige Liste (${rows.length} Datei(en)); andere Dateien gibt es in diesem Fall nicht:`,
       ...rows.map(
         (row, index) =>
-          `${index + 1}. ${row.document.name} – ${String(row.document.text || '').length} Zeichen, ${readingStatus(row.document, total(row), row.taken, Boolean(row.digest))}${row.document.completeness && row.document.completeness !== 'full' ? ', Textübernahme nicht als vollständig bestätigt' : ''}`
+          `${index + 1}. ${row.document.name} – ${String(row.document.text || '').length} Zeichen, ${readingStatus(row)}${row.document.completeness && row.document.completeness !== 'full' ? ', Textübernahme nicht als vollständig bestätigt' : ''}`
       ),
     ].join('\n'),
     metadata: {
@@ -841,10 +869,23 @@ function caseDocumentEvidence(documents, digests = new Map()) {
   return [inventory, ...digestHits, ...sectionHits];
 }
 
-// Digests are made when the documents together exceed what the answer can take verbatim.
-async function caseDocumentDigests(service, p, documents) {
+// Documents that together exceed what the answer can take verbatim are given whole in another
+// form: tables with their rows, everything else as a digest.
+async function wholeCaseDocuments(service, p, documents) {
   const chars = documents.reduce((sum, document) => sum + String(document.text || '').length, 0);
-  if (chars <= DIGEST_ABOVE_CHARS) return new Map();
+  if (chars <= DIGEST_ABOVE_CHARS) return caseDocumentEvidence(documents);
+  const { documentHash } = require('./case-document-digest');
+  const { caseTableView } = require('./case-table-view');
+  const tables = new Map();
+  for (const document of documents) {
+    const table = caseTableView(document);
+    if (table) tables.set(documentHash(document), table);
+  }
+  const prose = documents.filter((document) => !tables.get(documentHash(document))?.allRows);
+  return caseDocumentEvidence(documents, await caseDocumentDigests(service, p, prose), tables);
+}
+
+async function caseDocumentDigests(service, p, documents) {
   try {
     return await require('./case-document-digest').documentDigests(documents, {
       tenantId: p.tenantId,
@@ -963,6 +1004,7 @@ module.exports = {
   documentReply,
   documentFollowup,
   caseDocumentEvidence,
+  wholeCaseDocuments,
   DOCUMENT_INVENTORY_SOURCE,
   renderReview,
   storedPassage,

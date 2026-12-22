@@ -1,0 +1,40 @@
+# Handover triggers. They read structured case facts and rule findings only. Role labels are
+# defaults; the tenant names its own departments in the tenant setup.
+roles:
+  netzplanung: Netzplanung
+  vertrag: Fachbereich Netzanschluss / Verträge
+  netzbetrieb: Netzbetrieb / Messwesen
+  teamleitung: Teamleitung Netz-Kundenservice
+triggers:
+  - id: leistung_ueber_schwelle
+    role: netzplanung
+    when: { gt: [generationKw, { param: handoverThresholdKw }] }
+    reason: 'Erzeugungsleistung {{generationKw}} kW über {{$params.handoverThresholdKw}} kW: individuelle Netzverträglichkeitsprüfung.'
+  - id: mittelspannung
+    role: netzplanung
+    when: { eq: [spannungsebene, mittelspannung] }
+    reason: 'Anschluss in der Mittelspannung: Netzplanung prüft Anschlusspunkt und Netzrückwirkungen.'
+  - id: flexibler_netzanschluss
+    role: vertrag
+    when: { isTrue: flexiblerVertragThema }
+    reason: 'Flexibler Netzanschlussvertrag angefragt: das Angebot macht nur der Fachbereich.'
+  - id: kosten_bkz
+    role: vertrag
+    when: { isTrue: kostenFrage }
+    reason: 'Frage nach Kosten oder Baukostenzuschuss: verbindliche Auskunft nur durch den Fachbereich.'
+  - id: betrieb_ohne_anmeldung
+    role: netzbetrieb
+    when: { finding: reihenfolge_anmeldung_vor_betrieb }
+    reason: 'Anlage ist ohne Anmeldung in Betrieb: Netzbetrieb/Messwesen muss den Fall aufnehmen.'
+  - id: widerspruch_unterlagen
+    role: vertrag
+    when: { some: [widersprueche, { eq: [quelle, stadtwerk] }] }
+    reason: 'Die Unterlagen des Stadtwerks widersprechen sich: der Fachbereich muss klären, was gilt.'
+  - id: beschwerde
+    role: teamleitung
+    when: { isTrue: beschwerdeOderStreit }
+    reason: 'Beschwerde oder Streitfall: an die Teamleitung.'
+  - id: wunsch_nutzer
+    role: netzplanung
+    when: { isTrue: nutzerWuenschtUebergabe }
+    reason: Übergabe ausdrücklich gewünscht.

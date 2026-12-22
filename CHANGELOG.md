@@ -8,6 +8,167 @@
 - On a request to carry on, CET says in one sentence what is there, chooses the step that brings
   the task furthest with the information at hand, and works it out in the same answer. A question
   about the next step stays short, and parts missing from a partial delivery still come first.
+## Unreleased — Package contract check sorts with an explicit comparison
+
+- `scripts/check-package-contract.js` sorted package directories and handover ids with the default
+  `sort()`, which SonarCloud rates as a critical reliability bug (S2871). On main that failed the
+  quality gate (reliability rating D on new code), and the deploy wrapper then blocked every deploy.
+  Both sorts now use `localeCompare`; the order of the plain ASCII ids is unchanged.
+
+## Unreleased — A failed source leaves a visible gap and a safe state in the case (RFP IR-005)
+
+- A source that fails in a turn of a case (timeout or not reachable) is now kept in the case
+  (`sourceOutages`: source, status, attempts, first and last time, reference). The next turn of the
+  case reads its sources again; each further failed read counts as a retry (`attempts`). A source
+  that answers again, with or without hits, has recovered and its entry goes.
+- While an entry is open the case stays at review (readiness rules `readiness-2`): the missing
+  list names "<Quelle> wieder erreichbar", the blocked list adds "bestätigte Einordnung oder
+  Route, solange eine Quelle fehlt", and the route is provisional.
+- The answer of such a turn says: "Sicherer Zustand: Solange … nicht erreichbar ist, bleiben
+  Einordnung und Route vorläufig; nichts wird freigegeben oder versendet." Sources are named by
+  their German label; an unknown source is "eine weitere Quelle", never an internal id.
+- At `CET_SOURCE_OUTAGE_RETRY_LIMIT` failed reads (default 3) the gap is reported once per case and
+  episode as a HITL item (`kind: source-outage`, role `CET_SOURCE_OUTAGE_ROLE`, default
+  `ROLE_TENANT_ADMIN`, due in 24 h). The payload holds case, source label, attempts, first time
+  and reference only. The answer says once that it was reported. A failed report is logged and
+  tried again with the next turn; it never breaks the turn.
+- Fault injection for acceptance tests: `POST/GET/DELETE /api/workbench/fault-injection`
+  (`{ source, mode: timeout|unavailable, turns: 1..10 }`) makes a source of the own tenant fail on
+  purpose. Only for tenants in `CET_FAULT_INJECTION_TENANTS` and for tenant or platform admins;
+  otherwise 404. Kept in memory per process; every call is logged without tokens.
+- The self-knowledge sources report a code-504 failure as `timeout`. `GET /cases/:caseId/state`
+  shows `sourceOutages`.
+## Unreleased — CET tells the person whose question it can now answer (Mitdenken 3.1)
+
+- A failed question is replayed in the background once new tenant facts arrive. A passed replay
+  resolved the case, but the person who asked never learned of it.
+- The remembered question now also keeps who asked it: `actorId`, a snapshot of roles and
+  clearance, and `askedAt`. A rejection keeps the asker of the rejected question only when the
+  same person rejects it.
+- On a passed replay the failure register queues one notice for that person
+  (`notices.enqueueReplay`, kind `replay`, ref `W-`), deduplicated per case and asking time. At
+  their next turn in any conversation the answer starts with "Deine Frage vom 12.12. („…“) kann
+  ich jetzt beantworten – inzwischen liegt neues Wissen dazu vor. Stell sie gern noch einmal."
+- The notice quotes only the start of the person's own question (about 120 characters, cut at a
+  word). The replay's answer and the new facts are never passed on: the replay ran with the
+  context of whoever supplied them. A quote that would not read as a notice is left out.
+- Shown once, only to the asker in their tenant, only while their clearance still covers the one
+  they had when asking, and only with the notice preference `all`. A failing notice is logged and
+  does not stop the replay.
+- No notice when the new facts the replay used carry sensitivity flags beyond the asker's
+  clearance at asking: the notice alone would tell them that restricted knowledge exists. The
+  replay passes on only those flags (`usedFlags`, from tenant memory's `flagsByKey`), never text.
+## Unreleased — Packages: configuration on generic case engines (contract 1.0.0)
+
+- A package (`packages/<id>/`) is configuration, not code: a manifest, case types with their
+  checklist, rules with legal basis and review state, handover triggers, triggers (the typical
+  inputs a case starts with) and test cases, all as YAML. A package names the sources each rule
+  rests on and what a tenant may add or override.
+- New generic engines in `src/case-engines/` evaluate packages: declarative conditions, checklist,
+  deadline and sequence rules, handover with note, and the expertise profile. They know no subject
+  and are covered by the domain-free core check.
+- New platform contract in `src/case-packages/` (JSON schemas, major version 1): a package with an
+  unknown operator, role, case type or source, without triggers or without test cases is not
+  loaded. `npm run check:package-contract` and a unit test run every package's own test cases on
+  every change.
+- The Netzanschluss-Lotse now runs as the first package (`netz-anschluss-begleiten`). Checklist,
+  rules and handover moved from code into the package; answers are unchanged (20,000 generated
+  cases compared old against new). Rules a tenant adds now carry `kind: tenant`.
+
+## Unreleased — An ordered result asks its follow-up question once
+
+- When a person orders a result (e.g. "Bereite die Korrektur vor") and CET still needs one answer,
+  the system renders that question once ahead of the result. The model wrote the same question
+  into the result as well, so the answer asked it twice.
+- The result instruction now says what the other answer paths already said: questions to the
+  person stay in the understanding's open points, not in the delivered text. Questions that are
+  part of the ordered output (questions to third parties, a question list) stay content.
+
+## Unreleased — Notices reach chats from the Open WebUI interface again
+
+- Chats from the Open WebUI interface carried no next-turn notice: no handover of a HITL item
+  (Mitdenken 2.2c), no memory or quota notice. Only an explicit question about what is waiting
+  listed them.
+- Cause: Open WebUI 0.12 declares its builtin tools (time, ask_user, knowledge browsing) with
+  every chat from its UI, even with no tool installed. The governance path counted any declared
+  tool as a structured answer and suppressed the notice block. It never runs or answers caller
+  tools, though; its answer is always prose.
+- Now only a requested `response_format` keeps the block out of a governance answer. A notice is
+  still shown once per person, and an explicit queue request still lists everything open.
+
+## Unreleased — Where the scope phase spends its time
+
+- Over the last 40 turns of a test tenant, the scope phase (between retrieval and the case state
+  update) took 34 % of the mean turn time: under 3 s in some turns, 15–70 s in more than half.
+- `phaseTimes` now splits it into its steps: related cases, waiting for the memory job, memory
+  relations, documents, conversation core, self-knowledge search, revalidation, cross-case gate and
+  the rest (`scope…Ms`). The steps add up to `scopeMs`. Diagnostics only; no behaviour change.
+## Unreleased — Netzanschluss-Lotse: a coaching chat for the Netz-Kundenservice (Cernion Connect)
+
+- New Cernion-Chat product `cernion-netzanschluss-lotse`: a clerk in the customer service of a
+  Stadtwerk talks through a grid connection request; the Lotse asks back, explains briefly and
+  checks the request from all sides. The general assistant is unchanged.
+- Off per tenant until the tenant administration enables it (`PUT /api/lotse/profile`); only then
+  does the Cernion-Chat discovery (`GET /v1/models` with a gateway token) list it.
+- Checklist after the registration form (VDE-AR-N 4100/4105, Anhang E), extended by the
+  Stadtwerk's own items; deadlines and sequences as fixed rules with their legal basis (§ 8 Abs.
+  5–7 EEG 2023, § 5 Abs. 5 MaStRV, § 14a EnWG, § 13 Abs. 2 NAV) plus dated Stadtwerk rules (e.g. a
+  TAB supplement from a cut-off date). Every rule is marked as not yet reviewed until a specialist
+  signs it off.
+- Fixed handover triggers (above 30 kW or the Stadtwerk's threshold, medium voltage, flexible
+  connection contracts, costs, operation without registration, contradicting Stadtwerk
+  documents, complaints) with a handover note.
+- The Lotse starts every employee as junior and adapts to the expertise it measures from the
+  quality of the answers (graded model signals, no keywords), stored per employee. Cases are kept
+  per employee and conversation; the buyer configures the profile and sees no content.
+- Fixed: the Connect admin endpoints (`/api/connect/connections`, `/api/connect/usage`, …) were
+  only reachable under a doubled prefix (`/api/connect/connect/…`).
+
+## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
+
+- A governance item escalated after its due date, or redirected to another role, was visible
+  only in the HITL list. Nobody holding the new role was told.
+- The notices service now records both events per tenant (`hitl.item.escalated`, and
+  `hitl.item.decision` with `redirected`). At the next turn of a person holding the new role, the
+  answer carries a notice: "Eine Freigabe ist nach Fristablauf an deine Rolle eskaliert" or
+  "… an deine Rolle weitergeleitet", with the reason when it reads as plain German, the new due
+  date and, for a case, its reference.
+- Shown once per person, only while the item is open and still lies with that role. Persons
+  without the role see nothing. Entries older than 14 days are not adopted.
+- The organisation model names functions, never persons, so the role is matched at the turn
+  against the person's own roles; no person directory is added.
+## Unreleased — CET reminds of due follow-ups of open tasks (Mitdenken 2.2)
+
+- Open tasks (`nextActions`) now also carry the calendar day of their follow-up (`controlDay`,
+  YYYY-MM-DD), read by the understanding only when `controlDate` names day, month and year.
+- When a follow-up day known before this turn is today or tomorrow, or has passed, the next answer
+  in the case names it once per stage, with the task and the responsible function, e.g.
+  "Wiedervorlage: … (Sachbearbeitung Messwesen), fällig morgen (21.12.2026)." It comes after the
+  deadline notice. At most three follow-ups are named per answer.
+- A follow-up whose day changes in this turn gives no notice until the next one.
+## Unreleased — An attached table reaches the answer with its rows
+
+- When the attachments of a case together exceed what an answer can take verbatim, a table came
+  only as a digest of a few figures and quotes. An order that reconciles another document with the
+  table (a risk list against a deployment plan of 260 rows) could not be worked out.
+- A table is now carried with every row, made by format alone and without a model: repeated values
+  are written once as groups, each group names its row count, ranges and sums, and every row keeps
+  its number (`src/case-table-view.js`). Other text of the file is added as it stands.
+- A table that does not fit even so comes as counts and sums per value over all rows, next to its
+  digest; the list of attachments says that the single rows are not included.
+- The step that writes a missing work order or section now gets the files of the case, at the same
+  length as the answer. It had received only cases and company methods: the documents carry no
+  mark for the review, so the earlier fix for this step never reached them.
+## Unreleased — A case named by its number is read alone and with its notes (RFP FR-COR-004)
+
+- A question about a case named by its number (F-12) read the summary and history of every visible
+  case one after the other and then kept the named one. With 89 cases this exceeded the two-second
+  read budget, and the answer said the cases could not be read. Now only the named case is read.
+- The named case is bound the same way when the question was classified as a question about CET's
+  own knowledge instead of a case search. That path returned only the summary, without the notes
+  and tasks of the case.
+- Without a number the visible cases are read side by side. The diagnostic log for named numbers no
+  longer scans the whole case store and no longer delays the read.
 
 ## Unreleased — The background reflection sees the turns before the current one
 

@@ -9,6 +9,85 @@ function matches(value, terms) {
   const content = normalizePhrase(value);
   return terms.some((term) => content.includes(normalizePhrase(term)));
 }
+// The visible cases with the number the person sees (F-12).
+async function withDisplayRefs(service, p, states) {
+  if (!service.store?.existingDisplayRef) return states.map((state) => ({ state }));
+  return Promise.all(
+    states.map(async (state) => ({
+      state,
+      displayRef: await service.store.existingDisplayRef({
+        tenantId: p.tenantId,
+        caseId: state.cetCaseId,
+      }),
+    }))
+  );
+}
+// One case with its summary; `candidate` only when the case has content of its own.
+async function readCase(service, router, p, { state, displayRef }) {
+  const [summary, turnMemory] = await Promise.all([
+    router.readCaseSummary(p, state),
+    service.loadTurnMemory ? service.loadTurnMemory(p, state.cetCaseId) : null,
+  ]);
+  const situation = state.knownContext?.situation;
+  const hasContent =
+    situation?.concern ||
+    situation?.situation ||
+    turnMemory?.lastSafeConclusion ||
+    (!service.loadTurnMemory && summary.summary);
+  if (!hasContent) return { state, summary };
+  const caseWork = Object.values(state.caseWork || {}).some((value) => value?.trim())
+    ? { caseWork: state.caseWork, situation: situation?.situation }
+    : null;
+  return {
+    state,
+    summary,
+    candidate: {
+      caseId: state.cetCaseId,
+      displayRef: displayRef || null,
+      summary: summary.summary,
+      topic: situation?.concern,
+      situation: situation?.situation,
+      memory: turnMemory || caseWork,
+    },
+  };
+}
+// Where a named case number is lost (UAT SEC-002): counts and numbers only, no content. The
+// number points to a case id; the log says whether that case is stored and visible.
+async function logNamedCases(service, router, p, { named, states, candidates, inQuestion }) {
+  if (!service.logger?.info) return;
+  const lookups = service.store?.caseIdsForDisplayRef ? [...named] : [];
+  const idsByRef = await Promise.all(
+    lookups.map((ref) =>
+      service.store
+        .caseIdsForDisplayRef({ tenantId: p.tenantId, ref })
+        .then((ids) => ids.map((caseId) => ({ ref, caseId })))
+        .catch(() => [])
+    )
+  );
+  const pointers = await Promise.all(
+    idsByRef.flat().map(async ({ ref, caseId }) => {
+      const doc = await router.db
+        ?.get(`${encodeURIComponent(p.tenantId)}:${encodeURIComponent(caseId)}`)
+        .catch((error) => ({ missing: error.status || true }));
+      return {
+        ref,
+        inStore: Boolean(doc && !doc.missing),
+        disposition: doc?.disposition || null,
+        tenantMatches: doc?.tenantId === p.tenantId,
+        hasCaseId: Boolean(doc?.cetCaseId),
+        visibleState: states.some((state) => state.cetCaseId === caseId),
+      };
+    })
+  );
+  service.logger.info('Workbench case search by number', {
+    pointers,
+    named: [...named],
+    visible: states.length,
+    visibleWithNumber: inQuestion.length,
+    matched: candidates.map((item) => item.displayRef),
+  });
+}
+
 async function searchKnowledge(service, ctx, p, situation, scope = {}) {
   const semanticRequested = situation.caseSearch?.requested === true;
   const terms = [
@@ -17,6 +96,13 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
   ].filter(Boolean);
   const evidence = [],
     trace = [];
+  // A test run may make a source fail on purpose (RFP IR-005, src/fault-injection.js).
+  const injectable = (source, task) => () => {
+    require('./fault-injection').failIfInjected(p.tenantId, source, {
+      requestId: ctx.requestID,
+    });
+    return task();
+  };
   const read = async (source, task) => {
     if (source === 'datasets' && situation.dataQuestion && !situation.dataQuestion.requested) {
       trace.push({ source, called: false, status: 'skipped', hitCount: 0, ms: 0 });
@@ -25,7 +111,7 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
     const started = performance.now();
     try {
       const hits = await require('./workbench-capability-loop').withinToolBudget(
-        task,
+        injectable(source, task),
         source === 'cases' && semanticRequested
           ? require('./workbench-understanding').llmOptions(p.tenantId).timeoutMs + 1000
           : 2000
@@ -43,7 +129,7 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
         source,
         called: true,
         // An exhausted tool budget is a timeout, not an unreachable source (RFP IR-005, NFR-003).
-        status: error?.code === 504 ? 'timeout' : 'unavailable',
+        status: Number(error?.code) === 504 ? 'timeout' : 'unavailable',
         hitCount: 0,
         ms: Math.round(performance.now() - started),
       });
@@ -66,108 +152,37 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
     const searchable = states.filter(
       (state) => !(scope.conversationCaseId && state.cetCaseId === scope.conversationCaseId)
     );
+    const caseSearch = require('./workbench-case-search');
+    // The case number the person sees (F-12): a named number binds the case directly, and only
+    // that case is read. Reading every visible case one after the other to keep one of them
+    // exceeded the read budget (UAT COR-004 on 5c94b0c6: 89 cases, timeout in 3 of 6 turns).
+    const query = semanticRequested
+      ? situation.caseSearch.query || situation.selfKnowledge?.query
+      : terms[0];
+    const named = caseSearch.namedDisplayRefs(query);
+    const numbered = await withDisplayRefs(service, p, searchable);
+    const inQuestion = numbered.filter(({ displayRef }) =>
+      named.has(String(displayRef || '').toUpperCase())
+    );
+    const direct = named.size > 0 && (semanticRequested || inQuestion.length > 0);
+    const loaded = await Promise.all(
+      (direct ? inQuestion : numbered).map((item) => readCase(service, router, p, item))
+    );
+    const candidates = loaded.map(({ candidate }) => candidate).filter(Boolean);
+    // Diagnosis only: it neither delays the read nor makes it fail.
+    if (named.size)
+      logNamedCases(service, router, p, { named, states, candidates, inQuestion }).catch(() => {});
     const hits = [];
-    const candidates = [];
-    // The case number the person sees (F-12): a named number binds the case directly.
-    const displayRefs = service.store?.existingDisplayRef
-      ? await Promise.all(
-          searchable.map((state) =>
-            service.store.existingDisplayRef({ tenantId: p.tenantId, caseId: state.cetCaseId })
-          )
-        )
-      : [];
-    for (const [index, state] of searchable.entries()) {
-      const summary = await router.readCaseSummary(p, state);
-      const turnMemory = service.loadTurnMemory
-        ? await service.loadTurnMemory(p, state.cetCaseId)
-        : null;
-      const situation = state.knownContext?.situation;
-      if (
-        situation?.concern ||
-        situation?.situation ||
-        turnMemory?.lastSafeConclusion ||
-        (!service.loadTurnMemory && summary.summary)
-      )
-        candidates.push({
-          caseId: state.cetCaseId,
-          displayRef: displayRefs[index] || null,
-          summary: summary.summary,
-          topic: situation?.concern,
-          situation: situation?.situation,
-          memory:
-            turnMemory ||
-            (Object.values(state.caseWork || {}).some((value) => value?.trim())
-              ? { caseWork: state.caseWork, situation: situation?.situation }
-              : null),
-        });
-      if (!semanticRequested && matches(JSON.stringify(summary), terms)) {
+    if (!semanticRequested && !direct) {
+      for (const { state, summary } of loaded) {
+        if (!matches(JSON.stringify(summary), terms)) continue;
         const ref = await service.store.caseDisplayRef({
           tenantId: p.tenantId,
           caseId: state.cetCaseId,
         });
         hits.push(hit('cases', `Fall ${ref}`, `Fall ${ref}: ${summary.summary}`));
       }
-    }
-    if (semanticRequested) {
-      const caseSearch = require('./workbench-case-search');
-      const query = situation.caseSearch.query || situation.selfKnowledge?.query;
-      const named = caseSearch.namedDisplayRefs(query);
-      // Where a named case number is lost (UAT SEC-002): counts and numbers only, no content.
-      // Store-side counts: all case documents, those of this tenant and how they are filtered.
-      const stored = named.size
-        ? await router.db
-            ?.allDocs({ include_docs: true })
-            .then(({ rows }) => {
-              const own = rows.map((row) => row.doc).filter((doc) => doc?.tenantId === p.tenantId);
-              return {
-                total: rows.length,
-                tenant: own.length,
-                discarded: own.filter((doc) => doc.disposition === 'discarded').length,
-                withFlags: own.filter((doc) => (doc.sensitivityFlags || []).length).length,
-                withoutCaseId: own.filter((doc) => !doc.cetCaseId).length,
-              };
-            })
-            .catch(() => null)
-        : null;
-      // Where the named number points: its case id and that case's document in the case store.
-      const lookups = named.size && service.store?.caseIdsForDisplayRef ? [...named] : [];
-      const idsByRef = await Promise.all(
-        lookups.map((ref) =>
-          service.store
-            .caseIdsForDisplayRef({ tenantId: p.tenantId, ref })
-            .then((ids) => ids.map((caseId) => ({ ref, caseId })))
-            .catch(() => [])
-        )
-      );
-      const pointers = await Promise.all(
-        idsByRef.flat().map(async ({ ref, caseId }) => {
-          const doc = await router.db
-            ?.get(`${encodeURIComponent(p.tenantId)}:${encodeURIComponent(caseId)}`)
-            .catch((error) => ({ missing: error.status || true }));
-          return {
-            ref,
-            inStore: Boolean(doc && !doc.missing),
-            disposition: doc?.disposition || null,
-            tenantMatches: doc?.tenantId === p.tenantId,
-            hasCaseId: Boolean(doc?.cetCaseId),
-            visibleState: states.some((state) => state.cetCaseId === caseId),
-          };
-        })
-      );
-      if (named.size)
-        service.logger?.info?.('Workbench case search by number', {
-          pointers,
-          stored,
-          named: [...named],
-          visible: states.length,
-          candidates: candidates.length,
-          withNumber: candidates.filter((item) => item.displayRef).length,
-          matched: candidates
-            .filter((item) => named.has(String(item.displayRef || '').toUpperCase()))
-            .map((item) => item.displayRef),
-          visibleWithNumber: displayRefs.filter((ref) => named.has(String(ref || '').toUpperCase()))
-            .length,
-        });
+    } else {
       const selected = await caseSearch.selectSemanticCases(query, candidates, p.tenantId);
       for (const item of selected) {
         if (router.loadCase) {

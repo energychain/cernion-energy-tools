@@ -18,7 +18,7 @@ const rateQuotaStore = require('../src/rate-quota-store');
 const tracing = require('../src/tracing');
 const { mergeObservabilityContext } = require('../src/observability-context');
 const { rolesFromToken, gatewayForbidden } = require('../src/auth/token-policy');
-const { SUPPORTED_MODELS, GOVERNANCE_MODEL } = require('../src/openai-models');
+const { SUPPORTED_MODELS, GOVERNANCE_MODEL, LOTSE_MODEL } = require('../src/openai-models');
 const { hasRole } = require('../src/auth/rbac');
 const { validateTenantId, isTenantAllowed } = require('../src/tenant-context');
 const {
@@ -1110,6 +1110,20 @@ const OPENAI_MODEL_CATALOG = Object.freeze({
   ),
 });
 
+// Cernion-Chat products a gateway tenant has switched on (e.g. the Netzanschluss-Lotse). A
+// failing lookup only hides the product; discovery itself never fails on it.
+async function gatewayProductModels(broker, tenantId) {
+  if (!tenantId) return [];
+  try {
+    const { enabled } = await broker.call('lotse.enabled', { tenantId });
+    return enabled
+      ? [{ id: LOTSE_MODEL, object: 'model', created: 1700000000, owned_by: 'cernion' }]
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 async function handleOpenAiModels(req, res) {
   const token = extractRawToken(req);
   const verification = token?.startsWith('ck_')
@@ -1119,7 +1133,10 @@ async function handleOpenAiModels(req, res) {
     verification?.valid && verification.type === 'gateway'
       ? {
           ...OPENAI_MODEL_CATALOG,
-          data: OPENAI_MODEL_CATALOG.data.filter((model) => model.id === GOVERNANCE_MODEL),
+          data: [
+            ...OPENAI_MODEL_CATALOG.data.filter((model) => model.id === GOVERNANCE_MODEL),
+            ...(await gatewayProductModels(this.broker, verification.tenantId)),
+          ],
         }
       : OPENAI_MODEL_CATALOG;
   res.setHeader('X-Cernion-Build', buildInfo().fingerprint);

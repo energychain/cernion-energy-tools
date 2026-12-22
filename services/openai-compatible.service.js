@@ -13,7 +13,13 @@ const {
   renderWorkbenchResponse,
 } = require('../src/workbench-intent-router');
 
-const { FACADE_MODEL, GOVERNANCE_MODEL, SUPPORTED_MODELS } = require('../src/openai-models');
+const {
+  FACADE_MODEL,
+  GOVERNANCE_MODEL,
+  LOTSE_MODEL,
+  PRODUCT_MODELS,
+  SUPPORTED_MODELS,
+} = require('../src/openai-models');
 const { gatewayForbidden } = require('../src/auth/token-policy');
 const FACADE_IMAGE_MODEL = 'cernion-image-mvp';
 const MAX_IMAGE_COUNT = 4;
@@ -522,8 +528,9 @@ module.exports = {
         // caller requested stream=true — this action must stay transport-agnostic.
         const requestedModel = String(ctx.params.model || FACADE_MODEL).trim() || FACADE_MODEL;
         const gateway = ctx.meta.apiToken?.type === 'gateway';
-        if (gateway && requestedModel !== GOVERNANCE_MODEL) gatewayForbidden();
-        if (!SUPPORTED_MODELS.has(requestedModel)) {
+        if (gateway && requestedModel !== GOVERNANCE_MODEL && requestedModel !== LOTSE_MODEL)
+          gatewayForbidden();
+        if (!SUPPORTED_MODELS.has(requestedModel) && !PRODUCT_MODELS.has(requestedModel)) {
           throw openAiError(
             `Unsupported model '${requestedModel}'. Use '${FACADE_MODEL}' or '${GOVERNANCE_MODEL}'.`,
             400,
@@ -587,6 +594,12 @@ module.exports = {
           delete metadata.openWebuiUserId;
           delete metadata.openWebuiOrgId;
           delete metadata.openWebuiUserEmail;
+        }
+
+        // Cernion-Chat product: the Netzanschluss-Lotse answers on its own path (services/lotse);
+        // the governance assistant below is not involved.
+        if (requestedModel === LOTSE_MODEL) {
+          return require('../src/lotse/completion').lotseCompletion(ctx, messages, metadata);
         }
 
         // Pasted screenshots arrive as image parts; they join the turn's files and are read there.
@@ -667,7 +680,7 @@ module.exports = {
               correlationId: metadata.correlationId,
               ...(isReadOnlyIntent(intentMode) ? { cetCaseId: metadata.cetCaseId } : {}),
             },
-            ...noticeDeliveryOptions(ctx, tools)
+            ...noticeDeliveryOptions(ctx)
           );
           const rendered = compactMarkdown(
             renderWorkbenchResponse(workbench, intentMode, followup),

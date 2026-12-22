@@ -180,6 +180,7 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   Skills: 'platform',
   'Skill Registry': 'platform',
   'Cernion Connect': 'platform',
+  'Netzanschluss-Lotse': 'platform',
   'Self-improvement': 'platform',
   'Actor Personas': 'platform',
   'Agent Manifest': 'platform',
