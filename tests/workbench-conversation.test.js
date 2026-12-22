@@ -165,6 +165,18 @@ describe('Workbench understands, answers with evidence, and keeps the case in th
     expect(send).not.toHaveBeenCalled();
   });
 
+  test('the scope phase is split into its steps, which add up to it', async () => {
+    const { phaseTimes } = await call(productionMail, 'scope-parts-clock');
+    const parts = Object.entries(phaseTimes).filter(
+      ([key]) => key.startsWith('scope') && key !== 'scopeMs'
+    );
+    expect(parts.map(([key]) => key)).toEqual(
+      expect.arrayContaining(['scopeRelatedMs', 'scopeMemoryWaitMs', 'scopeGateMs', 'scopeRestMs'])
+    );
+    const sum = parts.reduce((total, [, ms]) => total + ms, 0);
+    expect(Math.abs(sum - phaseTimes.scopeMs)).toBeLessThanOrEqual(parts.length);
+  });
+
   afterEach(async () => {
     await broker.stop();
     fs.rmSync(dir, { recursive: true, force: true });

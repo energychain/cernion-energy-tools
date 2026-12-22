@@ -11,6 +11,34 @@
   tools, though; its answer is always prose.
 - Now only a requested `response_format` keeps the block out of a governance answer. A notice is
   still shown once per person, and an explicit queue request still lists everything open.
+## Unreleased — Where the scope phase spends its time
+
+- Over the last 40 turns of a test tenant, the scope phase (between retrieval and the case state
+  update) took 34 % of the mean turn time: under 3 s in some turns, 15–70 s in more than half.
+- `phaseTimes` now splits it into its steps: related cases, waiting for the memory job, memory
+  relations, documents, conversation core, self-knowledge search, revalidation, cross-case gate and
+  the rest (`scope…Ms`). The steps add up to `scopeMs`. Diagnostics only; no behaviour change.
+## Unreleased — Netzanschluss-Lotse: a coaching chat for the Netz-Kundenservice (Cernion Connect)
+
+- New Cernion-Chat product `cernion-netzanschluss-lotse`: a clerk in the customer service of a
+  Stadtwerk talks through a grid connection request; the Lotse asks back, explains briefly and
+  checks the request from all sides. The general assistant is unchanged.
+- Off per tenant until the tenant administration enables it (`PUT /api/lotse/profile`); only then
+  does the Cernion-Chat discovery (`GET /v1/models` with a gateway token) list it.
+- Checklist after the registration form (VDE-AR-N 4100/4105, Anhang E), extended by the
+  Stadtwerk's own items; deadlines and sequences as fixed rules with their legal basis (§ 8 Abs.
+  5–7 EEG 2023, § 5 Abs. 5 MaStRV, § 14a EnWG, § 13 Abs. 2 NAV) plus dated Stadtwerk rules (e.g. a
+  TAB supplement from a cut-off date). Every rule is marked as not yet reviewed until a specialist
+  signs it off.
+- Fixed handover triggers (above 30 kW or the Stadtwerk's threshold, medium voltage, flexible
+  connection contracts, costs, operation without registration, contradicting Stadtwerk
+  documents, complaints) with a handover note.
+- The Lotse starts every employee as junior and adapts to the expertise it measures from the
+  quality of the answers (graded model signals, no keywords), stored per employee. Cases are kept
+  per employee and conversation; the buyer configures the profile and sees no content.
+- Fixed: the Connect admin endpoints (`/api/connect/connections`, `/api/connect/usage`, …) were
+  only reachable under a doubled prefix (`/api/connect/connect/…`).
+
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible
