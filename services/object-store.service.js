@@ -59,6 +59,15 @@ function toPublic(doc) {
   };
 }
 
+// Namespace guard for a query; any ns the caller supplied is replaced. pouchdb-find drops a field
+// that stands next to a top-level $and (it keeps only the $and), so a selector with $and gets the
+// guard inside it: otherwise the query scans the whole store and returns other namespaces.
+function namespaceSelector(selector, namespace) {
+  const { $and, ns: _callerNs, ...rest } = selector || {};
+  if (!Array.isArray($and)) return { ...rest, ns: namespace };
+  return { $and: [{ ns: namespace }, ...(Object.keys(rest).length ? [rest] : []), ...$and] };
+}
+
 function isConflictError(err) {
   return err?.status === 409 || err?.code === 409 || err?.type === 'OBJECT_OCC_CONFLICT';
 }
@@ -590,14 +599,8 @@ module.exports = {
       async handler(ctx) {
         const { namespace, selector = {}, limit = 50, skip = 0 } = ctx.params;
 
-        // Inject namespace guard — overwrites any ns the caller may have supplied.
-        const scopedSelector = {
-          ...selector,
-          ns: namespace,
-        };
-
         const result = await this.db.find({
-          selector: scopedSelector,
+          selector: namespaceSelector(selector, namespace),
           limit,
           skip,
         });

@@ -34,6 +34,65 @@
   without the role see nothing. Entries older than 14 days are not adopted.
 - The organisation model names functions, never persons, so the role is matched at the turn
   against the person's own roles; no person directory is added.
+## Unreleased — CET reminds of due follow-ups of open tasks (Mitdenken 2.2)
+
+- Open tasks (`nextActions`) now also carry the calendar day of their follow-up (`controlDay`,
+  YYYY-MM-DD), read by the understanding only when `controlDate` names day, month and year.
+- When a follow-up day known before this turn is today or tomorrow, or has passed, the next answer
+  in the case names it once per stage, with the task and the responsible function, e.g.
+  "Wiedervorlage: … (Sachbearbeitung Messwesen), fällig morgen (21.12.2026)." It comes after the
+  deadline notice. At most three follow-ups are named per answer.
+- A follow-up whose day changes in this turn gives no notice until the next one.
+## Unreleased — An attached table reaches the answer with its rows
+
+- When the attachments of a case together exceed what an answer can take verbatim, a table came
+  only as a digest of a few figures and quotes. An order that reconciles another document with the
+  table (a risk list against a deployment plan of 260 rows) could not be worked out.
+- A table is now carried with every row, made by format alone and without a model: repeated values
+  are written once as groups, each group names its row count, ranges and sums, and every row keeps
+  its number (`src/case-table-view.js`). Other text of the file is added as it stands.
+- A table that does not fit even so comes as counts and sums per value over all rows, next to its
+  digest; the list of attachments says that the single rows are not included.
+- The step that writes a missing work order or section now gets the files of the case, at the same
+  length as the answer. It had received only cases and company methods: the documents carry no
+  mark for the review, so the earlier fix for this step never reached them.
+## Unreleased — A case named by its number is read alone and with its notes (RFP FR-COR-004)
+
+- A question about a case named by its number (F-12) read the summary and history of every visible
+  case one after the other and then kept the named one. With 89 cases this exceeded the two-second
+  read budget, and the answer said the cases could not be read. Now only the named case is read.
+- The named case is bound the same way when the question was classified as a question about CET's
+  own knowledge instead of a case search. That path returned only the summary, without the notes
+  and tasks of the case.
+- Without a number the visible cases are read side by side. The diagnostic log for named numbers no
+  longer scans the whole case store and no longer delays the read.
+
+## Unreleased — The background reflection sees the turns before the current one
+
+- The background reflection after a turn saw only that turn's message and answer. After
+  "Mach bitte weiter." it took the follow-up's claim that delivered parts were still open at face
+  value and repeated it in the addendum delivered into the chat.
+- It now gets the conversation history up to this turn (last four entries, shortened like the
+  answer's history with the note naming cut-off sections), and its per-entry limit is 6,000
+  characters so that note survives.
+## Unreleased — A query with $and stays inside its namespace; CET's own records are read in time
+
+- `object-store.query` added its namespace guard next to the caller's selector. pouchdb-find drops
+  a field that stands next to a top-level `$and` and keeps only the `$and`. Every selector with a
+  top-level `$and` therefore scanned the whole store and could return documents of other
+  namespaces. The tenant memory guard adds such an `$and` to every query of
+  `tenant:<tenant>:workbench_facts`, so:
+  - reading the tenant memory took about two seconds even for an empty namespace and ran past
+    its two-second tool budget; answers said the tenant memory was "nicht erreichbar", and with
+    it the notes of a case could be missing (UAT COR-004);
+  - such a query returned the tenant's own documents of other namespaces (file store, file
+    audit, knowledge chunks), past the guards of those namespaces. Documents of other tenants
+    were dropped by the tenant check on the payload.
+- The guard now sits inside the `$and`, so the query stays in its namespace and uses the
+  namespace index. Selectors without `$and` are built as before.
+- A read of CET's own records that runs out of its tool budget is reported as a timeout
+  ("Zeitbudget überschritten"), no longer as an outage. The source note names those sources in
+  German (Fälle, Dokumente, Tenant-Gedächtnis …) and never shows an internal identifier.
 
 ## Unreleased — CET reminds of a known deadline in the case (Mitdenken 2.2)
 
