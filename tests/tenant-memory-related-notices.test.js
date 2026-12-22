@@ -39,6 +39,8 @@ describe('related() relation notices', () => {
   test("work on an anchor recalls others' notices, never one's own earlier ones", async () => {
     const found = await memory.related(ctx(), p, { turnKind: 'work' }, 'Plane Nachberechnungen.');
     expect(found.evidence).toHaveLength(2);
+    // Only the sensitivity per statement, for the replay notice (Mitdenken 3.1).
+    expect(found.flagsByKey).toEqual({ own: [], other: [] });
     expect(found.text).toContain('Relation rel-other');
     expect(found.text).toContain('Einschätzung other');
     expect(found.text).not.toContain('Relation rel-own');
