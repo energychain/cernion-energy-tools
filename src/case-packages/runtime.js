@@ -78,7 +78,7 @@ function createPackageRuntime(pkg) {
     manifest: pkg.manifest,
     casetype: casetypeOf,
     evaluateCase,
-    checklist(facts, raw = {}, casetypeId) {
+    checklist(facts, raw, casetypeId) {
       const casetype = casetypeOf(casetypeId);
       const extensions = allowedExtensions(pkg.manifest, raw);
       const scope = scopeFor(casetype, facts, extensions);
@@ -95,7 +95,7 @@ function createPackageRuntime(pkg) {
         context: { mandatoryOpen },
       });
     },
-    handover(facts, findings = [], raw = {}, casetypeId) {
+    handover(facts, findings, raw, casetypeId) {
       const casetype = casetypeOf(casetypeId);
       const extensions = allowedExtensions(pkg.manifest, raw);
       const scope = scopeFor(casetype, facts, extensions);

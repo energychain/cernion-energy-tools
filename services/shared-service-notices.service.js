@@ -14,6 +14,7 @@ const {
   resolvedNotice,
   noticeText,
   handoverText,
+  replayText,
   PERSONAL_KINDS,
 } = require('../src/shared-service-notices');
 
@@ -251,6 +252,48 @@ module.exports = {
             confirmation: Boolean(ctx.params.confirmation),
             change: Boolean(ctx.params.change),
             factIds: ctx.params.factIds,
+            eventKey: key,
+          });
+          doc.queue = doc.queue.slice(-this.settings.maxQueue);
+          await this.save(doc);
+          return { queued: true };
+        });
+      },
+    },
+    // Mitdenken 3.1: a failed question of this person passed its replay after new tenant facts.
+    // Shown at the person's next turn in any of their conversations. That crosses conversations,
+    // which CTX-01 (conversation scope) otherwise avoids; it is allowed here because the notice
+    // quotes only the person's own question and its date, never the replay's answer or the new
+    // facts, and only to that person (same tenant, same actor, clearance at least as at asking).
+    enqueueReplay: {
+      visibility: 'protected',
+      params: {
+        ...personParams,
+        caseId: { type: 'string', min: 1, max: 100 },
+        askedAt: { type: 'string', min: 1, max: 40 },
+        excerpt: { type: 'string', max: 200, optional: true },
+        clearance: { type: 'array', items: 'string', optional: true, max: 50 },
+      },
+      handler(ctx) {
+        const { tenantId, actorId, caseId, askedAt } = ctx.params;
+        validateTenantId(tenantId);
+        return this.serialize(async () => {
+          const doc = await this.read(tenantId, actorId);
+          const key = noticeKey('failure-replay', [caseId, askedAt]);
+          if (doc.seen.includes(key)) return { queued: false };
+          doc.seen = [...doc.seen, key].slice(-this.settings.dedupLimit);
+          const sequence = ++doc.sequence;
+          doc.queue.push({
+            kind: 'replay',
+            ref: `W-${sequence}`,
+            sequence,
+            turn: doc.turn,
+            tenantId,
+            actorId,
+            caseId,
+            askedAt,
+            excerpt: ctx.params.excerpt || '',
+            clearance: [...new Set(ctx.params.clearance || [])],
             eventKey: key,
           });
           doc.queue = doc.queue.slice(-this.settings.maxQueue);
@@ -591,6 +634,14 @@ module.exports = {
       if (row.payload?.caseId) item.context = { kind: 'case', ref: row.payload.caseId };
       return true;
     },
+    // Re-checked at delivery: the asker only, in their tenant, with no less clearance than when
+    // they asked; a narrowed clearance keeps the notice back.
+    canSeeReplay(p, item) {
+      if (p.actorId !== item.actorId || p.tenantId !== item.tenantId) return false;
+      if (!(item.clearance || []).every((flag) => (p.clearance || []).includes(flag))) return false;
+      item.text = replayText(item);
+      return Boolean(item.text);
+    },
     async coverage(event) {
       if (!event.tenantId || !event.actorId || !Number.isFinite(event.score)) return;
       validateTenantId(event.tenantId);
@@ -777,6 +828,7 @@ module.exports = {
     async canSee(ctx, p, item) {
       try {
         if (item.kind === 'handover') return await this.canSeeHandover(p, item);
+        if (item.kind === 'replay') return this.canSeeReplay(p, item);
         if (item.kind === 'quota')
           return p.roles.some((role) => ['ROLE_TENANT_ADMIN', 'ROLE_ADMIN'].includes(role));
         if (item.kind === 'memory') {

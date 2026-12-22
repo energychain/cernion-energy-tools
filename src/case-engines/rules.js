@@ -33,7 +33,7 @@ const SEVERITY_RANK = Object.freeze({ kritisch: 0, warnung: 1, info: 2 });
 const iso = (date) => date.toISOString().slice(0, 10);
 const addDays = (date, days) => new Date(date.getTime() + days * DAY_MS);
 function addMonths(date, months) {
-  const result = new Date(date.getTime());
+  const result = new Date(date);
   result.setUTCMonth(result.getUTCMonth() + months);
   return result;
 }
@@ -50,16 +50,28 @@ function normalizeToday(value) {
   return parseDate(value) || new Date(`${iso(new Date())}T00:00:00Z`);
 }
 
+// Scope of a rule with `collect`: matching texts joined into `$collected`; null when none match.
+function collectScope(rule, scope) {
+  if (!Array.isArray(rule.collect)) return scope;
+  const texts = rule.collect
+    .filter((entry) => evaluateCondition(entry.when, scope))
+    .map((entry) => renderTemplate(entry.text, scope));
+  return texts.length ? { ...scope, $collected: texts.join(', ') } : null;
+}
+
+function dueDate(due, scope) {
+  const from = parseDate(resolve(scope, due.from));
+  if (!from) return null;
+  let date = from;
+  if (due.months) date = addMonths(date, due.months);
+  if (due.days) date = addDays(date, due.days);
+  return date;
+}
+
 function evaluateRule(rule, scope, today) {
   if (!evaluateCondition(rule.when, scope)) return null;
-  let local = scope;
-  if (Array.isArray(rule.collect)) {
-    const texts = rule.collect
-      .filter((entry) => evaluateCondition(entry.when, scope))
-      .map((entry) => renderTemplate(entry.text, scope));
-    if (!texts.length) return null;
-    local = { ...scope, $collected: texts.join(', ') };
-  }
+  const local = collectScope(rule, scope);
+  if (!local) return null;
   const variant = (rule.variants || []).find((v) => evaluateCondition(v.when, local));
   if (!variant) return null;
   const finding = {
@@ -72,65 +84,65 @@ function evaluateRule(rule, scope, today) {
   };
   const start = variant.start ? parseDate(resolve(local, variant.start)) : null;
   if (start) finding.startDate = iso(start);
-  if (variant.due) {
-    const from = parseDate(resolve(local, variant.due.from));
-    if (from) {
-      let due = from;
-      if (variant.due.months) due = addMonths(due, variant.due.months);
-      if (variant.due.days) due = addDays(due, variant.due.days);
-      Object.assign(finding, dueState(due, today), { dueDate: iso(due) });
-    }
-  }
+  const due = variant.due ? dueDate(variant.due, local) : null;
+  if (due) Object.assign(finding, dueState(due, today), { dueDate: iso(due) });
   finding.message = renderTemplate(variant.message, local);
   return finding;
 }
 
-function tenantRuleFindings(casetype, facts, today, extensions = {}) {
-  const list = Array.isArray(extensions.rules) ? extensions.rules : [];
+function validTenantRule(rule, types) {
+  if (!rule || typeof rule.id !== 'string' || typeof rule.text !== 'string') return false;
+  const scoped = Array.isArray(rule.appliesTo) && rule.appliesTo.length;
+  return !scoped || types.some((t) => rule.appliesTo.includes(t));
+}
+
+// A dated tenant rule in force today or on the planned date, flagged when a cut-off lies between.
+function tenantRuleFinding(rule, { casetype, today, planned, texts }) {
+  const from = parseDate(rule.validFrom);
+  const until = parseDate(rule.validUntil);
+  const inForce = (date) => date && (!from || date >= from) && (!until || date <= until);
+  if (!inForce(today) && !inForce(planned)) return null;
+  const crossesCutoff = Boolean(
+    planned && from && today < from && planned >= from && !(until && planned > until)
+  );
+  const endsBefore = Boolean(planned && until && today <= until && planned > until);
+  const notice = {
+    validFrom: rule.validFrom || '',
+    validUntil: rule.validUntil || '',
+    planned: planned ? iso(planned) : '',
+  };
+  return {
+    ruleId: `${TENANT_PREFIX}${rule.id}`,
+    kind: 'tenant',
+    title: rule.title || rule.id,
+    basis: rule.source || casetype.tenantSourceLabel || 'Unterlagen des Mandanten',
+    review: rule.review === 'freigegeben' ? 'freigegeben' : 'entwurf',
+    severity: crossesCutoff || endsBefore ? 'warnung' : 'info',
+    validFrom: rule.validFrom || null,
+    validUntil: rule.validUntil || null,
+    message: [
+      rule.text,
+      crossesCutoff ? renderTemplate(texts.startsBeforePlanned, notice) : '',
+      endsBefore ? renderTemplate(texts.endsBeforePlanned, notice) : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  };
+}
+
+function tenantRuleFindings(casetype, facts, today, extensions) {
+  const list = Array.isArray(extensions?.rules) ? extensions.rules : [];
   const types = Array.isArray(facts[casetype.typesFact]) ? facts[casetype.typesFact] : [];
-  const planned = parseDate(facts[casetype.plannedDateFact]);
-  const texts = { ...DEFAULT_TENANT_TEXTS, ...(casetype.tenantRuleTexts || {}) };
-  const findings = [];
-  for (const rule of list) {
-    if (!rule || typeof rule.id !== 'string' || typeof rule.text !== 'string') continue;
-    if (
-      Array.isArray(rule.appliesTo) &&
-      rule.appliesTo.length &&
-      !types.some((t) => rule.appliesTo.includes(t))
-    )
-      continue;
-    const from = parseDate(rule.validFrom);
-    const until = parseDate(rule.validUntil);
-    const inForce = (date) => date && (!from || date >= from) && (!until || date <= until);
-    if (!inForce(today) && !inForce(planned)) continue;
-    const crossesCutoff = Boolean(
-      planned && from && today < from && planned >= from && !(until && planned > until)
-    );
-    const endsBefore = Boolean(planned && until && today <= until && planned > until);
-    const notice = {
-      validFrom: rule.validFrom || '',
-      validUntil: rule.validUntil || '',
-      planned: planned ? iso(planned) : '',
-    };
-    findings.push({
-      ruleId: `${TENANT_PREFIX}${rule.id}`,
-      kind: 'tenant',
-      title: rule.title || rule.id,
-      basis: rule.source || casetype.tenantSourceLabel || 'Unterlagen des Mandanten',
-      review: rule.review === 'freigegeben' ? 'freigegeben' : 'entwurf',
-      severity: crossesCutoff || endsBefore ? 'warnung' : 'info',
-      validFrom: rule.validFrom || null,
-      validUntil: rule.validUntil || null,
-      message: [
-        rule.text,
-        crossesCutoff ? renderTemplate(texts.startsBeforePlanned, notice) : '',
-        endsBefore ? renderTemplate(texts.endsBeforePlanned, notice) : '',
-      ]
-        .filter(Boolean)
-        .join(' '),
-    });
-  }
-  return findings;
+  const context = {
+    casetype,
+    today,
+    planned: parseDate(facts[casetype.plannedDateFact]),
+    texts: { ...DEFAULT_TENANT_TEXTS, ...casetype.tenantRuleTexts },
+  };
+  return list
+    .filter((rule) => validTenantRule(rule, types))
+    .map((rule) => tenantRuleFinding(rule, context))
+    .filter(Boolean);
 }
 
 /**
@@ -141,7 +153,7 @@ function tenantRuleFindings(casetype, facts, today, extensions = {}) {
  */
 function evaluateRules(rules, casetype, facts = {}, options = {}) {
   const today = normalizeToday(options.today);
-  const scope = { ...(options.scope || {}), ...facts, $context: options.context || {} };
+  const scope = { ...options.scope, ...facts, $context: options.context || {} };
   const findings = [
     ...(rules || []).map((rule) => evaluateRule(rule, scope, today)).filter(Boolean),
     ...tenantRuleFindings(casetype, facts, today, options.extensions),
