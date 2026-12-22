@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "e7671ea85a458a04b1c4c642293e1b26a52daeb9d00de76aea2ed9e9ddc510fa",
+  "sourceOpenApiHash": "d6c55f2975fffc78add92e311f40cf6ba1fe178a4ab674765bc09b0a9c1fa1d1",
   "coverage": {
-    "rawOperationCount": 1363,
-    "operationCount": 1098,
-    "agentableCount": 1096,
+    "rawOperationCount": 1367,
+    "operationCount": 1102,
+    "agentableCount": 1100,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 488,
+      "data_read": 490,
       "admin": 25,
-      "object_store_write": 296,
+      "object_store_write": 298,
       "process_step": 28,
       "process_start": 56,
       "advisory_plan": 49,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1078,
+    "resolvedActionCount": 1082,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -66991,6 +66991,257 @@
         "negativeCues": [],
         "examples": [
           "Please convenience semantic endpoint"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "lotse_meGet",
+      "method": "GET",
+      "path": "/api/lotse/me",
+      "service": "lotse",
+      "action": "lotse.meGet",
+      "summary": "The caller’s own expertise level in the Netzanschluss-Lotse",
+      "tags": [
+        "Netzanschluss-Lotse"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "lotse.me_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "lotse:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "lotse",
+          "me",
+          "caller’s",
+          "own",
+          "expertise",
+          "level",
+          "in",
+          "netzanschluss"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me the caller’s own expertise level in the netzanschluss-lotse"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "lotse_meReset",
+      "method": "DELETE",
+      "path": "/api/lotse/me/expertise",
+      "service": "lotse",
+      "action": "lotse.meReset",
+      "summary": "Reset the caller’s own expertise level to junior",
+      "tags": [
+        "Netzanschluss-Lotse"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "lotse.me_reset"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "lotse:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "lotse"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "lotse",
+          "me",
+          "reset",
+          "caller’s",
+          "own",
+          "expertise",
+          "level",
+          "to",
+          "junior",
+          "netzanschluss"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please reset the caller’s own expertise level to junior"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "lotse_profileGet",
+      "method": "GET",
+      "path": "/api/lotse/profile",
+      "service": "lotse",
+      "action": "lotse.profileGet",
+      "summary": "Read the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
+      "tags": [
+        "Netzanschluss-Lotse"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "lotse.profile_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "lotse:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "lotse",
+          "profile",
+          "read",
+          "netzanschluss",
+          "caller’s",
+          "stadtwerk"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me read the netzanschluss-lotse profile of the caller’s stadtwerk"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "lotse_profilePut",
+      "method": "PUT",
+      "path": "/api/lotse/profile",
+      "service": "lotse",
+      "action": "lotse.profilePut",
+      "summary": "Set the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
+      "tags": [
+        "Netzanschluss-Lotse"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "lotse.profile_put"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "lotse:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "lotse"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "lotse",
+          "profile",
+          "put",
+          "set",
+          "netzanschluss",
+          "caller’s",
+          "stadtwerk"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please set the netzanschluss-lotse profile of the caller’s stadtwerk"
         ],
         "synonyms": [
           "agent infrastructure",
