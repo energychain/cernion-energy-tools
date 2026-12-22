@@ -16,6 +16,14 @@
 - In the chat content turn, the notice and HITL reads now run as the mapped person, not as the
   transport principal (Open WebUI gateway chats got "Hinweise sind derzeit nicht erreichbar").
   Unsolicited notice delivery in an ordinary turn is unchanged.
+## Unreleased — "Continue" yields the next piece of work
+
+- After a complete delivery, "Mach bitte weiter." was read as a question about the next step and
+  got a short note on who is responsible. The understanding now tells a request to carry on with
+  the task (`continue`) from a question about the next step (`next_step`).
+- On a request to carry on, CET says in one sentence what is there, chooses the step that brings
+  the task furthest with the information at hand, and works it out in the same answer. A question
+  about the next step stays short, and parts missing from a partial delivery still come first.
 ## Unreleased — Packages: catalog, import, registry and model ids from the catalog
 
 - Packages can be imported: `POST /api/packages/import` takes a file map, checks it against the

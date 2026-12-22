@@ -1233,7 +1233,7 @@ async function runContentTurn(
     !situation.regulatoryQuestion &&
     !situation.linkedCaseProposal?.requested &&
     !situation.personAssessment?.applicable &&
-    situation.followupKind === 'next_step';
+    require('./workbench-partial-delivery').goesOn(situation);
   const reuseTools = Boolean(
     dataReadAllowed &&
     previous &&
@@ -2142,7 +2142,10 @@ async function runContentTurn(
           suppressDraft: Boolean(actorUpdated),
           message: envelope.userRequest,
           followup: Boolean(previous),
-          nextStepOnly: Boolean(previous && nextStepRequest),
+          // "Continue" yields worked-out content; only a question about the next step stays short.
+          nextStepOnly: Boolean(
+            previous && nextStepRequest && situation.followupKind === 'next_step'
+          ),
           skipModel: false,
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
