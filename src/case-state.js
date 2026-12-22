@@ -168,6 +168,9 @@ function createCaseState() {
     // Envelope values a person set or corrected (RFP FR-INT-003): value, previous value, who, with
     // which roles and when. They win over the model's classification, which stays in workIntent.
     envelopeCorrections: [],
+    // A person's review of one evidence item (RFP FR-EVI-003): confirmed or rejected, with reason,
+    // who, with which roles, when and the fingerprint of the reviewed content. Kept as events.
+    evidenceReviews: [],
     // Inputs CET could not or only partly read (RFP FR-INT-005), open until a readable version
     // of the same file arrives.
     inputIssues: [],
@@ -477,7 +480,7 @@ function applyDecisionUpdate(state, update, { idByRef, evidenceIds, now }) {
 /**
  * Apply an LLM-proposed delta to the case state. Pure: returns a new state.
  */
-function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
+function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
   const state = structuredClone(normalizeCaseState(previous));
   state.turn = Number.isInteger(turn) ? turn : state.turn + 1;
   const now = state.turn;
@@ -548,6 +551,10 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
       timeRef: text(item.timeRef, 120),
       scope: text(item.scope, 200),
       turn: now,
+      // When the item entered the case and from whose turn (RFP FR-EVI-003); an item is never
+      // rewritten later, so both stay as first recorded.
+      capturedAt: at || new Date().toISOString(),
+      capturedBy: actorId ? String(actorId) : null,
     });
   }
   const evidenceById = new Map(state.evidence.map((item) => [item.id, item]));
@@ -1692,7 +1699,7 @@ async function updateCaseState(previous, input = {}, options = {}) {
     !methodQuoted({ card: artifact.artifact, quote: artifact.quote }, input)
   )
     checked.artifactUpdate = { ...artifact, set: false };
-  return applyCaseUpdate(state, checked, { turn: state.turn + 1 });
+  return applyCaseUpdate(state, checked, { turn: state.turn + 1, actorId: options.actorId });
 }
 
 const literal = (value) => statementKey(value);
@@ -2995,9 +3002,10 @@ const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET
 const READINESS_RULES_VERSION = 'readiness-1';
 function readinessOf(state) {
   const s = state || {};
-  const observed = list(s.evidence).some((row) =>
-    ['source_observed', 'confirmed'].includes(row.kind)
-  );
+  // RFP FR-EVI-003: an item seen in a source or confirmed supports the case only with its validity
+  // scope and a reliability no review rejected.
+  const support = evidenceSupport(s);
+  const observed = support.observed;
   const contested = list(s.contradictions).filter((row) =>
     ['contradicts', 'unresolved'].includes(row.relation)
   );
@@ -3016,7 +3024,7 @@ function readinessOf(state) {
   const missing = [
     ...(ownerGap ? ['eine benannte zuständige Stelle'] : []),
     ...list(envelope.missingMandatory).filter((row) => !CLASSIFICATION_GAPS.has(row)),
-    ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
+    ...(observed ? [] : [observedGap(support)]),
     ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
     // An empty classification field follows the evidence the next stage needs.
     ...list(envelope.missingMandatory).filter((row) => CLASSIFICATION_GAPS.has(row)),
@@ -3041,6 +3049,23 @@ function readinessOf(state) {
     computedAtTurn: Number.isInteger(s.turn) ? s.turn : null,
   };
 }
+
+// Whether one evidence item supports readiness: seen in a source or confirmed, with its validity
+// scope. Items seen or confirmed without a scope are named as such in the missing list.
+function evidenceSupport(state) {
+  const reviews = latestEvidenceReviews(state);
+  let unscoped = false;
+  for (const row of list(state?.evidence)) {
+    if (!VERIFYING_KINDS.has(reliabilityOf(row, reviewOf(row, reviews)))) continue;
+    if (row.scope) return { observed: true, unscoped: false };
+    unscoped = true;
+  }
+  return { observed: false, unscoped };
+}
+const observedGap = (support) =>
+  support.unscoped
+    ? 'der Gültigkeitsbereich der gesehenen oder bestätigten Belege'
+    : 'ein in einer Quelle gesehener oder bestätigter Beleg';
 
 // The readiness of the case as a fixed block after the answer (RFP FR-GAT-005, FR-EVI-004/005):
 // what the case is ready for, what the next stage needs and which actions stay blocked. Used when a
@@ -3327,20 +3352,91 @@ const contentFingerprint = (content) =>
     .update(String(content ?? ''))
     .digest('hex')
     .slice(0, 16);
+// RFP FR-EVI-003: every evidence item names its source, capture time, validity scope, reliability
+// and responsible role. Reliability follows from what the case records about the item (its kind
+// and a person's review), never from its wording; the role comes from the person who confirmed
+// it or from the case's own route, otherwise it stays empty and is listed as missing.
+const RELIABILITY_KINDS = new Set(EVIDENCE_KINDS);
+const EVIDENCE_REVIEW_DECISIONS = new Set(['confirmed', 'rejected']);
+const EVIDENCE_REVIEW_LIMIT = 120;
+function latestEvidenceReviews(state) {
+  const latest = new Map();
+  for (const row of list(state?.evidenceReviews)) latest.set(row.evidenceId, row);
+  return latest;
+}
+// A review holds only for the content it reviewed.
+function reviewOf(item, reviews) {
+  const review = reviews.get(item.id);
+  return review && review.fingerprint === contentFingerprint(item.content) ? review : null;
+}
+function reliabilityOf(item, review) {
+  if (review) return review.decision;
+  return RELIABILITY_KINDS.has(item?.kind) ? item.kind : 'unknown';
+}
+function responsibleRoleOf(review, route) {
+  const confirmedBy = review?.decision === 'confirmed' && (review.role || list(review.roles)[0]);
+  if (confirmedBy) return { role: confirmedBy, basis: 'confirmation' };
+  if (route?.primary && !route.provisional && !route.ownerGap)
+    return { role: route.primary, basis: 'case_route' };
+  return { role: null, basis: null };
+}
+function evidenceOrigin(item, review, route) {
+  const reliability = reliabilityOf(item, review);
+  const responsible = responsibleRoleOf(review, route);
+  const scope = item.scope || null;
+  const capturedAt = item.capturedAt || null;
+  const missing = [
+    item.source ? '' : 'source',
+    capturedAt ? '' : 'capturedAt',
+    scope ? '' : 'scope',
+    reliability === 'unknown' ? 'reliability' : '',
+    responsible.role ? '' : 'responsibleRole',
+  ].filter(Boolean);
+  return {
+    capturedAt,
+    scope,
+    reliability,
+    responsibleRole: responsible.role,
+    responsibleRoleBasis: responsible.basis,
+    reviewId: review?.id || null,
+    status: missing.length ? 'incomplete' : 'complete',
+    missing,
+    supportsReadiness: Boolean(scope) && VERIFYING_KINDS.has(reliability),
+  };
+}
 function provenanceOf(state, { turn } = {}) {
   const inTurn = (row) => turn === undefined || row.turn === turn;
+  const reviews = latestEvidenceReviews(state);
+  const route = envelopeOf(state).route;
   const evidence = list(state?.evidence)
     .filter(inTurn)
-    .map(({ id, kind, source, content, timeRef, turn: at }) => ({
-      id,
-      kind,
-      layer: PROVENANCE_LAYERS[kind] || 'human_addition',
-      source,
-      content,
-      fingerprint: contentFingerprint(content),
-      timeRef,
-      turn: at,
+    .map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      layer: PROVENANCE_LAYERS[item.kind] || 'human_addition',
+      source: item.source,
+      content: item.content,
+      fingerprint: contentFingerprint(item.content),
+      timeRef: item.timeRef,
+      turn: item.turn,
+      ...evidenceOrigin(item, reviewOf(item, reviews), route),
     }));
+  const evidenceReviews = list(state?.evidenceReviews)
+    .filter(inTurn)
+    .map(
+      ({ id, evidenceId, fingerprint, decision, reason, actorId, roles, role, at, turn: t }) => ({
+        id,
+        evidenceId,
+        fingerprint,
+        decision,
+        reason,
+        actorId,
+        roles: list(roles),
+        role: role || null,
+        at,
+        turn: t,
+      })
+    );
   const claims = list(state?.claims)
     .filter(inTurn)
     .map(({ id, statement, basis, evidenceIds, replacedBy, turn: at }) => ({
@@ -3373,7 +3469,7 @@ function provenanceOf(state, { turn } = {}) {
       evidenceIds: list(evidenceIds),
       turn: at,
     }));
-  return { evidence, claims, corrections };
+  return { evidence, claims, corrections, evidenceReviews };
 }
 
 function envelopeOf(state) {
@@ -3468,17 +3564,22 @@ function correctedIntent(state) {
 
 // The pending turn keeps its own copy of the case state for 30 minutes; corrections and reviews
 // made meanwhile through the case API live in the stored state and are carried over.
+// Evidence reviews (RFP FR-EVI-003) are carried over the same way.
+function mergedById(own, stored) {
+  const byId = new Map(list(own).map((row) => [row.id || row.at, row]));
+  for (const row of stored) byId.set(row.id, { ...byId.get(row.id), ...row });
+  return [...byId.values()].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
 function withStoredCorrections(state, stored) {
   const extra = list(stored?.envelopeCorrections).filter((row) => row.id);
-  if (!state || !extra.length) return state;
-  const byId = new Map(list(state.envelopeCorrections).map((row) => [row.id || row.at, row]));
-  for (const row of extra) byId.set(row.id, { ...byId.get(row.id), ...row });
-  return {
-    ...state,
-    envelopeCorrections: [...byId.values()]
-      .sort((a, b) => String(a.at).localeCompare(String(b.at)))
-      .slice(-50),
-  };
+  const reviews = list(stored?.evidenceReviews).filter((row) => row.id);
+  if (!state || (!extra.length && !reviews.length)) return state;
+  const next = { ...state };
+  if (extra.length)
+    next.envelopeCorrections = mergedById(state.envelopeCorrections, extra).slice(-50);
+  if (reviews.length)
+    next.evidenceReviews = mergedById(state.evidenceReviews, reviews).slice(-EVIDENCE_REVIEW_LIMIT);
+  return next;
 }
 
 // Kinds of reason for a correction (RFP FR-UI-004: structured reason).
@@ -3523,9 +3624,46 @@ function correctionConsequences(before, after) {
   };
 }
 
-function nextCorrectionId(rows) {
-  const numbers = rows.map((row) => Number(String(row.id || '').slice(3)) || 0);
-  return `EC-${Math.max(0, ...numbers) + 1}`;
+function nextCorrectionId(rows, prefix = 'EC-') {
+  const numbers = rows.map((row) => Number(String(row.id || '').slice(prefix.length)) || 0);
+  return `${prefix}${Math.max(0, ...numbers) + 1}`;
+}
+
+// A person confirms or rejects one evidence item (RFP FR-EVI-003), with reason. The review is its
+// own event bound to the fingerprint of the reviewed content; the item itself stays unchanged. The
+// person from whose turn the item entered the case does not review it (four eyes, as for
+// corrections); an item recorded without that person can be reviewed by anyone allowed.
+function reviewEvidenceItem(
+  state,
+  { evidenceId, decision, reason = '', actorId, roles = [], role = '', at }
+) {
+  const s = normalizeCaseState(state);
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+  const item = s.evidence.find((row) => row.id === evidenceId);
+  if (!item) throw fail('EVIDENCE_NOT_FOUND', `Unknown evidence ${evidenceId}`);
+  if (item.separatedTo)
+    throw fail('EVIDENCE_SEPARATED', `Evidence ${evidenceId} was moved to another case`);
+  if (!EVIDENCE_REVIEW_DECISIONS.has(decision))
+    throw fail('EVIDENCE_DECISION_INVALID', 'decision must be confirmed or rejected');
+  if (!text(reason, 500).trim()) throw fail('EVIDENCE_REASON_MISSING', 'A review needs a reason');
+  if (!actorId || (item.capturedBy && String(actorId) === String(item.capturedBy)))
+    throw fail(
+      'EVIDENCE_SAME_REVIEWER',
+      'The review needs another person than the one who added it'
+    );
+  const event = {
+    id: nextCorrectionId(s.evidenceReviews, 'ER-'),
+    evidenceId,
+    fingerprint: contentFingerprint(item.content),
+    decision,
+    reason: text(reason, 500),
+    actorId: String(actorId),
+    roles: list(roles).map(String).slice(0, 10),
+    role: text(role, 200),
+    at: at || new Date().toISOString(),
+    turn: s.turn,
+  };
+  return { ...s, evidenceReviews: [...s.evidenceReviews, event].slice(-EVIDENCE_REVIEW_LIMIT) };
 }
 
 // A second person approves or rejects a correction (four eyes). A rejected correction stops
@@ -3599,6 +3737,7 @@ module.exports = {
   provenanceOf,
   correctEnvelope,
   reviewEnvelopeCorrection,
+  reviewEvidenceItem,
   correctionConsequences,
   correctedIntent,
   withStoredCorrections,

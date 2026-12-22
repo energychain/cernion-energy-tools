@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — Each evidence item names when it entered the case, its scope, reliability and role (FR-EVI-003)
+
+- An evidence item in the case record had a source, a time reference, its kind and a fingerprint.
+  It did not show when it was captured, its validity scope, how reliable it is or which role is
+  responsible for it. Nobody could confirm a single item.
+- New items get `capturedAt` (ISO time) and `capturedBy` (the actor of the turn) once, when they
+  enter the case. Older items show their turn and `capturedAt: null`. No time is invented.
+- The provenance of `GET /api/workbench/cases/:caseId/state` (the case export) now lists for each
+  item: `scope`, `capturedAt`, `reliability`, `responsibleRole` with `responsibleRoleBasis`, and
+  `status` (`complete`/`incomplete`) with the `missing` fields.
+  - Reliability follows from the recorded kind (`source_observed`, `user_reported`, `derived`,
+    `confirmed`, otherwise `unknown`). A review overrides it with `confirmed` or `rejected`.
+  - The responsible role is the role of the person who confirmed the item, else the case's own
+    route when it is not provisional. Otherwise it is `null` and listed as missing.
+- New `POST /api/workbench/cases/:caseId/evidence/:evidenceId/review` (`decision`: confirmed or
+  rejected, `reason`). It is stored as its own event in `evidenceReviews` (actor, roles, time,
+  fingerprint of the reviewed content). The person who added the item cannot review it. Roles:
+  `CET_EVIDENCE_REVIEW_ROLES`, else `CET_CORRECTION_REVIEW_ROLES`. A review made while a turn is
+  pending is carried into that turn.
+- Readiness: an item seen in a source or confirmed now supports the case only with its validity
+  scope and when no review rejected it. A case whose only such items lack a scope stays at review,
+  and the missing list names "der Gültigkeitsbereich der gesehenen oder bestätigten Belege". One
+  complete item is enough; a person's statement confirmed through the review counts too.
+- Answer prompts are unchanged.
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible

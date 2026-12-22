@@ -1931,6 +1931,7 @@ async function runContentTurn(
     retrieval,
     lastAnswer: pending?.caseAnswer || '',
     tenantId: p.tenantId,
+    actorId: p.actorId,
     logger: service.logger,
     processFamilies: await orgRouting.processFamilies(ctx, meta),
   });
