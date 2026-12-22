@@ -37,3 +37,5 @@ Screenshots go through `src/llm-client.js` (`describeImage`): quota, tracing and
 `LLM_VISION_MODEL` routes all image reading to an OpenAI-compatible vision model, for example an
 EU-hosted one, while text stays with `LLM_PROVIDER`. `COMPANION_VISION_COORDINATES` states whether
 that model answers in pixels (`pixel`, e.g. Qwen2.5-VL) or 0–1000 (`norm1000`, e.g. Qwen3-VL).
+`LLM_VISION_TIMEOUT_MS` raises the HTTP timeout for image reading only; a full `describe` of a busy
+screen can take 30–60 s, while `locate` usually answers in about 2 s.

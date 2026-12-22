@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "d24fd79ff9dc27528e9799b7d449924d94e6f8287192ddfae3f8f05a51229ed8",
+  "sourceOpenApiHash": "98e36dc6e7d5169d0f1977b85d457047b5daa52a15f0076a2e0f513bcf47afb3",
   "coverage": {
     "rawOperationCount": 1370,
     "operationCount": 1105,
@@ -11889,6 +11889,13 @@
             "in": "body",
             "type": "object",
             "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "near",
+            "in": "body",
+            "type": "object",
+            "description": "locate only: where the element was when recorded (a hint)",
             "extractionHint": null
           },
           {

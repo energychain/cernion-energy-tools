@@ -109,4 +109,18 @@ describe('companion screen interpretation', () => {
     expect(prompt).toMatch(/1280x800/);
     expect(screen.buildPrompt('locate', { target: 'x' }, SIZE, 'norm1000')).toMatch(/0 bis 1000/);
   });
+
+  test('locate passes the recorded position as a hint in the model coordinate system', () => {
+    const near = { x: 640, y: 200 };
+    expect(screen.buildPrompt('locate', { target: 'x', near }, SIZE, 'pixel')).toMatch(
+      /ungefähr bei \[640, 200\].*maßgeblich ist die Beschreibung/
+    );
+    expect(screen.buildPrompt('locate', { target: 'x', near }, SIZE, 'norm1000')).toMatch(
+      /ungefähr bei \[500, 250\]/
+    );
+    expect(screen.buildPrompt('locate', { target: 'x' }, SIZE, 'pixel')).not.toMatch(/ungefähr/);
+    expect(
+      screen.buildPrompt('locate', { target: 'x', near: { x: 5000, y: 1 } }, SIZE, 'pixel')
+    ).not.toMatch(/ungefähr/);
+  });
 });

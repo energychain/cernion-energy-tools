@@ -41,7 +41,7 @@ const KEY_NAMES = new Set([
 const MODIFIERS = new Set(['Ctrl', 'Alt', 'Shift']);
 const MAX_TEXT = 500;
 const MAX_LABEL = 160;
-const MAX_ELEMENTS = 60;
+const MAX_ELEMENTS = 40;
 const MAX_HISTORY = 20;
 
 const DATA_NOTICE =
@@ -120,6 +120,16 @@ function coordinateHint(screen, mode = coordinateMode()) {
     : `Koordinaten in Pixeln des Bildes (${screen.width}x${screen.height}), [x, y], Ursprung oben links, Mittelpunkt des Elements.`;
 }
 
+// Where the element was when the routine was recorded: a hint only, the description decides.
+function nearHint(near, screen, mode) {
+  if (!near || !(near.x < screen.width) || !(near.y < screen.height)) return '';
+  const point =
+    mode === 'norm1000'
+      ? [Math.round((near.x / screen.width) * 1000), Math.round((near.y / screen.height) * 1000)]
+      : [near.x, near.y];
+  return `Bei der Aufzeichnung lag das Element ungefähr bei [${point[0]}, ${point[1]}]. Die Anordnung kann sich verschoben haben; maßgeblich ist die Beschreibung. Prüfe besonders benachbarte Einträge mit ähnlicher Beschriftung.`;
+}
+
 function historyBlock(history = []) {
   const items = (Array.isArray(history) ? history : [])
     .slice(-MAX_HISTORY)
@@ -151,7 +161,10 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
       `Finde dieses Element: ${clip(request.target, 300)}`,
       `Antworte nur mit JSON: {"found": true|false, "label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "point": [x, y], "ambiguous": true|false}. ${hint}`,
       'Setze found=false, wenn das Element nicht sichtbar ist; rate keine Position.',
-    ].join('\n');
+      nearHint(request.near, screen, mode),
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
   if (task === 'describe_point') {
     return [

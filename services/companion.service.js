@@ -85,6 +85,17 @@ const ROUTINE_STEP = {
       },
     },
     target: { type: 'string', optional: true, max: 300 },
+    // Position and screen size when the step was recorded; replay passes it to locate as `near`.
+    hint: {
+      type: 'object',
+      optional: true,
+      props: {
+        x: { type: 'number', integer: true, min: 0, convert: true },
+        y: { type: 'number', integer: true, min: 0, convert: true },
+        width: { type: 'number', integer: true, min: 1, convert: true },
+        height: { type: 'number', integer: true, min: 1, convert: true },
+      },
+    },
     note: { type: 'string', optional: true, max: 500 },
   },
 };
@@ -174,6 +185,14 @@ module.exports = {
             y: { type: 'number', integer: true, min: 0, convert: true },
           },
         },
+        near: {
+          type: 'object',
+          optional: true,
+          props: {
+            x: { type: 'number', integer: true, min: 0, convert: true },
+            y: { type: 'number', integer: true, min: 0, convert: true },
+          },
+        },
         history: { type: 'array', optional: true, max: 50, items: { type: 'string', max: 300 } },
       },
       openapi: {
@@ -208,6 +227,11 @@ module.exports = {
                   instruction: { type: 'string' },
                   point: {
                     type: 'object',
+                    properties: { x: { type: 'integer' }, y: { type: 'integer' } },
+                  },
+                  near: {
+                    type: 'object',
+                    description: 'locate only: where the element was when recorded (a hint)',
                     properties: { x: { type: 'integer' }, y: { type: 'integer' } },
                   },
                   history: { type: 'array', items: { type: 'string' } },
@@ -256,6 +280,12 @@ module.exports = {
           });
         } catch (err) {
           if (err instanceof MoleculerError) throw err;
+          this.logger.warn('companion: vision provider failed', {
+            task: p.task,
+            status: err.response?.status ?? err.status ?? null,
+            code: err.code ?? null,
+            message: String(err.message || '').slice(0, 200),
+          });
           throw new MoleculerError('Vision provider failed.', 502, 'VISION_FAILED');
         }
         const result = screen.interpret(p.task, raw, p.screen, mode);
@@ -300,6 +330,10 @@ module.exports = {
                           example: { type: 'type', variable: 'zaehlpunkt' },
                         },
                         target: { type: 'string', example: "Eingabefeld 'Zählpunkt'" },
+                        hint: {
+                          type: 'object',
+                          example: { x: 350, y: 160, width: 1280, height: 800 },
+                        },
                       },
                     },
                   },

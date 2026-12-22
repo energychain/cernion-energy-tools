@@ -14,13 +14,20 @@
   screen positions (`/api/companion/routines`). Typed values are literal text or a named variable
   asked for at replay. A step journal records proposed, confirmed, rejected, executed and taken-over
   steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
+- A recorded step also keeps where it was clicked (`hint`). Replay passes that position to `locate`
+  as `near`, scaled to the current screen. The description still decides. Without it, the model
+  sometimes picked the menu entry one row below the recorded one.
 - Image reading can use a provider other than the text provider: `LLM_VISION_PROVIDER`,
   `LLM_VISION_BASE_URL`, `LLM_VISION_API_KEY`, `LLM_VISION_MODEL`. The OpenAI-compatible adapter
   reads images when `LLM_VISION_MODEL` is set. Unset, nothing changes. Set, screenshots from the
   OWUI file channel and the personal agent go to that provider too.
+  `LLM_VISION_TIMEOUT_MS` lengthens the HTTP timeout for image calls only. A full screen
+  description took 25–35 s, which hit the 30 s default.
 - Checked on a synthetic screen (1280x800, ten elements) with `Qwen2.5-VL-72B-Instruct` on an
   OpenAI-compatible endpoint: ten of ten elements found in three runs, about 1.5 s to locate one
-  element and 6 s for a next-step proposal.
+  element and 6 s for a next-step proposal. End to end against an RDP test application (recorded
+  routine with a variable, replayed with another value), five runs: all five replays hit every step.
+
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
 - A governance item escalated after its due date, or redirected to another role, was visible

@@ -116,7 +116,11 @@ describe('companion service', () => {
         name: 'Vertragssuche öffnen',
         steps: [
           { action: { type: 'click' }, target: "Menü 'Vertrag' in der Menüleiste" },
-          { action: { type: 'click' }, target: 'Eintrag Suche im Menü Vertrag' },
+          {
+            action: { type: 'click' },
+            target: 'Eintrag Suche im Menü Vertrag',
+            hint: { x: 168, y: 65, width: 1280, height: 800 },
+          },
           { action: { type: 'type', variable: 'zaehlpunkt' }, target: 'Feld Zählpunkt' },
           { action: { type: 'key', key: 'enter' } },
         ],
@@ -125,6 +129,7 @@ describe('companion service', () => {
     );
     expect(created.variables).toEqual(['zaehlpunkt']);
     expect(created.steps[3].action.key).toBe('Enter');
+    expect(created.steps[1].hint).toEqual({ x: 168, y: 65, width: 1280, height: 800 });
 
     const own = await broker.call('companion.listRoutines', {}, authed());
     expect(own.routines.map((r) => r.id)).toContain(created.id);

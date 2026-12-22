@@ -38,7 +38,7 @@ async function post(path, body, connection = {}) {
     : buildHeaders();
   const response = await axios.post(`${baseUrl}${path}`, payload, {
     headers,
-    timeout: Number(process.env.LLM_TIMEOUT_MS) || 30000,
+    timeout: connection.timeoutMs || Number(process.env.LLM_TIMEOUT_MS) || 30000,
   });
   return response.data;
 }
@@ -168,6 +168,8 @@ function visionConnection() {
   return {
     baseUrl: process.env.LLM_VISION_BASE_URL || undefined,
     apiKey: process.env.LLM_VISION_API_KEY || undefined,
+    // Reading a full screen can take longer than a text call.
+    timeoutMs: Number(process.env.LLM_VISION_TIMEOUT_MS) || undefined,
   };
 }
 

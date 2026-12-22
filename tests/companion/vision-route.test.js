@@ -11,6 +11,8 @@ const KEYS = [
   'LLM_VISION_BASE_URL',
   'LLM_VISION_API_KEY',
   'LLM_VISION_MODEL',
+  'LLM_VISION_TIMEOUT_MS',
+  'LLM_TIMEOUT_MS',
   'LLM_BASE_URL',
   'LLM_API_KEY',
   'LLM_MODEL',
@@ -50,6 +52,23 @@ describe('vision provider routing', () => {
     expect(body.messages[0].content[0].image_url.url).toMatch(/^data:image\/png;base64,/);
     expect(body.messages[0].content[1]).toEqual({ type: 'text', text: 'Was ist zu sehen?' });
     expect(llm.capabilities().vision).toBe(true);
+  });
+
+  test('LLM_VISION_TIMEOUT_MS only lengthens image calls', async () => {
+    process.env.LLM_PROVIDER = 'openai-compat';
+    process.env.LLM_BASE_URL = 'https://text.example.test/v1';
+    process.env.LLM_MODEL = 'text-model';
+    process.env.LLM_VISION_MODEL = 'vision-model';
+    process.env.LLM_VISION_TIMEOUT_MS = '90000';
+    delete process.env.LLM_TIMEOUT_MS;
+    const openaiCompat = require('../../src/adapters/openai-compat');
+    axios.post.mockResolvedValue({ data: { choices: [{ message: { content: 'ok' } }] } });
+
+    await openaiCompat.describeImage({ mimeType: 'image/png', base64: 'AAAA' }, 'Bild?');
+    await openaiCompat.generateText('Text?');
+
+    expect(axios.post.mock.calls[0][2].timeout).toBe(90000);
+    expect(axios.post.mock.calls[1][2].timeout).toBe(30000);
   });
 
   test('without a vision model the OpenAI-compatible provider still cannot read images', async () => {
