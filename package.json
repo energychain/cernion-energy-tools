@@ -146,7 +146,7 @@
     "jest": "^30.5.2",
     "n3": "^2.7.12",
     "prettier": "^3.10.2",
-    "rdf-validate-shacl": "^0.6.5"
+    "rdf-validate-shacl": "^0.7.0"
   },
   "overrides": {
     "@hono/node-server": "^2.0.12",
