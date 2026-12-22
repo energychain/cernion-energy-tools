@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "98e36dc6e7d5169d0f1977b85d457047b5daa52a15f0076a2e0f513bcf47afb3",
+  "sourceOpenApiHash": "2244748f2e5d376f64330738a7e0dd50b17548c4d22d596c45b7bec0c27c60f2",
   "coverage": {
     "rawOperationCount": 1370,
     "operationCount": 1105,
@@ -11,10 +11,10 @@
     "byOperationKind": {
       "data_read": 491,
       "admin": 25,
-      "object_store_write": 299,
+      "object_store_write": 298,
       "process_step": 29,
       "process_start": 56,
-      "advisory_plan": 49,
+      "advisory_plan": 50,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
@@ -11806,9 +11806,9 @@
       ],
       "uiPage": null,
       "oeoClass": null,
-      "operationKind": "object_store_write",
-      "consequenceLevel": "medium",
-      "recommendedExecutionMode": "prepare",
+      "operationKind": "advisory_plan",
+      "consequenceLevel": "low",
+      "recommendedExecutionMode": "explain_only",
       "agentable": true,
       "nonAgentableReason": null,
       "capabilityCandidates": [
@@ -11820,17 +11820,13 @@
       "dataSources": [],
       "entityTypes": [],
       "requiredScopes": [
-        "companion:write"
+        "companion:read"
       ],
       "tenantScoped": true,
-      "writesTo": [
-        "companion"
-      ],
-      "sideEffects": [
-        "creates_or_modifies_stored_object"
-      ],
-      "idempotency": "not_idempotent",
-      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
       "parameters": {
         "required": [
           {
@@ -11881,7 +11877,21 @@
             "name": "instruction",
             "in": "body",
             "type": "string",
-            "description": null,
+            "description": "describe: question; instruct: the chat message",
+            "extractionHint": null
+          },
+          {
+            "name": "purpose",
+            "in": "body",
+            "type": "string",
+            "description": "locate only: type = find the input field itself, not its label",
+            "extractionHint": null
+          },
+          {
+            "name": "expectation",
+            "in": "body",
+            "type": "string",
+            "description": "verify only: what should be visible",
             "extractionHint": null
           },
           {

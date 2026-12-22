@@ -80,6 +80,7 @@ const ROUTINE_STEP = {
         type: { type: 'enum', values: screen.ACTION_TYPES.filter((t) => t !== 'none') },
         key: { type: 'string', optional: true, max: 40 },
         text: { type: 'string', optional: true, max: 500 },
+        replace: { type: 'boolean', optional: true },
         variable: { type: 'string', optional: true, pattern: /^[A-Za-z][A-Za-z0-9_]{0,39}$/ },
         direction: { type: 'enum', values: ['up', 'down'], optional: true },
       },
@@ -177,6 +178,8 @@ module.exports = {
         goal: { type: 'string', optional: true, max: 1000 },
         target: { type: 'string', optional: true, max: 300 },
         instruction: { type: 'string', optional: true, max: 1000 },
+        expectation: { type: 'string', optional: true, max: 500 },
+        purpose: { type: 'enum', values: ['click', 'type'], optional: true },
         point: {
           type: 'object',
           optional: true,
@@ -198,7 +201,7 @@ module.exports = {
       openapi: {
         summary: 'Read a shared application screen and propose one step (CET Companion)',
         description:
-          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal or question; for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -224,7 +227,21 @@ module.exports = {
                   },
                   goal: { type: 'string', example: 'Öffne die Vertragssuche.' },
                   target: { type: 'string', example: "Menüpunkt 'Vertrag' in der Menüleiste" },
-                  instruction: { type: 'string' },
+                  instruction: {
+                    type: 'string',
+                    description: 'describe: question; instruct: the chat message',
+                    example: 'Fülle das Feld Zählpunkt mit 12345 aus',
+                  },
+                  purpose: {
+                    type: 'string',
+                    enum: ['click', 'type'],
+                    description: 'locate only: type = find the input field itself, not its label',
+                  },
+                  expectation: {
+                    type: 'string',
+                    description: 'verify only: what should be visible',
+                    example: 'Im Feld „Zählpunkt“ steht genau „12345“.',
+                  },
                   point: {
                     type: 'object',
                     properties: { x: { type: 'integer' }, y: { type: 'integer' } },
@@ -249,6 +266,20 @@ module.exports = {
         }
         if (p.task === 'locate' && !p.target) {
           throw new MoleculerClientError('locate needs a target.', 422, 'TARGET_REQUIRED');
+        }
+        if (p.task === 'instruct' && !p.instruction) {
+          throw new MoleculerClientError(
+            'instruct needs the instruction.',
+            422,
+            'INSTRUCTION_REQUIRED'
+          );
+        }
+        if (p.task === 'verify' && !p.expectation) {
+          throw new MoleculerClientError(
+            'verify needs an expectation.',
+            422,
+            'EXPECTATION_REQUIRED'
+          );
         }
         if (p.task === 'describe_point') {
           if (!p.point || p.point.x >= p.screen.width || p.point.y >= p.screen.height) {

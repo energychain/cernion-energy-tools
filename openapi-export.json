@@ -7310,7 +7310,7 @@
             }
           }
         },
-        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal or question; for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7330,7 +7330,9 @@
                       "describe",
                       "locate",
                       "next_step",
-                      "describe_point"
+                      "describe_point",
+                      "instruct",
+                      "verify"
                     ],
                     "example": "locate"
                   },
@@ -7370,7 +7372,22 @@
                     "example": "Menüpunkt 'Vertrag' in der Menüleiste"
                   },
                   "instruction": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "describe: question; instruct: the chat message",
+                    "example": "Fülle das Feld Zählpunkt mit 12345 aus"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "type"
+                    ],
+                    "description": "locate only: type = find the input field itself, not its label"
+                  },
+                  "expectation": {
+                    "type": "string",
+                    "description": "verify only: what should be visible",
+                    "example": "Im Feld „Zählpunkt“ steht genau „12345“."
                   },
                   "point": {
                     "type": "object",

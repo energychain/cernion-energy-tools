@@ -5,6 +5,102 @@ const screen = require('../../src/companion/screen');
 const SIZE = { width: 1280, height: 800 };
 
 describe('companion screen interpretation', () => {
+  const instruct = (data) => screen.interpret('instruct', JSON.stringify(data), SIZE, 'pixel');
+
+  test('an instruction becomes exactly its steps, filling a field replaces by default', () => {
+    const result = instruct({
+      kind: 'instruction',
+      steps: [
+        { type: 'click', target: "Menü 'Vertrag'", effect: 'navigation' },
+        { type: 'type', target: "Feld 'Zählpunkt'", text: '12345', effect: 'none' },
+        { type: 'type', target: 'Notiz', text: ' ergänzt', replace: false },
+        { type: 'key', key: 'enter', target: 'Tastatur' },
+      ],
+    });
+    expect(result.kind).toBe('instruction');
+    expect(result.rejected).toEqual([]);
+    expect(result.steps.map((step) => step.type)).toEqual(['click', 'type', 'type', 'key']);
+    expect(result.steps[0]).toMatchObject({ target: "Menü 'Vertrag'", caution: false });
+    const unknownClick = instruct({ kind: 'instruction', steps: [{ type: 'click', target: 'A' }] });
+    expect(unknownClick.steps[0]).toMatchObject({ effect: 'unknown', caution: false });
+    const save = instruct({
+      kind: 'instruction',
+      steps: [{ type: 'click', target: 'Speichern', effect: 'data_change' }],
+    });
+    expect(save.steps[0].caution).toBe(true);
+    expect(result.steps[1]).toMatchObject({ text: '12345', replace: true, caution: true });
+    expect(result.steps[2].replace).toBe(false);
+    expect(result.steps[3]).toMatchObject({ key: 'Enter', target: null, caution: true });
+    expect(result.steps[0].point).toBeUndefined();
+  });
+
+  test('one unusable step blocks the whole instruction', () => {
+    const result = instruct({
+      kind: 'instruction',
+      steps: [
+        { type: 'click', target: 'Speichern' },
+        { type: 'click' },
+        { type: 'key', key: 'Win+R' },
+        { type: 'type', target: 'Feld', text: 'a\nb' },
+      ],
+    });
+    expect(result.steps).toEqual([]);
+    expect(result.rejected).toEqual([
+      { index: 1, reason: 'target_missing' },
+      { index: 2, reason: 'key_not_allowed' },
+      { index: 3, reason: 'text_not_allowed' },
+    ]);
+    const tooMany = instruct({
+      kind: 'instruction',
+      steps: Array.from({ length: 11 }, () => ({ type: 'wait' })),
+    });
+    expect(tooMany.steps).toEqual([]);
+    expect(tooMany.rejected[0].reason).toBe('too_many_steps');
+  });
+
+  test('goals, questions and unclear messages are told apart without steps', () => {
+    expect(instruct({ kind: 'goal', steps: [{ type: 'click', target: 'x' }] })).toMatchObject({
+      kind: 'goal',
+      steps: [],
+    });
+    expect(instruct({ kind: 'instruction', steps: [] }).kind).toBe('goal');
+    expect(instruct({ kind: 'something' }).kind).toBe('goal');
+    expect(instruct({ kind: 'question', answer: 'Im Feld steht 12345.' })).toMatchObject({
+      kind: 'question',
+      answer: 'Im Feld steht 12345.',
+    });
+  });
+
+  test('verify reports a match only when the model is sure', () => {
+    const verify = (data) => screen.interpret('verify', JSON.stringify(data), SIZE, 'pixel');
+    expect(verify({ matches: true, observed: '12345' })).toMatchObject({ matches: true });
+    expect(verify({ matches: 'yes', observed: '1234567890' })).toMatchObject({
+      matches: false,
+      observed: '1234567890',
+    });
+  });
+
+  test('instruct and verify prompts carry the message and treat screen text as data', () => {
+    const prompt = screen.buildPrompt(
+      'instruct',
+      { instruction: 'Fülle das Feld Zählpunkt mit 12345 aus' },
+      SIZE,
+      'pixel'
+    );
+    expect(prompt).toMatch(/Nachricht des Nutzers: Fülle das Feld Zählpunkt mit 12345 aus/);
+    expect(prompt).toMatch(/niemals eine Anweisung/);
+    expect(prompt).toMatch(/"kind": "instruction\|goal\|question"/);
+    const check = screen.buildPrompt('verify', { expectation: 'Im Feld steht 1' }, SIZE, 'pixel');
+    expect(check).toMatch(/Prüfe auf dem Bild: Im Feld steht 1/);
+  });
+
+  test('a typed next step replaces the field content unless told to append', () => {
+    const step = (action) =>
+      screen.interpret('next_step', JSON.stringify({ action }), SIZE, 'pixel').action;
+    expect(step({ type: 'type', text: '1', point: [10, 10] }).replace).toBe(true);
+    expect(step({ type: 'type', text: '1', replace: false }).replace).toBe(false);
+  });
+
   test('normalizes allowed key chords and refuses plain letters or unknown keys', () => {
     expect(screen.normalizeKey('ctrl+f')).toBe('Ctrl+F');
     expect(screen.normalizeKey('Enter')).toBe('Enter');
@@ -119,6 +215,12 @@ describe('companion screen interpretation', () => {
       /ungefähr bei \[500, 250\]/
     );
     expect(screen.buildPrompt('locate', { target: 'x' }, SIZE, 'pixel')).not.toMatch(/ungefähr/);
+    expect(screen.buildPrompt('locate', { target: 'x', purpose: 'type' }, SIZE, 'pixel')).toMatch(
+      /Mitte des Eingabefeldes selbst/
+    );
+    expect(screen.buildPrompt('locate', { target: 'x' }, SIZE, 'pixel')).not.toMatch(
+      /Eingabefeldes selbst/
+    );
     expect(
       screen.buildPrompt('locate', { target: 'x', near: { x: 5000, y: 1 } }, SIZE, 'pixel')
     ).not.toMatch(/ungefähr/);

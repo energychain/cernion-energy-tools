@@ -14,6 +14,20 @@
   screen positions (`/api/companion/routines`). Typed values are literal text or a named variable
   asked for at replay. A step journal records proposed, confirmed, rejected, executed and taken-over
   steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
+- Chat messages in the companion are sorted by the model into instruction, goal or question
+  (`task: instruct`). This is a model decision, not a keyword rule.
+  - An instruction ("Klicke auf Vertrag", "Fülle das Feld Zählpunkt mit 12345 aus", "Schließe den
+    Dialog und öffne dann …") becomes exactly the named steps. Each step carries a target
+    description, is located right before it runs, and is confirmed on its own. Filling a field is
+    one step that replaces the field's content (`replace`). Previously the value was appended and
+    the model still reported success.
+  - After typing, `task: verify` checks what the field really shows and reports a mismatch.
+  - A question about the screen is answered directly. An open goal still goes step by step.
+  - `locate` with `purpose: type` looks for the input field itself, not its label.
+  - Explicitly instructed steps are flagged for caution only for data changes, input, Enter and
+    Delete.
+  - Test application, three runs of seven instructions: all 21 were correct. Before, "Drücke
+    Enter" looped and a re-fill appended.
 - A recorded step also keeps where it was clicked (`hint`). Replay passes that position to `locate`
   as `near`, scaled to the current screen. The description still decides. Without it, the model
   sometimes picked the menu entry one row below the recorded one.

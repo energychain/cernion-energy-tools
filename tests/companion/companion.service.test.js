@@ -107,6 +107,12 @@ describe('companion service', () => {
         authed()
       )
     ).rejects.toMatchObject({ type: 'POINT_REQUIRED' });
+    await expect(
+      broker.call('companion.analyze', analyzeParams({ task: 'instruct' }), authed())
+    ).rejects.toMatchObject({ type: 'INSTRUCTION_REQUIRED' });
+    await expect(
+      broker.call('companion.analyze', analyzeParams({ task: 'verify' }), authed())
+    ).rejects.toMatchObject({ type: 'EXPECTATION_REQUIRED' });
   });
 
   test('routines are stored per tenant with variables and normalized keys', async () => {

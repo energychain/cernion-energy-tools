@@ -18,13 +18,19 @@ whatever the window shows is read from screenshots.
 
 All endpoints need an authenticated caller and `COMPANION_ENABLED=true`; data is tenant-scoped.
 
-| Endpoint                                                                | Purpose                                                                                                                                                                    |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/companion/screen/analyze`                                    | `task`: `describe`, `locate` (`target`), `describe_point` (`point`), `next_step` (`goal`, `history`). Body carries `image` (base64), `mimeType`, `screen` {width, height}. |
-| `POST /api/companion/routines`                                          | Save a demonstrated routine: steps with `action` and a `target` description. Typed values as `text` or `variable`.                                                         |
-| `GET /api/companion/routines`, `GET/DELETE /api/companion/routines/:id` | List, read, delete routines of the tenant.                                                                                                                                 |
-| `POST /api/companion/sessions/:sessionId/steps`                         | Journal entry: `proposed`, `confirmed`, `rejected`, `executed`, `user_took_over`, `failed`, `note`.                                                                        |
-| `GET /api/companion/sessions/:sessionId/steps`                          | Journal of one session.                                                                                                                                                    |
+| Endpoint                                                                | Purpose                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/companion/screen/analyze`                                    | `task`: `describe`, `locate` (`target`, optional `near`, `purpose: type`), `describe_point` (`point`), `next_step` (`goal`, `history`), `instruct` (`instruction`, `history`), `verify` (`expectation`). Body carries `image` (base64), `mimeType`, `screen` {width, height}. |
+| `POST /api/companion/routines`                                          | Save a demonstrated routine: steps with `action` and a `target` description. Typed values as `text` or `variable`.                                                                                                                                                            |
+| `GET /api/companion/routines`, `GET/DELETE /api/companion/routines/:id` | List, read, delete routines of the tenant.                                                                                                                                                                                                                                    |
+| `POST /api/companion/sessions/:sessionId/steps`                         | Journal entry: `proposed`, `confirmed`, `rejected`, `executed`, `user_took_over`, `failed`, `note`.                                                                                                                                                                           |
+| `GET /api/companion/sessions/:sessionId/steps`                          | Journal of one session.                                                                                                                                                                                                                                                       |
+
+`instruct` classifies a chat message as `instruction`, `goal` or `question`. For an instruction it returns
+exactly the named `steps` as target descriptions without points; the companion locates each target right
+before proposing it. If one step is unusable, `rejected` lists it and no step is returned. `verify`
+answers `matches` and `observed`, e.g. after typing into a field. A `type` step with `replace: true`
+(the default) replaces the field's content.
 
 Points are screen pixels of the submitted image, origin top left. `next_step` returns at most one
 action: `click`, `double_click`, `right_click`, `type`, `key` (allowlisted keys and Ctrl/Alt/Shift
