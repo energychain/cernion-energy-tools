@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased — Stored material in the conversation core: parallel reads, sub-laps and a time budget
+
+- Two prod turns that named a case (UAT tenant, 2026-12-22) spent 74–83 s in `scopeMs`, almost all
+  of it in `scopeCoreMs`, the stored-material step of the conversation core.
+- From the code, the likely slow part is building the candidates (`evidenceCandidates`); the new
+  laps are there to confirm it in prod. Five sources (project files, documents, datasets,
+  sessions, statements) were collected one after the other. The sessions source loads up to 64
+  cases one by one. The statement, document and dataset sources run an origin check per item that
+  loads the case again. Every case load scans the tenant's function coverage once more
+  (`resolveCaseTeam`). With a contextual follow-up, the whole collection runs a second time.
+- The model calls on this path are few: reference resolution (5 s, no retry), request kind (5 s,
+  judged once per question) and the cross-case gate (no timeout of its own, so the client default
+  applies). Unless the gate call hangs, they do not explain 70 s; `scopeCoreGateMs` will show it.
+- The candidate sources now run side by side, and so do the reads of the selected sources (up to
+  eight). The result keeps its order. Routing, scope checks and the cross-case gate are unchanged.
+- `phaseTimes` splits `scopeCoreMs`: `scopeCoreCandidatesMs`, `scopeCoreContextualMs`,
+  `scopeCoreKindMs`, `scopeCoreGateMs`, `scopeCoreReadMs`, and one lap per candidate source
+  (`scopeCore{Project,Document,Dataset,Case,Memory}SourceMs`). The sources run in parallel, so their
+  laps overlap. The laps reuse the existing `phaseLaps` mechanism.
+- The step has a time budget (`WORKBENCH_CONVERSATION_CORE_BUDGET_MS` or
+  `settings.conversationCore.budgetMs`, default 20 s, through `withinToolBudget`). When the budget
+  runs out, the turn records the source `stored-material` with status `timeout`. The answer then says
+  that "Abgelegtes Material" was not usable; it never says nothing was found.
 ## Unreleased — "Continue" yields the next piece of work
 
 - After a complete delivery, "Mach bitte weiter." was read as a question about the next step and

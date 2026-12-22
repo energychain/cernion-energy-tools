@@ -1727,6 +1727,9 @@ async function runContentTurn(
           pending,
           meta,
           situation,
+          // Sub-laps of scopeCoreMs (candidates per source, resolution, scope, gate, reads).
+          laps: (start) => phaseLaps(phaseTimes, start),
+          trace: retrieval.trace,
         })
       ).map((hit) => ({ ...hit, metadata: { ...hit.metadata, answerOnly: 'conversation-core' } }))
     );
