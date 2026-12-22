@@ -37,24 +37,68 @@ function renderNoticeBlock(items, remaining = 0, model) {
   return `Hinweise für dich:\n${lines.join('\n')}`;
 }
 
+// Due date of a HITL item as a German calendar date, or '' when it has none.
+function dueDateText(dueAt) {
+  const due = Date.parse(dueAt || '');
+  return Number.isFinite(due)
+    ? new Date(due).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })
+    : '';
+}
+
+// A reason is shown only when it reads as short plain German for a person.
+function readableReason(raw) {
+  const text = String(raw || '').trim();
+  return text.length <= 160 && require('./workbench-chat-presentation').humanNoticeText(text)
+    ? text
+    : '';
+}
+
 // A HITL item that now lies with the person's role (Mitdenken 2.2c): escalated after its due
 // date or redirected to it. Reason only when it reads as plain German for a person.
 function handoverText(item, row) {
-  const due = Date.parse(row?.dueAt || '');
-  const dueText = Number.isFinite(due)
-    ? `, Frist ${new Date(due).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })}`
-    : '';
-  const raw = String(
-    (item.action === 'redirected' ? item.reason : row?.payload?.reason) || ''
-  ).trim();
-  const reason =
-    raw.length <= 160 && require('./workbench-chat-presentation').humanNoticeText(raw) ? raw : '';
+  const due = dueDateText(row?.dueAt);
+  const dueText = due ? `, Frist ${due}` : '';
+  const reason = readableReason(item.action === 'redirected' ? item.reason : row?.payload?.reason);
   const head =
     item.action === 'escalated'
       ? 'Eine Freigabe ist nach Fristablauf an deine Rolle eskaliert'
       : 'Eine Freigabe wurde an deine Rolle weitergeleitet';
   const reasonText = reason ? ` (${reason})` : '';
   return `${head}${reasonText}${dueText}. Du kannst sie bei deinen offenen Freigaben entscheiden.`;
+}
+
+// What an open HITL item is about: the latest redirect reason, else its own stated reason.
+function openApprovalReason(row) {
+  const redirect = (Array.isArray(row?.agent_interventions) ? row.agent_interventions : [])
+    .filter((entry) => entry?.action === 'redirected')
+    .at(-1);
+  const payload = row?.payload || {};
+  return (
+    [redirect?.comment, payload.reason, payload.title, payload.summary]
+      .map(readableReason)
+      .find(Boolean) || ''
+  );
+}
+
+// One open HITL item in the short wording of the handover notices.
+function openApprovalLine(row) {
+  const reason = openApprovalReason(row);
+  const due = dueDateText(row?.dueAt);
+  const reasonText = reason ? ` (${reason})` : '';
+  const dueText = due ? `, Frist ${due}` : '';
+  return `- Freigabe${reasonText}${dueText}`;
+}
+
+// Items still open for the person, whether or not a notice about them was delivered before.
+function renderOpenApprovalsBlock(items, remaining = 0) {
+  const lines = items.map((item) => item.text).filter(Boolean);
+  if (!lines.length) return '';
+  if (remaining) lines.push(`Und ${remaining} weitere.`);
+  return [
+    'Noch offen für dich:',
+    ...lines,
+    'Du kannst sie bei deinen offenen Freigaben entscheiden.',
+  ].join('\n');
 }
 
 function eligibleNotices(doc, model) {
@@ -106,5 +150,8 @@ module.exports = {
   renderNoticeBlock,
   eligibleNotices,
   handoverText,
+  dueDateText,
+  openApprovalLine,
+  renderOpenApprovalsBlock,
   PERSONAL_KINDS,
 };

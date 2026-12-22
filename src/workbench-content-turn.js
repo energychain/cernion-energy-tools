@@ -987,7 +987,14 @@ async function runContentTurn(
   if (!understandingFailed && situation.noticesRequested) {
     const activity = require('./workbench-system-activity');
     const notices = await activity.answerSystemActivity(
-      { broker: ctx.broker, meta, params: ctx.params, call: (...args) => ctx.call(...args) },
+      {
+        broker: ctx.broker,
+        meta,
+        params: ctx.params,
+        // The reads run as the mapped person, never as the transport principal.
+        call: (name, params, options) =>
+          ctx.call(name, params, { ...options, meta: { ...meta, ...options?.meta } }),
+      },
       envelope.userRequest,
       {
         scope: { noticesOnly: true },
