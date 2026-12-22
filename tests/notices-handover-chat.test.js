@@ -224,6 +224,31 @@ describe('handover notice in an ordinary Open WebUI chat turn', () => {
     expect(other.text).not.toContain('an deine Rolle weitergeleitet');
   });
 
+  test('asked what waits: delivered handovers stay listed as open items', async () => {
+    process.env.WORKBENCH_CONVERSATION_CORE = 'all';
+    await redirectedItem();
+    const first = await chat('Welche Angaben braucht eine Abschlagsanpassung?', 'chat-4');
+    expect(first.text).toContain('an deine Rolle weitergeleitet');
+    const understand = llm.generateStructured.getMockImplementation();
+    llm.generateStructured.mockImplementation(async (schema, prompt) => {
+      const value = await understand(schema, prompt);
+      return JSON.parse(prompt).currentUserMessage ? value : { ...value, noticesRequested: true };
+    });
+    for (const message of [
+      'Guten Morgen. Was steht heute für mich an?',
+      'Gibt es sonst noch etwas, das auf mich wartet?',
+    ]) {
+      const asked = await chat(message, 'chat-5');
+      expect(asked.status).toBe(200);
+      expect(asked.text).toContain('Derzeit gibt es keine neuen Hinweise für dich.');
+      expect(asked.text).toContain('Noch offen für dich:');
+      expect(asked.text).toContain('- Freigabe (Freigabe der Abschlagsanpassung), Frist');
+      expect(asked.text).toContain('bei deinen offenen Freigaben entscheiden');
+      expect(asked.text).not.toContain('wartet nichts');
+      expect(asked.text).not.toContain('ROLE_');
+    }
+  });
+
   test('a request asking for a structured reply still gets no prepended block', async () => {
     process.env.WORKBENCH_CONVERSATION_CORE = 'all';
     await redirectedItem();

@@ -12,6 +12,23 @@
 - New internal actions `packages.triggers` and `packages.chatFor` (local only, same assignment and
   setup checks as the chat).
 
+## Unreleased — Asked what waits, CET also names the approvals still open
+
+- A person asked "Was steht heute für mich an?" after the handover notices about three pending
+  approvals had been delivered in an earlier chat. CET answered only "Derzeit gibt es keine neuen
+  Hinweise für dich.": the notice queue lists only notices not yet delivered, and that answer
+  replaced the whole reply. The approvals were still open for the person's role.
+- The answer to an explicit question about what is waiting now lists, after the new notices, the
+  HITL items still open for the person (their role is responsible or a resolver role, or they are
+  named directly), earliest deadline first: reason, deadline and "bei deinen offenen Freigaben
+  entscheiden", at most five plus "Und N weitere". Items the new notices already name are not
+  repeated. Read from `hitl.list` for the person's tenant only; deterministic, no model call.
+- Only when there are neither new notices nor open items does CET say that nothing waits. If the
+  open items cannot be read, it says so and never claims that nothing waits.
+- In the chat content turn, the notice and HITL reads now run as the mapped person, not as the
+  transport principal (Open WebUI gateway chats got "Hinweise sind derzeit nicht erreichbar").
+  Unsolicited notice delivery in an ordinary turn is unchanged.
+
 ## Unreleased — Packages answer in the chat through one generic turn
 
 - A task package with a model id carries a `conversation.yaml` (texts of the turn) and declares
