@@ -7310,7 +7310,90 @@
             }
           }
         },
-        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored."
+        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "task",
+                  "image",
+                  "mimeType",
+                  "screen"
+                ],
+                "properties": {
+                  "task": {
+                    "type": "string",
+                    "enum": [
+                      "describe",
+                      "locate",
+                      "next_step",
+                      "describe_point"
+                    ],
+                    "example": "locate"
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "byte",
+                    "description": "Base64 screenshot"
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp"
+                    ],
+                    "example": "image/png"
+                  },
+                  "screen": {
+                    "type": "object",
+                    "properties": {
+                      "width": {
+                        "type": "integer",
+                        "example": 1280
+                      },
+                      "height": {
+                        "type": "integer",
+                        "example": 800
+                      }
+                    }
+                  },
+                  "goal": {
+                    "type": "string",
+                    "example": "Öffne die Vertragssuche."
+                  },
+                  "target": {
+                    "type": "string",
+                    "example": "Menüpunkt 'Vertrag' in der Menüleiste"
+                  },
+                  "instruction": {
+                    "type": "string"
+                  },
+                  "point": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "history": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/companion/routines": {
@@ -7332,7 +7415,53 @@
             }
           }
         },
-        "description": "A routine is a list of steps with target descriptions (not screen positions), recorded while the user performed it. Replaying it locates each target again and still asks the user to confirm every step. Typed values are either literal text or a named variable asked for at replay; passwords are never stored."
+        "description": "A routine is a list of steps with target descriptions (not screen positions), recorded while the user performed it. Replaying it locates each target again and still asks the user to confirm every step. Typed values are either literal text or a named variable asked for at replay; passwords are never stored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "steps"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Vertragssuche nach Zählpunkt"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "action",
+                        "target"
+                      ],
+                      "properties": {
+                        "action": {
+                          "type": "object",
+                          "example": {
+                            "type": "type",
+                            "variable": "zaehlpunkt"
+                          }
+                        },
+                        "target": {
+                          "type": "string",
+                          "example": "Eingabefeld 'Zählpunkt'"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       },
       "get": {
         "operationId": "companion_listRoutines",
@@ -7372,7 +7501,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
       },
       "delete": {
         "operationId": "companion_deleteRoutine",
@@ -7391,7 +7531,18 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
       }
     },
     "/api/companion/sessions/:sessionId/steps": {
@@ -7413,7 +7564,64 @@
             }
           }
         },
-        "description": "Journal of what was proposed, confirmed, rejected, executed or taken over by the user. Typed text and screenshots are never recorded."
+        "description": "Journal of what was proposed, confirmed, rejected, executed or taken over by the user. Typed text and screenshots are never recorded.",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "proposed",
+                      "confirmed",
+                      "rejected",
+                      "executed",
+                      "user_took_over",
+                      "failed",
+                      "note"
+                    ],
+                    "example": "confirmed"
+                  },
+                  "action": {
+                    "type": "object",
+                    "example": {
+                      "type": "click"
+                    }
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "goal": {
+                    "type": "string"
+                  },
+                  "routineId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
       },
       "get": {
         "operationId": "companion_listSteps",
@@ -7432,7 +7640,17 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/company/companies": {

@@ -181,6 +181,41 @@ module.exports = {
         description:
           "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording routines), next_step (propose exactly one input step toward a goal). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['task', 'image', 'mimeType', 'screen'],
+                properties: {
+                  task: { type: 'string', enum: screen.TASKS, example: 'locate' },
+                  image: { type: 'string', format: 'byte', description: 'Base64 screenshot' },
+                  mimeType: {
+                    type: 'string',
+                    enum: ['image/png', 'image/jpeg', 'image/webp'],
+                    example: 'image/png',
+                  },
+                  screen: {
+                    type: 'object',
+                    properties: {
+                      width: { type: 'integer', example: 1280 },
+                      height: { type: 'integer', example: 800 },
+                    },
+                  },
+                  goal: { type: 'string', example: 'Öffne die Vertragssuche.' },
+                  target: { type: 'string', example: "Menüpunkt 'Vertrag' in der Menüleiste" },
+                  instruction: { type: 'string' },
+                  point: {
+                    type: 'object',
+                    properties: { x: { type: 'integer' }, y: { type: 'integer' } },
+                  },
+                  history: { type: 'array', items: { type: 'string' } },
+                },
+              },
+            },
+          },
+        },
       },
       async handler(ctx) {
         const { tenantId } = guard(ctx);
@@ -244,6 +279,35 @@ module.exports = {
         description:
           'A routine is a list of steps with target descriptions (not screen positions), recorded while the user performed it. Replaying it locates each target again and still asks the user to confirm every step. Typed values are either literal text or a named variable asked for at replay; passwords are never stored.',
         tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'steps'],
+                properties: {
+                  name: { type: 'string', example: 'Vertragssuche nach Zählpunkt' },
+                  description: { type: 'string' },
+                  steps: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['action', 'target'],
+                      properties: {
+                        action: {
+                          type: 'object',
+                          example: { type: 'type', variable: 'zaehlpunkt' },
+                        },
+                        target: { type: 'string', example: "Eingabefeld 'Zählpunkt'" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
       async handler(ctx) {
         const { tenantId, userId } = guard(ctx);
@@ -291,7 +355,13 @@ module.exports = {
     getRoutine: {
       rest: 'GET /routines/:id',
       params: { id: { type: 'uuid' } },
-      openapi: { summary: 'Get one CET Companion routine', tags: [OPENAPI_TAG] },
+      openapi: {
+        summary: 'Get one CET Companion routine',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
       async handler(ctx) {
         const { tenantId } = guard(ctx);
         return publicRoutine(await this.loadRoutine(ctx.params.id, tenantId));
@@ -301,7 +371,13 @@ module.exports = {
     deleteRoutine: {
       rest: 'DELETE /routines/:id',
       params: { id: { type: 'uuid' } },
-      openapi: { summary: 'Delete a CET Companion routine', tags: [OPENAPI_TAG] },
+      openapi: {
+        summary: 'Delete a CET Companion routine',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
       async handler(ctx) {
         const { tenantId } = guard(ctx);
         const doc = await this.loadRoutine(ctx.params.id, tenantId);
@@ -334,6 +410,26 @@ module.exports = {
         description:
           'Journal of what was proposed, confirmed, rejected, executed or taken over by the user. Typed text and screenshots are never recorded.',
         tags: [OPENAPI_TAG],
+        parameters: [{ name: 'sessionId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['kind'],
+                properties: {
+                  kind: { type: 'string', enum: STEP_KINDS, example: 'confirmed' },
+                  action: { type: 'object', example: { type: 'click' } },
+                  target: { type: 'string' },
+                  goal: { type: 'string' },
+                  routineId: { type: 'string', format: 'uuid' },
+                  note: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
       },
       async handler(ctx) {
         const { tenantId, userId } = guard(ctx);
@@ -361,7 +457,11 @@ module.exports = {
     listSteps: {
       rest: 'GET /sessions/:sessionId/steps',
       params: { sessionId: SESSION_ID },
-      openapi: { summary: 'Read the CET Companion journal of one session', tags: [OPENAPI_TAG] },
+      openapi: {
+        summary: 'Read the CET Companion journal of one session',
+        tags: [OPENAPI_TAG],
+        parameters: [{ name: 'sessionId', in: 'path', required: true, schema: { type: 'string' } }],
+      },
       async handler(ctx) {
         const { tenantId } = guard(ctx);
         const result = await this.db.find({

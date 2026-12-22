@@ -251,7 +251,7 @@ Agents resolving capabilities/recipes/operations do not need to read past this p
 - docs/BACKEND_CONTEXT.md: 3e9bf1425ed08e0741b0832e8fa4df8469975642712b79c8078a3f4c66893ac8
 - src/cookbook-recipes.js: 9e48573ca263ef129bc3944a83b013cff25157e25afc703be0ada62d5af8163d
 - src/capability-catalog.js: d8c6398f801cc233ea13bf66a2ae66598896bd94787c382ee248075ec60b74c5
-- openapi-export.json: d9658966349e02ebd4f3d3468d2cea44d77d20709a8e5429a1ce49f45b9919d5
+- openapi-export.json: d24fd79ff9dc27528e9799b7d449924d94e6f8287192ddfae3f8f05a51229ed8
 
 ## OpenAPI Surface (full contract, not embedded)
 - path_count: 1234
@@ -259,4 +259,4 @@ Agents resolving capabilities/recipes/operations do not need to read past this p
 - full_spec: openapi-export.json (repo root) or GET /api/openapi.json
 
 ## Integrity
-- llm_txt_sha256: c53d00143e65f6fc63159f208b3e584b629d61235d86863c47eb5afe20c74722
+- llm_txt_sha256: fed98730eab157ba5944afaaf049e58f7eb723fe357250c033fb1c78b85789b8

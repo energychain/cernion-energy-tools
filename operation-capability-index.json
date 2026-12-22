@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "d9658966349e02ebd4f3d3468d2cea44d77d20709a8e5429a1ce49f45b9919d5",
+  "sourceOpenApiHash": "d24fd79ff9dc27528e9799b7d449924d94e6f8287192ddfae3f8f05a51229ed8",
   "coverage": {
     "rawOperationCount": 1370,
     "operationCount": 1105,
@@ -11607,8 +11607,31 @@
       "idempotency": "not_idempotent",
       "rollbackHint": "Check for a companion reject/cancel/rollback operation on the same resource before treating this as final.",
       "parameters": {
-        "required": [],
-        "optional": []
+        "required": [
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "steps",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "description",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
       },
       "rankingSignals": {
         "positiveKeywords": [
@@ -11657,7 +11680,9 @@
         "platform"
       ],
       "dataSources": [],
-      "entityTypes": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
       "requiredScopes": [
         "companion:write"
       ],
@@ -11671,7 +11696,15 @@
       "idempotency": "idempotent",
       "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
       "parameters": {
-        "required": [],
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
         "optional": []
       },
       "rankingSignals": {
@@ -11718,7 +11751,9 @@
         "platform"
       ],
       "dataSources": [],
-      "entityTypes": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
       "requiredScopes": [
         "companion:read"
       ],
@@ -11728,7 +11763,15 @@
       "idempotency": "idempotent",
       "rollbackHint": null,
       "parameters": {
-        "required": [],
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
         "optional": []
       },
       "rankingSignals": {
@@ -11789,8 +11832,73 @@
       "idempotency": "not_idempotent",
       "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
       "parameters": {
-        "required": [],
-        "optional": []
+        "required": [
+          {
+            "name": "task",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "image",
+            "in": "body",
+            "type": "string",
+            "description": "Base64 screenshot",
+            "extractionHint": null
+          },
+          {
+            "name": "mimeType",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "screen",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "goal",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "target",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "instruction",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "point",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "history",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
       },
       "rankingSignals": {
         "positiveKeywords": [
@@ -11843,7 +11951,9 @@
         "platform"
       ],
       "dataSources": [],
-      "entityTypes": [],
+      "entityTypes": [
+        "Session"
+      ],
       "requiredScopes": [
         "companion:read"
       ],
@@ -11853,7 +11963,15 @@
       "idempotency": "idempotent",
       "rollbackHint": null,
       "parameters": {
-        "required": [],
+        "required": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
         "optional": []
       },
       "rankingSignals": {
@@ -11904,7 +12022,9 @@
         "platform"
       ],
       "dataSources": [],
-      "entityTypes": [],
+      "entityTypes": [
+        "Session"
+      ],
       "requiredScopes": [
         "companion:write"
       ],
@@ -11918,8 +12038,59 @@
       "idempotency": "not_idempotent",
       "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
       "parameters": {
-        "required": [],
-        "optional": []
+        "required": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "kind",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "action",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "target",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "goal",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "routineId",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "note",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
       },
       "rankingSignals": {
         "positiveKeywords": [
