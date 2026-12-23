@@ -2,6 +2,8 @@
 
 const FACADE_MODEL = 'cernion-agent-mvp';
 const GOVERNANCE_MODEL = 'cernion-governance-assistant';
+// Cernion-Chat products are not listed here: their model ids come from the package catalog
+// (src/package-models.js).
 // Preserve accepted compatibility aliases; discovery and validation share this source.
 const SUPPORTED_MODELS = new Set([
   FACADE_MODEL,

@@ -8,13 +8,17 @@
  * `skills-registry` (read-only suffices; the licence is all or nothing): it reads the catalog and
  * single versions and reports its daily activation counts. Without the role every endpoint
  * answers 404, so a normal instance exposes nothing.
+ *
+ * Packages (docs/packages/contract.md) are distributed the same way: the registry lists every
+ * package version of its catalog with content hash and signature, and serves the file map of one
+ * version. A customer instance imports it through the same contract check as any other import.
  */
 
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { principal } = require('../src/domain-router-policy');
 const { extractCallerRoles } = require('../src/auth-role-helpers');
 const { skillError, NAME_PATTERN } = require('../src/skills/skill-format');
-const { loadPrivateKey, sign } = require('../src/skills/skill-signature');
+const { loadPrivateKey, sign, signPackage } = require('../src/skills/skill-signature');
 
 const TAG = 'Skill Registry';
 const LICENCE_SCOPE = 'skills-registry';
@@ -173,6 +177,64 @@ module.exports = {
           references: Object.fromEntries(skill.references.map((ref) => [ref.path, ref.text])),
           keyId: this.settings.keyId,
           signature: sign(entry, this.privateKey),
+        };
+      },
+    },
+
+    packages: {
+      rest: 'GET /registry/packages',
+      openapi: {
+        summary: 'Package catalog of the registry (licence token with scope skills-registry)',
+        description:
+          'Every package version with id, kind, family, model id, base package, review status, content hash and Ed25519 signature over id, version and content hash.',
+        tags: [TAG],
+      },
+      async handler(ctx) {
+        if (!this.enabled) throw disabled();
+        licensee(ctx);
+        const entries = await ctx.call('packages.registryEntries');
+        return {
+          packages: entries.map((entry) => ({
+            id: entry.id,
+            version: entry.version,
+            kind: entry.kind,
+            title: entry.title,
+            family: entry.family,
+            modelId: entry.modelId,
+            extends: entry.extends,
+            contract: entry.contract,
+            review: entry.review,
+            contentHash: entry.contentHash,
+            keyId: this.settings.keyId,
+            signature: signPackage(entry, this.privateKey),
+          })),
+        };
+      },
+    },
+
+    packageVersion: {
+      rest: 'GET /registry/packages/:id/:version',
+      params: { id: { type: 'string' }, version: { type: 'string' } },
+      openapi: {
+        summary: 'File map of one registry package version',
+        tags: [TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'version', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+      },
+      async handler(ctx) {
+        if (!this.enabled) throw disabled();
+        licensee(ctx);
+        const found = await ctx.call('packages.registryFiles', {
+          id: ctx.params.id,
+          version: ctx.params.version,
+        });
+        if (!found) throw skillError('PACKAGE_NOT_FOUND', 'Package not found.', 404);
+        return {
+          ...found,
+          keyId: this.settings.keyId,
+          signature: signPackage(found, this.privateKey),
         };
       },
     },

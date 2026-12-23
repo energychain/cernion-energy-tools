@@ -18,6 +18,12 @@ const DEFAULTS = Object.freeze({
     context_gate: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
     // In-turn: which of the proposed skills (topic playbooks) apply to the turn (#176).
     skill_selection: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
+    // In-turn: a package's answer (benchmark 2026-12-22 with the first package: ~5-10 s vs
+    // ~15-25 s with the provider default, same structure and citations).
+    package_answer: { model: 'gemini-3.5-flash', thinking: 'low' },
+    // In-turn: a package's understanding (facts, contradictions, expertise grade). flash-lite
+    // missed contradictions between tenant documents in the 2026-12-22 demo run; flash found them.
+    package_understanding: { model: 'gemini-3.5-flash', thinking: 'low' },
   }),
 });
 

@@ -24,7 +24,7 @@ async function shadowReplay(ctx, { tenantId, question, conversationId, newFactId
     .related(ctx, require('./domain-router-policy').principal(ctx), situation, question, {
       conversationId,
     })
-    .catch(() => ({ evidence: [] }));
+    .catch(() => ({ evidence: [], flagsByKey: {} }));
   retrieval.evidence.push(...(memory?.evidence || []));
   const reply = await understanding.answer({
     situation,
@@ -40,11 +40,14 @@ async function shadowReplay(ctx, { tenantId, question, conversationId, newFactId
     .filter((hit) => hit.retrievalSource === 'tenant-memory' && fresh.has(hit.metadata?.key))
     .map((hit) => hit.metadata.key);
   const answered = !outcome.unanswered && !FAILED.has(reply.answerStatus);
+  const used = [...new Set(usedFacts)].slice(0, 10);
   return {
     passed: answered && usedFacts.length > 0,
     answered,
     answerStatus: reply.answerStatus,
-    usedFacts: [...new Set(usedFacts)].slice(0, 10),
+    usedFacts: used,
+    // Sensitivity of the new statements the answer used; only these flags, never their text.
+    usedFlags: [...new Set(used.flatMap((key) => memory?.flagsByKey?.[key] || []))],
     timeouts: outcome.timeouts.length,
     at: new Date().toISOString(),
   };
