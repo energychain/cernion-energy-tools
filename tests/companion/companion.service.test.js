@@ -397,6 +397,33 @@ describe('companion service', () => {
     expect(other.steps).toEqual([]);
   });
 
+  test('lists more than the 25 documents PouchDB returns by default', async () => {
+    const conn = 'many-test';
+    for (let i = 0; i < 27; i += 1) {
+      await broker.call(
+        'companion.createBlock',
+        block({
+          connectionKey: conn,
+          name: `Block ${i}`,
+          start: { name: `Zustand ${i}` },
+          end: { name: `Zustand ${i + 1}` },
+          steps: [{ action: { type: 'key', key: 'enter' } }],
+        }),
+        authed()
+      );
+    }
+    const { blocks } = await broker.call('companion.listBlocks', { connectionKey: conn }, authed());
+    expect(blocks).toHaveLength(27);
+    const { states } = await broker.call('companion.listStates', { connectionKey: conn }, authed());
+    expect(states).toHaveLength(28);
+    const sessionId = 'sess_many_steps';
+    for (let i = 0; i < 27; i += 1) {
+      await broker.call('companion.recordStep', { sessionId, kind: 'note' }, authed());
+    }
+    const { steps } = await broker.call('companion.listSteps', { sessionId }, authed());
+    expect(steps).toHaveLength(27);
+  });
+
   describe('flows', () => {
     const conn = 'flow-test';
     const make = (name, start, end, steps) =>

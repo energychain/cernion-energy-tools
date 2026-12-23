@@ -65,6 +65,8 @@ const FLOW_PREFIX = 'cf:';
 const RUN_PREFIX = 'cr:';
 const MAX_FLOW_BLOCKS = 30;
 const MAX_RUNS_LISTED = 50;
+// PouchDB find returns 25 documents unless a limit is given.
+const FIND_LIMIT = 10000;
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
 const MAX_STEPS = 100;
 const STEP_KINDS = Object.freeze([
@@ -1037,9 +1039,7 @@ module.exports = {
       async handler(ctx) {
         const { tenantId } = guard(ctx);
         const doc = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
-        const runs = (await this.findDocs(tenantId, 'flow_run')).filter(
-          (run) => run.flowId === ctx.params.id
-        );
+        const runs = await this.findDocs(tenantId, 'flow_run', null, { flowId: ctx.params.id });
         for (const run of runs) await this.db.remove(run);
         await this.db.remove(doc);
         return { deleted: true, id: ctx.params.id, runs: runs.length };
@@ -1246,9 +1246,7 @@ module.exports = {
       async handler(ctx) {
         const { tenantId } = guard(ctx);
         await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
-        const runs = (await this.findDocs(tenantId, 'flow_run')).filter(
-          (run) => run.flowId === ctx.params.id
-        );
+        const runs = await this.findDocs(tenantId, 'flow_run', null, { flowId: ctx.params.id });
         return {
           runs: runs
             .map((run) => ({
@@ -1351,6 +1349,7 @@ module.exports = {
         const { tenantId } = guard(ctx);
         const result = await this.db.find({
           selector: { tenantId, sessionId: ctx.params.sessionId, type: 'journal' },
+          limit: FIND_LIMIT,
         });
         return {
           steps: result.docs
@@ -1408,11 +1407,12 @@ module.exports = {
       throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
     },
 
-    async findDocs(tenantId, type, connectionKey) {
-      const result = await this.db.find({ selector: { tenantId, type } });
-      return connectionKey
-        ? result.docs.filter((doc) => doc.connectionKey === connectionKey)
-        : result.docs;
+    async findDocs(tenantId, type, connectionKey, extra = {}) {
+      const result = await this.db.find({
+        selector: { tenantId, type, ...(connectionKey ? { connectionKey } : {}), ...extra },
+        limit: FIND_LIMIT,
+      });
+      return result.docs;
     },
 
     // An existing state of the same connection, or a new one; a new state with the name of an
