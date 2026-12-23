@@ -75721,7 +75721,7 @@
     "/api/workbench/cases/:caseId/state": {
       "get": {
         "operationId": "workbench_cases_state",
-        "summary": "Case envelope, readiness, route, corrections, versions and provenance layers of a visible case",
+        "summary": "Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case",
         "tags": [
           "Workbench"
         ],
