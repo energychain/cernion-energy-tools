@@ -207,3 +207,33 @@ describe('closure gate', () => {
     });
   });
 });
+
+describe('primary next action across turns', () => {
+  it('stays until a new one replaces it; a derived one follows the next actions', () => {
+    const explicit = applyCaseUpdate(createCaseState(), {
+      caseCore: {
+        lastSecuredStep: '',
+        lastSecuredStepRefs: [],
+        targetState: '',
+        blockerClass: 'keiner',
+        primaryNextAction: {
+          action: 'Zahlung prüfen',
+          ownerRole: 'Buchhaltung',
+          reviewDay: '2027-01-27',
+        },
+      },
+    });
+    const kept = applyCaseUpdate(explicit, {
+      caseCore: { primaryNextAction: { action: '', ownerRole: '', reviewDay: '' } },
+    });
+    expect(kept.core.primaryNextAction).toMatchObject({ action: 'Zahlung prüfen', derived: false });
+    const derived = applyCaseUpdate(createCaseState(), {
+      nextActions: [{ action: 'Beleg anfordern', role: 'Buchhaltung' }],
+    });
+    const later = applyCaseUpdate(derived, {
+      nextActions: [{ action: 'Beleg prüfen', role: 'Buchhaltung' }],
+      caseCore: { primaryNextAction: { action: '', ownerRole: '', reviewDay: '' } },
+    });
+    expect(later.core.primaryNextAction).toMatchObject({ action: 'Beleg prüfen', derived: true });
+  });
+});

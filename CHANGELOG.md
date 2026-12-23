@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Internal proof of the case core with an invoicing process; the next action persists
+
+- A synthetic proof takes the invoicing of a consulting mandate (time sheet → invoice → payment)
+  through the case core and checks five outcome stages: a sent invoice does not close the case, the
+  booked payment does, a charge-back reopens it (invented values only).
+- Found and fixed with it: a turn whose update named no primary next action dropped the one in
+  force and its review day. An explicit primary next action now stays until a new one replaces it.
+
+
 ## Unreleased — A meeting passed on to a case is kept with decisions, assumptions and next session
 
 - Minutes or a summary of a meeting about the case are read as a meeting (graded understanding of
