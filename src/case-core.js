@@ -99,7 +99,7 @@ const UPDATE_INSTRUCTION = [
   'caseCore: der Steuerungskern des Falls. lastSecuredStep ist der letzte Prozessschritt, der durch Evidenz gesichert ist (etwa eine bestätigte Verarbeitung oder ein vorliegender Beleg), mit seinen evidenceRefs in lastSecuredStepRefs; ein nur angekündigter, beauftragter oder versandter Schritt ist nicht gesichert; ohne neue gesicherte Angabe lastSecuredStep leer, der bisherige bleibt.',
   'targetState: der Zustand, den der Fall erreichen soll, wie Person oder Quellen ihn nennen; sonst leer.',
   'blockerClass: warum der Fall gerade nicht weiterkommt: angabe_fehlt, rueckmeldung_extern, rueckmeldung_intern, entscheidung_offen, datenfehler, systemfehler, kapazitaet; keiner, wenn nichts blockiert.',
-  'primaryNextAction: genau eine nächste Aktion, die den Fall am weitesten bringt (action), die Funktion, die sie ausführt (ownerRole, nach den Regeln für role in nextActions), und reviewDay (Prüftermin als JJJJ-MM-TT nur aus einer genannten oder belegten Frist, sonst leer); sonst leere Felder.',
+  'primaryNextAction: genau eine nächste Aktion, die den Fall am weitesten bringt (action), die Funktion, die sie ausführt (ownerRole, nach den Regeln für role in nextActions), und reviewDay (Prüftermin als JJJJ-MM-TT nur aus einer genannten oder belegten Frist, sonst leer); ist die bisherige primaryNextAction aus caseState erledigt oder überholt, die neue nennen; ohne Änderung leere Felder, die bisherige bleibt.',
   'closureEvidence: für jedes Abschlusskriterium aus closureCriteria die evidenceRefs (neue refs oder bestehende E-ids), die belegen, dass genau dieses Kriterium erreicht ist; ein Versand, eine Ticketanlage oder eine Zusage belegt nicht, dass der Sollzustand erreicht ist; ohne Beleg leere evidenceRefs.',
   'lifecycleRequest: kind=close nur, wenn die Person ausdrücklich meldet, dass der Fall erledigt ist, oder den Abschluss verlangt, basis ist ihr wörtliches Belegstück; kind=reopen nur bei einem abgeschlossenen Fall (lifecycle.state closed), wenn neue Evidenz oder die Person ihn wieder öffnet, Grund in reason; sonst kind=none und leere Felder.',
   meetings.UPDATE_INSTRUCTION,
@@ -149,14 +149,16 @@ function keepCore(state, update, { turn, resolve, violations }) {
       recordHistory(state, { turn, kind: 'blocker', from: core.blockerClass, to: blocker });
     core.blockerClass = blocker;
     const action = text(update.primaryNextAction?.action);
-    core.primaryNextAction = action
-      ? {
-          action,
-          ownerRole: text(update.primaryNextAction.ownerRole, 200),
-          reviewDay: calendarDate(update.primaryNextAction.reviewDay),
-          derived: false,
-        }
-      : null;
+    // A primary next action set earlier stays until a new one replaces it (VL-28 proof: an update
+    // without one dropped the action and its review day); a derived one is derived again.
+    if (action)
+      core.primaryNextAction = {
+        action,
+        ownerRole: text(update.primaryNextAction.ownerRole, 200),
+        reviewDay: calendarDate(update.primaryNextAction.reviewDay),
+        derived: false,
+      };
+    else if (core.primaryNextAction?.derived !== false) core.primaryNextAction = null;
   }
   if (!core.primaryNextAction?.action) core.primaryNextAction = derivedNextAction(state);
   state.core = core;
