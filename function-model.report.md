@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `be7432fc8c8cbee179c04573e5d1e4c887ac54b9a59fe90ec24a454c82410401`
+Source SHA-256: `0e98eff7c05ab5160b7065fa9b1227dba17299925711979706b48f9d3affde78`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -549,7 +549,7 @@ None.
 - {"service":"mastr-quality","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"model-activation","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"model-activation","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"nova","ref":"services/nova.service.js:1079: dynamic emission"}
+- {"service":"nova","ref":"services/nova.service.js:1110: dynamic emission"}
 - {"service":"nova","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"object-store","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"object-store","ref":"src/llm-client.js:228: dynamic emission"}

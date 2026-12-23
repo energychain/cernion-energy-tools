@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — HITL decisions take effect again, bound to the requested item and role
+
+- Approvals and rejections of learned project checks (RFP FR-AUD-003) did not take effect: the
+  workbench listener for `hitl.item.resolved` read the event data from the wrong argument. The
+  decision now counts only on the HITL item CET requested for that check (its id is kept on the
+  check as `hitlItemId`), in the check's tenant, and by a person holding the approving role
+  (`ROLE_TENANT_ADMIN` by default). The approval item is created in the check's tenant. A check
+  that waited for approval before this change has no recorded item and keeps waiting.
+- NOVA decisions with a HITL item moved neither to approved nor to rejected when the item was
+  decided; MaStR deltas did not reach NOVA and the decision feed did not forward ZNP updates as
+  sent. These listeners read the event data again. A HITL decision on a NOVA item counts only
+  in the decision's tenant and, when the item names deciding roles, by a person holding one.
+- A requested cache refresh of a data source was never carried out; the refresh runs again. VDMI's
+  event ingest reads the event data again, records it in the tenant the event names when the
+  emitter sends none, and keeps the stored revision of a new matrix.
 ## Unreleased — Internal proof of the case core with an invoicing process; the next action persists
 
 - A synthetic proof takes the invoicing of a consulting mandate (time sheet → invoice → payment)
