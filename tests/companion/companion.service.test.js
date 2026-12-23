@@ -363,6 +363,69 @@ describe('companion service', () => {
     ).rejects.toMatchObject({ code: 422, type: 'SAME_STATE' });
   });
 
+  test('a state confirmed by the user keeps further views as variants, also from a merge', async () => {
+    const conn = 'variant-test';
+    const a = await broker.call(
+      'companion.createBlock',
+      block({
+        connectionKey: conn,
+        start: { name: 'Desktop', features: ['Symbol Netz'] },
+        end: { name: 'Hauptseite', features: ['Aufgabenliste', 'Menü Vertrag'] },
+      }),
+      authed()
+    );
+    const id = a.end.id;
+    const add = (features, who = authed()) =>
+      broker.call('companion.addStateVariant', { id, features }, who);
+    await expect(add(['x'], authed('tenant-b'))).rejects.toMatchObject({ code: 404 });
+    await expect(add(['  '])).rejects.toMatchObject({ code: 422 });
+    // Its own features, in another order or case, are no new view.
+    expect(await add(['menü vertrag', 'Aufgabenliste'])).toMatchObject({ added: false });
+    const first = await add([' Kopfzeile Hauptseite ', 'Reiter Start']);
+    expect(first).toMatchObject({ added: true });
+    expect(first.state.variants).toEqual([['Kopfzeile Hauptseite', 'Reiter Start']]);
+    expect(await add(['Reiter Start', 'kopfzeile hauptseite'])).toMatchObject({ added: false });
+    for (const n of [2, 3, 4]) await add([`Ansicht ${n}`]);
+    const listed = await broker.call('companion.listStates', { connectionKey: conn }, authed());
+    // The newest three are kept.
+    expect(listed.states.find((st) => st.id === id).variants).toEqual([
+      ['Ansicht 2'],
+      ['Ansicht 3'],
+      ['Ansicht 4'],
+    ]);
+    const block2 = await broker.call('companion.getBlock', { id: a.id }, authed());
+    expect(block2.end.variants).toHaveLength(3);
+    const forgot = await broker.call(
+      'companion.forgetVariants',
+      { id, features: ['ansicht 3'] },
+      authed()
+    );
+    expect(forgot).toMatchObject({ forgotten: 1 });
+    expect(forgot.state.variants).toEqual([['Ansicht 2'], ['Ansicht 4']]);
+    expect(await broker.call('companion.forgetVariants', { id }, authed())).toMatchObject({
+      forgotten: 2,
+      state: { variants: [] },
+    });
+
+    // A merged duplicate described the same screen: its features become a variant.
+    const b = await broker.call(
+      'companion.createBlock',
+      block({
+        connectionKey: conn,
+        name: 'B',
+        start: { name: 'Startseite', features: ['Reiter Start', 'Kopfzeile'] },
+        end: { name: 'Suche' },
+      }),
+      authed()
+    );
+    await broker.call('companion.mergeState', { id: b.start.id, into: id }, authed());
+    const merged = await broker.call('companion.listStates', { connectionKey: conn }, authed());
+    expect(merged.states.find((st) => st.id === id)).toMatchObject({
+      features: ['Aufgabenliste', 'Menü Vertrag'],
+      variants: [['Reiter Start', 'Kopfzeile']],
+    });
+  });
+
   test('blocks refuse clicks without target, bad keys and ambiguous typing', async () => {
     const bad = [
       [{ action: { type: 'click' } }],

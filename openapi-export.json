@@ -7438,6 +7438,16 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "variants": {
+                          "type": "array",
+                          "description": "further feature lists the state was seen with",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -7883,6 +7893,115 @@
                   "into": {
                     "type": "string",
                     "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/states/:id/variants": {
+      "post": {
+        "operationId": "companion_addStateVariant",
+        "summary": "Remember a further way a screen state looks",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "For a state the user confirmed although it was not recognised (e.g. a main page that sometimes shows a task list and sometimes not). The features of the screen as seen now are kept as a variant; capture_state then also recognises the state by them. At most 3 variants are kept (the newest); features only, no data values.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "features"
+                ],
+                "properties": {
+                  "features": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "example": [
+                      "Kopfzeile Hauptseite",
+                      "Menü Vertrag",
+                      "Reiter Start"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/states/:id/variants/forget": {
+      "post": {
+        "operationId": "companion_forgetVariants",
+        "summary": "Forget a learned variant of a screen state, or all of them",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "With features: forgets that variant (e.g. one remembered by mistake). Without: forgets all variants; the state is then recognised by its own features only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "features": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 }
               }

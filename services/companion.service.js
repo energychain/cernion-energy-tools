@@ -35,6 +35,8 @@
  *   activateBlock   POST   /api/companion/blocks/:id/activate
  *   markReturnPath  POST   /api/companion/blocks/:id/return-path
  *   mergeState      POST   /api/companion/states/:id/merge
+ *   addStateVariant POST   /api/companion/states/:id/variants
+ *   forgetVariants  POST   /api/companion/states/:id/variants/forget
  *   compareBlocks   POST   /api/companion/blocks/compare
  *   listStates      GET    /api/companion/states
  *   deleteState     DELETE /api/companion/states/:id
@@ -82,6 +84,14 @@ const STEP_KINDS = Object.freeze([
 const SESSION_ID = { type: 'string', pattern: /^[A-Za-z0-9_-]{8,64}$/ };
 const CONNECTION_KEY = { type: 'string', min: 1, max: 300, trim: true };
 const MAX_FEATURES = 8;
+// Further ways a state was seen (e.g. a main page with or without its task list): learned when
+// the user confirms a state that was not recognised. Only view features, never data values.
+const MAX_VARIANTS = 3;
+const FEATURE_LIST = {
+  type: 'array',
+  max: MAX_FEATURES,
+  items: { type: 'string', max: 200 },
+};
 const STATE_FIELDS = {
   name: { type: 'string', min: 1, max: 120, trim: true },
   features: {
@@ -164,8 +174,36 @@ function publicState(doc) {
     connectionKey: doc.connectionKey,
     name: doc.name,
     features: doc.features || [],
+    variants: doc.variants || [],
     description: doc.description || '',
   };
+}
+
+function cleanFeatures(features) {
+  return (features || []).map((feature) => feature.trim()).filter(Boolean);
+}
+
+// Same features regardless of order and case: the same way of seeing a state.
+function featureKey(features) {
+  return cleanFeatures(features)
+    .map((feature) => feature.toLowerCase())
+    .sort()
+    .join('\n');
+}
+
+// Adds feature lists to a state's variants: no duplicates (also not of its own features),
+// the newest MAX_VARIANTS are kept.
+function withVariants(doc, lists) {
+  const seen = new Set([featureKey(doc.features)]);
+  const variants = [];
+  for (const list of [...(doc.variants || []), ...lists]) {
+    const clean = cleanFeatures(list);
+    const key = featureKey(clean);
+    if (!clean.length || seen.has(key)) continue;
+    seen.add(key);
+    variants.push(clean);
+  }
+  return variants.slice(-MAX_VARIANTS);
 }
 
 function publicBlock(doc, states = new Map()) {
@@ -307,12 +345,8 @@ module.exports = {
             props: {
               id: { type: 'string', max: 64 },
               name: { type: 'string', max: 120 },
-              features: {
-                type: 'array',
-                optional: true,
-                max: MAX_FEATURES,
-                items: { type: 'string', max: 200 },
-              },
+              features: { ...FEATURE_LIST, optional: true },
+              variants: { type: 'array', optional: true, max: MAX_VARIANTS, items: FEATURE_LIST },
             },
           },
         },
@@ -383,6 +417,11 @@ module.exports = {
                         id: { type: 'string' },
                         name: { type: 'string', example: 'Abrechnung: Vertragssuche' },
                         features: { type: 'array', items: { type: 'string' } },
+                        variants: {
+                          type: 'array',
+                          description: 'further feature lists the state was seen with',
+                          items: { type: 'array', items: { type: 'string' } },
+                        },
                       },
                     },
                   },
@@ -942,8 +981,101 @@ module.exports = {
           });
           changed += 1;
         }
+        // The duplicate described the same screen: how it was seen is kept as a variant.
+        const variants = withVariants(target, [duplicate.features, ...(duplicate.variants || [])]);
+        if (variants.length !== (target.variants || []).length) {
+          await this.db.put({ ...target, variants, updatedAt: at });
+        }
         await this.db.remove(duplicate);
         return { merged: id, into, name: target.name, blocks: changed };
+      },
+    },
+
+    addStateVariant: {
+      rest: 'POST /states/:id/variants',
+      params: { id: { type: 'uuid' }, features: { ...FEATURE_LIST, min: 1 } },
+      openapi: {
+        summary: 'Remember a further way a screen state looks',
+        description:
+          'For a state the user confirmed although it was not recognised (e.g. a main page that sometimes shows a task list and sometimes not). The features of the screen as seen now are kept as a variant; capture_state then also recognises the state by them. At most 3 variants are kept (the newest); features only, no data values.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['features'],
+                properties: {
+                  features: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    example: ['Kopfzeile Hauptseite', 'Menü Vertrag', 'Reiter Start'],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(STATE_PREFIX, ctx.params.id, tenantId);
+        if (!cleanFeatures(ctx.params.features).length) {
+          throw new MoleculerClientError('A variant needs features.', 422, 'FEATURES_REQUIRED');
+        }
+        const key = featureKey(ctx.params.features);
+        const known = [doc.features, ...(doc.variants || [])].some(
+          (list) => featureKey(list) === key
+        );
+        if (known) return { added: false, state: publicState(doc) };
+        const updated = {
+          ...doc,
+          variants: withVariants(doc, [ctx.params.features]),
+          updatedAt: nowIso(),
+        };
+        await this.db.put(updated);
+        return { added: true, state: publicState(updated) };
+      },
+    },
+
+    forgetVariants: {
+      rest: 'POST /states/:id/variants/forget',
+      params: { id: { type: 'uuid' }, features: { ...FEATURE_LIST, optional: true } },
+      openapi: {
+        summary: 'Forget a learned variant of a screen state, or all of them',
+        description:
+          'With features: forgets that variant (e.g. one remembered by mistake). Without: forgets all variants; the state is then recognised by its own features only.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { features: { type: 'array', items: { type: 'string' } } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(STATE_PREFIX, ctx.params.id, tenantId);
+        const drop = ctx.params.features ? featureKey(ctx.params.features) : null;
+        const variants = drop
+          ? (doc.variants || []).filter((list) => featureKey(list) !== drop)
+          : [];
+        const forgotten = (doc.variants || []).length - variants.length;
+        if (!forgotten) return { forgotten: 0, state: publicState(doc) };
+        const updated = { ...doc, variants, updatedAt: nowIso() };
+        await this.db.put(updated);
+        return { forgotten, state: publicState(updated) };
       },
     },
 
@@ -1513,7 +1645,7 @@ module.exports = {
         tenantId,
         connectionKey,
         name: ref.name,
-        features: (ref.features || []).map((feature) => feature.trim()).filter(Boolean),
+        features: cleanFeatures(ref.features),
         description: ref.description || '',
         createdBy: userId,
         createdAt: nowIso(),

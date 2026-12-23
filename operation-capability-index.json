@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "8c2f00fed92b8d86b58e5357ca7c451ef1f57b57f8b22030b708803d7b20ffe7",
+  "sourceOpenApiHash": "9cc865ae2cfbecfcc5d518f733d057df550dab93bf6a1ea1c7c986735f77abb3",
   "coverage": {
-    "rawOperationCount": 1383,
-    "operationCount": 1118,
-    "agentableCount": 1116,
+    "rawOperationCount": 1385,
+    "operationCount": 1120,
+    "agentableCount": 1118,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 496,
       "admin": 25,
-      "object_store_write": 300,
+      "object_store_write": 302,
       "process_step": 28,
       "process_start": 63,
       "advisory_plan": 50,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1098,
+    "resolvedActionCount": 1100,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -13237,6 +13237,174 @@
         "negativeCues": [],
         "examples": [
           "Please merge a duplicate screen state into another one of the same connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_addStateVariant",
+      "method": "POST",
+      "path": "/api/companion/states/:id/variants",
+      "service": "companion",
+      "action": "companion.addStateVariant",
+      "summary": "Remember a further way a screen state looks",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.add_state_variant"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "features",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "add",
+          "state",
+          "variant",
+          "remember",
+          "further",
+          "way",
+          "screen",
+          "looks"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please remember a further way a screen state looks"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_forgetVariants",
+      "method": "POST",
+      "path": "/api/companion/states/:id/variants/forget",
+      "service": "companion",
+      "action": "companion.forgetVariants",
+      "summary": "Forget a learned variant of a screen state, or all of them",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.forget_variants"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": [
+          {
+            "name": "features",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "forget",
+          "variants",
+          "learned",
+          "variant",
+          "screen",
+          "state,",
+          "or",
+          "all",
+          "them"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please forget a learned variant of a screen state, or all of them"
         ],
         "synonyms": [
           "agent infrastructure",

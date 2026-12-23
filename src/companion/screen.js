@@ -249,11 +249,15 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
                   state.features?.length
                     ? ` (Merkmale: ${state.features.map((f) => clip(f, 200)).join('; ')})`
                     : ''
-                }`
+                }${(Array.isArray(state.variants) ? state.variants : [])
+                  .slice(0, 3)
+                  .filter((list) => Array.isArray(list) && list.length)
+                  .map((list) => ` – oder so gesehen: ${list.map((f) => clip(f, 200)).join('; ')}`)
+                  .join('')}`
             )
             .join(
               '\n'
-            )}\nEntspricht die Ansicht einem davon, gib dessen id in "matchId" an und übernimm seinen Namen; sonst ist "matchId" null. Ein bekannter Zustand passt nur, wenn auch der Inhaltsbereich übereinstimmt (gleiche Maske, gleicher aktiver Reiter, gleiche offene Dialoge); gleicher Anwendungsrahmen allein reicht nicht. Ein offener Dialog oder ein weiteres Fenster, das zu dem bekannten Zustand nicht gehört, oder ein fehlender, der dazu gehört, ist ein anderer Zustand.`
+            )}\nEntspricht die Ansicht einem davon, gib dessen id in "matchId" an und übernimm seinen Namen; sonst ist "matchId" null. Steht bei einem Zustand "oder so gesehen", hat der Nutzer bestätigt, dass er auch so aussieht: passt die Ansicht zu einer dieser Merkmalslisten, ist es dieser Zustand. Ein bekannter Zustand passt nur, wenn auch der Inhaltsbereich übereinstimmt (gleiche Maske, gleicher aktiver Reiter, gleiche offene Dialoge); gleicher Anwendungsrahmen allein reicht nicht. Ein offener Dialog oder ein weiteres Fenster, das zu dem bekannten Zustand nicht gehört, oder ein fehlender, der dazu gehört, ist ein anderer Zustand.`
         : 'Es sind noch keine Zustände bekannt; "matchId" ist null.',
       // "seen" and "check" come first so the model compares before it decides on matchId.
       `Antworte nur mit JSON: {"seen": "was die Ansicht ausmacht: Anwendung, Maske oder Seite, aktiver Reiter, offene Dialoge", "check": "${known.length ? 'Abgleich mit dem ähnlichsten bekannten Zustand: stimmen Maske, Reiter und offene Dialoge überein, was weicht ab?' : 'leer'}", "matchId": "id oder null", "name": "kurzer Name, z. B. Anwendung: Maske", "features": ["3 bis 6 sichtbare, dauerhafte Merkmale der Ansicht"], "description": "ein Satz"}.`,

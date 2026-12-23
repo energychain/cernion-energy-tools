@@ -164,6 +164,30 @@ describe('companion screen interpretation', () => {
     expect(prompt).toMatch(/offener Dialog .* ist ein anderer Zustand/);
   });
 
+  test('a state confirmed in another look is offered with its variants', () => {
+    const prompt = screen.buildPrompt(
+      'capture_state',
+      {
+        knownStates: [
+          {
+            id: 'main',
+            name: 'Anwendung: Hauptseite',
+            features: ['Aufgabenliste'],
+            variants: [['Kopfzeile Hauptseite', 'Reiter Start'], []],
+          },
+        ],
+      },
+      SIZE,
+      'pixel'
+    );
+    expect(prompt).toMatch(
+      /id main: Anwendung: Hauptseite \(Merkmale: Aufgabenliste\) – oder so gesehen: Kopfzeile Hauptseite; Reiter Start\n/
+    );
+    expect(prompt).toMatch(
+      /passt die Ansicht zu einer dieser Merkmalslisten, ist es dieser Zustand/
+    );
+  });
+
   test("a recorded click keeps the element's own text, a position only adds to it", () => {
     const prompt = screen.buildPrompt('describe_point', { point: { x: 10, y: 20 } }, SIZE, 'pixel');
     expect(prompt).toMatch(/ersetzt ihn nie/);

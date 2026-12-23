@@ -49,6 +49,10 @@
 - A flow can name a preparation (`prepare`): a return path that brings any screen to the first
   block's start state, e.g. the desktop. It runs first and is part of runs, pauses and approval;
   a step of it that did not come up in the manual run is not confirmed automatically later.
+- A state the user confirms although it was not recognised is remembered in the way it looks now
+  (`POST /api/companion/states/:id/variants`, at most three variants, features only, no values);
+  `capture_state` recognises the state by its variants as well, and a merged duplicate state
+  becomes a variant of the target. `…/variants/forget` removes one or all of them.
 - State names are compared without quote marks, punctuation and extra spaces, so a stray quote
   mark no longer splits one screen state into two. `POST /api/companion/states/:id/merge` merges a
   duplicate state into another: block versions that start or end in it use the other state, the
