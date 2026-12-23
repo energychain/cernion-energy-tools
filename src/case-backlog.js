@@ -161,6 +161,9 @@ function caseLine(row) {
   return `- ${parts.join('; ')}`;
 }
 
+const roleLine = (r) =>
+  `${r.role} ${r.open} offen (${r.waiting} wartend, ${r.reviewOverdue} überfällig)`;
+
 // The backlog as one evidence item for a chat answer; figures only for management roles, like the
 // pilot metrics.
 function backlogEvidence(docs, roles, { role = '', now = Date.now(), mayRead } = {}) {
@@ -177,7 +180,7 @@ function backlogEvidence(docs, roles, { role = '', now = Date.now(), mayRead } =
     `Fälle: ${s.total} (offen ${s.byState.open}, wieder geöffnet ${s.byState.reopened}, abgeschlossen ${s.byState.closed}).`,
     `Nicht abgeschlossen: ${s.waiting} warten, ${s.reviewOverdue} mit überfälliger Wiedervorlage, ${s.withoutReviewDay} ohne Wiedervorlage.`,
     `Hemmnisse: ${countLine(s.byBlockerFamily)}. Alter: ${countLine(s.byAge)}.`,
-    `Je Rolle: ${result.roles.map((r) => `${r.role} ${r.open} offen (${r.waiting} wartend, ${r.reviewOverdue} überfällig)`).join('; ') || 'keine'}.`,
+    `Je Rolle: ${result.roles.map(roleLine).join('; ') || 'keine'}.`,
     'Älteste Rückstände zuerst:',
     ...result.cases.map(caseLine),
     NOTE,
