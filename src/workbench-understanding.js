@@ -129,10 +129,12 @@ SITUATION_SCHEMA.properties.timeline = {
   items: object({ role: text, date: text, summary: text, assertions: strings }),
 };
 SITUATION_SCHEMA.properties.observations = strings;
+// What waits for the person (Mitdenken): the answer lists new notices and, without any, what is
+// still open for them, so asking about one's own pending work is the same request.
 SITUATION_SCHEMA.properties.noticesRequested = {
   type: 'boolean',
   description:
-    'Die aktuelle Person fragt nach neuen Hinweisen, Neuigkeiten oder Mitteilungen für sie. Keine allgemeine Nachrichtenrecherche.',
+    'Die aktuelle Person fragt nach neuen Hinweisen, Neuigkeiten oder Mitteilungen für sie oder danach, was für sie selbst ansteht, auf sie wartet oder bei ihr noch offen ist (etwa eigene offene Freigaben oder Übergaben), auch ohne dass es neue Hinweise gibt. false, wenn sie nach dem nächsten Schritt in einem bestimmten Fall oder Gegenstand fragt, einen Arbeitsauftrag gibt oder allgemeine Nachrichten recherchiert.',
 };
 SITUATION_SCHEMA.properties.risks = strings;
 SITUATION_SCHEMA.properties.dataQuestion = object(
