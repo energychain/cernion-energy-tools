@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "c3149522289020352efaf9c993d4bb7ddac19bea4766c459a2b3aafb74248b12",
+  "sourceOpenApiHash": "464ea275f479f54ea736ab7e2bdcc2efad8902ae4fbf72204b860aed483ce30c",
   "coverage": {
     "rawOperationCount": 1380,
     "operationCount": 1115,
@@ -96462,7 +96462,7 @@
       "path": "/api/workbench/cases/:caseId/state",
       "service": "workbench",
       "action": "workbench.cases.state",
-      "summary": "Case envelope, readiness, route, corrections, versions and provenance layers of a visible case",
+      "summary": "Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case",
       "tags": [
         "Workbench"
       ],
@@ -96513,14 +96513,22 @@
           "readiness,",
           "route,",
           "corrections,",
-          "versions",
+          "versions,",
           "provenance",
           "layers",
-          "visible"
+          "steering",
+          "core",
+          "(last",
+          "secured",
+          "step,",
+          "target",
+          "state,",
+          "blocker",
+          "class,"
         ],
         "negativeCues": [],
         "examples": [
-          "Show me case envelope, readiness, route, corrections, versions and provenance layers of a visible case"
+          "Show me case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case"
         ],
         "synonyms": [
           "agent infrastructure",

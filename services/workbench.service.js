@@ -660,7 +660,7 @@ module.exports = {
     ),
     'cases.state': action(
       'GET /cases/:caseId/state',
-      'Case envelope, readiness, route, corrections, versions and provenance layers of a visible case',
+      'Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case',
       async function (ctx) {
         const p = principal(ctx, ctx.params);
         await this.loadVisibleCase(ctx, p, ctx.params.caseId);
@@ -676,6 +676,8 @@ module.exports = {
           turn: state.turn,
           envelope: caseState.envelopeOf(state),
           readiness: { ...caseState.readinessOf(state), computedAt: new Date().toISOString() },
+          // Klärfall-Kern (VL-24/25): steering core and lifecycle with its history.
+          core: require('../src/case-core').coreView(state),
           versions: state.versions || [],
           // RFP AI-001: the steps per turn with method class and component.
           processing: state.processing || [],

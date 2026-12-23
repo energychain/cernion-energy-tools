@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "1b94810a36a83f79372a4917b02beef436903ee87562b7d0e66291ac5f0e923c",
+  "sourceHash": "f7d8674f4cf07a95b9e451104a4d4065c51628c04306003068c5ea94d1e1597d",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -9316,6 +9316,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -13288,6 +13292,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -21955,6 +21963,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -32960,6 +32972,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -37234,6 +37250,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -57664,6 +57684,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -68302,6 +68326,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -74293,6 +74321,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -80057,6 +80089,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -86432,6 +86468,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -89730,6 +89770,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -92698,6 +92742,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -101871,6 +101919,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -115971,6 +116023,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -128897,6 +128953,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -132435,6 +132495,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -137900,6 +137964,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -142738,6 +142806,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -147711,6 +147783,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -152719,6 +152795,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -167526,6 +167606,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-document-digest.js"
         },
         {
@@ -177685,6 +177769,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
         },
         {
@@ -185257,6 +185345,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -207965,6 +208057,10 @@
         {
           "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
