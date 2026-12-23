@@ -154,6 +154,31 @@ async function originCase(ctx, workbench, p, caseId, audited) {
   return state;
 }
 
+// The cases a stored evidence reference points to: its own case, or the case of its conversation.
+async function caseIdsOfRef(workbench, p, ref) {
+  if (ref.caseId) return [ref.caseId];
+  if (!ref.conversationId) return [];
+  if (ref.channel) {
+    const conversation = await workbench.store.resolveConversation(
+      { tenantId: p.tenantId, client: ref.channel, conversationId: ref.conversationId },
+      { optional: true }
+    );
+    return [conversation?.cetCaseId].filter(Boolean);
+  }
+  // Older records did not retain the client; resolve only this tenant's conversation refs.
+  const prefix = `conversation:${encodeURIComponent(p.tenantId)}:`;
+  const page = await workbench.store.conversationsDb.allDocs({
+    startkey: prefix,
+    endkey: `${prefix}\uffff`,
+    include_docs: true,
+  });
+  return page.rows
+    .map(({ doc }) => doc)
+    .filter((doc) => doc.conversationId === ref.conversationId)
+    .map((doc) => doc.cetCaseId)
+    .filter(Boolean);
+}
+
 async function chatEvidenceOrigin(ctx, row, { audited = false } = {}) {
   const p = principal(ctx);
   const workbench = ctx.broker?.getLocalService?.('workbench');
@@ -162,30 +187,7 @@ async function chatEvidenceOrigin(ctx, row, { audited = false } = {}) {
   let origin = { conversationId: refs.find((ref) => ref.conversationId)?.conversationId };
   for (const ref of refs) {
     try {
-      let caseIds = ref.caseId ? [ref.caseId] : [];
-      if (!caseIds.length && ref.conversationId) {
-        if (ref.channel) {
-          const conversation = await workbench.store.resolveConversation(
-            { tenantId: p.tenantId, client: ref.channel, conversationId: ref.conversationId },
-            { optional: true }
-          );
-          caseIds = [conversation?.cetCaseId].filter(Boolean);
-        } else {
-          // Older records did not retain the client; resolve only this tenant's conversation refs.
-          const prefix = `conversation:${encodeURIComponent(p.tenantId)}:`;
-          const page = await workbench.store.conversationsDb.allDocs({
-            startkey: prefix,
-            endkey: `${prefix}\uffff`,
-            include_docs: true,
-          });
-          caseIds = page.rows
-            .map(({ doc }) => doc)
-            .filter((doc) => doc.conversationId === ref.conversationId)
-            .map((doc) => doc.cetCaseId)
-            .filter(Boolean);
-        }
-      }
-      for (const caseId of new Set(caseIds)) {
+      for (const caseId of new Set(await caseIdsOfRef(workbench, p, ref))) {
         const state = await originCase(ctx, workbench, p, caseId, audited);
         if (state.disposition === 'discarded') continue;
         const displayRef = await workbench.store.caseDisplayRef({ tenantId: p.tenantId, caseId });
