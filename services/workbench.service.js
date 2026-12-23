@@ -634,6 +634,9 @@ module.exports = {
       },
       { domain: { type: 'string', optional: true } }
     ),
+    // Fault injection for acceptance tests (RFP IR-005): only for tenants listed in
+    // CET_FAULT_INJECTION_TENANTS and only for tenant or platform admins; otherwise 404.
+    ...require('../src/fault-injection-actions'),
     // The stored case state as audit export (RFP FR-INT-003, AI-002, FR-EVI-004/005, FR-UI-004):
     // envelope with origin and corrections, readiness, route, versions in force per turn.
     // Every case of the tenant the caller may see, without the inbox page limit: the case list of
@@ -682,6 +685,8 @@ module.exports = {
           })),
           triageRequest: state.triageRequest || null,
           decisionRequest: state.decisionRequest || null,
+          // RFP IR-005: sources that failed and have not answered since, with their retries.
+          sourceOutages: state.sourceOutages || [],
           // RFP FR-INT-004: evidence, claims and corrections with their layer (extraction,
           // interpretation, human addition or correction) and the fingerprint of each extraction.
           provenance: caseState.provenanceOf(state),

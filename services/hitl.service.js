@@ -1787,6 +1787,8 @@ module.exports = {
         kind: updated.kind,
         escalationLevel: updated.escalationLevel,
         escalationRole: updated.escalationRole,
+        // The role the item now lies with, named as in a redirect (notices, Mitdenken 2.2c).
+        toRole: updated.escalationRole,
         timestamp: updatedAt,
       });
     },

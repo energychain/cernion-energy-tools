@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "5064a5aaf06387b26d4f7602a0acca2abb189faa5a9c4b18eee4911a45274d38",
+  "sourceHash": "85e73e7f8b5bd838d12f13fdba298f4408029ed5eedd9c79dc412555601084ab",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1100,
+    "indexOperationCount": 1117,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -9500,6 +9500,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -9960,6 +9964,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -10025,6 +10033,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -13471,6 +13483,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -13911,6 +13927,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -13976,6 +13996,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -22134,6 +22158,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -22586,6 +22614,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -22651,6 +22683,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -33116,6 +33152,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -33572,6 +33612,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -33637,6 +33681,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -37389,6 +37437,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -37849,6 +37901,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -37914,6 +37970,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -57796,6 +57856,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -58236,6 +58300,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -58301,6 +58369,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -68426,6 +68498,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -68878,6 +68954,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -68943,6 +69023,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -74393,6 +74477,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -74833,6 +74921,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -74898,6 +74990,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -80164,6 +80260,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -80612,6 +80712,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -80677,6 +80781,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -86516,6 +86624,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -86968,6 +87080,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -87033,6 +87149,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -89794,6 +89914,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -90234,6 +90358,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -90299,6 +90427,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -92777,6 +92909,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -93241,6 +93377,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -93306,6 +93446,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -101934,6 +102078,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -102402,6 +102550,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -102467,6 +102619,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -116007,6 +116163,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -116479,6 +116639,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -116544,6 +116708,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -129021,6 +129189,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -129569,6 +129741,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -129634,6 +129810,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -132442,6 +132622,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -132890,6 +133074,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -132955,6 +133143,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -137908,6 +138100,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -138368,6 +138564,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -138433,6 +138633,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -142745,6 +142949,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -143201,6 +143409,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -143266,6 +143478,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -147686,6 +147902,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -148130,6 +148350,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -148195,6 +148419,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -152678,6 +152906,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -153122,6 +153354,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -153187,6 +153423,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -167302,6 +167542,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
         },
         {
@@ -167487,6 +167731,14 @@
         {
           "kind": "service",
           "ref": "src/failure-signals.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection-actions.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -168155,6 +168407,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -177693,6 +177949,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -178141,6 +178401,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -178206,6 +178470,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -185192,6 +185460,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -185648,6 +185920,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -185713,6 +185989,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -207880,6 +208160,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/fault-injection.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/file-channel-extract.js"
         },
         {
@@ -208348,6 +208632,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -208413,6 +208701,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -211995,7 +212287,7 @@
       },
       {
         "service": "api",
-        "ref": "services/api.service.js:542: dynamic emission"
+        "ref": "services/api.service.js:543: dynamic emission"
       },
       {
         "service": "api",
@@ -212278,6 +212570,14 @@
         "ref": "src/job-store.js:67: dynamic emission"
       },
       {
+        "service": "packages",
+        "ref": "src/job-store.js:67: dynamic emission"
+      },
+      {
+        "service": "packages",
+        "ref": "src/llm-client.js:228: dynamic emission"
+      },
+      {
         "service": "personal-agent-work-out-loud-listener",
         "ref": "services/personal-agent-work-out-loud-listener.service.js:30: dynamic listener"
       },
@@ -212387,7 +212687,7 @@
       },
       {
         "service": "notices",
-        "ref": "services/shared-service-notices.service.js:421: spread event handlers"
+        "ref": "services/shared-service-notices.service.js:494: spread event handlers"
       },
       {
         "service": "notices",

@@ -6,7 +6,10 @@ const { normalizePhrase } = require('./function-resolver');
 const { resolveFunctionsHybrid } = require('./function-resolver-hybrid');
 const { principal } = require('./domain-router-policy');
 const { compareCanonicalStrings } = require('./canonical-order');
+const { openApprovalLine, renderOpenApprovalsBlock } = require('./shared-service-notices');
 
+const OPEN_APPROVALS_SHOWN = 5;
+const NO_NEW_NOTICES = 'Derzeit gibt es keine neuen Hinweise für dich.';
 const managers = ['ROLE_TENANT_ADMIN', 'ROLE_ADMIN', 'ROLE_UTILITY_HQ'];
 const TIERS = {
   transient: 'vorübergehend',
@@ -115,9 +118,9 @@ function presentDigest(digest) {
   };
 }
 
-async function readSource(ctx, name, input, validate) {
+async function readSource(ctx, name, input, validate, options) {
   try {
-    const value = await ctx.call(name, input);
+    const value = await (options ? ctx.call(name, input, options) : ctx.call(name, input));
     return validate(value) ? { available: true, value } : { available: false };
   } catch {
     return { available: false };
@@ -220,6 +223,76 @@ function projectFunction(fn, p, row, agentRows, digest, agents, coverage) {
   };
 }
 
+// An open HITL item lies with the person when it names one of their roles or them directly.
+function holdsApproval(row, p, roles) {
+  if (row?.tenantId !== p.tenantId) return false;
+  if (
+    String(row.status || 'pending')
+      .trim()
+      .toLowerCase() !== 'pending'
+  )
+    return false;
+  if (row.personaId && row.personaId === p.actorId) return true;
+  const itemRoles = [
+    ...(Array.isArray(row.requiredResolverRoles) ? row.requiredResolverRoles : []),
+    row.responsibleRole,
+  ];
+  return itemRoles.some((role) => typeof role === 'string' && roles.has(role.toUpperCase()));
+}
+
+function dueTime(row) {
+  const due = Date.parse(row?.dueAt || '');
+  return Number.isFinite(due) ? due : Number.POSITIVE_INFINITY;
+}
+
+// Items still open for the person, earliest deadline first. Items the new notices name already
+// are not repeated; whether an older notice was delivered does not matter.
+function openApprovals(source, p, noticeQueue) {
+  if (!source.available) return { available: false, items: [], remaining: 0 };
+  const roles = new Set(p.roles.map((role) => role.toUpperCase()));
+  const announced = new Set(
+    (noticeQueue?.items || [])
+      .filter((item) => item.kind === 'handover' && item.itemId)
+      .map((item) => item.itemId)
+  );
+  const rows = source.value.items
+    .filter((row) => holdsApproval(row, p, roles) && !announced.has(row.id))
+    .sort((a, b) => dueTime(a) - dueTime(b) || compareCanonicalStrings(String(a.id), String(b.id)));
+  const shown = rows.slice(0, OPEN_APPROVALS_SHOWN);
+  return {
+    available: true,
+    items: shown.map((row) => ({
+      itemId: row.id,
+      dueAt: row.dueAt || null,
+      text: openApprovalLine(row),
+    })),
+    remaining: rows.length - shown.length,
+  };
+}
+
+// What waits for the person: the new notices and the HITL items still open for them.
+async function answerNotices(ctx, p) {
+  const [source, approvals] = await Promise.all([
+    readSource(ctx, 'notices.list', { tenantId: p.tenantId, actorId: p.actorId }, (value) =>
+      Array.isArray(value?.items)
+    ),
+    readSource(
+      ctx,
+      'hitl.list',
+      { status: 'pending', limit: 200 },
+      (value) => Array.isArray(value?.items),
+      { meta: { ...ctx.meta, tenantId: p.tenantId } }
+    ),
+  ]);
+  return {
+    mode: 'system_activity_query',
+    state: source.available ? 'notices' : 'notices_unavailable',
+    items: [],
+    noticeQueue: source.value || null,
+    openApprovals: openApprovals(approvals, p, source.value),
+  };
+}
+
 async function answerSystemActivity(
   ctx,
   message,
@@ -234,20 +307,7 @@ async function answerSystemActivity(
   const scope = requestedScope || activityScope(message);
   if (!scope) return { mode: 'system_activity_query', state: 'function_unknown', items: [] };
   if (scope.projectSkills) return require('./workbench-project-skills').answerSkills(ctx, scope);
-  if (scope.noticesOnly) {
-    const source = await readSource(
-      ctx,
-      'notices.list',
-      { tenantId: p.tenantId, actorId: p.actorId },
-      (value) => Array.isArray(value?.items)
-    );
-    return {
-      mode: 'system_activity_query',
-      state: source.available ? 'notices' : 'notices_unavailable',
-      items: [],
-      noticeQueue: source.value || null,
-    };
-  }
+  if (scope.noticesOnly) return answerNotices(ctx, p);
   const resolution = scope.overview
     ? { metadata: { path: 'overview' } }
     : await resolveFunctionsHybrid(message, {
@@ -387,12 +447,39 @@ function renderFunctionActivity(item) {
   return parts.join(' ');
 }
 
+// Open items when they could be read; '' when they could not (said separately).
+function renderOpenApprovals(open, whenEmpty = '') {
+  if (!open?.available) return '';
+  return renderOpenApprovalsBlock(open.items || [], open.remaining || 0) || whenEmpty;
+}
+
+// A question about what waits for the person: new notices, then what is still open for them.
+// "Nothing waits" only when both were read and both are empty.
+function renderNotices(result) {
+  const block = result.noticeQueue?.block || '';
+  const open = result.openApprovals;
+  if (!open?.available)
+    return [
+      block || NO_NEW_NOTICES,
+      'Deine offenen Freigaben konnten gerade nicht gelesen werden; ob dort etwas auf dich wartet, kann ich deshalb nicht sagen.',
+    ].join('\n\n');
+  const openBlock = renderOpenApprovals(open);
+  if (openBlock) return [block || NO_NEW_NOTICES, openBlock].join('\n\n');
+  return (
+    block || 'Derzeit wartet nichts auf dich: keine neuen Hinweise und keine offenen Freigaben.'
+  );
+}
+
 function renderSystemActivity(result = {}) {
   if (result.state === 'project_skills') return result.responseText;
-  if (result.state === 'notices')
-    return result.noticeQueue?.block || 'Derzeit gibt es keine neuen Hinweise für dich.';
+  if (result.state === 'notices') return renderNotices(result);
   if (result.state === 'notices_unavailable')
-    return 'Hinweise sind derzeit nicht erreichbar. Bitte versuche es später erneut.';
+    return [
+      'Hinweise sind derzeit nicht erreichbar. Bitte versuche es später erneut.',
+      renderOpenApprovals(result.openApprovals, 'Offene Freigaben hast du derzeit keine.'),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   if (result.state === 'function_ambiguous')
     return `Welche Funktion meinst du? ${result.candidates
       .slice(0, 5)
