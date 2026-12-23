@@ -28,6 +28,7 @@
  *   getBlock        GET    /api/companion/blocks/:id
  *   deleteBlock     DELETE /api/companion/blocks/:id
  *   activateBlock   POST   /api/companion/blocks/:id/activate
+ *   mergeState      POST   /api/companion/states/:id/merge
  *   compareBlocks   POST   /api/companion/blocks/compare
  *   listStates      GET    /api/companion/states
  *   deleteState     DELETE /api/companion/states/:id
@@ -170,8 +171,18 @@ function publicBlock(doc, states = new Map()) {
   };
 }
 
+// Names are compared without case, quote marks, punctuation and extra spaces: a stray quote
+// mark typed into a state name must not split one screen state into two.
+function nameKey(name) {
+  return String(name)
+    .toLocaleLowerCase('de')
+    .replace(/[\p{P}\p{S}]+/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
+
 function sameName(a, b) {
-  return String(a).trim().toLocaleLowerCase('de') === String(b).trim().toLocaleLowerCase('de');
+  return nameKey(a) === nameKey(b);
 }
 
 // Versions of one block: same connection, same name (case-insensitive).
@@ -801,6 +812,67 @@ module.exports = {
         }
         await this.db.remove(doc);
         return { deleted: true, id: ctx.params.id };
+      },
+    },
+
+    mergeState: {
+      rest: 'POST /states/:id/merge',
+      params: { id: { type: 'uuid' }, into: { type: 'uuid' } },
+      openapi: {
+        summary: 'Merge a duplicate screen state into another one of the same connection',
+        description:
+          'For two states that describe the same screen (e.g. recorded twice under slightly different names). Every block version that starts or ends in the duplicate now uses the other state; the duplicate is deleted. Steps of the blocks are not changed.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['into'],
+                properties: { into: { type: 'string', format: 'uuid' } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const { id, into } = ctx.params;
+        if (id === into) {
+          throw new MoleculerClientError(
+            'A state cannot be merged into itself.',
+            422,
+            'SAME_STATE'
+          );
+        }
+        const duplicate = await this.loadOwned(STATE_PREFIX, id, tenantId);
+        const target = await this.loadOwned(STATE_PREFIX, into, tenantId);
+        if (duplicate.connectionKey !== target.connectionKey) {
+          throw new MoleculerClientError(
+            'States belong to different connections.',
+            422,
+            'STATE_CONNECTION_MISMATCH'
+          );
+        }
+        const at = nowIso();
+        const blocks = await this.findDocs(tenantId, 'block', duplicate.connectionKey);
+        let changed = 0;
+        for (const block of blocks) {
+          if (block.startStateId !== id && block.endStateId !== id) continue;
+          await this.db.put({
+            ...block,
+            startStateId: block.startStateId === id ? into : block.startStateId,
+            endStateId: block.endStateId === id ? into : block.endStateId,
+            updatedAt: at,
+          });
+          changed += 1;
+        }
+        await this.db.remove(duplicate);
+        return { merged: id, into, name: target.name, blocks: changed };
       },
     },
 

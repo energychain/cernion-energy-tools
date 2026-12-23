@@ -302,6 +302,67 @@ describe('companion service', () => {
     ).rejects.toMatchObject({ code: 404 });
   });
 
+  test('state names differing only in quote marks or punctuation are the same state', async () => {
+    const conn = 'quote-test';
+    const a = await broker.call(
+      'companion.createBlock',
+      block({
+        connectionKey: conn,
+        start: { name: 'Desktop' },
+        end: { name: 'Schleupen "Willkommen" Seite' },
+      }),
+      authed()
+    );
+    const b = await broker.call(
+      'companion.createBlock',
+      block({
+        connectionKey: conn,
+        name: 'Mandant wählen',
+        start: { name: 'schleupen „Willkommen“  Seite“' },
+        end: { name: 'Hauptseite' },
+      }),
+      authed()
+    );
+    expect(b.start.id).toBe(a.end.id);
+  });
+
+  test('a duplicate state is merged into another: blocks point to it, the duplicate is gone', async () => {
+    const conn = 'merge-test';
+    const a = await broker.call(
+      'companion.createBlock',
+      block({ connectionKey: conn, start: { name: 'Desktop' }, end: { name: 'Login' } }),
+      authed()
+    );
+    const b = await broker.call(
+      'companion.createBlock',
+      block({
+        connectionKey: conn,
+        name: 'B',
+        start: { name: 'Anmeldemaske' },
+        end: { name: 'Start' },
+      }),
+      authed()
+    );
+    expect(b.start.id).not.toBe(a.end.id);
+    await expect(
+      broker.call('companion.mergeState', { id: b.start.id, into: a.end.id }, authed('tenant-b'))
+    ).rejects.toMatchObject({ code: 404 });
+    const merged = await broker.call(
+      'companion.mergeState',
+      { id: b.start.id, into: a.end.id },
+      authed()
+    );
+    expect(merged).toMatchObject({ into: a.end.id, name: 'Login', blocks: 1 });
+    const again = await broker.call('companion.getBlock', { id: b.id }, authed());
+    expect(again.start).toMatchObject({ id: a.end.id, name: 'Login' });
+    expect(again.steps).toEqual(b.steps);
+    const states = await broker.call('companion.listStates', { connectionKey: conn }, authed());
+    expect(states.states.map((st) => st.name).sort()).toEqual(['Desktop', 'Login', 'Start']);
+    await expect(
+      broker.call('companion.mergeState', { id: a.end.id, into: a.end.id }, authed())
+    ).rejects.toMatchObject({ code: 422, type: 'SAME_STATE' });
+  });
+
   test('blocks refuse clicks without target, bad keys and ambiguous typing', async () => {
     const bad = [
       [{ action: { type: 'click' } }],

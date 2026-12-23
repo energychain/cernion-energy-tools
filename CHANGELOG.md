@@ -33,7 +33,11 @@
   over the start page was taken for the start page.
 - "Scroll until X is visible" is one step: `instruct` returns `until` with the scroll step, and
   `locate`/`describe_point` take `purpose: scroll` (a point inside the scrollable content, or a
-  description of the scrolled area). Scrolling is never marked for caution. A step journal records proposed, confirmed, rejected, executed and taken-over
+  description of the scrolled area). Scrolling is never marked for caution.
+- State names are compared without quote marks, punctuation and extra spaces, so a stray quote
+  mark no longer splits one screen state into two. `POST /api/companion/states/:id/merge` merges a
+  duplicate state into another: block versions that start or end in it use the other state, the
+  steps stay unchanged. A step journal records proposed, confirmed, rejected, executed and taken-over
   steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
 - Chat messages in the companion are sorted by the model into instruction, goal or question
   (`task: instruct`). This is a model decision, not a keyword rule.

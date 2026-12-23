@@ -7788,6 +7788,58 @@
         ]
       }
     },
+    "/api/companion/states/:id/merge": {
+      "post": {
+        "operationId": "companion_mergeState",
+        "summary": "Merge a duplicate screen state into another one of the same connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "For two states that describe the same screen (e.g. recorded twice under slightly different names). Every block version that starts or ends in the duplicate now uses the other state; the duplicate is deleted. Steps of the blocks are not changed.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "into"
+                ],
+                "properties": {
+                  "into": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companion/sessions/:sessionId/steps": {
       "post": {
         "operationId": "companion_recordStep",

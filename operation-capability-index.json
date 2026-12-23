@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "7673fc43a3d487336d690cf1c8383a7d568de1a32decff6fdc9a4fb993269ab0",
+  "sourceOpenApiHash": "c07e64d90571b5fb224c35812ddc6ae7dc213313bb4eb0a6e039128c80fe8b7f",
   "coverage": {
-    "rawOperationCount": 1374,
-    "operationCount": 1109,
-    "agentableCount": 1107,
+    "rawOperationCount": 1375,
+    "operationCount": 1110,
+    "agentableCount": 1108,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 493,
       "admin": 25,
-      "object_store_write": 299,
+      "object_store_write": 300,
       "process_step": 28,
       "process_start": 58,
       "advisory_plan": 50,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1089,
+    "resolvedActionCount": 1090,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -12474,6 +12474,90 @@
         "negativeCues": [],
         "examples": [
           "Please delete a screen state that no block uses any more"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_mergeState",
+      "method": "POST",
+      "path": "/api/companion/states/:id/merge",
+      "service": "companion",
+      "action": "companion.mergeState",
+      "summary": "Merge a duplicate screen state into another one of the same connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.merge_state"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "into",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": "date_range_end"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "merge",
+          "state",
+          "duplicate",
+          "screen",
+          "into",
+          "another",
+          "one",
+          "same",
+          "connection"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please merge a duplicate screen state into another one of the same connection"
         ],
         "synonyms": [
           "agent infrastructure",
