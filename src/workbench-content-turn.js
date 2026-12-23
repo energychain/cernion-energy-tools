@@ -1979,6 +1979,7 @@ async function runContentTurn(
     tenantId: p.tenantId,
     logger: service.logger,
     processFamilies: await orgRouting.processFamilies(ctx, meta),
+    learnedRules: await require('./correction-learning').approvedRules(service, p.tenantId),
   });
   // A source that failed in this turn stays an open gap of the case until it answers again; the
   // case is held at review meanwhile (RFP IR-005). Derived from the turn's own source results.

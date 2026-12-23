@@ -661,7 +661,7 @@ module.exports = {
     ),
     'cases.state': action(
       'GET /cases/:caseId/state',
-      'Case envelope, readiness, route, corrections, versions and provenance layers of a visible case',
+      'Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case',
       async function (ctx) {
         const p = principal(ctx, ctx.params);
         await this.loadVisibleCase(ctx, p, ctx.params.caseId);
@@ -677,6 +677,8 @@ module.exports = {
           turn: state.turn,
           envelope: caseState.envelopeOf(state),
           readiness: { ...caseState.readinessOf(state), computedAt: new Date().toISOString() },
+          // Klärfall-Kern (VL-24/25): steering core and lifecycle with its history.
+          core: require('../src/case-core').coreView(state),
           versions: state.versions || [],
           // RFP AI-001: the steps per turn with method class and component.
           processing: state.processing || [],
@@ -684,6 +686,8 @@ module.exports = {
             statement,
             status,
           })),
+          // Learned rules the classification followed (rule, field, value, turn).
+          ruleRefs: state.ruleRefs || [],
           triageRequest: state.triageRequest || null,
           decisionRequest: state.decisionRequest || null,
           // RFP IR-005: sources that failed and have not answered since, with their retries.
@@ -795,6 +799,12 @@ module.exports = {
         const entry = caseState
           .envelopeOf(routed)
           .corrections.find((row) => row.id === ctx.params.correctionId);
+        // Learning from approved corrections runs in the background (Mitdenken 3.2).
+        void require('../src/correction-learning').afterReview(this, ctx, {
+          p,
+          caseId: ctx.params.caseId,
+          correction: entry,
+        });
         return { caseId: ctx.params.caseId, receipt: entry.review, correction: entry };
       },
       {
@@ -830,6 +840,33 @@ module.exports = {
         return caseAudit.closeCase(this, ctx, p);
       },
       { caseId: 'string', reason: { type: 'string', min: 3, max: 500 } }
+    ),
+    // Rules learned from approved corrections (src/correction-learning.js), for the tenant's
+    // administration: read with origin and status, and taken out of use.
+    'caseRules.list': action(
+      'GET /case-rules',
+      'Classification rules learned from approved corrections, with status, origin and replay; admin only',
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const items = await require('../src/correction-learning').listRules(this, p.tenantId, {
+          status: ctx.params.status,
+        });
+        return { items };
+      },
+      { status: { type: 'string', optional: true, max: 40 } }
+    ),
+    'caseRules.retire': action(
+      'POST /case-rules/:ruleId/retire',
+      'Retire a learned classification rule with a reason; it no longer applies to any case; admin only',
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const rule = await require('../src/correction-learning').retireRule(this, p, {
+          ruleId: ctx.params.ruleId,
+          reason: ctx.params.reason,
+        });
+        return { rule };
+      },
+      { ruleId: { type: 'string', min: 1 }, reason: { type: 'string', min: 3, max: 500 } }
     ),
     'cases.get': action(
       'GET /cases/:caseId',
@@ -2434,22 +2471,39 @@ module.exports = {
     ),
   },
   events: {
-    // A decision on a learned project check (RFP FR-AUD-003) arrives as a resolved HITL item.
-    // A gate decision on a case (decision or triage item) enters the case journal and the case.
-    // The handler receives the event context; the item is its params.
-    async 'hitl.item.resolved'(ctx) {
-      const event = ctx.params;
-      try {
-        await require('../src/project-skill-learning').decideApproval(this.broker, event);
-      } catch (error) {
-        this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
-      }
-      try {
-        await caseAudit.gateWriteBack(this, event);
-      } catch (error) {
-        // The gate stays open in the case, so closing remains blocked until it is reconciled.
-        this.logger?.error?.(`Case gate write-back failed: ${error.message}`);
-      }
+    'hitl.item.resolved': {
+      // The handler receives the event context; the resolved item is its params.
+      async handler(ctx) {
+        const event = ctx.params;
+        // A decision on a learned project check (RFP FR-AUD-003).
+        try {
+          await require('../src/project-skill-learning').decideApproval(this.broker, event);
+        } catch (error) {
+          this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
+        }
+        // A decision on a rule learned from corrections (Mitdenken 3.2).
+        try {
+          await require('../src/correction-learning').decideApproval(this, event);
+        } catch (error) {
+          this.logger?.warn?.(`Case rule approval decision failed: ${error.message}`);
+        }
+        // A gate decision on a case (decision or triage item) enters the case journal and the case.
+        try {
+          await caseAudit.gateWriteBack(this, event);
+        } catch (error) {
+          // The gate stays open in the case, so closing remains blocked until it is reconciled.
+          this.logger?.error?.(`Case gate write-back failed: ${error.message}`);
+        }
+      },
+    },
+    'hitl.item.expired': {
+      async handler(ctx) {
+        try {
+          await require('../src/correction-learning').expireApproval(this, ctx.params);
+        } catch (error) {
+          this.logger?.warn?.(`Case rule approval expiry failed: ${error.message}`);
+        }
+      },
     },
   },
 
@@ -2459,6 +2513,7 @@ module.exports = {
   },
   async stopped() {
     await require('../src/project-skill-learning').stop(this);
+    await require('../src/correction-learning').stop(this);
     await require('../src/tenant-memory').stopRecovery(this);
     await Promise.allSettled([...(this.workbenchDocumentReviews?.values() || [])]);
     await Promise.allSettled([...(this.tenantMemoryJobs || [])]);
