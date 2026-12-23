@@ -18,6 +18,26 @@
   `backlogQuestion`, optionally with the role named) is answered from the same view; no read tool
   runs for it. Other roles hear that the view exists, not its figures. Cases and roles only.
 
+## Unreleased — Weekly self-diagnosis: "Woran ich gescheitert bin"
+
+- Once a week CET bundles per tenant why its turns of the last 7 days broke off (a source not
+  usable, an answer only in reduced operation, a part of the output not delivered, no regular
+  answer) and which of its check rules fired (failure signals), each with count, share of all
+  turns, trend against the previous 7 days and at most one example (`src/self-diagnosis.js`,
+  `services/self-diagnosis.service.js`).
+- Examples hold structured data only (source, status, phase, timings), never text of the
+  conversation. A value that could be an identifier, a name or an address is shown as `withheld`,
+  and an example holding one is left out. The report reads only status fields of the turn
+  transcripts (new protected `turn-transcript.diagnostics`) and kind, reason and source type of the
+  failure signals (new protected `failure-signals.window`).
+- On a separate path a development proposal names for the strongest reasons what to change, why and
+  how to check it, in prose. It receives only the anonymised report, is stored apart and marked as
+  a proposal, is never applied, and items with code or a patch are dropped (phase `self_diagnosis`
+  in the function register). Without a proposal the report stays.
+- Operators read the latest report and proposal via `GET /api/self-diagnosis/latest` (support and
+  tenant administration of the tenant); administration starts a run via
+  `POST /api/self-diagnosis/run`. `CET_SELF_DIAGNOSIS=off` stops the generation.
+
 ## Unreleased — Each case keeps a steering core and closes only with evidence
 
 - Every case carries the last secured step (only with evidence of the case; a sent or announced
@@ -27,6 +47,37 @@
   evidence. Otherwise it stays open and the answer names the criterion without evidence. A closed
   case reopens only with a reason. The background reflection never closes a case.
 - The case view (`cases.state`) shows the core and the lifecycle state. See `docs/case-core.md`.
+
+## Unreleased — CET learns classification rules from approved corrections (Mitdenken 3.2)
+
+- When the second review approves a correction of a case classification (role of the company,
+  process family, case type, urgency) with the reason "misclassified" or "missing value", CET looks
+  in the background for released corrections of other cases with the same field and value. From two
+  cases on it drafts a rule: field, value, when it applies and when not
+  (`src/correction-learning.js`). The review neither waits for this nor fails with it.
+- Before anyone is asked, the draft is replayed on its source cases and on up to five other cases.
+  A draft that does not reproduce the corrections, or that carries an identifier of a source case,
+  is discarded with its reason. Cases with a sensitivity flag, or not visible to the reviewing
+  person, are not used.
+- The tenant administration (`ROLE_TENANT_ADMIN`) decides through a HITL item
+  (`case-rule-approval`) that shows the general rule text, the replay result and case ids only.
+  Nothing takes effect before. A rejected proposal is not raised again from the same corrections.
+- Approved rules (at most 12) reach the case update as data; the model judges by the described
+  situation, and a statement of the person or a source of the turn takes precedence. Without
+  approved rules the prompt is unchanged. `GET /api/workbench/cases/:caseId/state` names the rules a
+  case followed (`ruleRefs`).
+- A later released correction against a rule applied to that case takes the rule out of use
+  (`needs_review`). `GET /api/workbench/case-rules` lists the rules and
+  `POST /api/workbench/case-rules/:ruleId/retire` retires one, both for the tenant administration.
+  `CET_CORRECTION_LEARNING=false` switches learning and learned rules off.
+
+## Unreleased — earlier CET answers as secondary evidence
+
+- Session evidence from an earlier case (CET's own earlier answer) stays usable, but is now marked
+  `priorAnswer` / `evidencePriority: secondary`, dated in its text, and ordered after the case record,
+  documents and this turn's reads. The answer dossier tells the model that primary sources win on
+  conflict and that statements an earlier answer made about past lookups, aborts or missing hits only
+  describe that point in time. Statements a person recorded (`memory`) are unchanged.
 
 ## Unreleased — The main chat offers to continue an input as a case of a package
 

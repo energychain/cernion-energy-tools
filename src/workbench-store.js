@@ -62,6 +62,9 @@ function contextRefId(tenantId, contextRefIdValue) {
 function playbookId(tenantId, id) {
   return key('playbook', tenantId, id);
 }
+function caseRuleId(tenantId, ruleId) {
+  return key('case-rule', tenantId, ruleId);
+}
 function skillVersionId(tenantId, skillId, version) {
   return key('skill-version', tenantId, skillId, version);
 }
@@ -847,6 +850,54 @@ class WorkbenchStore {
       .filter((doc) => (input.projectId ? doc.projectId === input.projectId : !doc.projectId))
       .filter((doc) => !input.status || doc.status === input.status)
       .sort((a, b) => String(a.playbookId).localeCompare(String(b.playbookId)));
+  }
+
+  // Rules learned from corrections (src/correction-learning.js), kept beside the skills.
+  async listCaseRules({ tenantId }) {
+    if (!tenantId) return [];
+    const prefix = caseRuleId(tenantId, '');
+    const { rows } = await this.playbookDb.allDocs({
+      startkey: prefix,
+      endkey: `${prefix}\uffff`,
+      include_docs: true,
+    });
+    return rows
+      .map((row) => row.doc)
+      .filter((doc) => doc?.type === 'workbench_case_rule' && doc.tenantId === tenantId);
+  }
+
+  async createCaseRule(rule) {
+    const doc = {
+      ...rule,
+      _id: caseRuleId(rule.tenantId, rule.ruleId),
+      type: 'workbench_case_rule',
+      updatedAt: now(),
+    };
+    const saved = await this.playbookDb.put(doc);
+    return { ...doc, _rev: saved.rev };
+  }
+
+  // Applies update to the stored rule and repeats it on a concurrent change; null when the rule is
+  // unknown in the tenant or update declines.
+  async updateCaseRule({ tenantId, ruleId }, update) {
+    if (!tenantId || !ruleId) return null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const current = await this.playbookDb.get(caseRuleId(tenantId, ruleId)).catch((e) => {
+        if (e.status !== 404) throw e;
+        return null;
+      });
+      if (current?.type !== 'workbench_case_rule' || current.tenantId !== tenantId) return null;
+      const next = update(current);
+      if (!next) return null;
+      const doc = { ...next, _id: current._id, _rev: current._rev, tenantId, updatedAt: now() };
+      try {
+        const saved = await this.playbookDb.put(doc);
+        return { ...doc, _rev: saved.rev };
+      } catch (e) {
+        if (e.status !== 409) throw e;
+      }
+    }
+    return conflict('Case rule changed concurrently');
   }
 
   async getSkill({ tenantId, skillId }, { optional = true } = {}) {
