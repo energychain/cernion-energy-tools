@@ -8,7 +8,9 @@
  * - core.targetState: the state the case is to reach.
  * - core.blockerClass: why the case does not move (platform classes, BLOCKER_CLASSES).
  * - core.primaryNextAction: exactly one next action with owner role and review day. Without one
- *   from the update it is the first active next action of the case.
+ *   from the update it is the first active next action of the case. Without a review day from a
+ *   named or documented date, an open case gets a proposed one (reviewDayProposed), so every open
+ *   case comes up again; the proposal is never presented as a deadline.
  * - closureEvidence: evidence ids per closure criterion.
  * - lifecycle: open, closed or reopened, with the history of state changes. A case closes only on
  *   a closure request whose every closure criterion has evidence (closure gate); otherwise it stays
@@ -32,6 +34,18 @@ const LIFECYCLE_REQUESTS = Object.freeze(['none', 'close', 'reopen']);
 const MAX_REFS = 6;
 const MAX_HISTORY = 30;
 const MAX_CRITERIA = 4;
+// Days until the proposed review, by why the case does not move: waiting for someone outside takes
+// longer than an internal answer; a system or data fault is looked at again soon.
+const PROPOSED_REVIEW_DAYS = Object.freeze({
+  keiner: 3,
+  angabe_fehlt: 3,
+  rueckmeldung_extern: 7,
+  rueckmeldung_intern: 3,
+  entscheidung_offen: 3,
+  datenfehler: 2,
+  systemfehler: 1,
+  kapazitaet: 5,
+});
 const meetings = require('./case-meeting');
 
 const text = (value, max = 300) =>
@@ -164,6 +178,26 @@ function keepCore(state, update, { turn, resolve, violations }) {
   state.core = core;
 }
 
+function addDays(day, days) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+// An open case whose next action has no review day gets a proposed one (UAT KF-INV-01 on
+// 9670dca2: no turn set a review day, so the case never came up as due). A proposal stays until
+// the action changes or a date is named; a closed case gets none.
+function proposeReviewDay(state, today) {
+  const action = state.core?.primaryNextAction;
+  if (!action?.action || state.lifecycle?.state === 'closed') return;
+  if (action.reviewDay) return;
+  const day = calendarDate(today);
+  if (!day) return;
+  const days = PROPOSED_REVIEW_DAYS[state.core.blockerClass] || PROPOSED_REVIEW_DAYS.keiner;
+  action.reviewDay = addDays(day, days);
+  action.reviewDayProposed = true;
+}
+
 function keepClosureEvidence(state, rows, resolve) {
   const criteria = list(state.closureCriteria);
   const previous = new Map(list(state.closureEvidence).map((row) => [key(row.criterion), row]));
@@ -234,12 +268,17 @@ function keepLifecycle(state, request, turn) {
  * Apply the core part of a case update. `resolve` turns evidence refs of the update into existing
  * evidence ids (refs of the same update included).
  */
-function applyCoreUpdate(state, delta, { turn, resolve }) {
+function applyCoreUpdate(
+  state,
+  delta,
+  { turn, resolve, today = new Date().toISOString().slice(0, 10) }
+) {
   const violations = [];
   keepCore(state, delta?.caseCore, { turn, resolve, violations });
   violations.push(...meetings.applyMeeting(state, delta?.meeting, { turn, resolve }));
   keepClosureEvidence(state, delta?.closureEvidence, resolve);
   keepLifecycle(state, delta?.lifecycleRequest, turn);
+  proposeReviewDay(state, today);
   return violations;
 }
 
@@ -286,10 +325,11 @@ function lifecycleNotice(state) {
 }
 
 const VIEW_RULE =
-  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion, Prüftermin nur wenn gesetzt). Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung, Wiederöffnung oder festgehaltene Besprechung wird der Antwort angefügt: nicht selbst formulieren.';
+  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion, Prüftermin); ist reviewDayProposed true, nenne den Prüftermin als vorgeschlagene Wiedervorlage, die die Person ändern kann, nie als Frist. Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung, Wiederöffnung oder festgehaltene Besprechung wird der Antwort angefügt: nicht selbst formulieren.';
 
 module.exports = {
   BLOCKER_CLASSES,
+  PROPOSED_REVIEW_DAYS,
   LIFECYCLE_STATES,
   UPDATE_INSTRUCTION,
   UPDATE_PROPERTIES,
