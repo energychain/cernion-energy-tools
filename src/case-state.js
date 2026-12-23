@@ -137,6 +137,8 @@ function createCaseState() {
     core: require('./case-core').emptyCore(),
     closureEvidence: [],
     lifecycle: require('./case-core').emptyLifecycle(),
+    // Meetings passed on as input (src/case-meeting.js): decisions, assumptions, owner, next session.
+    meetings: [],
     violations: [],
     roles: [],
     decisions: [],
@@ -1546,6 +1548,7 @@ const CASE_UPDATE_SCHEMA = obj(
     'caseCore',
     'closureEvidence',
     'lifecycleRequest',
+    'meeting',
   ]
 );
 
@@ -3005,6 +3008,7 @@ async function appendCaseSections(answer, state, options = {}) {
   const sections = [
     // Closing, a blocked closure and reopening are always reported (src/case-core.js).
     require('./case-core').lifecycleNotice(state),
+    require('./case-core').meetingNotice(state),
     options.envelope ? envelopeSection(state) : '',
     options.ordered ? '' : routeNoteSection(state),
     artifact,

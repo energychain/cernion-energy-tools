@@ -32,6 +32,7 @@ const LIFECYCLE_REQUESTS = Object.freeze(['none', 'close', 'reopen']);
 const MAX_REFS = 6;
 const MAX_HISTORY = 30;
 const MAX_CRITERIA = 4;
+const meetings = require('./case-meeting');
 
 const text = (value, max = 300) =>
   String(value ?? '')
@@ -91,6 +92,7 @@ const UPDATE_PROPERTIES = Object.freeze({
     basis: str(300),
     reason: str(300),
   }),
+  ...meetings.UPDATE_PROPERTIES,
 });
 
 const UPDATE_INSTRUCTION = [
@@ -100,6 +102,7 @@ const UPDATE_INSTRUCTION = [
   'primaryNextAction: genau eine nächste Aktion, die den Fall am weitesten bringt (action), die Funktion, die sie ausführt (ownerRole, nach den Regeln für role in nextActions), und reviewDay (Prüftermin als JJJJ-MM-TT nur aus einer genannten oder belegten Frist, sonst leer); sonst leere Felder.',
   'closureEvidence: für jedes Abschlusskriterium aus closureCriteria die evidenceRefs (neue refs oder bestehende E-ids), die belegen, dass genau dieses Kriterium erreicht ist; ein Versand, eine Ticketanlage oder eine Zusage belegt nicht, dass der Sollzustand erreicht ist; ohne Beleg leere evidenceRefs.',
   'lifecycleRequest: kind=close nur, wenn die Person ausdrücklich meldet, dass der Fall erledigt ist, oder den Abschluss verlangt, basis ist ihr wörtliches Belegstück; kind=reopen nur bei einem abgeschlossenen Fall (lifecycle.state closed), wenn neue Evidenz oder die Person ihn wieder öffnet, Grund in reason; sonst kind=none und leere Felder.',
+  meetings.UPDATE_INSTRUCTION,
 ].join(' ');
 
 function recordHistory(state, entry) {
@@ -232,6 +235,7 @@ function keepLifecycle(state, request, turn) {
 function applyCoreUpdate(state, delta, { turn, resolve }) {
   const violations = [];
   keepCore(state, delta?.caseCore, { turn, resolve, violations });
+  violations.push(...meetings.applyMeeting(state, delta?.meeting, { turn, resolve }));
   keepClosureEvidence(state, delta?.closureEvidence, resolve);
   keepLifecycle(state, delta?.lifecycleRequest, turn);
   return violations;
@@ -253,6 +257,7 @@ function coreView(state) {
       closureBlocked: lifecycle.closureBlocked,
       history: lifecycle.history.slice(-10),
     },
+    meetings: meetings.meetingsView(state),
   };
 }
 
@@ -279,7 +284,7 @@ function lifecycleNotice(state) {
 }
 
 const VIEW_RULE =
-  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion, Prüftermin nur wenn gesetzt). Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung oder Wiederöffnung wird der Antwort angefügt: nicht selbst formulieren.';
+  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion, Prüftermin nur wenn gesetzt). Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung, Wiederöffnung oder festgehaltene Besprechung wird der Antwort angefügt: nicht selbst formulieren.';
 
 module.exports = {
   BLOCKER_CLASSES,
@@ -292,5 +297,6 @@ module.exports = {
   emptyCore,
   emptyLifecycle,
   lifecycleNotice,
+  meetingNotice: meetings.meetingNotice,
   missingClosureEvidence,
 };

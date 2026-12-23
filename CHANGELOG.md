@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A meeting passed on to a case is kept with decisions, assumptions and next session
+
+- Minutes or a summary of a meeting about the case are read as a meeting (graded understanding of
+  the input, no signal words). Decisions recorded there enter the case's decisions with the minutes
+  as evidence, assumptions become open hypotheses, and the meeting is kept with responsible role and
+  next session. Without the minutes as evidence no meeting is kept.
+- The next session fills the review day, the responsible role the owner of the primary next action,
+  where those are still empty. The answer notes "Besprechung „…“ im Fall festgehalten: …".
+
 ## Unreleased — Backlog and aging of the cases per role
 
 - New `GET /api/workbench/backlog` (management roles): per case age, idle days, blocker class,
