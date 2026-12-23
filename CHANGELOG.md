@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — CI quality job gets 75 minutes
+
+- The `quality` job's time limit rises from 55 to 75 minutes. Passing runs now take about 47
+  minutes, and a slow runner cancelled a green run in the forecast tests after 55.
+
 ## Unreleased — Main chat understands messages again (schema at the provider limit)
 
 - Since the backlog signal of the Klärfall-Kern (VL-26) was added, Gemini rejected the understanding
