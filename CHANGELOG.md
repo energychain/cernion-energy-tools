@@ -20,6 +20,11 @@
   shape, using live probes of the limit, and checks keywords and required fields. Still over the
   limit, and unchanged by this fix: a follow-up turn with a pasted mail thread, and a turn with
   both a mail thread and package triggers.
+## Unreleased — CI quality job gets 75 minutes
+
+- The `quality` job's time limit rises from 55 to 75 minutes. Passing runs now take about 47
+  minutes, and a slow runner cancelled a green run in the forecast tests after 55.
+
 ## Unreleased — A discarded rule draft says which check refused it
 
 - A learned-rule draft refused for an identifier now records which kind of check hit
