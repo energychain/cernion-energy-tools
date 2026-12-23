@@ -1,10 +1,26 @@
 'use strict';
 
 // Provider errors may echo prompt fragments. Log only known diagnostics, never payloads.
+// The provider's own reason for a rejected request is its leading clause after the SDK prefix
+// and the status (e.g. "The specified schema produces a constraint that has too many states for
+// serving"). Only that clause, and only as plain words: providers echo offending request values
+// after it, in quotes or after a colon, so URLs, quoted text, digits and the rest stay out.
+const PROVIDER_MESSAGE_MAX = 160;
+function providerMessage(raw) {
+  const unquoted = raw.replace(/https?:\/\/\S+/gu, '').replace(/"[^"]*"|'[^']*'|„[^“]*“/gu, '…');
+  const clause = unquoted
+    .slice(unquoted.lastIndexOf('] ') + 1)
+    .split(/[:;,.(]\s?/u)[0]
+    .replace(/\s+/gu, ' ')
+    .trim();
+  return /^[\p{L} …-]+$/u.test(clause) ? clause.slice(0, PROVIDER_MESSAGE_MAX) : '';
+}
+
 function llmErrorDetails(error) {
   const tenantQuota = error.type === 'LLM_QUOTA_EXCEEDED';
   const status = error.status || error.response?.status || error.code;
   const raw = String(error.message || '');
+  const reason = !tenantQuota && Number(status) >= 400 ? providerMessage(raw) : '';
   const message = tenantQuota
     ? 'CET tenant quota exceeded'
     : Number(status) === 429
@@ -29,6 +45,7 @@ function llmErrorDetails(error) {
       : {}),
     providerStatus: !tenantQuota && Number.isInteger(Number(status)) ? Number(status) : null,
     message,
+    ...(reason ? { providerMessage: reason } : {}),
     ...(error.outputLength !== undefined ? { outputLength: error.outputLength } : {}),
     ...(error.truncated !== undefined ? { truncated: error.truncated } : {}),
   };
