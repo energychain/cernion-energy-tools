@@ -6,12 +6,12 @@ regular case update, the code decides what is kept.
 
 ## Core fields (`state.core`)
 
-| Field               | Meaning                                                                                                                                                                                            |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lastSecuredStep`   | `{step, evidenceIds, turn}` – the last step that is proven by evidence of the case. Without evidence it is not taken (violation `unsecured_step`). Sent, ordered or announced is not secured.      |
-| `targetState`       | The state in which the case is done, in one sentence.                                                                                                                                              |
-| `blockerClass`      | `keiner`, `angabe_fehlt`, `rueckmeldung_extern`, `rueckmeldung_intern`, `entscheidung_offen`, `datenfehler`, `systemfehler`, `kapazitaet`.                                                         |
-| `primaryNextAction` | `{action, ownerRole, reviewDay, derived}` – exactly one next action. Without an explicit one it is derived from the first open next action (`derived: true`). `reviewDay` is an ISO date or empty. |
+| Field               | Meaning                                                                                                                                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lastSecuredStep`   | `{step, evidenceIds, turn}` – the last step that is proven by evidence of the case. Without evidence it is not taken (violation `unsecured_step`). Sent, ordered or announced is not secured.                                             |
+| `targetState`       | The state in which the case is done, in one sentence.                                                                                                                                                                                     |
+| `blockerClass`      | `keiner`, `angabe_fehlt`, `rueckmeldung_extern`, `rueckmeldung_intern`, `entscheidung_offen`, `datenfehler`, `systemfehler`, `kapazitaet`.                                                                                                |
+| `primaryNextAction` | `{action, ownerRole, reviewDay, derived}` – exactly one next action. An explicit one stays until a new one replaces it; without one it is derived from the first open next action (`derived: true`). `reviewDay` is an ISO date or empty. |
 
 Changes of the secured step and of the blocker class are recorded in `state.lifecycle.history`.
 
@@ -66,3 +66,24 @@ cases (`src/case-backlog.js`):
 first, then the longest idle. In the chat the understanding signal `backlogQuestion` (with the
 role, if one is named) answers the same view as evidence; other roles hear that it exists but not
 the figures. Cases and roles only, never persons.
+
+## Internal proof: invoicing a consulting mandate
+
+`tests/klaerfall-proof-invoicing.test.js` takes one internal process through the core: invoicing
+a consulting mandate from the time sheet over the invoice to the payment, with invented values.
+Each turn is the case update the understanding would propose; the code decides. Outcome stages:
+
+| Stage | Input                                    | Expected outcome                                                                        |
+| ----- | ---------------------------------------- | --------------------------------------------------------------------------------------- |
+| 1     | Time sheet created                       | secured step, waits for external feedback, next action with owner role and review day   |
+| 2     | Minutes: client accepts, invoice decided | meeting kept (1 decision, 1 assumption, owner, next session), next session = review day |
+| 3     | Invoice sent, "damit ist das erledigt"   | stays open: no evidence for "Zahlungseingang verbucht"; sending is no secured step      |
+| 4     | Payment booked, closure asked            | closed, every closure criterion has evidence                                            |
+| 5     | Charge-back                              | reopened with its reason; history closed → reopened                                     |
+
+The proof found one gap that is fixed: an update without a primary next action dropped the one in
+force together with its review day. It now stays until a new one replaces it.
+
+The proof checks the rules on given updates. Whether the understanding proposes these updates
+from the person's own wording is shown only in a chat replay against a test tenant after
+deployment.

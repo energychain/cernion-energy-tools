@@ -8,6 +8,30 @@
   clarification path (RFP FR-INT-005) with the reason (text recognition still running, or scanned
   pages without text recognition), stays open in the case, and the rest of the message is
   answered. Direct document filing through the API keeps its 422.
+## Unreleased — HITL decisions take effect again, bound to the requested item and role
+
+- Approvals and rejections of learned project checks (RFP FR-AUD-003) did not take effect: the
+  workbench listener for `hitl.item.resolved` read the event data from the wrong argument. The
+  decision now counts only on the HITL item CET requested for that check (its id is kept on the
+  check as `hitlItemId`), in the check's tenant, and by a person holding the approving role
+  (`ROLE_TENANT_ADMIN` by default). The approval item is created in the check's tenant. A check
+  that waited for approval before this change has no recorded item and keeps waiting.
+- NOVA decisions with a HITL item moved neither to approved nor to rejected when the item was
+  decided; MaStR deltas did not reach NOVA and the decision feed did not forward ZNP updates as
+  sent. These listeners read the event data again. A HITL decision on a NOVA item counts only
+  in the decision's tenant and, when the item names deciding roles, by a person holding one.
+- A requested cache refresh of a data source was never carried out; the refresh runs again. VDMI's
+  event ingest reads the event data again, records it in the tenant the event names when the
+  emitter sends none, and keeps the stored revision of a new matrix.
+## Unreleased — Internal proof of the case core with an invoicing process; the next action persists
+
+- A synthetic proof takes the invoicing of a consulting mandate (time sheet → invoice → payment)
+  through the case core and checks five outcome stages: a sent invoice does not close the case, the
+  booked payment does, a charge-back reopens it (invented values only).
+- Found and fixed with it: a turn whose update named no primary next action dropped the one in
+  force and its review day. An explicit primary next action now stays until a new one replaces it.
+
+
 ## Unreleased — A meeting passed on to a case is kept with decisions, assumptions and next session
 
 - Minutes or a summary of a meeting about the case are read as a meeting (graded understanding of
