@@ -8,6 +8,7 @@
 - Found and fixed with it: a turn whose update named no primary next action dropped the one in
   force and its review day. An explicit primary next action now stays until a new one replaces it.
 
+
 ## Unreleased — A meeting passed on to a case is kept with decisions, assumptions and next session
 
 - Minutes or a summary of a meeting about the case are read as a meeting (graded understanding of
