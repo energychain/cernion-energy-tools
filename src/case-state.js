@@ -488,6 +488,82 @@ function applyDecisionUpdate(state, update, { idByRef, evidenceIds, now }) {
     state.decisions.push({ id: nextId('D', state.decisions), ...entry });
 }
 
+// The work intent of an update, normalised (one value per field; nothing guessed).
+function workIntentOf(intent, now) {
+  return {
+    object: text(intent.object),
+    task: text(intent.task),
+    requestedOutcome: text(intent.requestedOutcome),
+    role: text(intent.role),
+    consequenceOfMisframing: text(intent.consequenceOfMisframing),
+    ambiguous: intent.ambiguous === true,
+    separatingQuestion: intent.ambiguous === true ? text(intent.separatingQuestion) : '',
+    // Case envelope (RFP FR-INT-003): classification with its confidence and open mandatory
+    // information; a value no source or person gives stays empty, never guessed.
+    organisationRole: text(intent.organisationRole, 200),
+    processFamily: text(intent.processFamily, 200),
+    caseType: text(intent.caseType, 200),
+    urgency: oneOf(intent.urgency, URGENCY, 'offen'),
+    confidence: Number.isFinite(intent.confidence)
+      ? Math.min(1, Math.max(0, intent.confidence))
+      : null,
+    deadline: text(intent.deadline, 200),
+    deadlineDate: calendarDate(intent.deadlineDate),
+    missingMandatory: shortList(intent.missingMandatory, 6),
+    // Route recommendation (RFP FR-ROU-002): primary and alternative routes as named by the
+    // person or a source, the features carrying them and what stays open.
+    primaryRoute: text(intent.primaryRoute, 200),
+    alternativeRoutes: shortList(intent.alternativeRoutes, 4),
+    routeTriggers: shortList(intent.routeTriggers, 6),
+    openUncertainties: shortList(intent.openUncertainties, 6),
+    // Other plausible readings of the case (RFP FR-AI-008), most plausible first, each with
+    // the observed features that carry it.
+    alternativeReadings: (Array.isArray(intent.alternativeReadings)
+      ? intent.alternativeReadings
+      : []
+    )
+      .map((row) => ({ reading: text(row?.reading, 200), signals: shortList(row?.signals, 4) }))
+      .filter((row) => row.reading && row.signals.length)
+      .slice(0, 3),
+    revisedAtTurn: now,
+  };
+}
+
+// One claim of an update: the same statement updates the current claim, otherwise it is added.
+function applyClaim(state, claim, { idByRef, evidenceIds, evidenceById, now }) {
+  const ids = resolveRefs(claim.evidenceRefs, idByRef, evidenceIds);
+  const proposed = oneOf(claim.basis, CLAIM_BASES, 'hypothesis');
+  // The same statement repeated in a later turn updates the current claim instead of adding one.
+  const same = state.claims.find(
+    (item) => !item.replacedBy && sameStatement(item.statement, claim.statement)
+  );
+  if (same && !claim.replacesClaimId) {
+    same.evidenceIds = [...new Set([...same.evidenceIds, ...ids])];
+    same.basis = claimBasis(proposed, same.evidenceIds, evidenceById);
+    same.central = same.central || claim.central === true;
+    return;
+  }
+  const basis = claimBasis(proposed, ids, evidenceById);
+  const replaces = claim.replacesClaimId
+    ? state.claims.find((item) => item.id === claim.replacesClaimId && !item.replacedBy)
+    : null;
+  if (!replaces && state.claims.length >= LIMITS.claims) return;
+  const id = nextId('C', state.claims);
+  if (replaces) replaces.replacedBy = id;
+  state.claims.push({
+    id,
+    statement: text(claim.statement),
+    basis,
+    evidenceIds: ids,
+    scope: text(claim.scope, 200),
+    timeRef: text(claim.timeRef, 120),
+    central: claim.central === true,
+    // Resolved at view time: the hypothesis may be added later in the same delta.
+    dependsOn: list(claim.dependsOn).map((id) => text(id, 20)),
+    turn: now,
+  });
+}
+
 /**
  * Apply an LLM-proposed delta to the case state. Pure: returns a new state.
  */
@@ -497,46 +573,8 @@ function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
   const now = state.turn;
   keepVersions(state, now);
 
-  if (delta.workIntent && typeof delta.workIntent === 'object') {
-    const intent = delta.workIntent;
-    state.workIntent = {
-      object: text(intent.object),
-      task: text(intent.task),
-      requestedOutcome: text(intent.requestedOutcome),
-      role: text(intent.role),
-      consequenceOfMisframing: text(intent.consequenceOfMisframing),
-      ambiguous: intent.ambiguous === true,
-      separatingQuestion: intent.ambiguous === true ? text(intent.separatingQuestion) : '',
-      // Case envelope (RFP FR-INT-003): classification with its confidence and open mandatory
-      // information; a value no source or person gives stays empty, never guessed.
-      organisationRole: text(intent.organisationRole, 200),
-      processFamily: text(intent.processFamily, 200),
-      caseType: text(intent.caseType, 200),
-      urgency: oneOf(intent.urgency, URGENCY, 'offen'),
-      confidence: Number.isFinite(intent.confidence)
-        ? Math.min(1, Math.max(0, intent.confidence))
-        : null,
-      deadline: text(intent.deadline, 200),
-      deadlineDate: calendarDate(intent.deadlineDate),
-      missingMandatory: shortList(intent.missingMandatory, 6),
-      // Route recommendation (RFP FR-ROU-002): primary and alternative routes as named by the
-      // person or a source, the features carrying them and what stays open.
-      primaryRoute: text(intent.primaryRoute, 200),
-      alternativeRoutes: shortList(intent.alternativeRoutes, 4),
-      routeTriggers: shortList(intent.routeTriggers, 6),
-      openUncertainties: shortList(intent.openUncertainties, 6),
-      // Other plausible readings of the case (RFP FR-AI-008), most plausible first, each with
-      // the observed features that carry it.
-      alternativeReadings: (Array.isArray(intent.alternativeReadings)
-        ? intent.alternativeReadings
-        : []
-      )
-        .map((row) => ({ reading: text(row?.reading, 200), signals: shortList(row?.signals, 4) }))
-        .filter((row) => row.reading && row.signals.length)
-        .slice(0, 3),
-      revisedAtTurn: now,
-    };
-  }
+  if (delta.workIntent && typeof delta.workIntent === 'object')
+    state.workIntent = workIntentOf(delta.workIntent, now);
 
   if (Array.isArray(delta.routeFit)) {
     state.routing = {
@@ -571,39 +609,8 @@ function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
   const evidenceById = new Map(state.evidence.map((item) => [item.id, item]));
   const evidenceIds = new Set(evidenceById.keys());
 
-  for (const claim of list(delta.claims)) {
-    const ids = resolveRefs(claim.evidenceRefs, idByRef, evidenceIds);
-    const proposed = oneOf(claim.basis, CLAIM_BASES, 'hypothesis');
-    // The same statement repeated in a later turn updates the current claim instead of adding one.
-    const same = state.claims.find(
-      (item) => !item.replacedBy && sameStatement(item.statement, claim.statement)
-    );
-    if (same && !claim.replacesClaimId) {
-      same.evidenceIds = [...new Set([...same.evidenceIds, ...ids])];
-      same.basis = claimBasis(proposed, same.evidenceIds, evidenceById);
-      same.central = same.central || claim.central === true;
-      continue;
-    }
-    const basis = claimBasis(proposed, ids, evidenceById);
-    const replaces = claim.replacesClaimId
-      ? state.claims.find((item) => item.id === claim.replacesClaimId && !item.replacedBy)
-      : null;
-    if (!replaces && state.claims.length >= LIMITS.claims) continue;
-    const id = nextId('C', state.claims);
-    if (replaces) replaces.replacedBy = id;
-    state.claims.push({
-      id,
-      statement: text(claim.statement),
-      basis,
-      evidenceIds: ids,
-      scope: text(claim.scope, 200),
-      timeRef: text(claim.timeRef, 120),
-      central: claim.central === true,
-      // Resolved at view time: the hypothesis may be added later in the same delta.
-      dependsOn: list(claim.dependsOn).map((id) => text(id, 20)),
-      turn: now,
-    });
-  }
+  for (const claim of list(delta.claims))
+    applyClaim(state, claim, { idByRef, evidenceIds, evidenceById, now });
 
   for (const update of list(delta.hypothesisUpdates))
     applyHypothesisUpdate(state, update, { turn: now, idByRef, evidenceIds });
