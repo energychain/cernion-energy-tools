@@ -1,6 +1,6 @@
 # Function model lineage — generated report
 
-Current source SHA-256: cd524d825d081f6ef23390ef3592d2fb18973fd6b4bb848abbb43374c1900f55.
+Current source SHA-256: 852baf7575d1e74969edd8620072da0aeae4073acf200b80e5d8ef02f1f856b4.
 Transition statistics (last membership transition): {"same":105,"merged":2,"split":0,"retired":1,"new":1,"previousSourceHash":"e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"}.
 
 | Historical ID | Current successors |
