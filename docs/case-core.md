@@ -63,8 +63,9 @@ cases (`src/case-backlog.js`):
 - open cases per responsible role (owner role of the primary next action, else the case's route).
 
 `role` narrows to one role, `includeClosed=true` also lists closed cases. Overdue reviews come
-first, then the longest idle. In the chat the understanding signal `backlogQuestion` (with the
-role, if one is named) answers the same view as evidence; other roles hear that it exists but not
+first, then the longest idle. In the chat the understanding signal `processQualityQuestion` (the
+aggregated question over the cases) answers the same view, with the open cases per role, as
+evidence; it has no own signal because the understanding schema is at the provider's size limit; other roles hear that it exists but not
 the figures. Cases and roles only, never persons.
 
 ## Internal proof: invoicing a consulting mandate
