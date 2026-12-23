@@ -46,6 +46,9 @@
   skipped when its end state is already on screen and repeated (at most three rounds) until it is
   reached. A flow bridges a gap with it where it ends in the next block's start state, and a
   stuck flow can go back with it and run that part again. New versions keep the mark.
+- A flow can name a preparation (`prepare`): a return path that brings any screen to the first
+  block's start state, e.g. the desktop. It runs first and is part of runs, pauses and approval;
+  a step of it that did not come up in the manual run is not confirmed automatically later.
 - State names are compared without quote marks, punctuation and extra spaces, so a stray quote
   mark no longer splits one screen state into two. `POST /api/companion/states/:id/merge` merges a
   duplicate state into another: block versions that start or end in it use the other state, the

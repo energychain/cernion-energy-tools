@@ -60,6 +60,35 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, prefix }) {
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const gaps = [];
   const blocks = [];
+  // Preparation: a return path that brings any screen to the first block's start state (e.g.
+  // the desktop). It runs first and belongs to the run like any other block.
+  let prepare = null;
+  if (flow.prepare) {
+    const doc = activeDocs.find((d) => sameName(d.name, flow.prepare));
+    const entry = doc
+      ? { ...blockView(doc, { prefix, stateName }), prepare: true }
+      : { name: flow.prepare, missing: true, prepare: true };
+    const first = named[0];
+    prepare = {
+      name: entry.name,
+      missing: Boolean(entry.missing),
+      returnPath: Boolean(entry.fromAnywhere),
+      leadsToStart: Boolean(
+        !entry.missing && first && !first.missing && entry.end.id === first.start.id
+      ),
+    };
+    blocks.push(entry);
+    if (!entry.missing && first && !first.missing && !prepare.leadsToStart) {
+      gaps.push({
+        after: 0,
+        from: entry.name,
+        to: first.name,
+        end: entry.end,
+        next: first.start,
+        bridge: null,
+      });
+    }
+  }
   for (const [index, block] of named.entries()) {
     const previous = named[index - 1];
     if (previous && !previous.missing && !block.missing && previous.end.id !== block.start.id) {
@@ -77,7 +106,7 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, prefix }) {
     blocks.push(block);
   }
   const inputs = [...new Set(blocks.flatMap((block) => block.variables || []))];
-  const missing = named.filter((block) => block.missing).map((block) => block.name);
+  const missing = blocks.filter((block) => block.missing).map((block) => block.name);
   const ids = blocks.map((block) => block.id || null);
   const approval = flow.approval || null;
   // Learned for exactly these versions: a new active version needs a manual run again.
@@ -86,7 +115,7 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, prefix }) {
     missing.length === 0 &&
     approval.blockIds.length === ids.length &&
     approval.blockIds.every((id, index) => id === ids[index]);
-  return { blocks, gaps, inputs, missing, automatable };
+  return { blocks, gaps, inputs, missing, automatable, prepare };
 }
 
 /** Pauses of a manual run must fit the steps of the run's blocks; values are clipped. */

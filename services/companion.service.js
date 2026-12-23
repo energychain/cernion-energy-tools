@@ -959,11 +959,13 @@ module.exports = {
           max: MAX_FLOW_BLOCKS,
           items: { type: 'string', min: 1, max: 120, trim: true },
         },
+        // A return path that brings any screen to the first block's start state.
+        prepare: { type: 'string', optional: true, max: 120, trim: true },
       },
       openapi: {
         summary: 'Save a flow: building blocks of one connection in a fixed order',
         description:
-          'A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored.',
+          "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block.",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -981,6 +983,7 @@ module.exports = {
                     items: { type: 'string' },
                     example: ['Vertragssuche öffnen', 'Zählpunkt suchen', 'Verträge herunterladen'],
                   },
+                  prepare: { type: 'string', example: 'Zum Desktop' },
                 },
               },
             },
@@ -1006,6 +1009,20 @@ module.exports = {
         const blocks = ctx.params.blocks.map(
           (name) => blockDocs.find((doc) => sameName(doc.name, name)).name
         );
+        let prepare = null;
+        if (ctx.params.prepare) {
+          const doc = blockDocs.find(
+            (d) => d.active !== false && sameName(d.name, ctx.params.prepare)
+          );
+          if (!doc || doc.fromAnywhere !== true) {
+            throw new MoleculerClientError(
+              `“${ctx.params.prepare}” is not a return path of this connection.`,
+              422,
+              'PREPARE_NOT_RETURN_PATH'
+            );
+          }
+          prepare = doc.name;
+        }
         const existing = (await this.findDocs(tenantId, 'flow', connectionKey)).find((doc) =>
           sameName(doc.name, ctx.params.name)
         );
@@ -1013,7 +1030,8 @@ module.exports = {
         const sameBlocks =
           existing &&
           existing.blocks.length === blocks.length &&
-          existing.blocks.every((name, index) => sameName(name, blocks[index]));
+          existing.blocks.every((name, index) => sameName(name, blocks[index])) &&
+          sameName(existing.prepare || '', prepare || '');
         const doc = {
           ...(existing || {
             _id: `${FLOW_PREFIX}${crypto.randomUUID()}`,
@@ -1026,6 +1044,7 @@ module.exports = {
           name: ctx.params.name,
           description: ctx.params.description || '',
           blocks,
+          prepare,
           // Another order or other blocks: the manual run has to be repeated.
           approval: sameBlocks ? existing.approval || null : null,
           updatedAt: at,
@@ -1441,6 +1460,7 @@ module.exports = {
         gaps: resolved.gaps,
         inputs: resolved.inputs,
         missing: resolved.missing,
+        prepare: resolved.prepare,
         automatable: resolved.automatable,
         // An approval for older block versions is shown but no longer allows automatic runs.
         approval: approval ? { runId: approval.runId, at: approval.at, by: approval.by } : null,

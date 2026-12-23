@@ -94,7 +94,13 @@ back to manual confirmation.
 
 In a flow, a gap is bridged where a return path ends in the next block's start state: `gaps`
 names the `bridge`, and `blocks` contains the return path at that position with `bridge: true`,
-so it is timed and approved like the other blocks. When a run gets stuck (a state not recognised,
+so it is timed and approved like the other blocks. A flow may name a preparation (`prepare`, a return path): it runs before the first block and
+brings any screen to that block's start state, e.g. the desktop. The view reports `prepare`
+(`returnPath`, `leadsToStart`) and lists the preparation first in `blocks` with `prepare: true`.
+A step whose recorded pause is 0 (it did not come up in the manual run, e.g. because the
+preparation was not needed then) is not confirmed automatically later.
+
+When a run gets stuck (a state not recognised,
 a target not found, the user stops at a prompt), the companion offers a return path to the start
 state of the latest block at or before the stuck one and runs the flow from there again (at most
 twice per run, always confirmed by hand; such a run does not approve the flow).

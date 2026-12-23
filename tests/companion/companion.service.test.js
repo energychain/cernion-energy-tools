@@ -670,6 +670,89 @@ describe('companion service', () => {
       expect(after.automatable).toBe(false);
     });
 
+    test('a preparation runs first, brings any screen to the first start and is approved with the flow', async () => {
+      const conn3 = 'prepare-test';
+      const mk = (name, start, end, extra = {}) =>
+        broker.call(
+          'companion.createBlock',
+          block({
+            connectionKey: conn3,
+            name,
+            start: { name: start },
+            end: { name: end },
+            steps: [click(`Ziel ${name}`)],
+            ...extra,
+          }),
+          authed()
+        );
+      await mk('Anwendung öffnen', 'Desktop', 'Startseite');
+      await mk('Fenster schließen', 'Startseite', 'Startseite');
+      const toDesktop = await mk('Zum Desktop', 'Startseite', 'Desktop', { fromAnywhere: true });
+      const save = (prepare) =>
+        broker.call(
+          'companion.createFlow',
+          { connectionKey: conn3, name: 'Mit Start', blocks: ['Anwendung öffnen'], prepare },
+          authed()
+        );
+      // Only a return path can prepare.
+      await expect(save('Fenster schließen')).rejects.toMatchObject({
+        code: 422,
+        type: 'PREPARE_NOT_RETURN_PATH',
+      });
+      const flow = await save('zum desktop');
+      expect(flow.prepare).toEqual({
+        name: 'Zum Desktop',
+        missing: false,
+        returnPath: true,
+        leadsToStart: true,
+      });
+      expect(flow.blocks.map((b) => [b.name, Boolean(b.prepare)])).toEqual([
+        ['Zum Desktop', true],
+        ['Anwendung öffnen', false],
+      ]);
+      expect(flow.gaps).toEqual([]);
+      const run = await broker.call(
+        'companion.startFlowRun',
+        { id: flow.id, mode: 'manual' },
+        authed()
+      );
+      // The preparation was not needed in this run (already on the desktop): pause 0.
+      const done = await broker.call(
+        'companion.finishFlowRun',
+        {
+          id: flow.id,
+          runId: run.runId,
+          status: 'completed',
+          results: ['ok', 'ok'],
+          pauses: [[0], [1500]],
+          allConfirmed: true,
+        },
+        authed()
+      );
+      expect(done.approved).toBe(true);
+      const auto = await broker.call(
+        'companion.startFlowRun',
+        { id: flow.id, mode: 'auto' },
+        authed()
+      );
+      expect(auto.pauses).toEqual([[0], [1500]]);
+      // Saved again without a preparation: another flow, the manual run is needed again.
+      const without = await save(undefined);
+      expect(without.prepare).toBeNull();
+      expect(without.automatable).toBe(false);
+      // A preparation that leads elsewhere shows as gap.
+      await broker.call('companion.markReturnPath', { id: toDesktop.id, enabled: true }, authed());
+      const elsewhere = await mk('Zur Startseite', 'Desktop', 'Startseite', { fromAnywhere: true });
+      expect(elsewhere.fromAnywhere).toBe(true);
+      const odd = await save('Zur Startseite');
+      expect(odd.prepare.leadsToStart).toBe(false);
+      expect(odd.gaps[0]).toMatchObject({
+        after: 0,
+        from: 'Zur Startseite',
+        to: 'Anwendung öffnen',
+      });
+    });
+
     test('flows belong to their tenant and are deleted with their runs', async () => {
       const flow = await save(['A öffnen'], { name: 'Kurz' });
       await expect(

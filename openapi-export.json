@@ -7910,7 +7910,7 @@
             }
           }
         },
-        "description": "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored.",
+        "description": "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7944,6 +7944,10 @@
                       "Zählpunkt suchen",
                       "Verträge herunterladen"
                     ]
+                  },
+                  "prepare": {
+                    "type": "string",
+                    "example": "Zum Desktop"
                   }
                 }
               }
