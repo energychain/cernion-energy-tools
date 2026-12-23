@@ -3090,6 +3090,7 @@ async function appendCaseSections(answer, state, options = {}) {
     // Closing, a blocked closure and reopening are always reported (src/case-core.js).
     require('./case-core').lifecycleNotice(state),
     require('./case-core').meetingNotice(state),
+    require('./case-core').reviewNotice(state),
     options.envelope ? envelopeSection(state) : '',
     options.ordered ? '' : routeNoteSection(state),
     artifact,

@@ -9,7 +9,7 @@ const {
   mergeReflection,
   normalizeCaseState,
 } = require('../src/case-state');
-const { lifecycleNotice, missingClosureEvidence } = require('../src/case-core');
+const { lifecycleNotice, missingClosureEvidence, reviewNotice } = require('../src/case-core');
 
 const evidence = (ref, content) => ({
   ref,
@@ -90,6 +90,7 @@ describe('case core', () => {
       ownerRole: 'Mandatsführung',
       reviewDay: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       reviewDayProposed: true,
+      reviewDayProposedTurn: 1,
       derived: true,
     });
     const explicit = applyCaseUpdate(state, {
@@ -149,6 +150,11 @@ describe('proposed review day', () => {
         primaryNextAction: { action: 'Schnittstelle prüfen', ownerRole: 'IT', reviewDay: '' },
       },
     });
+    expect(reviewNotice(waiting)).toBe(
+      'Wiedervorlage vorgeschlagen: 11.01.2027 für „Zahlungseingang prüfen“ (Buchhaltung). Nenne einen anderen Termin, wenn er nicht passt.'
+    );
+    // Reported once, in the turn the proposal is made.
+    expect(reviewNotice(later)).toBe('');
     expect(fault.core.primaryNextAction).toMatchObject({
       reviewDay: '2027-01-07',
       reviewDayProposed: true,
@@ -165,6 +171,7 @@ describe('proposed review day', () => {
         },
       },
     });
+    expect(reviewNotice(named)).toBe('');
     expect(named.core.primaryNextAction).toEqual({
       action: 'Zahlungseingang prüfen',
       ownerRole: 'Buchhaltung',

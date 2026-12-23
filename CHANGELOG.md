@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — A proposed review day is reported in the chat
+
+- In the second conversation UAT run, every open case had a proposed review day in its state, but
+  no answer named it. Once an answer even said a review day was still to be set.
+- The turn that proposes a review day now appends "Wiedervorlage vorgeschlagen: <day> für „<action>“
+  (<role>). Nenne einen anderen Termin, wenn er nicht passt.", like the closure and meeting notices.
+  The answer must not claim that a set review day is missing.
+
 ## Unreleased — The first turn of a new chat is understood again
 
 - Since the deploy of the case backlog question, every first turn of a new chat ended as
