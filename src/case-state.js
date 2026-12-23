@@ -3759,6 +3759,7 @@ module.exports = {
   CASE_STATE_VERSION,
   CASE_VIEW_RULES,
   CASE_UPDATE_SCHEMA,
+  updateSchema,
   EVIDENCE_KINDS,
   HYPOTHESIS_STATES,
   activeHypotheses,
