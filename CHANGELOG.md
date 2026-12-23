@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Backlog and aging of the cases per role
+
+- New `GET /api/workbench/backlog` (management roles): per case age, idle days, blocker class,
+  primary next action, review day and days overdue, open/closed/reopened; a summary and the open
+  cases per responsible role. `role` narrows to one role, `includeClosed` lists closed cases too.
+- In the chat, a question about what is left lying, overdue or waiting (graded understanding signal
+  `backlogQuestion`, optionally with the role named) is answered from the same view; no read tool
+  runs for it. Other roles hear that the view exists, not its figures. Cases and roles only.
+
 ## Unreleased — Weekly self-diagnosis: "Woran ich gescheitert bin"
 
 - Once a week CET bundles per tenant why its turns of the last 7 days broke off (a source not
@@ -19,6 +28,7 @@
 - Operators read the latest report and proposal via `GET /api/self-diagnosis/latest` (support and
   tenant administration of the tenant); administration starts a run via
   `POST /api/self-diagnosis/run`. `CET_SELF_DIAGNOSIS=off` stops the generation.
+
 ## Unreleased — Each case keeps a steering core and closes only with evidence
 
 - Every case carries the last secured step (only with evidence of the case; a sent or announced
