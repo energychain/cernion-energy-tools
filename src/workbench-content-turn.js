@@ -1210,7 +1210,9 @@ async function runContentTurn(
   // A question about the aggregated process quality is answered from the tenant's case metrics
   // (FR-AUD-004); no other read tool stands in for them (UAT AUD-004 on 68c9ced1: a gas dependency
   // dashboard was read and cited for it).
-  const metricsAnswer = Boolean(situation.processQualityQuestion?.asked);
+  const metricsAnswer = Boolean(
+    situation.processQualityQuestion?.asked || situation.backlogQuestion?.asked
+  );
   const toolNeed =
     !incomingDocuments && !draftRequest && !understandingFailed && !metricsAnswer
       ? toolLoop.resolveCapabilityNeed(situation, envelope.userRequest, toolOptions)
@@ -1778,6 +1780,13 @@ async function runContentTurn(
     retrieval.evidence.push({
       source: 'case-metrics',
       value: await service.caseMetricsEvidence(p),
+      metadata: { requestedSearch: true },
+    });
+  // Backlog and aging of the tenant's cases (Klärfall-Kern VL-26), per role on request.
+  if (situation.backlogQuestion?.asked && service.caseBacklogEvidence)
+    retrieval.evidence.push({
+      source: 'case-backlog',
+      value: await service.caseBacklogEvidence(p, situation.backlogQuestion.role || ''),
       metadata: { requestedSearch: true },
     });
   scopeLap('scopeSelfKnowledgeMs');

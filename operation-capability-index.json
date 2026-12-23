@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "464ea275f479f54ea736ab7e2bdcc2efad8902ae4fbf72204b860aed483ce30c",
+  "sourceOpenApiHash": "4767e61a460621484ee183f6bf1d79bcd5fdbeb2020658fbb1bd668099d749b9",
   "coverage": {
-    "rawOperationCount": 1380,
-    "operationCount": 1115,
-    "agentableCount": 1113,
+    "rawOperationCount": 1381,
+    "operationCount": 1116,
+    "agentableCount": 1114,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 497,
+      "data_read": 498,
       "admin": 27,
       "object_store_write": 300,
       "process_step": 28,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1095,
+    "resolvedActionCount": 1096,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -95430,6 +95430,97 @@
         "negativeCues": [],
         "examples": [
           "Please save a cet-governed workbench workspace context profile"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_caseBacklog",
+      "method": "GET",
+      "path": "/api/workbench/backlog",
+      "service": "workbench",
+      "action": "workbench.caseBacklog",
+      "summary": "Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_backlog"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "role",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "includeClosed",
+            "in": "query",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "number",
+            "description": null,
+            "extractionHint": "result_limit"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "backlog",
+          "aging",
+          "per",
+          "role",
+          "age,",
+          "idle",
+          "days,",
+          "blocker",
+          "class,",
+          "overdue",
+          "review",
+          "open",
+          "closed",
+          "reopened"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened"
         ],
         "synonyms": [
           "agent infrastructure",

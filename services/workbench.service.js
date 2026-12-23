@@ -255,6 +255,32 @@ module.exports = {
         return require('../src/case-priorities').priorities(docs, { model: current?.model });
       }
     ),
+    // Backlog and aging (Klärfall-Kern VL-26): age, idle time, blocker, overdue review days and
+    // lifecycle per case and per responsible role; no persons.
+    caseBacklog: action(
+      'GET /backlog',
+      'Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        if (!require('../src/pilot-metrics').mayReadMetrics(p.roles))
+          throw new Errors.MoleculerClientError(
+            'The backlog requires a management role',
+            403,
+            'WORKBENCH_FORBIDDEN'
+          );
+        const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+        return require('../src/case-backlog').backlog(docs, {
+          role: ctx.params.role || '',
+          includeClosed: ctx.params.includeClosed === true || ctx.params.includeClosed === 'true',
+          limit: Number(ctx.params.limit) || 50,
+        });
+      },
+      {
+        role: { type: 'string', optional: true, max: 120 },
+        includeClosed: { type: 'boolean', optional: true, convert: true },
+        limit: { type: 'number', optional: true, convert: true, integer: true, min: 1, max: 500 },
+      }
+    ),
     'activities.list': action(
       'GET /activities',
       'Return the Workbench Activity Taxonomy for energy utility chat routing',
@@ -2432,6 +2458,14 @@ module.exports = {
     async caseMetricsEvidence(p) {
       const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
       return require('../src/pilot-metrics').metricsEvidence(docs, p.roles || []);
+    },
+    // The backlog as chat evidence (Klärfall-Kern VL-26); figures for management roles only.
+    async caseBacklogEvidence(p, role) {
+      const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+      return require('../src/case-backlog').backlogEvidence(docs, p.roles || [], {
+        role,
+        mayRead: require('../src/pilot-metrics').mayReadMetrics,
+      });
     },
     safeUserContext(profile) {
       if (!profile) return null;

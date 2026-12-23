@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Backlog and aging of the cases per role
+
+- New `GET /api/workbench/backlog` (management roles): per case age, idle days, blocker class,
+  primary next action, review day and days overdue, open/closed/reopened; a summary and the open
+  cases per responsible role. `role` narrows to one role, `includeClosed` lists closed cases too.
+- In the chat, a question about what is left lying, overdue or waiting (graded understanding signal
+  `backlogQuestion`, optionally with the role named) is answered from the same view; no read tool
+  runs for it. Other roles hear that the view exists, not its figures. Cases and roles only.
+
 ## Unreleased — Each case keeps a steering core and closes only with evidence
 
 - Every case carries the last secured step (only with evidence of the case; a sent or announced
