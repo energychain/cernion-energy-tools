@@ -392,6 +392,40 @@ module.exports = {
       },
     },
 
+    // The triggers (typical inputs) of the chat packages the tenant may use: assigned (or no
+    // assignment) and enabled in the setup. Feeds the graded offer "continue as a case" in the
+    // main chat; carries descriptions for a language-model signal, never keywords.
+    triggers: {
+      visibility: 'public',
+      params: { tenantId: { type: 'string', min: 1 } },
+      async handler(ctx) {
+        const { tenantId } = ctx.params;
+        const assigned = await this.assignedPackages(tenantId);
+        const offered = [];
+        for (const entry of this.catalog.list()) {
+          if (entry.kind !== 'task' || !entry.chat) continue;
+          if (assigned && !assigned.includes(entry.id)) continue;
+          const setup = await this.getDoc(key.setup(tenantId, entry.id));
+          if (setup?.enabled !== true) continue;
+          const pkg = this.catalog.get(entry.id);
+          for (const trigger of pkg.triggers)
+            offered.push({
+              packageId: entry.id,
+              modelId: entry.modelId,
+              packageTitle: pkg.manifest.title,
+              id: trigger.id,
+              label: trigger.label,
+              casetype: trigger.casetype,
+              casetypeLabel: pkg.casetypes[trigger.casetype]?.label || trigger.casetype,
+              inputKind: trigger.inputKind,
+              description: trigger.description,
+              examples: trigger.examples || [],
+            });
+        }
+        return offered;
+      },
+    },
+
     chat: {
       visibility: 'public',
       params: {
@@ -405,37 +439,25 @@ module.exports = {
         client: { type: 'string', optional: true },
       },
       async handler(ctx) {
-        const { packageId } = ctx.params;
-        this.chatPackage(packageId, { requireChat: true });
-        const p = await this.turnPrincipal(ctx);
-        const assigned = await this.assignedPackages(p.tenantId);
-        if (assigned && !assigned.includes(packageId))
-          fail('This package is not assigned to the tenant.', 403, 'PACKAGE_NOT_ASSIGNED');
-        const setup = setupView(await this.getDoc(key.setup(p.tenantId, packageId)));
-        if (setup.enabled !== true)
-          fail('This package is not enabled for the tenant.', 403, 'PACKAGE_NOT_ENABLED');
-        const caseId = key.case(p.tenantId, packageId, p.actorId, ctx.params.conversationId);
-        const expertiseId = key.expertise(p.tenantId, packageId, p.actorId);
-        const result = await runPackageTurn(
-          { message: ctx.params.message, recentMessages: ctx.params.recentMessages },
-          {
-            runtime: this.runtimeOf(packageId),
-            llm: require('../src/llm-client'),
-            llmOptions: { tenantId: p.tenantId, broker: this.broker },
-            setup,
-            logger: this.logger,
-            searchKnowledge: setup.knowledgeBaseIds?.length
-              ? (question) => this.searchKnowledge(ctx, setup.knowledgeBaseIds, question)
-              : null,
-            store: {
-              loadCase: () => this.getDoc(caseId),
-              saveCase: (state) => this.putDoc(caseId, { type: 'case', ...state }),
-              loadExpertise: () => this.getDoc(expertiseId),
-              saveExpertise: (state) => this.putDoc(expertiseId, { type: 'expertise', ...state }),
-            },
-          }
-        );
-        return { ...result, tenantId: p.tenantId };
+        return this.packageTurn(ctx, await this.turnPrincipal(ctx), ctx.params);
+      },
+    },
+
+    // The same turn for a principal the main chat has already resolved: starts a package case
+    // after the explicit confirmation of a trigger offer (src/workbench-package-suggestion.js).
+    // Local services only; not reachable through REST or other nodes.
+    chatFor: {
+      visibility: 'protected',
+      params: {
+        ...PACKAGE_PARAM,
+        tenantId: { type: 'string', min: 1 },
+        actorId: { type: 'string', min: 1 },
+        message: { type: 'string', min: 1 },
+        conversationId: { type: 'string', optional: true },
+      },
+      async handler(ctx) {
+        const { tenantId, actorId } = ctx.params;
+        return this.packageTurn(ctx, { tenantId, actorId }, ctx.params);
       },
     },
 
@@ -525,6 +547,40 @@ module.exports = {
 
     // The user of the turn: through the gateway the chat user mapping (as in the Workbench),
     // otherwise the authenticated caller.
+    // One package turn for a resolved principal: assignment and setup are checked here.
+    async packageTurn(ctx, p, params) {
+      const { packageId } = params;
+      this.chatPackage(packageId, { requireChat: true });
+      const assigned = await this.assignedPackages(p.tenantId);
+      if (assigned && !assigned.includes(packageId))
+        fail('This package is not assigned to the tenant.', 403, 'PACKAGE_NOT_ASSIGNED');
+      const setup = setupView(await this.getDoc(key.setup(p.tenantId, packageId)));
+      if (setup.enabled !== true)
+        fail('This package is not enabled for the tenant.', 403, 'PACKAGE_NOT_ENABLED');
+      const caseId = key.case(p.tenantId, packageId, p.actorId, params.conversationId);
+      const expertiseId = key.expertise(p.tenantId, packageId, p.actorId);
+      const result = await runPackageTurn(
+        { message: params.message, recentMessages: params.recentMessages },
+        {
+          runtime: this.runtimeOf(packageId),
+          llm: require('../src/llm-client'),
+          llmOptions: { tenantId: p.tenantId, broker: this.broker },
+          setup,
+          logger: this.logger,
+          searchKnowledge: setup.knowledgeBaseIds?.length
+            ? (question) => this.searchKnowledge(ctx, setup.knowledgeBaseIds, question)
+            : null,
+          store: {
+            loadCase: () => this.getDoc(caseId),
+            saveCase: (state) => this.putDoc(caseId, { type: 'case', ...state }),
+            loadExpertise: () => this.getDoc(expertiseId),
+            saveExpertise: (state) => this.putDoc(expertiseId, { type: 'expertise', ...state }),
+          },
+        }
+      );
+      return { ...result, tenantId: p.tenantId };
+    },
+
     async turnPrincipal(ctx) {
       if (ctx.meta?.apiToken?.type === 'gateway') {
         const workbench = this.broker.getLocalService?.('workbench');

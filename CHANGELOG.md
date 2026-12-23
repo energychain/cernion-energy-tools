@@ -22,6 +22,25 @@
   (`needs_review`). `GET /api/workbench/case-rules` lists the rules and
   `POST /api/workbench/case-rules/:ruleId/retire` retires one, both for the tenant administration.
   `CET_CORRECTION_LEARNING=false` switches learning and learned rules off.
+## Unreleased — earlier CET answers as secondary evidence
+
+- Session evidence from an earlier case (CET's own earlier answer) stays usable, but is now marked
+  `priorAnswer` / `evidencePriority: secondary`, dated in its text, and ordered after the case record,
+  documents and this turn's reads. The answer dossier tells the model that primary sources win on
+  conflict and that statements an earlier answer made about past lookups, aborts or missing hits only
+  describe that point in time. Statements a person recorded (`memory`) are unchanged.
+## Unreleased — The main chat offers to continue an input as a case of a package
+
+- When the tenant uses a chat package (assigned, enabled in the setup), the main chat's
+  understanding also grades the package's triggers (score 0..1 from the trigger description, in the
+  same model call; no keyword routing). Without such packages the understanding is unchanged.
+- At or above `PACKAGE_TRIGGER_THRESHOLD` (default 0.7) the answer ends with an offer to continue
+  the input as a case, once per conversation and trigger. Only the explicit answer
+  "Als Fall bearbeiten" accepts it: the package turn starts the case with the original input and
+  the conversation continues under the package's model id.
+- New internal actions `packages.triggers` and `packages.chatFor` (local only, same assignment and
+  setup checks as the chat).
+
 ## Unreleased — Asked what waits, CET also names the approvals still open
 
 - A person asked "Was steht heute für mich an?" after the handover notices about three pending
@@ -38,6 +57,7 @@
 - In the chat content turn, the notice and HITL reads now run as the mapped person, not as the
   transport principal (Open WebUI gateway chats got "Hinweise sind derzeit nicht erreichbar").
   Unsolicited notice delivery in an ordinary turn is unchanged.
+
 ## Unreleased — Packages answer in the chat through one generic turn
 
 - A task package with a model id carries a `conversation.yaml` (texts of the turn) and declares

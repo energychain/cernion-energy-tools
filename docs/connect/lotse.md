@@ -18,6 +18,9 @@ statements on costs or contracts.
   The facade checks the caller and the Cernion-Chat identity, resolves the model id through the
   package catalog and hands the turn to `packages.chat` (`src/package-turn/completion.js`). The
   governance assistant is not involved.
+- In the main chat (`cernion-agent-mvp`), a tenant that enabled the package gets an offer below
+  an answer when the input is graded as a grid connection request: "Als Fall bearbeiten" starts
+  the Lotse case with that input (see "Offer in the main chat" in `docs/packages/contract.md`).
 - With a gateway token, `GET /v1/models` lists the Lotse only for a tenant whose package
   assignment admits it and whose package setup enables it. The static catalog without a gateway
   token does not list it.

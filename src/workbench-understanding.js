@@ -538,8 +538,18 @@ async function understand({
   onRecovery,
   tenantGlossary = [],
   preferenceExtraction,
+  packageTriggers = [],
 }) {
   const catalog = catalogs(model);
+  // Mitdenken (src/workbench-package-suggestion.js): with candidate triggers of the tenant's packages,
+  // the understanding also grades them. Without candidates schema and prompt stay unchanged.
+  const packageSuggestion = require('./workbench-package-suggestion');
+  const triggerPrompt = packageTriggers.length
+    ? {
+        packageTriggers: packageSuggestion.promptCandidates(packageTriggers),
+        packageTriggerInstruction: packageSuggestion.INSTRUCTION,
+      }
+    : {};
   const thread = require('./workbench-thread');
   const prepared = thread.isThreadInput(message)
     ? thread.prepareThread(message, 6000)
@@ -588,6 +598,16 @@ async function understand({
           ),
         }
       : SITUATION_SCHEMA;
+  const providerSituationSchema = packageTriggers.length
+    ? {
+        ...situationSchema,
+        properties: {
+          ...situationSchema.properties,
+          triggerMatches: packageSuggestion.MATCH_SCHEMA,
+        },
+        required: [...(situationSchema.required || []), 'triggerMatches'],
+      }
+    : situationSchema;
   const options = { ...llmOptions(tenantId), logger, onRecovery };
   let result;
   try {
@@ -597,9 +617,9 @@ async function understand({
       phase: 'understanding',
       generate: async ({ attempt, repairInstruction, attemptOptions }) => {
         const rawResult = await llm.generateStructured(
-          toFacadeSchema(answerProviderSchema(artifactProviderSchema(situationSchema))),
+          toFacadeSchema(answerProviderSchema(artifactProviderSchema(providerSituationSchema))),
           JSON.stringify({
-            schema: artifactProviderSchema(situationSchema),
+            schema: artifactProviderSchema(providerSituationSchema),
             communicationInstruction: require('./workbench-communication').INSTRUCTION,
             tenantGlossary,
             ...(repairInstruction ? { repairInstruction } : {}),
@@ -624,6 +644,7 @@ async function understand({
                   ),
                 }
               : catalog,
+            ...triggerPrompt,
             ...safe.value,
           }),
           attemptOptions
@@ -632,6 +653,12 @@ async function understand({
           restoreContext(rawResult, safe.reidentMap),
           message
         );
+        // The graded trigger matches are not part of the situation contract: taken out before
+        // the contract checks, put back (normalised to the candidates) after them.
+        const triggerMatches = packageTriggers.length
+          ? packageSuggestion.normalizeMatches(restored.triggerMatches, packageTriggers)
+          : null;
+        delete restored.triggerMatches;
         // An overlong quote or list is cut to the schema limit instead of failing the whole
         // understanding (BM-001 on b97695f9: a verbatim basis of a long assignment exceeded
         // maxLength and the turn fell back to the fallback understanding).
@@ -706,6 +733,7 @@ async function understand({
             .join(' ');
           throw error;
         }
+        if (triggerMatches) restored.triggerMatches = triggerMatches;
         return restored;
       },
     });

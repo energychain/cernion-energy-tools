@@ -186,6 +186,25 @@ test('offering a colleague case reads metadata only; reading it as evidence is a
   expect(await audits()).toBe(before + 1);
 });
 
+test('an earlier CET answer stays evidence but is marked secondary and dated', async () => {
+  await intake();
+  const [selected] = await sessionCandidates(ctx(), question, 'case');
+  const [entry] = (await readSessionEvidence(ctx(), selected)).evidence;
+  expect(entry.metadata).toMatchObject({
+    evidenceQuality: 'validated',
+    priorAnswer: true,
+    evidencePriority: 'secondary',
+  });
+  expect(entry.value).toMatch(/^Frühere CET-Antwort \(nachrangig, Stand .+\):\n/);
+  const { projectSourceInstructions } = require('../src/project-manifest-dossier');
+  expect(projectSourceInstructions([entry]).join('\n')).toContain('nachrangige Belege');
+  expect(
+    projectSourceInstructions([
+      { ...entry, metadata: { ...entry.metadata, priorAnswer: undefined } },
+    ]).join('\n')
+  ).not.toContain('nachrangige Belege');
+});
+
 test('only the most recently updated sessions offer themselves', async () => {
   await intake();
   app.workbench.settings.tenantEvidenceSessions = { maxCandidates: 0 };
