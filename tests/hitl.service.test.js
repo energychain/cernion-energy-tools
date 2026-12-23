@@ -274,7 +274,7 @@ describe('hitl service', () => {
       expect(approved.item.status).toBe('approved');
     });
 
-    test('full-access scope bypasses the role requirement', async () => {
+    test('full access does not replace a named resolver role (SEC-001)', async () => {
       const created = await broker.call(
         'hitl.create',
         {
@@ -285,12 +285,20 @@ describe('hitl service', () => {
         { meta: { tenantId: 'tenant-a' } }
       );
 
-      const approved = await broker.call(
-        'hitl.approve',
+      await expect(
+        broker.call(
+          'hitl.approve',
+          { id: created.item.id },
+          { meta: { tenantId: 'tenant-a', apiToken: { scope: 'full-access' } } }
+        )
+      ).rejects.toMatchObject({ code: 403, type: 'HITL_RESOLVER_ROLE_REQUIRED' });
+
+      const unchanged = await broker.call(
+        'hitl.get',
         { id: created.item.id },
-        { meta: { tenantId: 'tenant-a', apiToken: { scope: 'full-access' } } }
+        { meta: { tenantId: 'tenant-a' } }
       );
-      expect(approved.item.status).toBe('approved');
+      expect(unchanged.item.status).toBe('pending');
     });
 
     test('governance items: no full-access bypass, reason required, no role means nobody', async () => {

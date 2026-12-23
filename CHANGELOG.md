@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Approval queue closed to anonymous callers; full access no longer decides for a named role
+
+- Requests to `/api/hitl/*` without a token now get 401 `AUTH_REQUIRED` in every method
+  (`requiresAuthenticatedCaller` in `src/gateway-request-classifiers.js`). Before, an anonymous
+  `GET /api/hitl/items` answered with the default tenant's approval items and their payload
+  (RFP SEC-001, deny by default).
+- An approval item that names a resolver role is decided only by a caller holding that role. A
+  full-access token is no longer a substitute (`assertResolver` in `services/hitl.service.js`);
+  governance items already worked this way. Items without a named role are unchanged.
+
 ## Unreleased — The record of a named case stays in the answer; no unrelated context question
 
 - Asked for the notes and original references of a case named by its number, the answer may
