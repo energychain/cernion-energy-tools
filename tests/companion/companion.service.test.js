@@ -396,4 +396,173 @@ describe('companion service', () => {
     const other = await broker.call('companion.listSteps', { sessionId }, authed('tenant-b'));
     expect(other.steps).toEqual([]);
   });
+
+  describe('flows', () => {
+    const conn = 'flow-test';
+    const make = (name, start, end, steps) =>
+      broker.call(
+        'companion.createBlock',
+        block({ connectionKey: conn, name, start: { name: start }, end: { name: end }, steps }),
+        authed()
+      );
+    const click = (target) => ({ action: { type: 'click' }, target });
+
+    beforeAll(async () => {
+      process.env.COMPANION_ENABLED = 'true';
+      await make('A öffnen', 'Desktop', 'Start', [click('Symbol A')]);
+      await make('Suche öffnen', 'Start', 'Suche', [click('Menü Suche'), click('Eintrag Suche')]);
+      await make('Nach MaLo suchen', 'Suche', 'Suche', [
+        { action: { type: 'type', variable: 'MaLo', replace: true }, target: 'Feld MaLo' },
+        { action: { type: 'key', key: 'enter' } },
+      ]);
+    });
+
+    const save = (blocks, extra = {}) =>
+      broker.call(
+        'companion.createFlow',
+        { connectionKey: conn, name: 'Fallakte', blocks, ...extra },
+        authed()
+      );
+
+    test('a flow resolves its blocks, lists inputs and gaps, and refuses unknown blocks', async () => {
+      const flow = await save(['a öffnen', 'Suche öffnen', 'Nach MaLo suchen']);
+      expect(flow.blocks.map((b) => b.name)).toEqual([
+        'A öffnen',
+        'Suche öffnen',
+        'Nach MaLo suchen',
+      ]);
+      expect(flow.gaps).toEqual([]);
+      expect(flow.inputs).toEqual(['MaLo']);
+      expect(flow.automatable).toBe(false);
+      const gappy = await save(['A öffnen', 'Nach MaLo suchen'], { name: 'Lücke' });
+      expect(gappy.gaps).toEqual([
+        expect.objectContaining({ after: 1, end: expect.objectContaining({ name: 'Start' }) }),
+      ]);
+      await expect(save(['A öffnen', 'Gibt es nicht'])).rejects.toMatchObject({
+        code: 422,
+        type: 'UNKNOWN_BLOCK',
+      });
+      const list = await broker.call('companion.listFlows', { connectionKey: conn }, authed());
+      expect(list.flows.map((f) => f.name)).toEqual(['Fallakte', 'Lücke']);
+      expect(list.flows[0].blocks[1]).toMatchObject({ stepCount: 2 });
+      expect(list.flows[0].blocks[1].steps).toBeUndefined();
+    });
+
+    test('automatic runs need one complete manual run of the same block versions', async () => {
+      const flow = await save(['A öffnen', 'Suche öffnen', 'Nach MaLo suchen']);
+      await expect(
+        broker.call('companion.startFlowRun', { id: flow.id, mode: 'auto' }, authed())
+      ).rejects.toMatchObject({ code: 409, type: 'FLOW_NOT_APPROVED' });
+
+      // A manual run with a step taken over by the user does not count.
+      const taken = await broker.call(
+        'companion.startFlowRun',
+        { id: flow.id, mode: 'manual' },
+        authed()
+      );
+      const notApproved = await broker.call(
+        'companion.finishFlowRun',
+        {
+          id: flow.id,
+          runId: taken.runId,
+          status: 'completed',
+          results: ['ok', 'ok', 'ok'],
+          pauses: [[1000], [2000, 500], [800, 700]],
+          allConfirmed: false,
+        },
+        authed()
+      );
+      expect(notApproved).toMatchObject({ approved: false, automatable: false });
+
+      const manual = await broker.call(
+        'companion.startFlowRun',
+        { id: flow.id, mode: 'manual' },
+        authed()
+      );
+      expect(manual.flow.blocks[2].steps).toHaveLength(2);
+      expect(manual.pauses).toBeUndefined();
+      // Pauses must fit the steps.
+      await expect(
+        broker.call(
+          'companion.finishFlowRun',
+          {
+            id: flow.id,
+            runId: manual.runId,
+            status: 'completed',
+            results: ['ok', 'ok', 'ok'],
+            pauses: [[1000], [2000], [800, 700]],
+            allConfirmed: true,
+          },
+          authed()
+        )
+      ).rejects.toMatchObject({ type: 'INVALID_PAUSES' });
+      const done = await broker.call(
+        'companion.finishFlowRun',
+        {
+          id: flow.id,
+          runId: manual.runId,
+          status: 'completed',
+          results: ['ok', 'ok', 'ok'],
+          pauses: [[1000], [45000, 500], [800, 9999999]],
+          allConfirmed: true,
+        },
+        authed()
+      );
+      expect(done).toMatchObject({ approved: true, automatable: true });
+      await expect(
+        broker.call(
+          'companion.finishFlowRun',
+          { id: flow.id, runId: manual.runId, status: 'completed', results: [] },
+          authed()
+        )
+      ).rejects.toMatchObject({ code: 409, type: 'RUN_FINISHED' });
+
+      const auto = await broker.call(
+        'companion.startFlowRun',
+        { id: flow.id, mode: 'auto' },
+        authed()
+      );
+      // The user's long look at the second block is kept; pauses are capped at 10 minutes.
+      expect(auto.pauses).toEqual([[1000], [45000, 500], [800, 600000]]);
+
+      // Saving the flow again unchanged keeps the approval; another order resets it.
+      expect((await save(['A öffnen', 'Suche öffnen', 'Nach MaLo suchen'])).automatable).toBe(true);
+
+      // A new active version of a block needs the manual run again.
+      const v2 = await make('Suche öffnen', 'Start', 'Suche', [click('Menü Suche')]);
+      expect((await broker.call('companion.getFlow', { id: flow.id }, authed())).automatable).toBe(
+        true
+      );
+      await broker.call('companion.activateBlock', { id: v2.id }, authed());
+      const after = await broker.call('companion.getFlow', { id: flow.id }, authed());
+      expect(after.automatable).toBe(false);
+      expect(after.approval).toMatchObject({ runId: manual.runId });
+      await expect(
+        broker.call('companion.startFlowRun', { id: flow.id, mode: 'auto' }, authed())
+      ).rejects.toMatchObject({ type: 'FLOW_NOT_APPROVED' });
+
+      const { runs } = await broker.call('companion.listFlowRuns', { id: flow.id }, authed());
+      expect(runs.map((r) => [r.mode, r.status, r.approved])).toEqual([
+        ['auto', 'running', false],
+        ['manual', 'completed', true],
+        ['manual', 'completed', false],
+      ]);
+      // The run log names blocks and results, never the values typed.
+      expect(JSON.stringify(runs)).not.toMatch(/pauses|values/);
+      expect(runs[1].blocks[0]).toMatchObject({ name: 'A öffnen', result: 'ok' });
+    });
+
+    test('flows belong to their tenant and are deleted with their runs', async () => {
+      const flow = await save(['A öffnen'], { name: 'Kurz' });
+      await expect(
+        broker.call('companion.getFlow', { id: flow.id }, authed('tenant-b'))
+      ).rejects.toMatchObject({ code: 404 });
+      await broker.call('companion.startFlowRun', { id: flow.id, mode: 'manual' }, authed());
+      const gone = await broker.call('companion.deleteFlow', { id: flow.id }, authed());
+      expect(gone).toMatchObject({ deleted: true, runs: 1 });
+      await expect(
+        broker.call('companion.getFlow', { id: flow.id }, authed())
+      ).rejects.toMatchObject({ code: 404 });
+    });
+  });
 });

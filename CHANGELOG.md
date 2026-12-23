@@ -34,6 +34,13 @@
 - "Scroll until X is visible" is one step: `instruct` returns `until` with the scroll step, and
   `locate`/`describe_point` take `purpose: scroll` (a point inside the scrollable content, or a
   description of the scrolled area). Scrolling is never marked for caution.
+- Flows (Abläufe, `/api/companion/flows`) run blocks of one connection in a fixed order, always
+  their active versions; saving lists gaps where one block ends in another state than the next
+  starts in. A flow has to be run once by hand with every step confirmed; that run records how
+  long the user looked at each step before confirming. Only then may it run automatically, with
+  these pauses (at most 10 minutes each), and only while the same block versions are active. Input
+  values such as a market location id are asked for once per run and never stored, not even in
+  the run log.
 - State names are compared without quote marks, punctuation and extra spaces, so a stray quote
   mark no longer splits one screen state into two. `POST /api/companion/states/:id/merge` merges a
   duplicate state into another: block versions that start or end in it use the other state, the

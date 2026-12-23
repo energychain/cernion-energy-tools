@@ -19,7 +19,12 @@
  * Off unless COMPANION_ENABLED=true. Screenshots go to the vision provider
  * (LLM_VISION_PROVIDER, otherwise LLM_PROVIDER) and are not stored.
  *
- * Persistence: PouchDB at data/companion/ (doc prefixes cb: blocks, cs: states, cj: journal).
+ * A flow (Ablauf) runs blocks of one connection in a fixed order, always their active versions.
+ * It must be run once with every step confirmed by hand; that run records the user's pauses,
+ * and only then may it run automatically with these pauses. Input values are never stored.
+ *
+ * Persistence: PouchDB at data/companion/ (doc prefixes cb: blocks, cs: states, cf: flows,
+ * cr: flow runs, cj: journal).
  *
  * Actions:
  *   analyze         POST   /api/companion/screen/analyze
@@ -32,6 +37,13 @@
  *   compareBlocks   POST   /api/companion/blocks/compare
  *   listStates      GET    /api/companion/states
  *   deleteState     DELETE /api/companion/states/:id
+ *   createFlow      POST   /api/companion/flows
+ *   listFlows       GET    /api/companion/flows
+ *   getFlow         GET    /api/companion/flows/:id
+ *   deleteFlow      DELETE /api/companion/flows/:id
+ *   startFlowRun    POST   /api/companion/flows/:id/runs
+ *   finishFlowRun   POST   /api/companion/flows/:id/runs/:runId/finish
+ *   listFlowRuns    GET    /api/companion/flows/:id/runs
  *   recordStep      POST   /api/companion/sessions/:sessionId/steps
  *   listSteps       GET    /api/companion/sessions/:sessionId/steps
  */
@@ -43,11 +55,16 @@ const { getTenantId } = require('../src/tenant-context');
 const llm = require('../src/llm-client');
 const screen = require('../src/companion/screen');
 const compare = require('../src/companion/compare');
+const flows = require('../src/companion/flows');
 
 const OPENAPI_TAG = 'Companion';
 const BLOCK_PREFIX = 'cb:';
 const STATE_PREFIX = 'cs:';
 const JOURNAL_PREFIX = 'cj:';
+const FLOW_PREFIX = 'cf:';
+const RUN_PREFIX = 'cr:';
+const MAX_FLOW_BLOCKS = 30;
+const MAX_RUNS_LISTED = 50;
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
 const MAX_STEPS = 100;
 const STEP_KINDS = Object.freeze([
@@ -876,6 +893,384 @@ module.exports = {
       },
     },
 
+    createFlow: {
+      rest: 'POST /flows',
+      params: {
+        connectionKey: CONNECTION_KEY,
+        name: { type: 'string', min: 1, max: 120, trim: true },
+        description: { type: 'string', optional: true, max: 2000 },
+        blocks: {
+          type: 'array',
+          min: 1,
+          max: MAX_FLOW_BLOCKS,
+          items: { type: 'string', min: 1, max: 120, trim: true },
+        },
+      },
+      openapi: {
+        summary: 'Save a flow: building blocks of one connection in a fixed order',
+        description:
+          'A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored.',
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['connectionKey', 'name', 'blocks'],
+                properties: {
+                  connectionKey: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+                  name: { type: 'string', example: 'Verträge eines Anschlusses herunterladen' },
+                  description: { type: 'string' },
+                  blocks: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    example: ['Vertragssuche öffnen', 'Zählpunkt suchen', 'Verträge herunterladen'],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const { connectionKey } = ctx.params;
+        const blockDocs = await this.findDocs(tenantId, 'block', connectionKey);
+        const unknown = ctx.params.blocks.filter(
+          (name) => !blockDocs.some((doc) => sameName(doc.name, name))
+        );
+        if (unknown.length) {
+          throw new MoleculerClientError(
+            `Unknown block(s): ${unknown.join(', ')}.`,
+            422,
+            'UNKNOWN_BLOCK',
+            { blocks: unknown }
+          );
+        }
+        // Store the names as the blocks are named, not as typed.
+        const blocks = ctx.params.blocks.map(
+          (name) => blockDocs.find((doc) => sameName(doc.name, name)).name
+        );
+        const existing = (await this.findDocs(tenantId, 'flow', connectionKey)).find((doc) =>
+          sameName(doc.name, ctx.params.name)
+        );
+        const at = nowIso();
+        const sameBlocks =
+          existing &&
+          existing.blocks.length === blocks.length &&
+          existing.blocks.every((name, index) => sameName(name, blocks[index]));
+        const doc = {
+          ...(existing || {
+            _id: `${FLOW_PREFIX}${crypto.randomUUID()}`,
+            type: 'flow',
+            tenantId,
+            connectionKey,
+            createdBy: userId,
+            createdAt: at,
+          }),
+          name: ctx.params.name,
+          description: ctx.params.description || '',
+          blocks,
+          // Another order or other blocks: the manual run has to be repeated.
+          approval: sameBlocks ? existing.approval || null : null,
+          updatedAt: at,
+        };
+        await this.db.put(doc);
+        return { ...(await this.flowView(doc, tenantId)), replaced: Boolean(existing) };
+      },
+    },
+
+    listFlows: {
+      rest: 'GET /flows',
+      params: { connectionKey: CONNECTION_KEY },
+      openapi: {
+        summary: 'List the flows of one connection',
+        description:
+          'Each flow with its blocks (active versions), gaps, inputs and whether it may run automatically.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          {
+            name: 'connectionKey',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+          },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const flows = await this.findDocs(tenantId, 'flow', ctx.params.connectionKey);
+        const views = [];
+        for (const doc of flows) views.push(await this.flowView(doc, tenantId, { steps: false }));
+        return { flows: views.sort((a, b) => a.name.localeCompare(b.name, 'de')) };
+      },
+    },
+
+    getFlow: {
+      rest: 'GET /flows/:id',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Get one flow with the steps of its active block versions',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        return this.flowView(doc, tenantId);
+      },
+    },
+
+    deleteFlow: {
+      rest: 'DELETE /flows/:id',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Delete a flow and its run log (its blocks stay)',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const runs = (await this.findDocs(tenantId, 'flow_run')).filter(
+          (run) => run.flowId === ctx.params.id
+        );
+        for (const run of runs) await this.db.remove(run);
+        await this.db.remove(doc);
+        return { deleted: true, id: ctx.params.id, runs: runs.length };
+      },
+    },
+
+    startFlowRun: {
+      rest: 'POST /flows/:id/runs',
+      params: { id: { type: 'uuid' }, mode: { type: 'enum', values: ['manual', 'auto'] } },
+      openapi: {
+        summary: 'Start a run of a flow, by hand or automatically',
+        description:
+          'manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only after such a complete manual run of the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['mode'],
+                properties: { mode: { type: 'string', enum: ['manual', 'auto'] } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const flow = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const view = await this.flowView(flow, tenantId);
+        if (view.missing.length) {
+          throw new MoleculerClientError(
+            `Block(s) no longer available: ${view.missing.join(', ')}.`,
+            409,
+            'FLOW_BLOCK_MISSING',
+            { blocks: view.missing }
+          );
+        }
+        const { mode } = ctx.params;
+        if (mode === 'auto' && !view.automatable) {
+          throw new MoleculerClientError(
+            'This flow (with these block versions) has not been run by hand completely yet.',
+            409,
+            'FLOW_NOT_APPROVED'
+          );
+        }
+        const at = nowIso();
+        const run = {
+          _id: `${RUN_PREFIX}${crypto.randomUUID()}`,
+          type: 'flow_run',
+          tenantId,
+          flowId: ctx.params.id,
+          connectionKey: flow.connectionKey,
+          mode,
+          status: 'running',
+          blocks: view.blocks.map(({ id, name, version }) => ({ id, name, version })),
+          startedBy: userId,
+          startedAt: at,
+        };
+        await this.db.put(run);
+        return {
+          runId: run._id.slice(RUN_PREFIX.length),
+          mode,
+          flow: view,
+          ...(mode === 'auto' ? { pauses: flow.approval.pauses } : {}),
+        };
+      },
+    },
+
+    finishFlowRun: {
+      rest: 'POST /flows/:id/runs/:runId/finish',
+      params: {
+        id: { type: 'uuid' },
+        runId: { type: 'uuid' },
+        status: { type: 'enum', values: flows.RUN_STATUSES },
+        results: {
+          type: 'array',
+          max: MAX_FLOW_BLOCKS,
+          items: { type: 'enum', values: flows.BLOCK_RESULTS },
+        },
+        // manual runs: per block, per step the milliseconds between showing and confirming.
+        pauses: {
+          type: 'array',
+          optional: true,
+          max: MAX_FLOW_BLOCKS,
+          items: {
+            type: 'array',
+            max: MAX_STEPS,
+            items: { type: 'number', min: 0, convert: true },
+          },
+        },
+        // manual runs: true only if every step was confirmed by the user, none taken over.
+        allConfirmed: { type: 'boolean', optional: true },
+        note: { type: 'string', optional: true, max: 500 },
+      },
+      openapi: {
+        summary: 'Finish a flow run and record its outcome',
+        description:
+          'Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, allows automatic runs with the recorded pauses (each at most 10 minutes). The run log never contains input values.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'runId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status', 'results'],
+                properties: {
+                  status: { type: 'string', enum: flows.RUN_STATUSES },
+                  results: {
+                    type: 'array',
+                    items: { type: 'string', enum: flows.BLOCK_RESULTS },
+                    example: ['ok', 'ok', 'ok'],
+                  },
+                  pauses: {
+                    type: 'array',
+                    items: { type: 'array', items: { type: 'number' } },
+                    example: [[1200, 3400], [800], [5200, 900]],
+                  },
+                  allConfirmed: { type: 'boolean' },
+                  note: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const { id, runId, status, results, allConfirmed, note } = ctx.params;
+        const flow = await this.loadOwned(FLOW_PREFIX, id, tenantId);
+        const run = await this.loadOwned(RUN_PREFIX, runId, tenantId);
+        if (run.flowId !== id) throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+        if (run.status !== 'running') {
+          throw new MoleculerClientError('Run is already finished.', 409, 'RUN_FINISHED');
+        }
+        if (results.length > run.blocks.length) {
+          throw new MoleculerClientError('More results than blocks.', 422, 'INVALID_RUN');
+        }
+        const at = nowIso();
+        const view = await this.flowView(flow, tenantId);
+        const sameVersions =
+          view.blocks.length === run.blocks.length &&
+          view.blocks.every((block, index) => block.id === run.blocks[index].id);
+        const complete =
+          status === 'completed' &&
+          results.length === run.blocks.length &&
+          results.every((result) => result === 'ok');
+        let approved = false;
+        if (run.mode === 'manual' && complete && allConfirmed === true && sameVersions) {
+          const pauses = flows.normalizePauses(ctx.params.pauses, view.blocks);
+          if (!pauses) {
+            throw new MoleculerClientError(
+              'Pauses must list every step of every block.',
+              422,
+              'INVALID_PAUSES'
+            );
+          }
+          await this.db.put({
+            ...flow,
+            approval: {
+              runId,
+              at,
+              by: userId,
+              blockIds: run.blocks.map((block) => block.id),
+              pauses,
+            },
+            updatedAt: at,
+          });
+          approved = true;
+        }
+        await this.db.put({
+          ...run,
+          status,
+          results,
+          ...(note ? { note } : {}),
+          ...(run.mode === 'manual' ? { allConfirmed: allConfirmed === true } : {}),
+          approved,
+          finishedBy: userId,
+          finishedAt: at,
+        });
+        return { runId, status, approved, automatable: approved || view.automatable };
+      },
+    },
+
+    listFlowRuns: {
+      rest: 'GET /flows/:id/runs',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Run log of a flow (newest first, without input values)',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const runs = (await this.findDocs(tenantId, 'flow_run')).filter(
+          (run) => run.flowId === ctx.params.id
+        );
+        return {
+          runs: runs
+            .map((run) => ({
+              id: run._id.slice(RUN_PREFIX.length),
+              mode: run.mode,
+              status: run.status,
+              blocks: run.blocks.map((block, index) => ({
+                ...block,
+                result: (run.results || [])[index] || null,
+              })),
+              approved: Boolean(run.approved),
+              note: run.note || '',
+              startedBy: run.startedBy || null,
+              startedAt: run.startedAt,
+              finishedAt: run.finishedAt || null,
+            }))
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+            .slice(0, MAX_RUNS_LISTED),
+        };
+      },
+    },
+
     recordStep: {
       rest: 'POST /sessions/:sessionId/steps',
       params: {
@@ -967,6 +1362,42 @@ module.exports = {
   },
 
   methods: {
+    // The flow with its blocks resolved to their active versions, gaps, inputs, approval.
+    async flowView(doc, tenantId, { steps = true } = {}) {
+      const [blockDocs, states] = await Promise.all([
+        this.findDocs(tenantId, 'block', doc.connectionKey),
+        this.findDocs(tenantId, 'state', doc.connectionKey),
+      ]);
+      const nameOf = new Map(
+        states.map((state) => [state._id.slice(STATE_PREFIX.length), state.name])
+      );
+      const resolved = flows.resolveFlow(doc, blockDocs, {
+        sameName,
+        stateName: (id) => nameOf.get(id) || null,
+        prefix: BLOCK_PREFIX,
+      });
+      const approval = doc.approval || null;
+      return {
+        id: doc._id.slice(FLOW_PREFIX.length),
+        connectionKey: doc.connectionKey,
+        name: doc.name,
+        description: doc.description || '',
+        blocks: resolved.blocks.map((block) => {
+          if (steps || block.missing) return block;
+          const { steps: _s, ...rest } = block;
+          return { ...rest, stepCount: block.steps.length };
+        }),
+        gaps: resolved.gaps,
+        inputs: resolved.inputs,
+        missing: resolved.missing,
+        automatable: resolved.automatable,
+        // An approval for older block versions is shown but no longer allows automatic runs.
+        approval: approval ? { runId: approval.runId, at: approval.at, by: approval.by } : null,
+        createdAt: doc.createdAt,
+        updatedAt: doc.updatedAt,
+      };
+    },
+
     async loadOwned(prefix, id, tenantId) {
       try {
         const doc = await this.db.get(`${prefix}${id}`);

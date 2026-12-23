@@ -7840,6 +7840,357 @@
         }
       }
     },
+    "/api/companion/flows": {
+      "post": {
+        "operationId": "companion_createFlow",
+        "summary": "Save a flow: building blocks of one connection in a fixed order",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionKey",
+                  "name",
+                  "blocks"
+                ],
+                "properties": {
+                  "connectionKey": {
+                    "type": "string",
+                    "example": "rds.example.test / ||Abrechnung"
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Verträge eines Anschlusses herunterladen"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "example": [
+                      "Vertragssuche öffnen",
+                      "Zählpunkt suchen",
+                      "Verträge herunterladen"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "companion_listFlows",
+        "summary": "List the flows of one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Each flow with its blocks (active versions), gaps, inputs and whether it may run automatically.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/flows/:id": {
+      "get": {
+        "operationId": "companion_getFlow",
+        "summary": "Get one flow with the steps of its active block versions",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "companion_deleteFlow",
+        "summary": "Delete a flow and its run log (its blocks stay)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/flows/:id/runs": {
+      "post": {
+        "operationId": "companion_startFlowRun",
+        "summary": "Start a run of a flow, by hand or automatically",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only after such a complete manual run of the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "manual",
+                      "auto"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "companion_listFlowRuns",
+        "summary": "Run log of a flow (newest first, without input values)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/flows/:id/runs/:runId/finish": {
+      "post": {
+        "operationId": "companion_finishFlowRun",
+        "summary": "Finish a flow run and record its outcome",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, allows automatic runs with the recorded pauses (each at most 10 minutes). The run log never contains input values.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status",
+                  "results"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "completed",
+                      "stopped",
+                      "failed"
+                    ]
+                  },
+                  "results": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "start_mismatch",
+                        "end_mismatch",
+                        "failed",
+                        "cancelled"
+                      ]
+                    },
+                    "example": [
+                      "ok",
+                      "ok",
+                      "ok"
+                    ]
+                  },
+                  "pauses": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "example": [
+                      [
+                        1200,
+                        3400
+                      ],
+                      [
+                        800
+                      ],
+                      [
+                        5200,
+                        900
+                      ]
+                    ]
+                  },
+                  "allConfirmed": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companion/sessions/:sessionId/steps": {
       "post": {
         "operationId": "companion_recordStep",
