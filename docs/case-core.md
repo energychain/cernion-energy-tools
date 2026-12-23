@@ -27,6 +27,24 @@ Changes of the secured step and of the blocker class are recorded in `state.life
   `reopened`.
 - The background reflection never closes or reopens a case.
 
+## Meetings as input
+
+When the person passes on minutes, notes or a summary of a meeting about the case, the
+understanding reads it as a meeting (`meeting.applicable`, a reading of the whole input, no signal
+words; `src/case-meeting.js`):
+
+- the minutes become evidence of the case; a meeting without them as evidence is not kept
+  (violation `unsourced_meeting`);
+- decisions recorded there go into the case's decisions (taken only with the minutes as evidence,
+  suggestions stay proposed), assumptions become open hypotheses;
+- `state.meetings` keeps title, day, decisions (with decision ids), assumptions, responsible role
+  and next session (day and topic), the last ten;
+- the next session fills the review day and the responsible role the owner of the primary next
+  action where those are empty; without a primary next action the topic of the next session
+  becomes it;
+- the answer ends with "Besprechung „…“ im Fall festgehalten: …". A reflection of the same turn
+  replaces the entry instead of adding a second one.
+
 `lifecycle.state` is `open`, `closed` or `reopened`. The core is part of the case view
 (`GET /api/workbench/cases/:caseId/state` → `core`) and of the model prompt state. States written
 before this change get the defaults on read; there is no version bump.
