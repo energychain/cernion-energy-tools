@@ -6,6 +6,15 @@
   (`refusedBy`: `case_reference`, `person`, `identifier`, `role_holder`, `detail` or
   `replay_judge`) in the rule list and the log. The draft text and the value that hit are still
   not kept. This lets a refusal that looks wrong be traced to its check.
+## Unreleased — Every open case gets a review day
+
+- In the first conversation UAT of the Klärfall-Kern (synthetic tenant, invoicing a consulting
+  mandate), no turn set a review day, so no open case ever came up as due and the backlog showed
+  every case "without review day".
+- Without a named or documented date, an open case's primary next action now gets a proposed review
+  day by blocker class (`reviewDayProposed: true`). The answer presents it as a proposal the
+  person can change, never as a deadline. A named date wins; a closed case gets none.
+
 ## Unreleased — Approval queue closed to anonymous callers; full access no longer decides for a named role
 
 - Requests to `/api/hitl/*` without a token now get 401 `AUTH_REQUIRED` in every method
