@@ -79,6 +79,8 @@ const SCHEMAS = {
   interpretationQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
   // RFP FR-AUD-004: the person asks for the aggregated process quality over the cases.
   processQualityQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
+  // Klärfall-Kern VL-26: the person asks for the backlog and age of the cases, for a role or all.
+  backlogQuestion: closed({ asked: { type: 'boolean' }, basis: text, role: text }),
   linkedCaseProposal: closed({
     requested: { type: 'boolean' },
     basis: text,
@@ -109,6 +111,7 @@ const INSTRUCTION = [
   'sourceRestriction.scope=attached_only, wenn die Person ausdrücklich verlangt, ausschließlich die beigefügten Dateien oder Unterlagen des Falls als Quelle zu verwenden; any nur beim ausdrücklichen Aufheben einer solchen Beschränkung; sonst unchanged. basis wörtlich, sonst leer.',
   'interpretationQuestion.asked=true, wenn die Person wissen will, worum es bei einem geschilderten Vorgang geht, wie er einzuordnen ist oder wie sicher diese Einordnung ist; basis wörtlich. Sonst asked=false, basis leer.',
   'processQualityQuestion.asked=true, wenn die Person wissen will, wie sich die Bearbeitung über die Fälle auf Funktionen oder Prozessfamilien verteilt, wie zugewiesene und offene Zuständigkeiten, Korrekturen oder Übergabezeiten insgesamt aussehen (Qualität der Abläufe, nicht einzelne Personen); basis wörtlich. Sonst asked=false, basis leer.',
+  'backlogQuestion.asked=true, wenn die Person wissen will, welche Fälle liegen geblieben, überfällig, wartend oder wieder geöffnet sind, wie alt offene Fälle sind oder wie viele offene Fälle sich insgesamt oder für eine Rolle angesammelt haben; role nur die ausdrücklich genannte Rolle oder Funktion wörtlich, sonst leer; basis wörtlich. Eine Frage nach dem eigenen aktuellen Fall gehört nicht dazu. Sonst asked=false, basis und role leer.',
   'caseWork enthält belegte Owner-Rolle, Frist, nächste Befassung und Wiedervorlage des aktuellen Vorgangs, keine erfundenen Daten. linkedCaseProposal.requested=true bei einem eigenständigen verbundenen Strukturthema, Impuls oder ausdrücklich gewünschten Vorschlag. basis wörtlich, title eigenständiges Thema, type generisch, reference fachlicher Bezug zum bisherigen Vorgang. Owner-Rolle als Vorschlag; fehlende Frist/reminder ausdrücklich zur Abstimmung, nächste Befassung als Vorschlag. Noch keine Anlage; diese folgt ausschließlich auf ausdrückliches Leg an zum gespeicherten Vorschlag. Sonst requested=false und leere Felder.',
 ].join('\n');
 

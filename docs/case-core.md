@@ -30,3 +30,21 @@ Changes of the secured step and of the blocker class are recorded in `state.life
 `lifecycle.state` is `open`, `closed` or `reopened`. The core is part of the case view
 (`GET /api/workbench/cases/:caseId/state` → `core`) and of the model prompt state. States written
 before this change get the defaults on read; there is no version bump.
+
+## Backlog and aging
+
+`GET /api/workbench/backlog` (management roles, like the pilot metrics) lists, from the stored
+cases (`src/case-backlog.js`):
+
+- per case: age and idle days, lifecycle state, blocker class and its family (`wartet auf Angabe`,
+  `wartet auf Rückmeldung`, `wartet auf Entscheidung`, `Störung`, `Kapazität`, `kein Hemmnis`), the
+  primary next action, the review day (that of the primary next action, else the earliest control
+  day of an open next action) and how many days it is overdue;
+- a summary: cases per lifecycle state, waiting, overdue reviews, cases without review day, blocker
+  families and age bands;
+- open cases per responsible role (owner role of the primary next action, else the case's route).
+
+`role` narrows to one role, `includeClosed=true` also lists closed cases. Overdue reviews come
+first, then the longest idle. In the chat the understanding signal `backlogQuestion` (with the
+role, if one is named) answers the same view as evidence; other roles hear that it exists but not
+the figures. Cases and roles only, never persons.
