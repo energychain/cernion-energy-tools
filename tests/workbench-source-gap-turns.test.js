@@ -60,6 +60,7 @@ describe('a failing source across the turns of one case', () => {
         ...Router.settings,
         dbPath: path.join(dir, 'state'),
         eventsDbPath: path.join(dir, 'events'),
+        caseAuditDbPath: path.join(dir, 'case-audit'),
         knowledgeTimeoutMs: 10,
       },
     });

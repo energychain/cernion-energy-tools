@@ -122,6 +122,7 @@ describe('Workbench RC3 Open WebUI Tenant Gateway', () => {
         ...Router.settings,
         dbPath: path.join(dir, 'state'),
         eventsDbPath: path.join(dir, 'events'),
+        caseAuditDbPath: path.join(dir, 'case-audit'),
         knowledgeTimeoutMs: 10,
       },
     });

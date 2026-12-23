@@ -3201,11 +3201,17 @@ function releaseFingerprint() {
 // none (RFP AI-002: a version is present or marked as not used).
 const RULES_NOT_USED = 'nicht verwendet';
 
-function keepVersions(state, turn) {
-  const stamp = {
+// The versions in force for a case right now: the stamp plus the organisation model version that
+// routed it (or explicitly none). Also recorded with each case audit journal entry (FR-AUD-001).
+function versionsInForce(state) {
+  return {
     ...versionStamp(),
-    orgModel: state.orgRoute?.version ? `v${state.orgRoute.version}` : RULES_NOT_USED,
+    orgModel: state?.orgRoute?.version ? `v${state.orgRoute.version}` : RULES_NOT_USED,
   };
+}
+
+function keepVersions(state, turn) {
+  const stamp = versionsInForce(state);
   const versions = list(state.versions);
   const last = versions.at(-1);
   const same = last && Object.keys(stamp).every((key) => last[key] === stamp[key]);
@@ -3627,7 +3633,10 @@ module.exports = {
   groundedRoutes,
   versionStamp,
   versionsAt,
+  versionsInForce,
   keepVersions,
+  READINESS_RULES_VERSION,
+  SETTLED_DECISIONS,
   envelopeSection,
   routeNoteSection,
   withPositionNote,

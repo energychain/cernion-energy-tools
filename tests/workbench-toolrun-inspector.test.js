@@ -398,6 +398,7 @@ describe('Workbench inspector views (#660)', () => {
         ...Router.settings,
         dbPath: path.join(dir, 'state'),
         eventsDbPath: path.join(dir, 'events'),
+        caseAuditDbPath: path.join(dir, 'case-audit'),
         knowledgeTimeoutMs: 10,
       },
     });

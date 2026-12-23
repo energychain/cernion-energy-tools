@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased — Case audit journal: append-only, hash-chained trail per case (RFP FR-AUD-001)
+
+- New `src/case-audit-journal.js`: one append-only journal per case on the existing
+  `DecisionEvidenceAuditTrail` hash chain (no new hashing), in its own PouchDB
+  (`CET_CASE_AUDIT_DB_PATH`, default `./data/cet_case_audit_journal`) owned by the domain-router.
+  Each entry carries seq, time, case, tenant, category, actor, roles, object reference and
+  version, the versions in force and the readiness rule version at that moment, the outcome and
+  the previous and own hash. Categories: signal, classification, routing, evidence, correction,
+  correction_review, gate_decision, closing, closing_rejected.
+- Workbench changes are journaled before they are stored, a routed turn right after its state is
+  stored; a failed journal write fails the operation with 503 `CASE_AUDIT_UNAVAILABLE` (as the
+  case access audit does), it never passes silently. A routed turn journals the signal (first turn, a digest of the request, not its
+  text), the classification and the routing; evidence, corrections and their review are
+  journaled by the workbench actions.
+- Gate write-back: a resolved HITL item that names a case is journaled as gate_decision, and the
+  case's decision or triage request receives status, actor, time and reason; an approved or
+  rejected decision gate settles the decisions it named, so the readiness no longer stays at
+  decision. The workbench `hitl.item.resolved` handler now reads the event from its context
+  (it received the context, not the item, so project skill approvals were not applied either).
+- New `POST /api/workbench/cases/:caseId/close` (reason required, optional
+  `CET_CASE_CLOSE_ROLES`): 409 `WORKBENCH_CLOSE_BLOCKED` with the blockers and a closing_rejected
+  entry while a gate is open or a correction is unreviewed; otherwise a closing entry and the
+  case disposition `closed` (with actor, time, reason; discard is unchanged). A gate resolved
+  while its event was missed is reconciled from the HITL item at closing. Closed cases show the
+  status `closed`.
+- New `GET /api/workbench/cases/:caseId/audit` (same access as the case state): the ordered
+  entries and `verify` with `chainIntact`, `categoriesPresent`, `missingCategories`,
+  `referencesResolvable` and `unresolvedReferences`.
+- Evidence candidate collection reads the origin case of another person summary-only, without a
+  case-access audit entry per row and pass; reading that evidence for an answer still writes one.
+
 ## Unreleased — The main chat offers to continue an input as a case of a package
 
 - When the tenant uses a chat package (assigned, enabled in the setup), the main chat's

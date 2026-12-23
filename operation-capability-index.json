@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "c3149522289020352efaf9c993d4bb7ddac19bea4766c459a2b3aafb74248b12",
+  "sourceOpenApiHash": "2378a03c03c775f03f4ad7563c291ee4b5ed061080b4fdd7477e4a1f423fad0c",
   "coverage": {
-    "rawOperationCount": 1380,
-    "operationCount": 1115,
-    "agentableCount": 1113,
+    "rawOperationCount": 1382,
+    "operationCount": 1117,
+    "agentableCount": 1115,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 497,
+      "data_read": 498,
       "admin": 27,
-      "object_store_write": 300,
+      "object_store_write": 301,
       "process_step": 28,
       "process_start": 56,
       "advisory_plan": 51,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1095,
+    "resolvedActionCount": 1097,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -95838,6 +95838,171 @@
         "negativeCues": [],
         "examples": [
           "Show me return a ui-safe cet case summary for workbench clients"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_cases_audit",
+      "method": "GET",
+      "path": "/api/workbench/cases/:caseId/audit",
+      "service": "workbench",
+      "action": "workbench.cases.audit",
+      "summary": "Ordered, hash-chained audit journal of a visible case with chain and reference verification",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.cases_audit"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case"
+      ],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "cases",
+          "audit",
+          "ordered,",
+          "hash",
+          "chained",
+          "journal",
+          "visible",
+          "case",
+          "with",
+          "chain",
+          "reference",
+          "verification"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me ordered, hash-chained audit journal of a visible case with chain and reference verification"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_cases_close",
+      "method": "POST",
+      "path": "/api/workbench/cases/:caseId/close",
+      "service": "workbench",
+      "action": "workbench.cases.close",
+      "summary": "Close a visible case with reason; 409 while a gate is open or a correction is unreviewed",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.cases_close"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case"
+      ],
+      "requiredScopes": [
+        "workbench:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "reason",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "cases",
+          "close",
+          "visible",
+          "case",
+          "with",
+          "reason;",
+          "409",
+          "while",
+          "gate",
+          "is",
+          "open",
+          "or",
+          "correction",
+          "unreviewed"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please close a visible case with reason; 409 while a gate is open or a correction is unreviewed"
         ],
         "synonyms": [
           "agent infrastructure",

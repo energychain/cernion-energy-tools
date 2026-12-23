@@ -37,6 +37,7 @@ const {
 } = require('../src/workbench-case-presenter');
 const { presentEvent } = require('../src/workbench-event-presenter');
 const { normalizeEvidenceInput, safeEvidenceRef } = require('../src/workbench-evidence');
+const caseAudit = require('../src/workbench-case-audit');
 const {
   INSPECTOR_VIEW,
   INSPECTOR_SCHEMA_VERSION,
@@ -720,6 +721,14 @@ module.exports = {
         if (ctx.params.preview === true)
           return { caseId: ctx.params.caseId, preview: true, saved: false, consequences };
         const next = caseState.correctEnvelope(state, { ...input, consequences });
+        // Journaled before the correction is stored (RFP FR-AUD-001).
+        await caseAudit.journalCorrection(
+          this,
+          p,
+          ctx.params.caseId,
+          next,
+          next.envelopeCorrections.at(-1)
+        );
         await saveCorrectedState(this, p, ctx.params.caseId, {
           ...next,
           orgRoute: corrected.orgRoute ?? next.orgRoute,
@@ -769,6 +778,14 @@ module.exports = {
             error.code || 'WORKBENCH_CONFLICT'
           );
         }
+        await caseAudit.journalCorrectionReview(
+          this,
+          p,
+          ctx.params.caseId,
+          next,
+          ctx.params.correctionId,
+          ctx.params.decision
+        );
         // A rejected correction no longer applies: the route follows the classification in force.
         const routed =
           ctx.params.decision === 'rejected'
@@ -786,6 +803,33 @@ module.exports = {
         decision: { type: 'enum', values: ['approved', 'rejected'] },
         note: { type: 'string', optional: true, max: 500 },
       }
+    ),
+    // The case audit journal (RFP FR-AUD-001): ordered entries and their verification (chain,
+    // categories, references); the same access as the case state.
+    'cases.audit': action(
+      'GET /cases/:caseId/audit',
+      'Ordered, hash-chained audit journal of a visible case with chain and reference verification',
+      async function (ctx) {
+        return caseAudit.caseAuditView(this, ctx);
+      },
+      { caseId: 'string' }
+    ),
+    // Closing a case with a reason (RFP FR-AUD-001): rejected and journaled while a decision or
+    // triage gate is open or a correction awaits its review.
+    'cases.close': action(
+      'POST /cases/:caseId/close',
+      'Close a visible case with reason; 409 while a gate is open or a correction is unreviewed',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        if (!allowedRole(p, 'CET_CASE_CLOSE_ROLES'))
+          throw new Errors.MoleculerClientError(
+            'This role may not close the case',
+            403,
+            'WORKBENCH_CLOSE_FORBIDDEN'
+          );
+        return caseAudit.closeCase(this, ctx, p);
+      },
+      { caseId: 'string', reason: { type: 'string', min: 3, max: 500 } }
     ),
     'cases.get': action(
       'GET /cases/:caseId',
@@ -2307,6 +2351,13 @@ module.exports = {
           caseId: ctx.params.caseId,
           clearance: p.clearance,
         });
+        await caseAudit.journalEvidence(
+          this,
+          p,
+          ctx.params.caseId,
+          evidence,
+          ctx.params.forceNewVersion === true
+        );
         const saved = await this.store.saveEvidence({
           ...evidence,
           tenantId: p.tenantId,
@@ -2384,11 +2435,20 @@ module.exports = {
   },
   events: {
     // A decision on a learned project check (RFP FR-AUD-003) arrives as a resolved HITL item.
-    async 'hitl.item.resolved'(event) {
+    // A gate decision on a case (decision or triage item) enters the case journal and the case.
+    // The handler receives the event context; the item is its params.
+    async 'hitl.item.resolved'(ctx) {
+      const event = ctx.params;
       try {
         await require('../src/project-skill-learning').decideApproval(this.broker, event);
       } catch (error) {
         this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
+      }
+      try {
+        await caseAudit.gateWriteBack(this, event);
+      } catch (error) {
+        // The gate stays open in the case, so closing remains blocked until it is reconciled.
+        this.logger?.error?.(`Case gate write-back failed: ${error.message}`);
       }
     },
   },

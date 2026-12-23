@@ -68,6 +68,7 @@ describe('document conversation integration', () => {
         ...Router.settings,
         dbPath: path.join(directory, 'router'),
         eventsDbPath: path.join(directory, 'events'),
+        caseAuditDbPath: path.join(directory, 'case-audit'),
       },
     });
     broker.createService(OpenAI);

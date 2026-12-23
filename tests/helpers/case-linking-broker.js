@@ -26,6 +26,7 @@ async function createCaseBroker({ personalAgentActions = {} } = {}) {
       ...Router.settings,
       dbPath: path.join(dir, 'cases'),
       eventsDbPath: path.join(dir, 'events'),
+      caseAuditDbPath: path.join(dir, 'case-audit'),
       tenantRegistryFile: registry,
     },
   });
