@@ -79,3 +79,9 @@ The pure presenter `selectedCase()` in `src/failure-cases.js` returns scalar fac
 
 Never returned: signals, reproduction steps, replay questions or answers, conversation or turn refs, source names or refs, summary, hypothesis, the `publication` draft, gate output or anything from `publicCases`. Repeated reads write nothing, emit no event, use no budget and call no classification, replay, anonymization, journal or resolution path (`tests/failure-cases.test.js`, `tests/failure-runtime.test.js`).
 
+
+## Weekly self-diagnosis (Mitdenken 3.3)
+
+`services/self-diagnosis.service.js` builds once a week per tenant with recorded turns the report "Woran ich gescheitert bin" (`src/self-diagnosis.js`): abort reasons from the turn transcripts (source faults, degraded, partial, no regular answer) and the check rules that fired (failure signals by kind and reason), each with count, share of all turns, trend against the previous 7 days and at most one structured example. It reads only the protected actions `turn-transcript.diagnostics` (status fields, no text, case, conversation or person) and `failure-signals.window` (kind, reason, source types). Every value of a reason or example passes a format check for system codes; anything else is `withheld` and its example left out.
+
+A development proposal (phase `self_diagnosis`, prose: change, why, check) is derived from the anonymised report only, stored apart with `status: proposal` and `applied: false`, and never applied; items with code or a patch are dropped. A failed model call leaves the report without a proposal. Read: `GET /api/self-diagnosis/latest` (support, tenant administration); run now: `POST /api/self-diagnosis/run` (administration). The last 12 reports per tenant are kept. With the default transcript retention of 14 days the previous period can miss up to one day of its oldest turns. `CET_SELF_DIAGNOSIS=off` stops generation.

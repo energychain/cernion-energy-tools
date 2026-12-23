@@ -67804,6 +67804,48 @@
         "description": "Protected read-only presenter (role_proposal_presenter_contract): { contract, safety, scope: \"own_rows\", notice, rows[] } with the same scalar row vocabulary as the admin list, filtered server-side to the authenticated person. Learned roles are advisory and grant no access rights."
       }
     },
+    "/api/self-diagnosis/latest": {
+      "get": {
+        "operationId": "self-diagnosis_latest",
+        "summary": "Latest self-diagnosis report of the tenant and its development proposal",
+        "tags": [
+          "Self-diagnosis"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/self-diagnosis/run": {
+      "post": {
+        "operationId": "self-diagnosis_run",
+        "summary": "Build the self-diagnosis report of the last 7 days now (administration)",
+        "tags": [
+          "Self-diagnosis"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settlement/redispatch/calculate": {
       "post": {
         "operationId": "settlement_calculateRedispatch",
@@ -74381,6 +74423,67 @@
         },
         "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
         "parameters": []
+      }
+    },
+    "/api/workbench/backlog": {
+      "get": {
+        "operationId": "workbench_caseBacklog",
+        "summary": "Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeClosed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
       }
     },
     "/api/workbench/activities": {

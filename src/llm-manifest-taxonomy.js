@@ -182,6 +182,7 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Cernion Connect': 'platform',
   Packages: 'platform',
   'Self-improvement': 'platform',
+  'Self-diagnosis': 'platform',
   'Actor Personas': 'platform',
   'Agent Manifest': 'platform',
   'Evidence Router': 'platform',
