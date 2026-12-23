@@ -30,6 +30,7 @@ const {
   isKnowledgeGatewayRequest,
   isChatDeliveryRequest,
   isSkillsRegistryReport,
+  requiresAuthenticatedCaller,
 } = require('../src/gateway-request-classifiers');
 const { createMcpHttpHandlers } = require('../src/mcp-transport');
 const { createOAuthHttpHandlers } = require('../src/oauth-server');
@@ -3243,6 +3244,13 @@ module.exports = {
             if (tokenManagementAuthRequired) {
               throw new Errors.MoleculerClientError(
                 'Authentication required for token management endpoints.',
+                401,
+                'AUTH_REQUIRED'
+              );
+            }
+            if (requiresAuthenticatedCaller(requestPath)) {
+              throw new Errors.MoleculerClientError(
+                'Authentication required.',
                 401,
                 'AUTH_REQUIRED'
               );

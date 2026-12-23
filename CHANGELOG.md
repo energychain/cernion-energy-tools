@@ -5,6 +5,30 @@
 - The `quality` job's time limit rises from 55 to 75 minutes. Passing runs now take about 47
   minutes, and a slow runner cancelled a green run in the forecast tests after 55.
 
+## Unreleased — A discarded rule draft says which check refused it
+
+- A learned-rule draft refused for an identifier now records which kind of check hit
+  (`refusedBy`: `case_reference`, `person`, `identifier`, `role_holder`, `detail` or
+  `replay_judge`) in the rule list and the log. The draft text and the value that hit are still
+  not kept. This lets a refusal that looks wrong be traced to its check.
+## Unreleased — Every open case gets a review day
+
+- In the first conversation UAT of the Klärfall-Kern (synthetic tenant, invoicing a consulting
+  mandate), no turn set a review day, so no open case ever came up as due and the backlog showed
+  every case "without review day".
+- Without a named or documented date, an open case's primary next action now gets a proposed review
+  day by blocker class (`reviewDayProposed: true`). The answer presents it as a proposal the
+  person can change, never as a deadline. A named date wins; a closed case gets none.
+
+## Unreleased — Approval queue closed to anonymous callers; full access no longer decides for a named role
+
+- Requests to `/api/hitl/*` without a token now get 401 `AUTH_REQUIRED` in every method
+  (`requiresAuthenticatedCaller` in `src/gateway-request-classifiers.js`). Before, an anonymous
+  `GET /api/hitl/items` answered with the default tenant's approval items and their payload
+  (RFP SEC-001, deny by default).
+- An approval item that names a resolver role is decided only by a caller holding that role. A
+  full-access token is no longer a substitute (`assertResolver` in `services/hitl.service.js`);
+  governance items already worked this way. Items without a named role are unchanged.
 ## Unreleased — Main chat understands messages again (schema at the provider limit)
 
 - Since the backlog signal of the Klärfall-Kern (VL-26) was added, Gemini rejected the understanding

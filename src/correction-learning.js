@@ -132,17 +132,21 @@ function situationOf({ state, envelope }, field) {
 }
 
 // Values that point to one source case: its ids, identifiers, named holders and people, and every
-// longer token with a digit or an address sign from its content.
+// longer token with a digit or an address sign from its content. Each known value keeps the kind
+// of check it stands for, so a refusal can say which one hit without keeping the value.
 function identifiersOf({ caseId, state, record, correction }) {
   const known = [
-    caseId,
-    record?.actorId,
-    correction.actorId,
-    correction.review?.actorId,
-    ...list(state.identifiers).flatMap((row) => [row.observedValue, row.normalizedCandidate]),
-    ...list(record?.typedIdentifiers).map((row) => row?.value),
-    ...list(state.roles).map((row) => row.holder),
-  ];
+    ['case_reference', [caseId]],
+    ['person', [record?.actorId, correction.actorId, correction.review?.actorId]],
+    [
+      'identifier',
+      [
+        ...list(state.identifiers).flatMap((row) => [row.observedValue, row.normalizedCandidate]),
+        ...list(record?.typedIdentifiers).map((row) => row?.value),
+      ],
+    ],
+    ['role_holder', list(state.roles).map((row) => row.holder)],
+  ].flatMap(([check, values]) => values.map((value) => ({ check, value })));
   const content = [
     state.workIntent?.object,
     state.workIntent?.task,
@@ -167,17 +171,19 @@ function occursIn(textValue, identifier) {
   return hasDigit && compact.length >= 5 && words(textValue).replaceAll(' ', '').includes(compact);
 }
 
-// Refusal reason of a draft that carries an identifier of a source case; format and occurrence only.
+// Refusal of a draft that carries an identifier of a source case, with the kind of check that hit;
+// format and occurrence only.
 function identifierProblem(sources, value, draftText) {
   const found = sources.map(identifiersOf);
-  if (found.some(({ known }) => known.some((id) => occursIn(value, id))))
-    return 'identifier_in_value';
-  const hit = found.some(
-    ({ known, details }) =>
-      known.some((id) => occursIn(draftText, id)) ||
-      details.some((token) => !occursIn(value, token) && occursIn(draftText, token))
+  const known = found.flatMap((row) => row.known);
+  const inValue = known.find((id) => occursIn(value, id.value));
+  if (inValue) return { refused: 'identifier_in_value', check: inValue.check };
+  const inDraft = known.find((id) => occursIn(draftText, id.value));
+  if (inDraft) return { refused: 'identifier_in_draft', check: inDraft.check };
+  const detail = found.some(({ details }) =>
+    details.some((token) => !occursIn(value, token) && occursIn(draftText, token))
   );
-  return hit ? 'identifier_in_draft' : '';
+  return detail ? { refused: 'identifier_in_draft', check: 'detail' } : null;
 }
 
 const DRAFT_SCHEMA = {
@@ -397,7 +403,7 @@ async function draftAndReplay(service, p, target, sources, others) {
     target.value,
     `${draft.appliesWhen}\n${draft.notWhen}`
   );
-  if (problem) return { refused: problem };
+  if (problem) return problem;
   const { namesSomeone, ...replay } = await replayRule(
     service,
     p,
@@ -405,7 +411,7 @@ async function draftAndReplay(service, p, target, sources, others) {
     sources,
     others
   );
-  if (namesSomeone) return { refused: 'identifier_in_draft' };
+  if (namesSomeone) return { refused: 'identifier_in_draft', check: 'replay_judge' };
   if (replay.reproduced < replay.sources)
     return { refused: 'corrections_not_reproduced', draft, replay };
   return { draft, replay };
@@ -419,7 +425,7 @@ async function proposeRule(service, ctx, p, { field, value }) {
   // The wording of the most recent correction stands for all that say the same.
   const target = { field, value: oneLine(basis.sources[0].correction.value, 200) };
   const others = othersFor(cases, basis.sources, field);
-  const { refused, draft, replay } = await draftAndReplay(
+  const { refused, check, draft, replay } = await draftAndReplay(
     service,
     p,
     target,
@@ -443,11 +449,16 @@ async function proposeRule(service, ctx, p, { field, value }) {
       createdAt: now(),
     },
     refused ? 'discarded' : 'drafted',
-    { reason: refused }
+    { reason: refused },
+    check ? { refusedBy: check } : {}
   );
   const saved = await service.store.createCaseRule(rule);
   if (!refused) return requestApproval(service, ctx, p, saved);
-  service.logger?.info?.('Case rule draft discarded', { ruleId: rule.ruleId, reason: refused });
+  service.logger?.info?.('Case rule draft discarded', {
+    ruleId: rule.ruleId,
+    reason: refused,
+    check: check || '',
+  });
   return saved;
 }
 
@@ -591,6 +602,7 @@ const presentRule = (rule, inUse) => ({
   notWhen: rule.notWhen,
   status: rule.status,
   reason: rule.reason || '',
+  refusedBy: rule.refusedBy || '',
   inUse,
   sources: list(rule.sources),
   replay: rule.replay || null,

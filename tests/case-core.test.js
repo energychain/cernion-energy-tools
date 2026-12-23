@@ -88,7 +88,8 @@ describe('case core', () => {
     expect(state.core.primaryNextAction).toEqual({
       action: 'Abnahme des Stundennachweises nachhalten',
       ownerRole: 'Mandatsführung',
-      reviewDay: '',
+      reviewDay: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      reviewDayProposed: true,
       derived: true,
     });
     const explicit = applyCaseUpdate(state, {
@@ -109,7 +110,78 @@ describe('case core', () => {
     const badDay = applyCaseUpdate(state, {
       caseCore: { primaryNextAction: { action: 'X', ownerRole: '', reviewDay: '15.01.2027' } },
     });
-    expect(badDay.core.primaryNextAction.reviewDay).toBe('');
+    // An invalid date is no review day; the case gets a proposed one instead.
+    expect(badDay.core.primaryNextAction.reviewDayProposed).toBe(true);
+  });
+});
+
+// UAT KF-INV-01 on 9670dca2: no turn named a date, so no open case ever came up as due.
+describe('proposed review day', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2027-01-04T09:00:00Z'));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('proposes a review day by blocker class and keeps it while the action stays', () => {
+    const waiting = applyCaseUpdate(started(), {
+      caseCore: {
+        blockerClass: 'rueckmeldung_extern',
+        primaryNextAction: {
+          action: 'Zahlungseingang prüfen',
+          ownerRole: 'Buchhaltung',
+          reviewDay: '',
+        },
+      },
+    });
+    expect(waiting.core.primaryNextAction).toMatchObject({
+      reviewDay: '2027-01-11',
+      reviewDayProposed: true,
+    });
+    jest.setSystemTime(new Date('2027-01-06T09:00:00Z'));
+    const later = applyCaseUpdate(waiting, {
+      caseCore: { primaryNextAction: { action: '', ownerRole: '', reviewDay: '' } },
+    });
+    expect(later.core.primaryNextAction.reviewDay).toBe('2027-01-11');
+    const fault = applyCaseUpdate(later, {
+      caseCore: {
+        blockerClass: 'systemfehler',
+        primaryNextAction: { action: 'Schnittstelle prüfen', ownerRole: 'IT', reviewDay: '' },
+      },
+    });
+    expect(fault.core.primaryNextAction).toMatchObject({
+      reviewDay: '2027-01-07',
+      reviewDayProposed: true,
+    });
+  });
+
+  it('a named date wins, and a closed case gets no proposal', () => {
+    const named = applyCaseUpdate(started(), {
+      caseCore: {
+        primaryNextAction: {
+          action: 'Zahlungseingang prüfen',
+          ownerRole: 'Buchhaltung',
+          reviewDay: '2027-02-01',
+        },
+      },
+    });
+    expect(named.core.primaryNextAction).toEqual({
+      action: 'Zahlungseingang prüfen',
+      ownerRole: 'Buchhaltung',
+      reviewDay: '2027-02-01',
+      derived: false,
+    });
+    const closed = normalizeCaseState({
+      ...named,
+      lifecycle: { ...named.lifecycle, state: 'closed' },
+      core: {
+        ...named.core,
+        primaryNextAction: { action: 'Ablage', ownerRole: '', reviewDay: '', derived: false },
+      },
+    });
+    const after = applyCaseUpdate(closed, {});
+    expect(after.core.primaryNextAction.reviewDay).toBe('');
+    expect(after.core.primaryNextAction.reviewDayProposed).toBeUndefined();
   });
 });
 
