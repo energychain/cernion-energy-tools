@@ -2,15 +2,15 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "4767e61a460621484ee183f6bf1d79bcd5fdbeb2020658fbb1bd668099d749b9",
+  "sourceOpenApiHash": "bc3508a9121f9583ac3051366f92800dd9dee62f861b34bf6a33aeadb4f62d41",
   "coverage": {
-    "rawOperationCount": 1381,
-    "operationCount": 1116,
-    "agentableCount": 1114,
+    "rawOperationCount": 1383,
+    "operationCount": 1118,
+    "agentableCount": 1116,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 498,
-      "admin": 27,
+      "data_read": 499,
+      "admin": 28,
       "object_store_write": 300,
       "process_step": 28,
       "process_start": 56,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1096,
+    "resolvedActionCount": 1098,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -95521,6 +95521,175 @@
         "negativeCues": [],
         "examples": [
           "Show me case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_caseRules_list",
+      "method": "GET",
+      "path": "/api/workbench/case-rules",
+      "service": "workbench",
+      "action": "workbench.caseRules.list",
+      "summary": "Classification rules learned from approved corrections, with status, origin and replay; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_rules_list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "rules",
+          "list",
+          "classification",
+          "learned",
+          "from",
+          "approved",
+          "corrections,",
+          "with",
+          "status,",
+          "origin",
+          "replay;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me classification rules learned from approved corrections, with status, origin and replay; admin only"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_caseRules_retire",
+      "method": "POST",
+      "path": "/api/workbench/case-rules/:ruleId/retire",
+      "service": "workbench",
+      "action": "workbench.caseRules.retire",
+      "summary": "Retire a learned classification rule with a reason; it no longer applies to any case; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "admin",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_rules_retire"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Rule"
+      ],
+      "requiredScopes": [
+        "workbench:write",
+        "admin"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "privileged_configuration_change"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "May not be reversible via API - verify with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "reason",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "rules",
+          "retire",
+          "learned",
+          "classification",
+          "rule",
+          "with",
+          "reason;",
+          "it",
+          "no",
+          "longer",
+          "applies",
+          "to",
+          "any",
+          "case;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please retire a learned classification rule with a reason; it no longer applies to any case; admin only"
         ],
         "synonyms": [
           "agent infrastructure",
