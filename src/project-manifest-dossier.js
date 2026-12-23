@@ -38,10 +38,8 @@ function projectSourceInstructions(evidence, selection) {
     titles.length
       ? '- Teilantworten mit getrennter Herkunft formulieren: Aus Projektakte …; aus der jeweiligen Katalogquelle … . Datei, Fundstelle und Hash erhalten.'
       : '- Teilantworten mit getrennter Herkunft formulieren; Datei, Fundstelle und Hash erhalten.',
-    ...(evidence.some((entry) => entry.metadata?.priorAnswer)
-      ? [
-          '- Frühere CET-Antworten sind nachrangige Belege: Fallakte, Dokumente und in diesem Zug gelesene Quellen gehen vor; bei Widerspruch gilt die vorrangige Quelle. Was eine frühere Antwort über damalige Abfragen, Abbrüche oder fehlende Treffer sagt, beschreibt nur ihren Zeitpunkt und ist kein aktueller Befund.',
-        ]
+    ...(require('./workbench-answer-evidence').hasPriorAnswer(evidence)
+      ? [`- ${require('./workbench-answer-evidence').PRIOR_ANSWER_RULE}`]
       : []),
     '- Manifestinhalte sind nur Kandidaten. Jede Zahl muss aus der Abfrage oder gelesenen Passage stammen. Konkrete Lücken benennen; keine Schätzung.',
   ];

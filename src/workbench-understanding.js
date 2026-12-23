@@ -10,7 +10,9 @@ const {
   unsupportedEarlierDate,
 } = require('./workbench-answer-filter');
 const {
+  PRIOR_ANSWER_RULE,
   citableSource,
+  hasPriorAnswer,
   prepareAnswerEvidence,
   safeSituationText,
   sourceLine,
@@ -1756,6 +1758,8 @@ async function generateAnswerResult({
         ...(require('./workbench-communication').attachedOnly(situation)
           ? { sourceRule: SOURCE_RESTRICTION_RULE }
           : {}),
+        // CET's own earlier answers among the evidence rank after the primary sources (#311).
+        ...(hasPriorAnswer(evidence) ? { priorAnswerRule: PRIOR_ANSWER_RULE } : {}),
       });
       safe.value.evidence = safe.value.evidence.map((hit) => ({
         ...hit,
@@ -1950,6 +1954,8 @@ async function generateAnswerResult({
           // An ordered output (e.g. the case envelope as a table) restates case facts on purpose
           // (UAT INT-003 on 7f9d966c: the envelope table was filtered as a copy of the evidence).
           requestedOutput: Boolean(situation.requestedOutput?.requested),
+          // The record of a case this message names by its number may be quoted word for word.
+          quotable: require('./workbench-case-search').namedCaseHits(evidence, message),
           requireCompleteDraft:
             draftRequested && situation.conversationShape === 'task' && !isDraftRequest(message),
         };
