@@ -3,8 +3,9 @@
 // Self-diagnosis (Mitdenken 3.3, operator decision E3): once a week CET bundles per tenant why its
 // turns broke off (a source not usable, an answer only in reduced operation, a part of the output
 // not delivered, no regular answer) and which of its own check rules fired (failure signals,
-// docs/self-improvement-signals.md), each with frequency, share of turns, trend against the
-// previous period and at most one example. The report "Woran ich gescheitert bin" goes to the
+// docs/self-improvement-signals.md), each with frequency, share of affected turns (never above 1),
+// rate per turn, trend against the previous period (only when that period is fully recorded) and at
+// most one example. The report "Woran ich gescheitert bin" goes to the
 // operators. A development proposal derived from it is a separate, optional record: prose for
 // people, never applied, never code. The running system never writes code.
 //
@@ -23,6 +24,12 @@ const PERIOD_DAYS = 7;
 const MAX_REASONS = 20;
 const PROPOSAL_REASONS = 5;
 const PROPOSAL_TEXT = 600;
+// The previous period is a baseline only when its oldest recorded turn lies at most this long
+// after its start (turn transcripts expire; the oldest part of the previous period may be gone).
+const BASELINE_SLACK_MS = DAY_MS;
+// Turn counts of both periods are comparable when the smaller is at least this share of the
+// larger; the trend then follows the counts, otherwise the rate per turn.
+const COMPARABLE_TURNS = 0.8;
 const WITHHELD = 'withheld';
 const OFF = new Set(['off', 'false', '0', 'no']);
 // System codes: lowercase start, ASCII letters, underscore, dot and hyphen; no digit, no space,
@@ -206,32 +213,80 @@ function signalReason(signal, originals) {
   return entry('rule', parts, { kind: signal.kind, reason: signal.reason, sources }, originals);
 }
 
-// Count per reason; the most recent safe example wins (items arrive oldest first).
+// Per reason: occurrences (events), the distinct turns they belong to and the occurrences without
+// a turn reference; the most recent safe example wins (items arrive oldest first). An abort reason
+// occurs once per turn; a check rule counts per signal, grouped by the turn number the signal
+// register gives within one window (failure-signals.window `turn`).
 function tally(turns, signals, originals) {
   const counts = new Map();
   const add = (row) => {
-    const current = counts.get(row.key) || { family: row.family, count: 0, example: null };
-    current.count += 1;
+    const current = counts.get(row.key) || {
+      family: row.family,
+      events: 0,
+      turns: new Set(),
+      unreferenced: 0,
+      example: null,
+    };
+    current.events += 1;
     if (row.example) current.example = row.example;
     counts.set(row.key, current);
+    return current;
   };
   let affected = 0;
-  for (const turn of list(turns)) {
+  list(turns).forEach((turn, index) => {
     const rows = turnReasons(turn || {}, originals);
     if (rows.length) affected += 1;
-    rows.forEach(add);
+    for (const row of rows) add(row).turns.add(`transcript:${index}`);
+  });
+  const signalTurns = new Set();
+  for (const signal of list(signals)) {
+    if (!signal?.kind) continue;
+    const current = add(signalReason(signal, originals));
+    if (Number.isInteger(signal.turn)) {
+      current.turns.add(`signal:${signal.turn}`);
+      signalTurns.add(signal.turn);
+    } else current.unreferenced += 1;
   }
-  for (const signal of list(signals)) if (signal?.kind) add(signalReason(signal, originals));
-  return { counts, affected };
+  return { counts, affected, signalTurns: signalTurns.size };
 }
 
-function trendOf(count, previousCount, turns, previousTurns) {
-  if (!previousTurns) return 'no_baseline';
-  if (!count) return 'gone';
-  if (!previousCount) return 'new';
-  const delta = (ratio(count, turns) ?? 0) - (ratio(previousCount, previousTurns) ?? 0);
-  if (Math.abs(delta) < 0.001) return 'flat';
+// Turns are counted when every occurrence names its turn; otherwise occurrences (signals).
+function measureOf(row) {
+  if (!row) return { unit: null, count: 0, events: 0 };
+  const unit = row.unreferenced ? 'signals' : 'turns';
+  return { unit, count: unit === 'turns' ? row.turns.size : row.events, events: row.events };
+}
+
+// A share of turns exists only for a count of turns and never exceeds the recorded turns.
+const shareOf = (measure, turns) =>
+  measure.unit === 'turns' && measure.count <= turns ? ratio(measure.count, turns) : null;
+
+// Deterministic baseline rule: a period with recorded turns whose oldest one starts at most a day
+// after the period start, and with at least as many recorded turns as distinct turns its failure
+// signals name. Otherwise its turn transcripts are incomplete.
+function coveredOf(turns, from, signalTurns) {
+  const times = list(turns)
+    .map((turn) => Date.parse(turn?.at))
+    .filter(Number.isFinite);
+  if (!times.length || times.length < list(turns).length) return false;
+  const oldest = times.reduce((min, value) => Math.min(min, value), Infinity);
+  return oldest <= Date.parse(from) + BASELINE_SLACK_MS && signalTurns <= times.length;
+}
+
+function direction(delta, tolerance = 0) {
+  if (Math.abs(delta) <= tolerance) return 'flat';
   return delta > 0 ? 'up' : 'down';
+}
+
+// Comparable turn counts: the trend follows the counts. Otherwise it follows the rate per turn.
+function trendOf(current, previous, turns, previousTurns, baselineComplete) {
+  if (!previousTurns || !baselineComplete) return 'no_baseline';
+  if (!current.count) return 'gone';
+  if (!previous.count) return 'new';
+  const field = current.unit === previous.unit ? 'count' : 'events';
+  if (Math.min(turns, previousTurns) / Math.max(turns, previousTurns) >= COMPARABLE_TURNS)
+    return direction(current[field] - previous[field]);
+  return direction(current[field] / Math.max(turns, 1) - previous[field] / previousTurns, 0.001);
 }
 
 function describe(key, family) {
@@ -274,26 +329,15 @@ function buildReport({
   const before = tally(previousTurns, previousSignals, originals);
   const turnCount = list(turns).length;
   const previousTurnCount = list(previousTurns).length;
+  const baselineComplete = coveredOf(previousTurns, period?.previousFrom, before.signalTurns);
   const keys = new Set([...now.counts.keys(), ...before.counts.keys()]);
-  const reasons = Array.from(keys, (key) => {
-    const current = now.counts.get(key);
-    const previous = before.counts.get(key);
-    const family = (current || previous).family;
-    const count = current?.count || 0;
-    const previousCount = previous?.count || 0;
-    return {
-      reason: key,
-      family,
-      group: FAMILIES[family].group,
-      description: describe(key, family),
-      count,
-      share: ratio(count, turnCount),
-      previousCount,
-      previousShare: ratio(previousCount, previousTurnCount),
-      trend: trendOf(count, previousCount, turnCount, previousTurnCount),
-      example: current?.example || null,
-    };
-  })
+  const reasons = Array.from(keys, (key) =>
+    reasonRow(key, now.counts.get(key), before.counts.get(key), {
+      turnCount,
+      previousTurnCount,
+      baselineComplete,
+    })
+  )
     .sort(
       (a, b) =>
         b.count - a.count || b.previousCount - a.previousCount || a.reason.localeCompare(b.reason)
@@ -312,16 +356,41 @@ function buildReport({
       previousTurns: previousTurnCount,
       previousAffectedTurns: before.affected,
       previousAffectedShare: ratio(before.affected, previousTurnCount),
+      baselineComplete,
       latency: latencyOf(turns),
       signals: signals === null ? null : list(signals).length,
+      signalTurns: now.signalTurns,
       previousSignals: previousSignals === null ? null : list(previousSignals).length,
+      previousSignalTurns: before.signalTurns,
     },
     reasons,
     notes: [
-      'Gezählt werden Turns je Abbruchgrund und Meldungen je Prüfregel; der Anteil bezieht sich auf alle Turns des Zeitraums.',
+      'count zählt je Abbruchgrund die betroffenen Turns; je Prüfregel ebenso, wenn jede Meldung ihren Turn nennt (unit "turns"), sonst die Meldungen (unit "signals"). share ist der Anteil betroffener Turns an allen aufgezeichneten Turns des Zeitraums, nie über 1, und fehlt (null) bei Meldungen ohne Turn-Bezug; perTurn ist die Rate der Vorkommen je aufgezeichnetem Turn und kann über 1 liegen.',
+      'trend: bei vergleichbarer Turn-Zahl beider Zeiträume (die kleinere mindestens 80 % der größeren) nach der Anzahl, sonst nach der Rate je Turn; no_baseline, wenn der Vorzeitraum fehlt oder unvollständig aufgezeichnet ist (baselineComplete false: älteste Aufzeichnung mehr als einen Tag nach seinem Beginn oder weniger Aufzeichnungen als Turns mit Meldungen). Dann fehlen auch previousShare und previousPerTurn.',
       'Beispiele enthalten nur strukturierte Angaben (Quelle, Status, Phase, Zeiten), nie Text aus dem Gespräch; eine Angabe, die eine Kennung oder ein Name sein könnte, wird nicht gezeigt.',
-      ...(signals === null ? ['Das Register der Fehlersignale war nicht lesbar.'] : []),
-    ],
+      signals === null ? 'Das Register der Fehlersignale war nicht lesbar.' : null,
+    ].filter(Boolean),
+  };
+}
+
+function reasonRow(key, current, previous, { turnCount, previousTurnCount, baselineComplete }) {
+  const family = (current || previous).family;
+  const measure = measureOf(current);
+  const before = measureOf(previous);
+  return {
+    reason: key,
+    family,
+    group: FAMILIES[family].group,
+    description: describe(key, family),
+    unit: measure.unit || before.unit,
+    count: measure.count,
+    share: shareOf(measure, turnCount),
+    perTurn: ratio(measure.events, turnCount),
+    previousCount: before.count,
+    previousShare: baselineComplete ? shareOf(before, previousTurnCount) : null,
+    previousPerTurn: baselineComplete ? ratio(before.events, previousTurnCount) : null,
+    trend: trendOf(measure, before, turnCount, previousTurnCount, baselineComplete),
+    example: current?.example || null,
   };
 }
 
@@ -330,18 +399,22 @@ function proposalInput(report) {
   return {
     turns: report.totals.turns,
     affectedShare: report.totals.affectedShare,
+    baselineComplete: report.totals.baselineComplete,
     reasons: report.reasons
       .filter((row) => row.count > 0 && !row.reason.includes(WITHHELD))
       .slice(0, PROPOSAL_REASONS)
-      .map(({ reason, group, description, count, share, previousShare, trend, example }) => ({
-        reason,
-        group,
-        description,
-        count,
-        share,
-        previousShare,
-        trend,
-        example,
+      .map((row) => ({
+        reason: row.reason,
+        group: row.group,
+        description: row.description,
+        unit: row.unit,
+        count: row.count,
+        share: row.share,
+        perTurn: row.perTurn,
+        previousShare: row.previousShare,
+        previousPerTurn: row.previousPerTurn,
+        trend: row.trend,
+        example: row.example,
       })),
   };
 }
@@ -375,7 +448,7 @@ function proposalSchema(input) {
 
 function proposalPrompt(input) {
   return [
-    'Du berätst die Entwicklung von CET. Unten steht die anonymisierte Wochenbilanz, woran CET gescheitert ist: Gründe mit Häufigkeit, Anteil an allen Turns, Verlauf gegenüber dem Vorzeitraum und höchstens einem strukturierten Beispiel.',
+    'Du berätst die Entwicklung von CET. Unten steht die anonymisierte Wochenbilanz, woran CET gescheitert ist: Gründe mit Häufigkeit (count, gezählt in unit: betroffene Turns oder Meldungen), Anteil betroffener Turns (share, leer wenn nicht je Turn zählbar), Rate je Turn (perTurn), Verlauf gegenüber dem Vorzeitraum (trend; no_baseline heißt: Vorzeitraum fehlt oder ist unvollständig, dann keinen Verlauf behaupten) und höchstens einem strukturierten Beispiel.',
     'Schlage für die wichtigsten Gründe je eine mögliche Verbesserung vor, in Prosa für Menschen: was zu ändern wäre (change), warum (why) und woran man nach der Änderung prüft, ob sie gewirkt hat (check).',
     'Regeln: kein Code, kein Patch, keine Befehle, keine Dateipfade und keine Konfigurationswerte. reason wörtlich aus der Liste übernehmen. Nichts behaupten, was die Zahlen nicht tragen. Einen Grund, der zu selten oder erwartbar ist, weglassen. Die Vorschläge gehen an Menschen und werden nie automatisch umgesetzt.',
     '',
