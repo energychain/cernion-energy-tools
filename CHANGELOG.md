@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Main chat understands messages again (schema at the provider limit)
+
+- Since the backlog signal of the Klärfall-Kern (VL-26) was added, Gemini rejected the understanding
+  schema for every main-chat turn with HTTP 400 ("too many states for serving"). Each turn then ran
+  without understanding, as a degraded answer and without case work.
+- The backlog question no longer has its own signal: the aggregated question over the cases
+  (`processQualityQuestion`) now also covers backlog and age, and answers with the backlog view,
+  including the open cases per role. The schema is back at the last size the provider accepted.
+- A budget test keeps the understanding schema from growing past that size.
+
 ## Unreleased — The record of a named case stays in the answer; no unrelated context question
 
 - Asked for the notes and original references of a case named by its number, the answer may
@@ -17,6 +27,7 @@
   turn's own capabilities, operations or functions (`currentTaskOnly` of
   `knowledge-needs.selectAsk`). A need of a neighbouring function of the person is held back
   and stays open; it is not used up.
+
 ## Unreleased — A file without text no longer fails the turn
 
 - In practice, a file sent while Open WebUI was still extracting its text ended the whole turn
