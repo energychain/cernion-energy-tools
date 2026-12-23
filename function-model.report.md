@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `2904ed457fa48764fd7757e3f0c524a2b27b454e2b68547489b3f2972f28efd9`
+Source SHA-256: `0e98eff7c05ab5160b7065fa9b1227dba17299925711979706b48f9d3affde78`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1100.
+Operation index entries without action: 20/1120.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.
@@ -483,11 +483,11 @@ None.
 - fn-vdmi-portfolio-gatekeeping
 - fn-vnb-100-tage-assessment
 
-## unresolvedStaticEvents (120)
+## unresolvedStaticEvents (124)
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"api","ref":"services/api.service.js:542: dynamic emission"}
+- {"service":"api","ref":"services/api.service.js:543: dynamic emission"}
 - {"service":"api","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"api","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"assets","ref":"src/job-store.js:67: dynamic emission"}
@@ -558,6 +558,8 @@ None.
 - {"service":"openai-compatible","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"operations-runbook","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"osm-geo","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"packages","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"packages","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"personal-agent-work-out-loud-listener","ref":"services/personal-agent-work-out-loud-listener.service.js:30: dynamic listener"}
 - {"service":"personal-agent","ref":"services/personal-agent/methods-part-08-of-11.js:31: dynamic emission"}
 - {"service":"personal-agent","ref":"src/job-store.js:67: dynamic emission"}
@@ -577,13 +579,15 @@ None.
 - {"service":"residual-load","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"role-proposals","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"role-proposals","ref":"src/llm-client.js:228: dynamic emission"}
+- {"service":"self-diagnosis","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"self-diagnosis","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"shared-service-agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"shared-service-agent","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"journal","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"journal","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"shared-service-learning","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"notices","ref":"services/shared-service-notices.service.js:421: spread event handlers"}
+- {"service":"notices","ref":"services/shared-service-notices.service.js:494: spread event handlers"}
 - {"service":"notices","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"notices","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"skill-index","ref":"src/job-store.js:67: dynamic emission"}

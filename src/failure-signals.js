@@ -95,6 +95,17 @@ function turnOutcome(result) {
   };
 }
 
+// Who asked, kept with the question so a passed replay can tell that person (Mitdenken 3.1).
+// The snapshot follows the recovery principal of tenant memory: roles and clearance at asking.
+function askerOf(meta) {
+  try {
+    const p = require('./domain-router-policy').principal({ meta });
+    return { actorId: p.actorId, principal: { roles: p.roles, clearance: p.clearance } };
+  } catch {
+    return undefined;
+  }
+}
+
 // Workbench after-hook: hands the outcome to the local register, never delays or alters the reply.
 function afterTurn(ctx, result) {
   try {
@@ -124,6 +135,7 @@ function afterTurn(ctx, result) {
       turnRef: String(ctx.id || '').slice(0, 120) || undefined,
       outcome: turnOutcome(result),
       question: question ? question.slice(0, 2000) : undefined,
+      asker: question ? askerOf(meta) : undefined,
       capturedFacts,
       replayCtx: capturedFacts.length
         ? require('./project-skill-learning').detachedContext({ broker: ctx.broker, meta })
@@ -140,4 +152,4 @@ function afterTurn(ctx, result) {
   return result;
 }
 
-module.exports = { KINDS, EXPECTED_REASONS, turnOutcome, afterTurn };
+module.exports = { KINDS, EXPECTED_REASONS, UNANSWERED_STATUSES, turnOutcome, afterTurn, askerOf };

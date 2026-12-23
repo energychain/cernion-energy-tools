@@ -327,8 +327,8 @@ test.each([
     },
   });
   expect(result.state).toBe('notices');
-  expect(call).toHaveBeenCalledTimes(1);
-  expect(call.mock.calls[0][0]).toBe('notices.list');
+  // New notices plus the person's open HITL items; no resolver, embeddings or Knowledge.
+  expect(call.mock.calls.map(([name]) => name)).toEqual(['notices.list', 'hitl.list']);
   expect(result.resolution).toBeUndefined();
 });
 

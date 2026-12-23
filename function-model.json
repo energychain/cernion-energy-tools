@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "2904ed457fa48764fd7757e3f0c524a2b27b454e2b68547489b3f2972f28efd9",
+  "sourceHash": "0e98eff7c05ab5160b7065fa9b1227dba17299925711979706b48f9d3affde78",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1100,
+    "indexOperationCount": 1120,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -9330,7 +9330,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -9511,6 +9519,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -9974,6 +9986,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -10039,6 +10055,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -13307,7 +13327,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -13496,6 +13524,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -13939,6 +13971,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -14004,6 +14040,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -21962,7 +22002,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -22159,6 +22207,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -22614,6 +22666,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -22679,6 +22735,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -32952,7 +33012,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -33141,6 +33209,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -33600,6 +33672,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -33665,6 +33741,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -37231,7 +37311,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -37428,6 +37516,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -37891,6 +37983,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -37956,6 +38052,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -57668,7 +57768,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -57857,6 +57965,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -58300,6 +58412,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -58365,6 +58481,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -68294,7 +68414,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -68487,6 +68615,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -68942,6 +69074,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -69007,6 +69143,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -74273,7 +74413,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -74454,6 +74602,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -74897,6 +75049,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -74962,6 +75118,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -80028,7 +80188,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -80225,6 +80393,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -80676,6 +80848,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -80741,6 +80917,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -86388,7 +86568,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -86577,6 +86765,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -87032,6 +87224,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -87097,6 +87293,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -89674,7 +89874,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -89855,6 +90063,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -90298,6 +90510,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -90363,6 +90579,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -92633,7 +92853,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -92838,6 +93066,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -93305,6 +93537,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -93370,6 +93606,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -101808,7 +102048,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -102009,6 +102257,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -102480,6 +102732,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -102545,6 +102801,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -115907,7 +116167,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -116096,6 +116364,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -116571,6 +116843,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -116636,6 +116912,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -128863,7 +129143,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -129152,6 +129440,10 @@
         {
           "kind": "service",
           "ref": "src/execution-trace.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -129703,6 +129995,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -129768,6 +130064,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -132392,7 +132692,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -132573,6 +132881,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -133024,6 +133336,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -133089,6 +133405,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -137850,7 +138170,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -138047,6 +138375,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -138510,6 +138842,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -138575,6 +138911,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -142679,7 +143019,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -142884,6 +143232,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -143343,6 +143695,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -143408,6 +143764,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -147640,7 +148000,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -147825,6 +148193,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -148272,6 +148644,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -148337,6 +148713,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -152636,7 +153016,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -152817,6 +153205,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -153264,6 +153656,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -153329,6 +153725,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -167432,7 +167832,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-backlog.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -167444,6 +167852,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-meeting.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-priorities.js"
         },
         {
@@ -167452,7 +167864,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-source-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-state.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-table-view.js"
         },
         {
           "kind": "service",
@@ -167637,6 +168057,14 @@
         {
           "kind": "service",
           "ref": "src/failure-signals.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection-actions.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -168305,6 +168733,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -177580,7 +178012,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -177841,6 +178281,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -178292,6 +178736,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -178357,6 +178805,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -185143,7 +185595,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -185340,6 +185800,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -185799,6 +186263,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -185864,6 +186332,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -207839,7 +208311,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -208028,6 +208508,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/fault-injection.js"
         },
         {
           "kind": "service",
@@ -208499,6 +208983,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -208564,6 +209052,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -212146,7 +212638,7 @@
       },
       {
         "service": "api",
-        "ref": "services/api.service.js:542: dynamic emission"
+        "ref": "services/api.service.js:543: dynamic emission"
       },
       {
         "service": "api",
@@ -212429,6 +212921,14 @@
         "ref": "src/job-store.js:67: dynamic emission"
       },
       {
+        "service": "packages",
+        "ref": "src/job-store.js:67: dynamic emission"
+      },
+      {
+        "service": "packages",
+        "ref": "src/llm-client.js:228: dynamic emission"
+      },
+      {
         "service": "personal-agent-work-out-loud-listener",
         "ref": "services/personal-agent-work-out-loud-listener.service.js:30: dynamic listener"
       },
@@ -212505,6 +213005,14 @@
         "ref": "src/llm-client.js:228: dynamic emission"
       },
       {
+        "service": "self-diagnosis",
+        "ref": "src/job-store.js:67: dynamic emission"
+      },
+      {
+        "service": "self-diagnosis",
+        "ref": "src/llm-client.js:228: dynamic emission"
+      },
+      {
         "service": "shared-service-agent",
         "ref": "src/job-store.js:67: dynamic emission"
       },
@@ -212530,7 +213038,7 @@
       },
       {
         "service": "notices",
-        "ref": "services/shared-service-notices.service.js:421: spread event handlers"
+        "ref": "services/shared-service-notices.service.js:494: spread event handlers"
       },
       {
         "service": "notices",

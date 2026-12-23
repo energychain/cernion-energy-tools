@@ -1,0 +1,18 @@
+id: anmeldung_anlage
+label: Anmeldung einer Anlage beim Netzbetreiber
+inputKind: formular
+casetype: netzanschlussbegehren
+description: >-
+  Ein Anmeldeformular, eine E-Mail oder ein Anruf, mit dem ein Kunde oder Installateur eine
+  Erzeugungsanlage, einen Speicher, eine Wallbox, eine Wärmepumpe, Baustrom, einen neuen
+  Hausanschluss oder eine Leistungserhöhung beim Netzbetreiber anmeldet oder dazu nachfragt.
+examples:
+  - Anmeldeformular einer PV-Anlage mit Speicher
+  - Rückfrage eines Installateurs zum Stand einer Anmeldung
+  - Kunde fragt, ob er seine Wallbox anmelden muss
+firstAnswer:
+  - was_es_ist
+  - was_drinsteht
+  - bedeutung_fuer_rolle
+  - naechster_pruefschritt
+  - fall_angebot

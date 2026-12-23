@@ -255,6 +255,32 @@ module.exports = {
         return require('../src/case-priorities').priorities(docs, { model: current?.model });
       }
     ),
+    // Backlog and aging (Klärfall-Kern VL-26): age, idle time, blocker, overdue review days and
+    // lifecycle per case and per responsible role; no persons.
+    caseBacklog: action(
+      'GET /backlog',
+      'Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        if (!require('../src/pilot-metrics').mayReadMetrics(p.roles))
+          throw new Errors.MoleculerClientError(
+            'The backlog requires a management role',
+            403,
+            'WORKBENCH_FORBIDDEN'
+          );
+        const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+        return require('../src/case-backlog').backlog(docs, {
+          role: ctx.params.role || '',
+          includeClosed: ctx.params.includeClosed === true || ctx.params.includeClosed === 'true',
+          limit: Number(ctx.params.limit) || 50,
+        });
+      },
+      {
+        role: { type: 'string', optional: true, max: 120 },
+        includeClosed: { type: 'boolean', optional: true, convert: true },
+        limit: { type: 'number', optional: true, convert: true, integer: true, min: 1, max: 500 },
+      }
+    ),
     'activities.list': action(
       'GET /activities',
       'Return the Workbench Activity Taxonomy for energy utility chat routing',
@@ -634,6 +660,9 @@ module.exports = {
       },
       { domain: { type: 'string', optional: true } }
     ),
+    // Fault injection for acceptance tests (RFP IR-005): only for tenants listed in
+    // CET_FAULT_INJECTION_TENANTS and only for tenant or platform admins; otherwise 404.
+    ...require('../src/fault-injection-actions'),
     // The stored case state as audit export (RFP FR-INT-003, AI-002, FR-EVI-004/005, FR-UI-004):
     // envelope with origin and corrections, readiness, route, versions in force per turn.
     // Every case of the tenant the caller may see, without the inbox page limit: the case list of
@@ -657,7 +686,7 @@ module.exports = {
     ),
     'cases.state': action(
       'GET /cases/:caseId/state',
-      'Case envelope, readiness, route, corrections, versions and provenance layers of a visible case',
+      'Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case',
       async function (ctx) {
         const p = principal(ctx, ctx.params);
         await this.loadVisibleCase(ctx, p, ctx.params.caseId);
@@ -673,6 +702,8 @@ module.exports = {
           turn: state.turn,
           envelope: caseState.envelopeOf(state),
           readiness: { ...caseState.readinessOf(state), computedAt: new Date().toISOString() },
+          // Klärfall-Kern (VL-24/25): steering core and lifecycle with its history.
+          core: require('../src/case-core').coreView(state),
           versions: state.versions || [],
           // RFP AI-001: the steps per turn with method class and component.
           processing: state.processing || [],
@@ -684,6 +715,8 @@ module.exports = {
           ruleRefs: state.ruleRefs || [],
           triageRequest: state.triageRequest || null,
           decisionRequest: state.decisionRequest || null,
+          // RFP IR-005: sources that failed and have not answered since, with their retries.
+          sourceOutages: state.sourceOutages || [],
           // RFP FR-INT-004: evidence, claims and corrections with their layer (extraction,
           // interpretation, human addition or correction) and the fingerprint of each extraction.
           provenance: caseState.provenanceOf(state),
@@ -2479,6 +2512,14 @@ module.exports = {
     async caseMetricsEvidence(p) {
       const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
       return require('../src/pilot-metrics').metricsEvidence(docs, p.roles || []);
+    },
+    // The backlog as chat evidence (Klärfall-Kern VL-26); figures for management roles only.
+    async caseBacklogEvidence(p, role) {
+      const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+      return require('../src/case-backlog').backlogEvidence(docs, p.roles || [], {
+        role,
+        mayRead: require('../src/pilot-metrics').mayReadMetrics,
+      });
     },
     safeUserContext(profile) {
       if (!profile) return null;

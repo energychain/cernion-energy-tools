@@ -203,6 +203,17 @@ function wholeTurnEvidence(evidence = []) {
   return [...bySource].map(([source, parts]) => ({ source, content: parts.join('\n\n') }));
 }
 
+// The files of the case as the answer read them (inventory, tables with their rows, digests or
+// sections), one entry per file, for the step that writes a missing work order or section.
+function caseDocumentTexts(evidence = []) {
+  const byFile = new Map();
+  for (const hit of Array.isArray(evidence) ? evidence : []) {
+    if (hit?.retrievalSource !== 'documents' || hit.metadata?.ownConversation !== true) continue;
+    byFile.set(hit.source, [...(byFile.get(hit.source) || []), String(hit.value || '')]);
+  }
+  return [...byFile].map(([source, parts]) => ({ source, content: parts.join('\n') }));
+}
+
 async function reviewTurnReply(
   reply,
   caseState,
@@ -223,6 +234,7 @@ async function reviewTurnReply(
   // A fallback is no answer to correct: a revision would turn it into an invented one (TWL).
   if (!caseState || !reply?.responseText || reply.answerStatus === 'fallback') return reply;
   const turnEvidence = wholeTurnEvidence(evidence);
+  const caseDocuments = caseDocumentTexts(evidence);
   // File names the answer may cite: the turn's sources and attachments and the person's messages.
   const files = require('./source-file-names');
   const knownFiles = [
@@ -240,6 +252,7 @@ async function reviewTurnReply(
       tenantId,
       unsourced,
       turnEvidence,
+      caseDocuments,
       questions,
       assignments,
       logger,
@@ -351,6 +364,7 @@ async function envelopeCommand(service, p, envelope, turnAction) {
 
 module.exports = {
   wholeTurnEvidence,
+  caseDocumentTexts,
   envelopeCommand,
   reflections,
   caseStateView,
