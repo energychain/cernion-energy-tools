@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `3d705e1d88415ad1f7b1a797ab0c51a040c34b14a96d814d6bf70d25420c964b`
+Source SHA-256: `eb4dfe822d8c79639db5ecccd485fb541d3d20a5306695540e239f0a522e8e66`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1117.
+Operation index entries without action: 20/1120.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.
@@ -483,7 +483,7 @@ None.
 - fn-vdmi-portfolio-gatekeeping
 - fn-vnb-100-tage-assessment
 
-## unresolvedStaticEvents (122)
+## unresolvedStaticEvents (124)
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:228: dynamic emission"}
@@ -549,7 +549,7 @@ None.
 - {"service":"mastr-quality","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"model-activation","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"model-activation","ref":"src/llm-client.js:228: dynamic emission"}
-- {"service":"nova","ref":"services/nova.service.js:1079: dynamic emission"}
+- {"service":"nova","ref":"services/nova.service.js:1110: dynamic emission"}
 - {"service":"nova","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"object-store","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"object-store","ref":"src/llm-client.js:228: dynamic emission"}
@@ -579,6 +579,8 @@ None.
 - {"service":"residual-load","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"role-proposals","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"role-proposals","ref":"src/llm-client.js:228: dynamic emission"}
+- {"service":"self-diagnosis","ref":"src/job-store.js:67: dynamic emission"}
+- {"service":"self-diagnosis","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"shared-service-agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"shared-service-agent","ref":"src/llm-client.js:228: dynamic emission"}
 - {"service":"journal","ref":"src/job-store.js:67: dynamic emission"}

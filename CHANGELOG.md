@@ -17,6 +17,93 @@
   turn's own capabilities, operations or functions (`currentTaskOnly` of
   `knowledge-needs.selectAsk`). A need of a neighbouring function of the person is held back
   and stays open; it is not used up.
+## Unreleased — A file without text no longer fails the turn
+
+- In practice, a file sent while Open WebUI was still extracting its text ended the whole turn
+  with "Bitte aktiviere OCR …" (422), and the message itself went unanswered.
+- A chat file without readable text is now set aside before filing. It goes to the intake
+  clarification path (RFP FR-INT-005) with the reason (text recognition still running, or scanned
+  pages without text recognition), stays open in the case, and the rest of the message is
+  answered. Direct document filing through the API keeps its 422.
+## Unreleased — HITL decisions take effect again, bound to the requested item and role
+
+- Approvals and rejections of learned project checks (RFP FR-AUD-003) did not take effect: the
+  workbench listener for `hitl.item.resolved` read the event data from the wrong argument. The
+  decision now counts only on the HITL item CET requested for that check (its id is kept on the
+  check as `hitlItemId`), in the check's tenant, and by a person holding the approving role
+  (`ROLE_TENANT_ADMIN` by default). The approval item is created in the check's tenant. A check
+  that waited for approval before this change has no recorded item and keeps waiting.
+- NOVA decisions with a HITL item moved neither to approved nor to rejected when the item was
+  decided; MaStR deltas did not reach NOVA and the decision feed did not forward ZNP updates as
+  sent. These listeners read the event data again. A HITL decision on a NOVA item counts only
+  in the decision's tenant and, when the item names deciding roles, by a person holding one.
+- A requested cache refresh of a data source was never carried out; the refresh runs again. VDMI's
+  event ingest reads the event data again, records it in the tenant the event names when the
+  emitter sends none, and keeps the stored revision of a new matrix.
+## Unreleased — Internal proof of the case core with an invoicing process; the next action persists
+
+- A synthetic proof takes the invoicing of a consulting mandate (time sheet → invoice → payment)
+  through the case core and checks five outcome stages: a sent invoice does not close the case, the
+  booked payment does, a charge-back reopens it (invented values only).
+- Found and fixed with it: a turn whose update named no primary next action dropped the one in
+  force and its review day. An explicit primary next action now stays until a new one replaces it.
+
+
+## Unreleased — A meeting passed on to a case is kept with decisions, assumptions and next session
+
+- Minutes or a summary of a meeting about the case are read as a meeting (graded understanding of
+  the input, no signal words). Decisions recorded there enter the case's decisions with the minutes
+  as evidence, assumptions become open hypotheses, and the meeting is kept with responsible role and
+  next session. Without the minutes as evidence no meeting is kept.
+- The next session fills the review day, the responsible role the owner of the primary next action,
+  where those are still empty. The answer notes "Besprechung „…“ im Fall festgehalten: …".
+
+## Unreleased — A follow-up date is not read as the case deadline
+
+- In practice, a request to set a follow-up ("Wiedervorlage") for tomorrow produced two notices
+  the next day: the correct follow-up notice, and a deadline notice because the understanding had
+  also stored the date as the case deadline.
+- The understanding instruction now says that a date on which a task is to be brought up again or
+  chased is the task's `controlDate`, not a deadline of the case. No new gate.
+
+## Unreleased — Backlog and aging of the cases per role
+
+- New `GET /api/workbench/backlog` (management roles): per case age, idle days, blocker class,
+  primary next action, review day and days overdue, open/closed/reopened; a summary and the open
+  cases per responsible role. `role` narrows to one role, `includeClosed` lists closed cases too.
+- In the chat, a question about what is left lying, overdue or waiting (graded understanding signal
+  `backlogQuestion`, optionally with the role named) is answered from the same view; no read tool
+  runs for it. Other roles hear that the view exists, not its figures. Cases and roles only.
+
+## Unreleased — Weekly self-diagnosis: "Woran ich gescheitert bin"
+
+- Once a week CET bundles per tenant why its turns of the last 7 days broke off (a source not
+  usable, an answer only in reduced operation, a part of the output not delivered, no regular
+  answer) and which of its check rules fired (failure signals), each with count, share of all
+  turns, trend against the previous 7 days and at most one example (`src/self-diagnosis.js`,
+  `services/self-diagnosis.service.js`).
+- Examples hold structured data only (source, status, phase, timings), never text of the
+  conversation. A value that could be an identifier, a name or an address is shown as `withheld`,
+  and an example holding one is left out. The report reads only status fields of the turn
+  transcripts (new protected `turn-transcript.diagnostics`) and kind, reason and source type of the
+  failure signals (new protected `failure-signals.window`).
+- On a separate path a development proposal names for the strongest reasons what to change, why and
+  how to check it, in prose. It receives only the anonymised report, is stored apart and marked as
+  a proposal, is never applied, and items with code or a patch are dropped (phase `self_diagnosis`
+  in the function register). Without a proposal the report stays.
+- Operators read the latest report and proposal via `GET /api/self-diagnosis/latest` (support and
+  tenant administration of the tenant); administration starts a run via
+  `POST /api/self-diagnosis/run`. `CET_SELF_DIAGNOSIS=off` stops the generation.
+
+## Unreleased — Each case keeps a steering core and closes only with evidence
+
+- Every case carries the last secured step (only with evidence of the case; a sent or announced
+  step is not secured), the target state, a blocker class (eight classes) and exactly one primary
+  next action with owner role and review day. Changes of step and blocker are kept in a history.
+- A case is closed only when the person reports or asks for it and each closure criterion has
+  evidence. Otherwise it stays open and the answer names the criterion without evidence. A closed
+  case reopens only with a reason. The background reflection never closes a case.
+- The case view (`cases.state`) shows the core and the lifecycle state. See `docs/case-core.md`.
 
 ## Unreleased — CET learns classification rules from approved corrections (Mitdenken 3.2)
 
@@ -40,6 +127,7 @@
   (`needs_review`). `GET /api/workbench/case-rules` lists the rules and
   `POST /api/workbench/case-rules/:ruleId/retire` retires one, both for the tenant administration.
   `CET_CORRECTION_LEARNING=false` switches learning and learned rules off.
+
 ## Unreleased — earlier CET answers as secondary evidence
 
 - Session evidence from an earlier case (CET's own earlier answer) stays usable, but is now marked
@@ -47,6 +135,7 @@
   documents and this turn's reads. The answer dossier tells the model that primary sources win on
   conflict and that statements an earlier answer made about past lookups, aborts or missing hits only
   describe that point in time. Statements a person recorded (`memory`) are unchanged.
+
 ## Unreleased — The main chat offers to continue an input as a case of a package
 
 - When the tenant uses a chat package (assigned, enabled in the setup), the main chat's

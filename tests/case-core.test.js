@@ -1,0 +1,239 @@
+'use strict';
+
+// Klärfall-Kern (VL-24, VL-25): steering core, closure gate, reopening and history.
+const {
+  CASE_UPDATE_SCHEMA,
+  applyCaseUpdate,
+  caseStateView,
+  createCaseState,
+  mergeReflection,
+  normalizeCaseState,
+} = require('../src/case-state');
+const { lifecycleNotice, missingClosureEvidence } = require('../src/case-core');
+
+const evidence = (ref, content) => ({
+  ref,
+  kind: 'user_reported',
+  source: 'Nachricht der Person',
+  content,
+  timeRef: '',
+  scope: '',
+});
+const criteria = ['Zahlungseingang verbucht', 'Stundennachweis vom Mandanten abgenommen'];
+
+function started() {
+  return applyCaseUpdate(createCaseState(), {
+    evidence: [evidence('n1', 'Stundennachweis November an den Mandanten geschickt.')],
+    closureCriteria: criteria,
+    nextActions: [{ action: 'Abnahme des Stundennachweises nachhalten', role: 'Mandatsführung' }],
+    caseCore: {
+      lastSecuredStep: 'Stundennachweis erstellt',
+      lastSecuredStepRefs: ['n1'],
+      targetState: 'Rechnung bezahlt und verbucht',
+      blockerClass: 'rueckmeldung_extern',
+      primaryNextAction: { action: '', ownerRole: '', reviewDay: '' },
+    },
+  });
+}
+
+describe('case core', () => {
+  it('starts open with an empty core; older states get the defaults', () => {
+    const state = createCaseState();
+    expect(state.core).toEqual({
+      lastSecuredStep: null,
+      targetState: '',
+      blockerClass: 'keiner',
+      primaryNextAction: null,
+    });
+    expect(state.lifecycle).toMatchObject({ state: 'open', history: [] });
+    const older = { ...createCaseState() };
+    delete older.core;
+    delete older.lifecycle;
+    delete older.closureEvidence;
+    expect(normalizeCaseState(older)).toMatchObject({
+      core: { blockerClass: 'keiner' },
+      lifecycle: { state: 'open' },
+      closureEvidence: [],
+    });
+  });
+
+  it('is part of the case update schema', () => {
+    for (const field of ['caseCore', 'closureEvidence', 'lifecycleRequest']) {
+      expect(CASE_UPDATE_SCHEMA.properties).toHaveProperty(field);
+      expect(CASE_UPDATE_SCHEMA.required).toContain(field);
+    }
+  });
+
+  it('takes a secured step only with evidence and keeps the history', () => {
+    const state = started();
+    expect(state.core.lastSecuredStep).toEqual({
+      step: 'Stundennachweis erstellt',
+      evidenceIds: ['E1'],
+      turn: 1,
+    });
+    expect(state.core.blockerClass).toBe('rueckmeldung_extern');
+    expect(state.lifecycle.history.map((entry) => entry.kind)).toEqual([
+      'last_secured_step',
+      'blocker',
+    ]);
+    const unsecured = applyCaseUpdate(state, {
+      caseCore: { lastSecuredStep: 'Rechnung versendet', lastSecuredStepRefs: [] },
+    });
+    expect(unsecured.core.lastSecuredStep.step).toBe('Stundennachweis erstellt');
+    expect(unsecured.violations.at(-1)).toMatchObject({ rule: 'unsecured_step' });
+  });
+
+  it('derives exactly one next action, an explicit one wins', () => {
+    const state = started();
+    expect(state.core.primaryNextAction).toEqual({
+      action: 'Abnahme des Stundennachweises nachhalten',
+      ownerRole: 'Mandatsführung',
+      reviewDay: '',
+      derived: true,
+    });
+    const explicit = applyCaseUpdate(state, {
+      caseCore: {
+        primaryNextAction: {
+          action: 'Zahlungseingang prüfen',
+          ownerRole: 'Buchhaltung',
+          reviewDay: '2027-01-15',
+        },
+      },
+    });
+    expect(explicit.core.primaryNextAction).toEqual({
+      action: 'Zahlungseingang prüfen',
+      ownerRole: 'Buchhaltung',
+      reviewDay: '2027-01-15',
+      derived: false,
+    });
+    const badDay = applyCaseUpdate(state, {
+      caseCore: { primaryNextAction: { action: 'X', ownerRole: '', reviewDay: '15.01.2027' } },
+    });
+    expect(badDay.core.primaryNextAction.reviewDay).toBe('');
+  });
+});
+
+describe('closure gate', () => {
+  const close = { kind: 'close', basis: 'Das ist erledigt.', reason: '' };
+
+  it('refuses to close without closure criteria', () => {
+    const state = applyCaseUpdate(createCaseState(), { lifecycleRequest: close });
+    expect(state.lifecycle.state).toBe('open');
+    expect(state.lifecycle.closureBlocked).toMatchObject({ reason: 'no_criteria' });
+    expect(lifecycleNotice(state)).toMatch(/kein Abschlusskriterium/);
+    expect(missingClosureEvidence(state)).toBeNull();
+  });
+
+  it('refuses to close while a criterion has no evidence, sending is no evidence', () => {
+    const state = applyCaseUpdate(started(), {
+      evidence: [evidence('n2', 'Rechnung R-2027-001 am 3.1. versendet.')],
+      closureCriteria: criteria,
+      closureEvidence: [{ criterion: criteria[1], evidenceRefs: ['n2'] }],
+      lifecycleRequest: close,
+    });
+    expect(state.lifecycle.state).toBe('open');
+    expect(state.lifecycle.closureBlocked).toEqual({
+      turn: 2,
+      reason: 'missing_evidence',
+      criteria: ['Zahlungseingang verbucht'],
+    });
+    expect(lifecycleNotice(state)).toBe(
+      'Abschluss noch nicht möglich: Es fehlt der Nachweis für „Zahlungseingang verbucht“. Ein Versand oder eine Ticketanlage genügt dafür nicht.'
+    );
+    // The next turn without a request no longer reports it.
+    const next = applyCaseUpdate(state, { closureCriteria: criteria });
+    expect(next.lifecycle.closureBlocked).toBeNull();
+    expect(lifecycleNotice(next)).toBe('');
+  });
+
+  it('closes when every criterion has evidence, then reopens only with a reason', () => {
+    const withAcceptance = applyCaseUpdate(started(), {
+      evidence: [evidence('n2', 'Mandant hat den Stundennachweis abgenommen.')],
+      closureCriteria: criteria,
+      closureEvidence: [{ criterion: criteria[1], evidenceRefs: ['n2'] }],
+    });
+    const closed = applyCaseUpdate(withAcceptance, {
+      evidence: [evidence('n3', 'Zahlungseingang 4.760,00 EUR am 20.1. verbucht.')],
+      closureCriteria: criteria,
+      closureEvidence: [{ criterion: criteria[0], evidenceRefs: ['n3'] }],
+      lifecycleRequest: close,
+    });
+    expect(closed.closureEvidence).toEqual([
+      { criterion: criteria[0], evidenceIds: ['E3'] },
+      { criterion: criteria[1], evidenceIds: ['E2'] },
+    ]);
+    expect(closed.lifecycle).toMatchObject({ state: 'closed', closedTurn: 3 });
+    expect(lifecycleNotice(closed)).toMatch(/abgeschlossen/);
+
+    const noReason = applyCaseUpdate(closed, {
+      closureCriteria: criteria,
+      lifecycleRequest: { kind: 'reopen', basis: '', reason: '' },
+    });
+    expect(noReason.lifecycle.state).toBe('closed');
+    const reopened = applyCaseUpdate(closed, {
+      closureCriteria: criteria,
+      lifecycleRequest: { kind: 'reopen', basis: '', reason: 'Zahlung wurde zurückgebucht' },
+    });
+    expect(reopened.lifecycle.state).toBe('reopened');
+    expect(lifecycleNotice(reopened)).toBe(
+      'Der Fall ist wieder geöffnet: Zahlung wurde zurückgebucht.'
+    );
+    expect(
+      reopened.lifecycle.history.filter((e) => e.kind === 'lifecycle').map((e) => e.to)
+    ).toEqual(['closed', 'reopened']);
+  });
+
+  it('the background reflection never closes a case', () => {
+    const state = applyCaseUpdate(started(), {
+      evidence: [evidence('n2', 'Abgenommen.'), evidence('n3', 'Bezahlt.')],
+      closureCriteria: criteria,
+      closureEvidence: [
+        { criterion: criteria[0], evidenceRefs: ['n3'] },
+        { criterion: criteria[1], evidenceRefs: ['n2'] },
+      ],
+    });
+    const merged = mergeReflection(state, {
+      turn: state.turn,
+      delta: { lifecycleRequest: { kind: 'close', basis: 'x', reason: '' } },
+    });
+    expect((merged.state || merged).lifecycle.state).toBe('open');
+  });
+
+  it('shows the core in the case view', () => {
+    expect(caseStateView(started()).core).toMatchObject({
+      targetState: 'Rechnung bezahlt und verbucht',
+      lifecycle: { state: 'open' },
+      primaryNextAction: { action: 'Abnahme des Stundennachweises nachhalten' },
+    });
+  });
+});
+
+describe('primary next action across turns', () => {
+  it('stays until a new one replaces it; a derived one follows the next actions', () => {
+    const explicit = applyCaseUpdate(createCaseState(), {
+      caseCore: {
+        lastSecuredStep: '',
+        lastSecuredStepRefs: [],
+        targetState: '',
+        blockerClass: 'keiner',
+        primaryNextAction: {
+          action: 'Zahlung prüfen',
+          ownerRole: 'Buchhaltung',
+          reviewDay: '2027-01-27',
+        },
+      },
+    });
+    const kept = applyCaseUpdate(explicit, {
+      caseCore: { primaryNextAction: { action: '', ownerRole: '', reviewDay: '' } },
+    });
+    expect(kept.core.primaryNextAction).toMatchObject({ action: 'Zahlung prüfen', derived: false });
+    const derived = applyCaseUpdate(createCaseState(), {
+      nextActions: [{ action: 'Beleg anfordern', role: 'Buchhaltung' }],
+    });
+    const later = applyCaseUpdate(derived, {
+      nextActions: [{ action: 'Beleg prüfen', role: 'Buchhaltung' }],
+      caseCore: { primaryNextAction: { action: '', ownerRole: '', reviewDay: '' } },
+    });
+    expect(later.core.primaryNextAction).toMatchObject({ action: 'Beleg prüfen', derived: true });
+  });
+});
