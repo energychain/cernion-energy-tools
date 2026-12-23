@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — Weekly self-diagnosis: "Woran ich gescheitert bin"
+
+- Once a week CET bundles per tenant why its turns of the last 7 days broke off (a source not
+  usable, an answer only in reduced operation, a part of the output not delivered, no regular
+  answer) and which of its check rules fired (failure signals), each with count, share of all
+  turns, trend against the previous 7 days and at most one example (`src/self-diagnosis.js`,
+  `services/self-diagnosis.service.js`).
+- Examples hold structured data only (source, status, phase, timings), never text of the
+  conversation. A value that could be an identifier, a name or an address is shown as `withheld`,
+  and an example holding one is left out. The report reads only status fields of the turn
+  transcripts (new protected `turn-transcript.diagnostics`) and kind, reason and source type of the
+  failure signals (new protected `failure-signals.window`).
+- On a separate path a development proposal names for the strongest reasons what to change, why and
+  how to check it, in prose. It receives only the anonymised report, is stored apart and marked as
+  a proposal, is never applied, and items with code or a patch are dropped (phase `self_diagnosis`
+  in the function register). Without a proposal the report stays.
+- Operators read the latest report and proposal via `GET /api/self-diagnosis/latest` (support and
+  tenant administration of the tenant); administration starts a run via
+  `POST /api/self-diagnosis/run`. `CET_SELF_DIAGNOSIS=off` stops the generation.
 ## Unreleased — Each case keeps a steering core and closes only with evidence
 
 - Every case carries the last secured step (only with evidence of the case; a sent or announced

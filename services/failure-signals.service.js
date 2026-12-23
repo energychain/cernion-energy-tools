@@ -285,6 +285,29 @@ module.exports = {
         };
       },
     },
+    // Internal (protected): kind, reason and source types of the tenant's signals in [from, to),
+    // oldest first, without conversation, turn, function or source references; read by the weekly
+    // self-diagnosis (src/self-diagnosis.js).
+    window: {
+      visibility: 'protected',
+      params: {
+        tenantId: { type: 'string', min: 1, max: 200 },
+        from: { type: 'string', max: 40 },
+        to: { type: 'string', max: 40 },
+      },
+      async handler(ctx) {
+        const { tenantId, from, to } = ctx.params;
+        return (await this.signals(tenantId, from))
+          .filter((signal) => String(signal.at) < to)
+          .reverse()
+          .map((signal) => ({
+            at: signal.at,
+            kind: signal.kind,
+            ...(signal.reason ? { reason: signal.reason } : {}),
+            sources: (signal.sources || []).map((item) => item?.source).filter(Boolean),
+          }));
+      },
+    },
     // Internal: later steps (runtime fixes, issues, PRs) move cases through this.
     setCaseStatus: {
       visibility: 'protected',
