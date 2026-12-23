@@ -1578,6 +1578,13 @@ const UPDATE_INSTRUCTION = [
 ].join(' ');
 
 // The case state as the model reads it: ids, kinds and statuses, without internal history.
+// The steering core of the case as the model sees it (Klärfall-Kern VL-24).
+function promptCore(state) {
+  const { lastSecuredStep, targetState, blockerClass, primaryNextAction } =
+    require('./case-core').coreView(state);
+  return { lastSecuredStep, targetState, blockerClass, primaryNextAction };
+}
+
 function stateForPrompt(state) {
   return {
     workIntent: state.workIntent,
@@ -1627,12 +1634,7 @@ function stateForPrompt(state) {
     })),
     decisions: state.decisions.map(({ id, statement, status }) => ({ id, statement, status })),
     closureCriteria: list(state.closureCriteria),
-    core: (({ lastSecuredStep, targetState, blockerClass, primaryNextAction }) => ({
-      lastSecuredStep,
-      targetState,
-      blockerClass,
-      primaryNextAction,
-    }))(require('./case-core').coreView(state)),
+    core: promptCore(state),
     lifecycle: { state: require('./case-core').coreView(state).lifecycle.state },
     boundaries: state.boundaries,
     deliverable: state.deliverable,

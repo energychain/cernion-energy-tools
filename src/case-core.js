@@ -117,22 +117,28 @@ function derivedNextAction(state) {
   };
 }
 
+// A new last secured step is taken only with evidence of the case.
+function keepSecuredStep(state, core, update, { turn, resolve, violations }) {
+  const step = text(update.lastSecuredStep);
+  if (!step || key(step) === key(core.lastSecuredStep?.step)) return;
+  const evidenceIds = resolve(update.lastSecuredStepRefs).slice(0, MAX_REFS);
+  if (!evidenceIds.length) {
+    violations.push({ turn, rule: 'unsecured_step', step });
+    return;
+  }
+  recordHistory(state, {
+    turn,
+    kind: 'last_secured_step',
+    from: core.lastSecuredStep?.step || '',
+    to: step,
+  });
+  core.lastSecuredStep = { step, evidenceIds, turn };
+}
+
 function keepCore(state, update, { turn, resolve, violations }) {
   const core = { ...emptyCore(), ...state.core };
   if (update && typeof update === 'object') {
-    const step = text(update.lastSecuredStep);
-    if (step && key(step) !== key(core.lastSecuredStep?.step)) {
-      const evidenceIds = resolve(update.lastSecuredStepRefs).slice(0, MAX_REFS);
-      if (evidenceIds.length) {
-        recordHistory(state, {
-          turn,
-          kind: 'last_secured_step',
-          from: core.lastSecuredStep?.step || '',
-          to: step,
-        });
-        core.lastSecuredStep = { step, evidenceIds, turn };
-      } else violations.push({ turn, rule: 'unsecured_step', step });
-    }
+    keepSecuredStep(state, core, update, { turn, resolve, violations });
     const target = text(update.targetState);
     if (target) core.targetState = target;
     const blocker = oneOf(update.blockerClass, BLOCKER_CLASSES, core.blockerClass);
@@ -260,9 +266,9 @@ function lifecycleNotice(state) {
     const criteria = blocked.criteria.map((c) => '„' + c + '“').join(', ');
     return `Abschluss noch nicht möglich: Es fehlt der Nachweis für ${criteria}. Ein Versand oder eine Ticketanlage genügt dafür nicht.`;
   }
-  const change = lifecycle.history
-    .filter((entry) => entry.kind === 'lifecycle' && entry.turn === state.turn)
-    .at(-1);
+  const change = lifecycle.history.findLast(
+    (entry) => entry.kind === 'lifecycle' && entry.turn === state.turn
+  );
   if (change?.to === 'closed')
     return 'Der Fall ist abgeschlossen: Für jedes Abschlusskriterium liegt ein Nachweis vor.';
   if (change?.to === 'reopened')
