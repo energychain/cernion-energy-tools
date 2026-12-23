@@ -191,4 +191,12 @@ test('provider diagnostics name a rejected schema without echoing the request', 
   });
   expect(llmErrorDetails(echoed).providerMessage).toBe('Invalid value at …');
   expect(JSON.stringify(llmErrorDetails(echoed))).not.toContain('PRIVATE');
+  const unclosed = Object.assign(new Error(`Bad request ${'„x'.repeat(20000)}`), { status: 400 });
+  const started = Date.now();
+  expect(llmErrorDetails(unclosed).providerMessage).toBeUndefined();
+  expect(Date.now() - started).toBeLessThan(500);
+  const typographic = Object.assign(new Error('Field „PRIVATE“ is not allowed; quote it'), {
+    status: 400,
+  });
+  expect(llmErrorDetails(typographic).providerMessage).toBe('Field … is not allowed');
 });

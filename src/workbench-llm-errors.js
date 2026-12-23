@@ -6,8 +6,32 @@
 // serving"). Only that clause, and only as plain words: providers echo offending request values
 // after it, in quotes or after a colon, so URLs, quoted text, digits and the rest stay out.
 const PROVIDER_MESSAGE_MAX = 160;
+const QUOTE_PAIRS = new Map([
+  ['"', '"'],
+  ["'", "'"],
+  ['„', '“'],
+]);
+// Each quoted span becomes "…"; one pass, an unclosed quote stays as it is.
+function withoutQuoted(text) {
+  const unclosed = new Set();
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const close = QUOTE_PAIRS.get(text[i]);
+    const end = close && !unclosed.has(text[i]) ? text.indexOf(close, i + 1) : -1;
+    if (close && end < 0) unclosed.add(text[i]);
+    if (end < 0) {
+      out += text[i];
+      i += 1;
+    } else {
+      out += '…';
+      i = end + 1;
+    }
+  }
+  return out;
+}
 function providerMessage(raw) {
-  const unquoted = raw.replace(/https?:\/\/\S+/gu, '').replace(/"[^"]*"|'[^']*'|„[^“]*“/gu, '…');
+  const unquoted = withoutQuoted(raw.replace(/https?:\/\/\S+/gu, ''));
   const clause = unquoted
     .slice(unquoted.lastIndexOf('] ') + 1)
     .split(/[:;,.(]\s?/u)[0]
