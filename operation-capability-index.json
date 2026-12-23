@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "c5cdcdccdd5f8d2ab2cd0c83fff70ef04e5ceb9d3fe0196d64caf5e525ec8c47",
+  "sourceOpenApiHash": "f21fc5765ab23fa9f0b0bdd3f697e36c9e5f8bbd03e86d91734d3b1e21a8ec72",
   "coverage": {
-    "rawOperationCount": 1382,
-    "operationCount": 1117,
-    "agentableCount": 1115,
+    "rawOperationCount": 1383,
+    "operationCount": 1118,
+    "agentableCount": 1116,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 496,
       "admin": 25,
       "object_store_write": 300,
       "process_step": 28,
-      "process_start": 62,
+      "process_start": 63,
       "advisory_plan": 50,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1097,
+    "resolvedActionCount": 1098,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -11903,6 +11903,91 @@
         "negativeCues": [],
         "examples": [
           "Please make one version of a cet companion block the active one"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_markReturnPath",
+      "method": "POST",
+      "path": "/api/companion/blocks/:id/return-path",
+      "service": "companion",
+      "action": "companion.markReturnPath",
+      "summary": "Mark a CET Companion block as return path (Rückweg) or unmark it",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.mark_return_path"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "enabled",
+            "in": "body",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "mark",
+          "return",
+          "path",
+          "cet",
+          "block",
+          "as",
+          "(rückweg)",
+          "or",
+          "unmark",
+          "it"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please mark a cet companion block as return path (rückweg) or unmark it"
         ],
         "synonyms": [
           "agent infrastructure",

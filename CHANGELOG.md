@@ -41,6 +41,11 @@
   these pauses (at most 10 minutes each), and only while the same block versions are active. Input
   values such as a market location id are asked for once per run and never stored, not even in
   the run log.
+- A block can be marked as return path (Rückweg, `fromAnywhere`, `POST /api/companion/blocks/:id/return-path`),
+  e.g. back to the main page: it works from any screen, so its start state is not checked; it is
+  skipped when its end state is already on screen and repeated (at most three rounds) until it is
+  reached. A flow bridges a gap with it where it ends in the next block's start state, and a
+  stuck flow can go back with it and run that part again. New versions keep the mark.
 - State names are compared without quote marks, punctuation and extra spaces, so a stray quote
   mark no longer splits one screen state into two. `POST /api/companion/states/:id/merge` merges a
   duplicate state into another: block versions that start or end in it use the other state, the

@@ -33,6 +33,7 @@
  *   getBlock        GET    /api/companion/blocks/:id
  *   deleteBlock     DELETE /api/companion/blocks/:id
  *   activateBlock   POST   /api/companion/blocks/:id/activate
+ *   markReturnPath  POST   /api/companion/blocks/:id/return-path
  *   mergeState      POST   /api/companion/states/:id/merge
  *   compareBlocks   POST   /api/companion/blocks/compare
  *   listStates      GET    /api/companion/states
@@ -184,6 +185,8 @@ function publicBlock(doc, states = new Map()) {
     // Blocks recorded before versions existed are version 1 and active.
     version: doc.version || 1,
     active: doc.active !== false,
+    // A return path (Rückweg) works from any screen of the connection and ends in its end state.
+    fromAnywhere: doc.fromAnywhere === true,
     createdBy: doc.createdBy || null,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
@@ -472,11 +475,12 @@ module.exports = {
         start: STATE_REF,
         end: STATE_REF,
         steps: { type: 'array', min: 1, max: MAX_STEPS, items: BLOCK_STEP },
+        fromAnywhere: { type: 'boolean', optional: true },
       },
       openapi: {
         summary: 'Save a building block the user taught the CET Companion',
         description:
-          'A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored. Blocks are not edited: saving under an existing name of the connection adds a new, inactive version (previousId names the active one to compare with); POST /blocks/compare compares two versions and POST /blocks/:id/activate makes one active.',
+          'A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored. Blocks are not edited: saving under an existing name of the connection adds a new, inactive version (previousId names the active one to compare with); POST /blocks/compare compares two versions and POST /blocks/:id/activate makes one active. fromAnywhere marks a return path (Rückweg) that works from any screen, e.g. back to the main page; a new version keeps the mark of the previous one unless fromAnywhere is given.',
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -556,6 +560,7 @@ module.exports = {
           variables,
           version: versions.length ? (versions[0].version || 1) + 1 : 1,
           active: versions.length === 0,
+          fromAnywhere: ctx.params.fromAnywhere ?? previous?.fromAnywhere === true,
           createdBy: userId,
           createdAt: at,
           updatedAt: at,
@@ -691,6 +696,53 @@ module.exports = {
           }
         }
         return { activated: ctx.params.id, version: doc.version || 1 };
+      },
+    },
+
+    markReturnPath: {
+      rest: 'POST /blocks/:id/return-path',
+      params: { id: { type: 'uuid' }, enabled: { type: 'boolean' } },
+      openapi: {
+        summary: 'Mark a CET Companion block as return path (Rückweg) or unmark it',
+        description:
+          "A return path works from any screen of the connection and ends in its end state, e.g. the main page. Its start state is not checked; it is skipped when the end state is already on screen and repeated (at most three rounds) until the end state is reached. Flows bridge a gap with it where it ends in the next block's start state, and a stuck flow can return with it. The mark applies to all versions of the block.",
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['enabled'],
+                properties: { enabled: { type: 'boolean' } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(BLOCK_PREFIX, ctx.params.id, tenantId);
+        const { enabled } = ctx.params;
+        const versions = versionsOf(
+          await this.findDocs(tenantId, 'block', doc.connectionKey),
+          doc.name
+        );
+        const at = nowIso();
+        for (const version of versions) {
+          if ((version.fromAnywhere === true) !== enabled) {
+            await this.db.put({ ...version, fromAnywhere: enabled, updatedAt: at });
+          }
+        }
+        return {
+          id: ctx.params.id,
+          name: doc.name,
+          fromAnywhere: enabled,
+          versions: versions.length,
+        };
       },
     },
 

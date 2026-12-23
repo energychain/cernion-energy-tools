@@ -579,6 +579,97 @@ describe('companion service', () => {
       expect(runs[1].blocks[0]).toMatchObject({ name: 'A öffnen', result: 'ok' });
     });
 
+    test('a return path bridges a gap to its end state and is part of the approval', async () => {
+      const conn2 = 'return-test';
+      const mk = (name, start, end, extra = {}) =>
+        broker.call(
+          'companion.createBlock',
+          block({
+            connectionKey: conn2,
+            name,
+            start: { name: start },
+            end: { name: end },
+            steps: [click(`Ziel ${name}`)],
+            ...extra,
+          }),
+          authed()
+        );
+      await mk('Hauptseite öffnen', 'Desktop', 'Hauptseite');
+      await mk('Verträge öffnen', 'Hauptseite', 'Verträge');
+      await mk('Meldungen öffnen', 'Hauptseite', 'Meldungen');
+      const back = await mk('Zurück zur Hauptseite', 'Verträge', 'Hauptseite');
+      expect(back.fromAnywhere).toBe(false);
+      const flowOf = () =>
+        broker.call(
+          'companion.createFlow',
+          {
+            connectionKey: conn2,
+            name: 'Akte',
+            blocks: ['Hauptseite öffnen', 'Verträge öffnen', 'Meldungen öffnen'],
+          },
+          authed()
+        );
+      // Without a return path the gap stays open.
+      const open = await flowOf();
+      expect(open.gaps).toEqual([
+        expect.objectContaining({ from: 'Verträge öffnen', to: 'Meldungen öffnen', bridge: null }),
+      ]);
+      expect(open.blocks).toHaveLength(3);
+
+      const marked = await broker.call(
+        'companion.markReturnPath',
+        { id: back.id, enabled: true },
+        authed()
+      );
+      expect(marked).toMatchObject({ fromAnywhere: true, versions: 1 });
+      const bridged = await flowOf();
+      expect(bridged.gaps[0].bridge).toMatchObject({ id: back.id, name: 'Zurück zur Hauptseite' });
+      expect(bridged.blocks.map((b) => [b.name, Boolean(b.bridge)])).toEqual([
+        ['Hauptseite öffnen', false],
+        ['Verträge öffnen', false],
+        ['Zurück zur Hauptseite', true],
+        ['Meldungen öffnen', false],
+      ]);
+      expect(bridged.blocks[2].fromAnywhere).toBe(true);
+
+      // The bridge is run, timed and approved like any other block.
+      const run = await broker.call(
+        'companion.startFlowRun',
+        { id: bridged.id, mode: 'manual' },
+        authed()
+      );
+      expect(run.flow.blocks).toHaveLength(4);
+      const done = await broker.call(
+        'companion.finishFlowRun',
+        {
+          id: bridged.id,
+          runId: run.runId,
+          status: 'completed',
+          results: ['ok', 'ok', 'ok', 'ok'],
+          pauses: [[100], [200], [3000], [400]],
+          allConfirmed: true,
+        },
+        authed()
+      );
+      expect(done.approved).toBe(true);
+
+      // A new recording keeps the mark; unmarking removes the bridge and the approval.
+      const v2 = await mk('Zurück zur Hauptseite', 'Meldungen', 'Hauptseite');
+      expect(v2.fromAnywhere).toBe(true);
+      await broker.call('companion.markReturnPath', { id: back.id, enabled: false }, authed());
+      const { blocks } = await broker.call(
+        'companion.listBlocks',
+        { connectionKey: conn2 },
+        authed()
+      );
+      expect(
+        blocks.filter((b) => b.name === 'Zurück zur Hauptseite').map((b) => b.fromAnywhere)
+      ).toEqual([false, false]);
+      const after = await broker.call('companion.getFlow', { id: bridged.id }, authed());
+      expect(after.gaps[0].bridge).toBeNull();
+      expect(after.automatable).toBe(false);
+    });
+
     test('flows belong to their tenant and are deleted with their runs', async () => {
       const flow = await save(['A öffnen'], { name: 'Kurz' });
       await expect(

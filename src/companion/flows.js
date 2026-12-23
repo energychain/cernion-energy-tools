@@ -26,35 +26,58 @@ function blockId(doc, prefix) {
   return doc._id.slice(prefix.length);
 }
 
+function blockView(doc, { prefix, stateName }) {
+  return {
+    name: doc.name,
+    id: blockId(doc, prefix),
+    version: doc.version || 1,
+    fromAnywhere: doc.fromAnywhere === true,
+    start: { id: doc.startStateId, name: stateName(doc.startStateId) },
+    end: { id: doc.endStateId, name: stateName(doc.endStateId) },
+    steps: doc.steps,
+    variables: doc.variables || [],
+  };
+}
+
 /**
  * Resolves the flow's block names to the active versions among `blockDocs` (same connection)
  * and checks the chain. `sameName` compares names the way the service does; `stateName` maps
  * a state id to its name.
+ *
+ * A return path (Rückweg) is a block that works from any screen and ends in a fixed state, e.g.
+ * the main page. Where a block ends elsewhere than the next one starts and a return path ends
+ * in the next block's start state, the gap is bridged: the return path runs in between. The
+ * bridged block appears in `blocks` with `bridge: true`, so runs, results and pauses include it.
  */
 function resolveFlow(flow, blockDocs, { sameName, stateName, prefix }) {
-  const blocks = flow.blocks.map((name) => {
-    const versions = blockDocs.filter((doc) => sameName(doc.name, name));
-    const active = versions.find((doc) => doc.active !== false) || null;
-    if (!active) return { name, missing: true };
-    return {
-      name: active.name,
-      id: blockId(active, prefix),
-      version: active.version || 1,
-      start: { id: active.startStateId, name: stateName(active.startStateId) },
-      end: { id: active.endStateId, name: stateName(active.endStateId) },
-      steps: active.steps,
-      variables: active.variables || [],
-    };
+  const activeDocs = blockDocs.filter((doc) => doc.active !== false);
+  const named = flow.blocks.map((name) => {
+    const active = activeDocs.find((doc) => sameName(doc.name, name));
+    return active ? blockView(active, { prefix, stateName }) : { name, missing: true };
   });
+  const returnPaths = activeDocs
+    .filter((doc) => doc.fromAnywhere === true)
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const gaps = [];
-  for (let i = 0; i + 1 < blocks.length; i += 1) {
-    const a = blocks[i];
-    const b = blocks[i + 1];
-    if (a.missing || b.missing) continue;
-    if (a.end.id !== b.start.id) gaps.push({ after: i + 1, end: a.end, next: b.start });
+  const blocks = [];
+  for (const [index, block] of named.entries()) {
+    const previous = named[index - 1];
+    if (previous && !previous.missing && !block.missing && previous.end.id !== block.start.id) {
+      const bridge = returnPaths.find((doc) => doc.endStateId === block.start.id) || null;
+      gaps.push({
+        after: index,
+        from: previous.name,
+        to: block.name,
+        end: previous.end,
+        next: block.start,
+        bridge: bridge ? { id: blockId(bridge, prefix), name: bridge.name } : null,
+      });
+      if (bridge) blocks.push({ ...blockView(bridge, { prefix, stateName }), bridge: true });
+    }
+    blocks.push(block);
   }
   const inputs = [...new Set(blocks.flatMap((block) => block.variables || []))];
-  const missing = blocks.filter((block) => block.missing).map((block) => block.name);
+  const missing = named.filter((block) => block.missing).map((block) => block.name);
   const ids = blocks.map((block) => block.id || null);
   const approval = flow.approval || null;
   // Learned for exactly these versions: a new active version needs a manual run again.
@@ -68,6 +91,7 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, prefix }) {
 
 /** Pauses of a manual run must fit the steps of the run's blocks; values are clipped. */
 function normalizePauses(pauses, blocks) {
+  // A return path may repeat its steps; the pauses of one round are kept.
   if (!Array.isArray(pauses) || pauses.length !== blocks.length) return null;
   const out = [];
   for (const [index, block] of blocks.entries()) {

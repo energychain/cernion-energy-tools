@@ -7472,7 +7472,7 @@
             }
           }
         },
-        "description": "A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored. Blocks are not edited: saving under an existing name of the connection adds a new, inactive version (previousId names the active one to compare with); POST /blocks/compare compares two versions and POST /blocks/:id/activate makes one active.",
+        "description": "A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored. Blocks are not edited: saving under an existing name of the connection adds a new, inactive version (previousId names the active one to compare with); POST /blocks/compare compares two versions and POST /blocks/:id/activate makes one active. fromAnywhere marks a return path (Rückweg) that works from any screen, e.g. back to the main page; a new version keeps the mark of the previous one unless fromAnywhere is given.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7675,6 +7675,57 @@
             }
           }
         ]
+      }
+    },
+    "/api/companion/blocks/:id/return-path": {
+      "post": {
+        "operationId": "companion_markReturnPath",
+        "summary": "Mark a CET Companion block as return path (Rückweg) or unmark it",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A return path works from any screen of the connection and ends in its end state, e.g. the main page. Its start state is not checked; it is skipped when the end state is already on screen and repeated (at most three rounds) until the end state is reached. Flows bridge a gap with it where it ends in the next block's start state, and a stuck flow can return with it. The mark applies to all versions of the block.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/companion/blocks/compare": {

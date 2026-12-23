@@ -26,6 +26,7 @@ All endpoints need an authenticated caller and `COMPANION_ENABLED=true`; data is
 | `POST /api/companion/blocks/compare`                                                    | Compare two recordings of a block (`baseId`, `candidateId`): start/end state same or not, and per step `stable`, `unsharp` (with reasons `description`, `position`, `typed`, `key`, `direction`), `missing` or `added`.                                                                                                                                                           |
 | `POST /api/companion/blocks/:id/activate`                                               | Make this version the active one; the other versions of the name stay inactive.                                                                                                                                                                                                                                                                                                   |
 | `GET /api/companion/states?connectionKey=…`, `DELETE /api/companion/states/:id`         | States of one connection. A state still used by a block cannot be deleted (409 `STATE_IN_USE`).                                                                                                                                                                                                                                                                                   |
+| `POST /api/companion/blocks/:id/return-path`                                            | Mark (`enabled: true`) or unmark a block as return path (Rückweg) that works from any screen; applies to all versions of the name.                                                                                                                                                                                                                                                |
 | `POST /api/companion/states/:id/merge`                                                  | Merge a duplicate state into `into` (same connection): blocks that start or end in it use `into`, the duplicate is deleted.                                                                                                                                                                                                                                                       |
 | `POST /api/companion/flows`                                                             | Save a flow (Ablauf) of one connection: `name`, `description`, `blocks` (block names in order). Same name replaces the flow; the answer lists `gaps`, `inputs` and `automatable`.                                                                                                                                                                                                 |
 | `GET /api/companion/flows?connectionKey=…`, `GET/DELETE /api/companion/flows/:id`       | List, read (with the steps of the active block versions), delete flows; deleting removes the run log too.                                                                                                                                                                                                                                                                         |
@@ -81,6 +82,22 @@ are kept (at most 10 minutes each). An automatic run then confirms each step aft
 deviation (target not found or ambiguous, state not recognised, the user stepping in) hands the
 rest of the run back to manual confirmation. A new active version of a block, or another block
 order, needs a manual run again.
+
+### Return paths (Rückwege)
+
+A block marked `fromAnywhere` is a return path, e.g. back to the main page by reloading the
+application. Its steps must not depend on the screen it starts from. The companion does not check
+its start state; it first checks whether the end state is already on screen and skips it then.
+Otherwise it runs the steps and checks the end state, repeating the steps up to three rounds (for
+applications that close one mask at a time). A second round hands the rest of an automatic run
+back to manual confirmation.
+
+In a flow, a gap is bridged where a return path ends in the next block's start state: `gaps`
+names the `bridge`, and `blocks` contains the return path at that position with `bridge: true`,
+so it is timed and approved like the other blocks. When a run gets stuck (a state not recognised,
+a target not found, the user stops at a prompt), the companion offers a return path to the start
+state of the latest block at or before the stuck one and runs the flow from there again (at most
+twice per run, always confirmed by hand; such a run does not approve the flow).
 
 ## Vision provider
 
