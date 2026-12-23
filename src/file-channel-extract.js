@@ -184,7 +184,7 @@ function extensionOf(file) {
   return String(file.extension || named).toLowerCase();
 }
 function assertReadableType(file, extension) {
-  if (/^image\//u.test(String(file.mimeType || ''))) return;
+  if (String(file.mimeType || '').startsWith('image/')) return;
   if (READER_EXTENSIONS.has(extension) || TEXT_EXTENSIONS.has(extension)) return;
   const type = extension ? `„.${extension}“` : 'ohne Endung';
   fileError(
