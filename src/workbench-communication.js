@@ -77,10 +77,10 @@ const SCHEMAS = {
   }),
   // RFP AI-008: the person asks what a matter is about or how certain its reading is.
   interpretationQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
-  // RFP FR-AUD-004: the person asks for the aggregated process quality over the cases.
+  // RFP FR-AUD-004: the person asks for the aggregated process quality over the cases; this also
+  // covers the backlog and age of the cases (Klärfall-Kern VL-26). One signal, not two: the
+  // understanding schema is at the provider's size limit (see tests/workbench-understanding-schema-budget.test.js).
   processQualityQuestion: closed({ asked: { type: 'boolean' }, basis: text }),
-  // Klärfall-Kern VL-26: the person asks for the backlog and age of the cases, for a role or all.
-  backlogQuestion: closed({ asked: { type: 'boolean' }, basis: text, role: text }),
   linkedCaseProposal: closed({
     requested: { type: 'boolean' },
     basis: text,
@@ -110,8 +110,7 @@ const INSTRUCTION = [
   'analysisRequest.asked=true, wenn die Person zu einem Vorgang einen mehrteiligen Analyseauftrag stellt: aus vorliegenden Belegen oder Systemzuständen rekonstruieren, was belegt ist, wie Widersprüche zustande kommen, welche Abläufe in Frage kommen, welche Nachweise noch nötig sind und was als Nächstes zu prüfen ist; Voraussetzung sind mitgelieferte Belege, Systemzustände oder Befunde, deren Zusammenhang geklärt werden soll. Eine Bitte um Einordnung, Zuständigkeit, Weiterleitung, Auskunft, einen Entwurf oder das weitere Vorgehen ist kein Analyseauftrag, auch mit mehreren Teilfragen; ebenso wenig die Bitte, eine bereits begonnene oder gelieferte Ausarbeitung fortzusetzen, ohne neue Teilfragen, Belege oder Befunde. basis ist ein kurzer Satz mit dem Vorgang, um den es geht (höchstens 200 Zeichen, nie die Nachricht selbst). questions enthält in jedem Fall, auch bei asked=false, jede ausdrücklich gestellte, abgegrenzte Teilfrage oder Teilbitte der Nachricht wörtlich und in ihrer Reihenfolge (etwa eine nummerierte Liste von Fragen); bei nur einer Frage leer. Sonst asked=false, basis leer.',
   'sourceRestriction.scope=attached_only, wenn die Person ausdrücklich verlangt, ausschließlich die beigefügten Dateien oder Unterlagen des Falls als Quelle zu verwenden; any nur beim ausdrücklichen Aufheben einer solchen Beschränkung; sonst unchanged. basis wörtlich, sonst leer.',
   'interpretationQuestion.asked=true, wenn die Person wissen will, worum es bei einem geschilderten Vorgang geht, wie er einzuordnen ist oder wie sicher diese Einordnung ist; basis wörtlich. Sonst asked=false, basis leer.',
-  'processQualityQuestion.asked=true, wenn die Person wissen will, wie sich die Bearbeitung über die Fälle auf Funktionen oder Prozessfamilien verteilt, wie zugewiesene und offene Zuständigkeiten, Korrekturen oder Übergabezeiten insgesamt aussehen (Qualität der Abläufe, nicht einzelne Personen); basis wörtlich. Sonst asked=false, basis leer.',
-  'backlogQuestion.asked=true, wenn die Person wissen will, welche Fälle liegen geblieben, überfällig, wartend oder wieder geöffnet sind, wie alt offene Fälle sind oder wie viele offene Fälle sich insgesamt oder für eine Rolle angesammelt haben; role nur die ausdrücklich genannte Rolle oder Funktion wörtlich, sonst leer; basis wörtlich. Eine Frage nach dem eigenen aktuellen Fall gehört nicht dazu. Sonst asked=false, basis und role leer.',
+  'processQualityQuestion.asked=true, wenn die Person wissen will, wie sich die Bearbeitung über die Fälle auf Funktionen oder Prozessfamilien verteilt, wie zugewiesene und offene Zuständigkeiten, Korrekturen oder Übergabezeiten insgesamt aussehen (Qualität der Abläufe, nicht einzelne Personen), oder welche Fälle liegen geblieben, überfällig, wartend oder wieder geöffnet sind, wie alt offene Fälle sind und wie viele sich insgesamt oder für eine Rolle angesammelt haben; basis wörtlich. Eine Frage nach dem eigenen aktuellen Fall gehört nicht dazu. Sonst asked=false, basis leer.',
   'caseWork enthält belegte Owner-Rolle, Frist, nächste Befassung und Wiedervorlage des aktuellen Vorgangs, keine erfundenen Daten. linkedCaseProposal.requested=true bei einem eigenständigen verbundenen Strukturthema, Impuls oder ausdrücklich gewünschten Vorschlag. basis wörtlich, title eigenständiges Thema, type generisch, reference fachlicher Bezug zum bisherigen Vorgang. Owner-Rolle als Vorschlag; fehlende Frist/reminder ausdrücklich zur Abstimmung, nächste Befassung als Vorschlag. Noch keine Anlage; diese folgt ausschließlich auf ausdrückliches Leg an zum gespeicherten Vorschlag. Sonst requested=false und leere Felder.',
 ].join('\n');
 

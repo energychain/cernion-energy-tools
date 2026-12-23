@@ -477,7 +477,7 @@ test('a backlog question answers from the stored cases and runs no read tool', a
   });
   llm.generateStructured.mockResolvedValue({
     ...situation,
-    backlogQuestion: { asked: true, basis: 'Was liegt bei der Buchhaltung?', role: 'Buchhaltung' },
+    processQualityQuestion: { asked: true, basis: 'Was liegt bei der Buchhaltung?' },
   });
   llm.generateChat.mockResolvedValue({ toolCalls: [call({ installationType: 'solar' })] });
   llm.generateText.mockResolvedValue(
@@ -501,7 +501,7 @@ test('a backlog question answers from the stored cases and runs no read tool', a
     );
     expect(reads).not.toHaveBeenCalled();
     const prompts = JSON.stringify(llm.generateText.mock.calls);
-    expect(prompts).toContain('Rückstand und Alter der Fälle für die Rolle');
+    expect(prompts).toContain('Rückstand und Alter der Fälle des Mandanten');
     await expect(environment.call('workbench.caseBacklog', {}, meta)).rejects.toMatchObject({
       code: 403,
     });

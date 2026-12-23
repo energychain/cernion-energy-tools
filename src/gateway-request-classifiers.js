@@ -77,6 +77,14 @@ function isChatDeliveryRequest(method, requestPath) {
   );
 }
 
+// Requests that need a caller of their own: without a token the gateway would answer for the
+// installation's default tenant, so approval queues (payloads, decisions) stay closed to anonymous
+// callers in every method (RFP SEC-001, deny by default).
+function requiresAuthenticatedCaller(requestPath) {
+  const pathOnly = String(requestPath || '').split('?')[0];
+  return pathOnly === '/api/hitl' || pathOnly.startsWith('/api/hitl/');
+}
+
 module.exports = {
   isChatDeliveryRequest,
   isChatJobRequest,
@@ -86,4 +94,5 @@ module.exports = {
   isOperationsRunbookInvocation,
   isSkillsRegistryReport,
   isDomainRouterAdvisoryInvocation,
+  requiresAuthenticatedCaller,
 };
