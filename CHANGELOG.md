@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — CI quality job gets 75 minutes
+
+- The `quality` job's time limit rises from 55 to 75 minutes. Passing runs now take about 47
+  minutes, and a slow runner cancelled a green run in the forecast tests after 55.
+
 ## Unreleased — A discarded rule draft says which check refused it
 
 - A learned-rule draft refused for an identifier now records which kind of check hit
