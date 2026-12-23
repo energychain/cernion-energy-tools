@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "4767e61a460621484ee183f6bf1d79bcd5fdbeb2020658fbb1bd668099d749b9",
+  "sourceOpenApiHash": "5b9d2a2cfe24afb9426ffc4ba19a0c71a85a8b45bf0735a5c6734409d9a119e7",
   "coverage": {
-    "rawOperationCount": 1381,
-    "operationCount": 1116,
-    "agentableCount": 1114,
+    "rawOperationCount": 1385,
+    "operationCount": 1120,
+    "agentableCount": 1118,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 498,
-      "admin": 27,
+      "data_read": 500,
+      "admin": 28,
       "object_store_write": 300,
       "process_step": 28,
-      "process_start": 56,
+      "process_start": 57,
       "advisory_plan": 51,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1096,
+    "resolvedActionCount": 1100,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -82319,6 +82319,134 @@
       "aliases": []
     },
     {
+      "operationId": "self-diagnosis_latest",
+      "method": "GET",
+      "path": "/api/self-diagnosis/latest",
+      "service": "self-diagnosis",
+      "action": "self-diagnosis.latest",
+      "summary": "Latest self-diagnosis report of the tenant and its development proposal",
+      "tags": [
+        "Self-diagnosis"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "self-diagnosis.latest"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "self-diagnosis:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "self",
+          "diagnosis",
+          "latest",
+          "report",
+          "tenant",
+          "its",
+          "development",
+          "proposal"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me latest self-diagnosis report of the tenant and its development proposal"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "self-diagnosis_run",
+      "method": "POST",
+      "path": "/api/self-diagnosis/run",
+      "service": "self-diagnosis",
+      "action": "self-diagnosis.run",
+      "summary": "Build the self-diagnosis report of the last 7 days now (administration)",
+      "tags": [
+        "Self-diagnosis"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "self-diagnosis.run"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "self-diagnosis:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "self-diagnosis"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "self",
+          "diagnosis",
+          "run",
+          "build",
+          "report",
+          "last",
+          "7",
+          "days",
+          "now",
+          "(administration)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please build the self-diagnosis report of the last 7 days now (administration)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "settlement_listSettlements",
       "method": "GET",
       "path": "/api/settlement",
@@ -95521,6 +95649,175 @@
         "negativeCues": [],
         "examples": [
           "Show me case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_caseRules_list",
+      "method": "GET",
+      "path": "/api/workbench/case-rules",
+      "service": "workbench",
+      "action": "workbench.caseRules.list",
+      "summary": "Classification rules learned from approved corrections, with status, origin and replay; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_rules_list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "rules",
+          "list",
+          "classification",
+          "learned",
+          "from",
+          "approved",
+          "corrections,",
+          "with",
+          "status,",
+          "origin",
+          "replay;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me classification rules learned from approved corrections, with status, origin and replay; admin only"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_caseRules_retire",
+      "method": "POST",
+      "path": "/api/workbench/case-rules/:ruleId/retire",
+      "service": "workbench",
+      "action": "workbench.caseRules.retire",
+      "summary": "Retire a learned classification rule with a reason; it no longer applies to any case; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "admin",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_rules_retire"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Rule"
+      ],
+      "requiredScopes": [
+        "workbench:write",
+        "admin"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "privileged_configuration_change"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "May not be reversible via API - verify with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "reason",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "rules",
+          "retire",
+          "learned",
+          "classification",
+          "rule",
+          "with",
+          "reason;",
+          "it",
+          "no",
+          "longer",
+          "applies",
+          "to",
+          "any",
+          "case;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please retire a learned classification rule with a reason; it no longer applies to any case; admin only"
         ],
         "synonyms": [
           "agent infrastructure",
