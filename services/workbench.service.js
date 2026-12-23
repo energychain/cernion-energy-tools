@@ -15,6 +15,7 @@ const {
 } = require('../src/workbench-intent-router');
 const caseLinking = require('../src/workbench-case-linking');
 const { rawContentAllowed } = require('../src/case-linking');
+const { presentCaseCoreStatus, restrictedCaseCoreStatus } = require('../src/case-core-status');
 const contentTurn = require('../src/workbench-content-turn');
 const conversationAssistance = require('../src/workbench-conversation');
 const { Errors } = require('moleculer');
@@ -877,15 +878,29 @@ module.exports = {
           taskSummary: (state) => taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary(),
         });
         const router = this.broker.getLocalService('domain-router');
+        // Core status per row (RFP FR-UI-002): the stored case states of the page's visible
+        // cases in one read; a summary-only row gets the restricted block and no state is read.
+        const caseStates = await this.store.getCaseStates({
+          tenantId: p.tenantId,
+          caseIds: page.filter((state) => rawContentAllowed(p, state)).map((s) => s.cetCaseId),
+        });
+        lap('coreStatesMs');
         const items = await Promise.all(
           page.map(async (state) => {
-            if (!rawContentAllowed(p, state)) return router.readCaseSummary(p, state);
+            if (!rawContentAllowed(p, state))
+              return {
+                ...(await router.readCaseSummary(p, state)),
+                core: restrictedCaseCoreStatus(),
+              };
             if (state.actorId !== p.actorId) await router.auditCaseAccess(p, state);
-            return presentCaseListItem(
-              state,
-              summaries.get(state.cetCaseId) || this.emptyEventSummary(),
-              taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary()
-            );
+            return {
+              ...presentCaseListItem(
+                state,
+                summaries.get(state.cetCaseId) || this.emptyEventSummary(),
+                taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary()
+              ),
+              core: presentCaseCoreStatus(caseStates.get(state.cetCaseId) || null),
+            };
           })
         );
         lap('pageMs');

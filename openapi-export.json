@@ -76544,6 +76544,189 @@
                           "updatedAt": {
                             "type": "string",
                             "description": "ISO timestamp"
+                          },
+                          "core": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "version": {
+                                "type": "string",
+                                "description": "Core status schema version"
+                              },
+                              "contentVisible": {
+                                "type": "boolean",
+                                "description": "Whether the viewer may see the case content"
+                              },
+                              "caseStateAvailable": {
+                                "type": "boolean",
+                                "description": "Whether a stored case state backs the facts"
+                              },
+                              "status": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "description": "Readable German label"
+                                  },
+                                  "level": {
+                                    "type": "string",
+                                    "description": "Readiness level"
+                                  },
+                                  "allowedUse": {
+                                    "type": "string",
+                                    "description": "Use the case is ready for"
+                                  },
+                                  "ruleVersion": {
+                                    "type": "string",
+                                    "description": "Readiness rules version"
+                                  }
+                                },
+                                "description": "Purpose-bound readiness"
+                              },
+                              "route": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "description": "Readable German label"
+                                  },
+                                  "primary": {
+                                    "type": "string",
+                                    "description": "Primary route (responsible function)"
+                                  },
+                                  "responsibleFunction": {
+                                    "type": "string",
+                                    "description": "Responsible function or explicit owner gap"
+                                  },
+                                  "ownerGap": {
+                                    "type": "boolean",
+                                    "description": "No responsible function named"
+                                  },
+                                  "provisional": {
+                                    "type": "boolean",
+                                    "description": "Route is provisional"
+                                  },
+                                  "decisionBy": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "description": "Deciding function"
+                                    }
+                                  }
+                                },
+                                "description": "Primary route and responsible function"
+                              },
+                              "deadline": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "description": "Readable German label"
+                                  },
+                                  "known": {
+                                    "type": "boolean",
+                                    "description": "Whether a deadline is named"
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "description": "Deadline as named in the case"
+                                  },
+                                  "daysLeft": {
+                                    "type": "number",
+                                    "description": "Calendar days left for a dated deadline"
+                                  }
+                                },
+                                "description": "Deadline"
+                              },
+                              "evidenceGaps": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "description": "Readable German label"
+                                  },
+                                  "count": {
+                                    "type": "number",
+                                    "description": "Number of gaps"
+                                  },
+                                  "labels": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "description": "Short gap label"
+                                    }
+                                  }
+                                },
+                                "description": "Evidence gaps"
+                              },
+                              "nextStep": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "description": "Readable German label"
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "description": "task, readiness, none or restricted"
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "description": "Function needed for the step"
+                                  }
+                                },
+                                "description": "Next step"
+                              },
+                              "reviewBoundary": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "label": {
+                                    "type": "string",
+                                    "description": "Readable German label"
+                                  },
+                                  "pending": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "description": "Pending human review kind"
+                                        },
+                                        "role": {
+                                          "type": "string",
+                                          "description": "Role the review went to"
+                                        },
+                                        "label": {
+                                          "type": "string",
+                                          "description": "Readable label"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "blocked": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "description": "Action blocked without human approval"
+                                    }
+                                  }
+                                },
+                                "description": "Review boundary"
+                              },
+                              "line": {
+                                "type": "string",
+                                "description": "Short readable German core status line"
+                              }
+                            },
+                            "description": "Core status of the case (RFP FR-UI-002)"
                           }
                         }
                       }

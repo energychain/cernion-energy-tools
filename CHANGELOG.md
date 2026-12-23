@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — The case list shows the core status of each case (FR-UI-002)
+
+- `GET /api/workbench/cases` returned per case only title, domain, a status code
+  (active/waiting/discarded), severity, open events/tasks and time. Route, responsible function,
+  deadline, evidence gaps, next step and review boundary were only in the detail view
+  `GET /api/workbench/cases/:caseId/state`; an unknown deadline or an open responsibility did not
+  show in the list at all.
+- Each list item now carries a `core` block with seven facts and a short German `line`: status as
+  purpose-bound readiness ("bereit für …", level, allowed use, rule version), primary route and
+  responsible function (or "Owner Gap: Zuständigkeit ungeklärt"), deadline (or "ungeklärt", with
+  days left for a dated deadline), evidence gaps (count and up to three short labels), next step
+  (first open task with its function, else the first thing readiness needs) and review boundary
+  (pending human review and the actions blocked without approval). Unknown facts are named, never
+  left out.
+- The facts come from the same helpers as the detail view (`readinessOf`, `envelopeOf`,
+  `caseStateView`) and the priority list (`daysLeftOf`, `deadlineReason`, `hitlOf`), in the new
+  `src/case-core-status.js`; nothing is derived a second time.
+- The case states of a list page are read in one `allDocs` call (`WorkbenchStore.getCaseStates`),
+  not per row; the list timings log gets `coreStatesMs`. A row a viewer may only see as a summary
+  gets every fact as "nicht einsehbar" and its case state is not read.
+- All existing list fields stay unchanged; the OpenAPI list item schema gains `core`.
+
 ## Unreleased — The main chat offers to continue an input as a case of a package
 
 - When the tenant uses a chat package (assigned, enabled in the setup), the main chat's
