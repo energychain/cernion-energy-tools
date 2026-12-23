@@ -10,6 +10,24 @@
   including the open cases per role. The schema is back at the last size the provider accepted.
 - A budget test keeps the understanding schema from growing past that size.
 
+## Unreleased — The record of a named case stays in the answer; no unrelated context question
+
+- Asked for the notes and original references of a case named by its number, the answer may
+  quote that case's record word for word: the copy check no longer removes those paragraphs
+  (`quotable` in `src/workbench-answer-filter.js`, `namedCaseHits` in
+  `src/workbench-case-search.js`). Copies of any other evidence are still removed. Before, the
+  answer announced the notes "im Wortlaut" and showed only its limits paragraph.
+- CET's own earlier answers (marked `priorAnswer` since the previous change) now also rank after
+  the case record, documents and this turn's reads in the chat answer's evidence, and the answer
+  is told their rank and that their form sets no standard (`PRIOR_ANSWER_RULE`, shared with the
+  project dossier).
+- The record names where a note came from in words (`Nachricht im Gespräch`, `frühere
+  CET-Antwort`) instead of internal source names.
+- A turn that reads a case record adds a context question only for a knowledge need that fits the
+  turn's own capabilities, operations or functions (`currentTaskOnly` of
+  `knowledge-needs.selectAsk`). A need of a neighbouring function of the person is held back
+  and stays open; it is not used up.
+
 ## Unreleased — A file without text no longer fails the turn
 
 - In practice, a file sent while Open WebUI was still extracting its text ended the whole turn

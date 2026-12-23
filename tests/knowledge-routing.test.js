@@ -98,6 +98,22 @@ describe('routing, confirmation and reconciliation (#997 step 4)', () => {
     expect(await call('selectAsk', { conversationId: 'chat-c' }, 'person-c')).toBeNull();
   });
 
+  // COR-004 chat-notes29 (synthetic): under the notes of a named case CET asked about a term of a
+  // neighbouring function of the person that had nothing to do with the case.
+  test('a turn bound to its current task gets no neighbouring-function need, and none is used up', async () => {
+    expect(
+      await call('selectAsk', { conversationId: 'chat-a', currentTaskOnly: true }, 'person-a')
+    ).toBeNull();
+    // The held-back need stays open and fits a later turn that works in its function.
+    expect(
+      await call(
+        'selectAsk',
+        { conversationId: 'chat-a', functionIds: ['fn-a'], currentTaskOnly: true },
+        'person-a'
+      )
+    ).toMatchObject({ needId: 'need:wide', reason: 'current_task' });
+  });
+
   test('a high-impact answer asks a second person to confirm; the source fact decides the state', async () => {
     objects.set('fact-a', {
       id: 'fact-a',
