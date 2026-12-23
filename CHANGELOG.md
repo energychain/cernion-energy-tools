@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Each case keeps a steering core and closes only with evidence
+
+- Every case carries the last secured step (only with evidence of the case; a sent or announced
+  step is not secured), the target state, a blocker class (eight classes) and exactly one primary
+  next action with owner role and review day. Changes of step and blocker are kept in a history.
+- A case is closed only when the person reports or asks for it and each closure criterion has
+  evidence. Otherwise it stays open and the answer names the criterion without evidence. A closed
+  case reopens only with a reason. The background reflection never closes a case.
+- The case view (`cases.state`) shows the core and the lifecycle state. See `docs/case-core.md`.
+
 ## Unreleased — CET learns classification rules from approved corrections (Mitdenken 3.2)
 
 - When the second review approves a correction of a case classification (role of the company,
@@ -22,6 +32,7 @@
   (`needs_review`). `GET /api/workbench/case-rules` lists the rules and
   `POST /api/workbench/case-rules/:ruleId/retire` retires one, both for the tenant administration.
   `CET_CORRECTION_LEARNING=false` switches learning and learned rules off.
+
 ## Unreleased — earlier CET answers as secondary evidence
 
 - Session evidence from an earlier case (CET's own earlier answer) stays usable, but is now marked
@@ -29,6 +40,7 @@
   documents and this turn's reads. The answer dossier tells the model that primary sources win on
   conflict and that statements an earlier answer made about past lookups, aborts or missing hits only
   describe that point in time. Statements a person recorded (`memory`) are unchanged.
+
 ## Unreleased — The main chat offers to continue an input as a case of a package
 
 - When the tenant uses a chat package (assigned, enabled in the setup), the main chat's

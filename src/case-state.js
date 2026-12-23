@@ -133,6 +133,10 @@ function createCaseState() {
     openQuestions: [],
     nextActions: [],
     closureCriteria: [],
+    // Klärfall-Kern (src/case-core.js): steering core, evidence per closure criterion, lifecycle.
+    core: require('./case-core').emptyCore(),
+    closureEvidence: [],
+    lifecycle: require('./case-core').emptyLifecycle(),
     violations: [],
     roles: [],
     decisions: [],
@@ -714,6 +718,12 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
     state.closureCriteria = delta.closureCriteria
       .slice(0, LIMITS.closureCriteria)
       .map((row) => text(row));
+  state.violations.push(
+    ...require('./case-core').applyCoreUpdate(state, delta, {
+      turn: now,
+      resolve: (refs) => resolveRefs(refs, idByRef, evidenceIds),
+    })
+  );
   state.violations = state.violations.slice(-20);
   return state;
 }
@@ -1137,6 +1147,7 @@ function caseStateView(state) {
           .map((item) => item.statement),
       })),
     closureCriteria: s.closureCriteria,
+    core: require('./case-core').coreView(s),
     roles: s.roles.map((role) => ({
       function: role.function,
       holder: role.holder || undefined,
@@ -1261,6 +1272,7 @@ const CASE_VIEW_RULES = [
   'Parkstand und Wiedervorlage: den Ausführungsstatus nennen; eine Wiedervorlage, ein Termin, eine Erinnerung oder Nachricht ist ein Vorschlag, solange kein Werkzeugergebnis ihre Einrichtung zeigt. Ohne belegte Frist kein Datum, sondern Kontrolltermin: festzulegen durch die zuständige Funktion, und den nächsten Befassungspunkt; die nötige Autorisierung für jede Folgehandlung nennen.',
   'Steht in evidence das Anlagenverzeichnis des Falls, ist es die vollständige Liste der beigefügten Dateien: nenne Dateien nur mit genau diesen Namen und nie eine andere Datei; eine Statusliste der Anlagen führt jede Datei des Verzeichnisses mit ihrem Lesestand (ganz gelesen, teilweise, nicht gelesen), und für nicht gelesene Teile wird kein Inhalt angenommen, sondern der fehlende Nachweis genannt.',
   'artifact und resolution werden der Antwort als eigene Abschnitte angefügt: arbeite sie nicht selbst aus und wiederhole sie nicht; nenne das Artefakt höchstens beim Namen, wo es in den Text gehört.',
+  require('./case-core').VIEW_RULE,
   'readiness nennt die Reife des Falls (level) und die einzige jetzt erlaubte Nächstnutzung (allowedUse); sie ist keine Freigabe. In Übergaben, Abschlüssen und auf die Frage nach dem Stand nenne Reife und erlaubte Nächstnutzung, was für die nächste Stufe fehlt (missing) und was weiterhin gesperrt bleibt (blocked).',
   'method: Ist method gesetzt, ordne den Fall nach dieser Prozesskarte und ihrer Station ein und nenne beide mit Herkunft; wechsle nie stillschweigend zu einer anderen Karte, und nenne beim Voranschreiten die neue Station. Nennt evidence keine Arbeitsmethode mit Karten oder Stationen, nenne keine Laufkarte, Prozesskarte oder Station, auch nicht umschrieben oder als Vorschlag; sage einmal im Gespräch, dass für diesen Fall keine Unternehmensmethode vorliegt (nicht erneut, wenn conversation es schon zeigt, und nicht bei orderedOutput), und ordne nach Signal, Prüfung, Entscheidung und Abschluss ein. Ohne method wähle die Karte aus evidence, die den Fallgegenstand trägt: hat die Methode einen Signal-Router oder Signale je Karte, die Karte, deren Signale zum Fall passen; eine Karte, deren Signale einen Bezug voraussetzen, den die Person ausschließt, passt nicht. Nenne die Karte mit ihrer Kennung und Bezeichnung und die Station mit ihrer Bezeichnung aus der Quelle. Liefert neue Evidenz, was die aktuelle Station klären soll, oder verlangt die Person das Vorrücken, nenne die nächste Station der Karte mit dem Grund; bleibt der Fall stehen, nenne, was für das Vorrücken fehlt.',
   'Sieht eine Arbeitsmethode des Unternehmens in evidence für eine Aufgabe eine Rollenfamilie vor, nenne diese Rollenfamilie mit ihrem Beitrag (etwa bearbeitet, liefert oder validiert den Nachweis, gibt frei, entscheidet, wird informiert) und Herkunft, die lokale Besetzung als offen (Owner-Gap); nennen weder Gespräch noch Methode eine Rolle, beschreibe die benötigte Funktion über ihre Aufgabe in diesem Fall (wer was prüft, liefert, freigibt oder entscheidet), nie mit einem allgemeinen Platzhalter für eine Stelle.',
@@ -1511,6 +1523,7 @@ const CASE_UPDATE_SCHEMA = obj(
       sections: arr(str(200), LIMITS.sections),
       doneWhen: str(300),
     }),
+    ...require('./case-core').UPDATE_PROPERTIES,
   },
   [
     'workIntent',
@@ -1533,6 +1546,9 @@ const CASE_UPDATE_SCHEMA = obj(
     'identifierUpdates',
     'taskUpdates',
     'recommendationUpdates',
+    'caseCore',
+    'closureEvidence',
+    'lifecycleRequest',
   ]
 );
 
@@ -1548,7 +1564,8 @@ const UPDATE_INSTRUCTION = [
   'Aufträge zuerst gegen lastAnswer prüfen (falls vorhanden): liefert lastAnswer das Ergebnis eines Auftrags aus caseState.nextActions, den CET selbst erstellen konnte (eine verlangte Matrix, Übersicht, Gegenüberstellung, Liste, ein Ledger oder Entwurf), endet er in diesem Turn über taskUpdates mit done und dem Grund, dass die letzte Antwort ihn geliefert hat; er erscheint nicht mehr in nextActions. Suchen, Abgleiche und Prüfungen in Systemen oder Archiven, die nur eine Stelle oder die Person ausführen kann, bleiben offen, bis ihr Ergebnis berichtet wird. Berichtet die Person das Ergebnis, das ein Auftrag liefern sollte, auch als Teil neuer Evidenz und ohne den Auftrag zu nennen (etwa: Werte bestätigt, Fehler im Log gefunden), endet er in diesem Turn mit done und diesem Ergebnis als Grund; ein allgemeiner Prüfauftrag, dessen Teilergebnisse alle vorliegen, ebenso. Wird für einen Suchwert eine Suchvariante bekannt (eine Lesart, OCR- oder Schreibvariante), führt nextActions für sie einen eigenen Prüfauftrag mit genau diesem Suchwert, eigenem Suchraum und Zeitraum, bis sein Ergebnis berichtet ist. done gilt nur mit dem berichteten Ergebnis genau dieses Auftrags (sein Suchwert in seinem Suchraum und Zeitraum) oder wenn lastAnswer ihn geliefert hat; die Klärung eines anderen Gegenstands beendet ihn nicht, withdrawn nur, wenn seine eigene Grundlage widerlegt ist. Wird ein Zeitraum oder Suchraum durch eine Korrektur oder neue Evidenz größer, als die bisherigen Suchläufe abdecken, führt nextActions die nicht abgedeckten Teile je Suchraum als Prüfauftrag.',
   'nextActions: unmittelbar ausführbare Arbeits- oder Prüfaufträge nach diesem Turn (was die Person in message gerade verlangt, liefert die Antwort dieses Turns selbst und ist kein nextAction), geordnet nach Wirkung und Abhängigkeit, mit benötigtem Input, benötigter Funktion in role (eine Person, Stelle, Fachrolle oder ein Gremium nur, wenn das Gespräch diese Zuständigkeit bestätigt; sieht eine Arbeitsmethode des Unternehmens in den Grundlagen für diese Aufgabe eine Rollenfamilie vor, diese Rollenfamilie mit ihrem Beitrag, die lokale Besetzung bleibt offen; sonst die Funktion über ihre Aufgabe in diesem Fall beschrieben (wer was prüft, liefert, freigibt oder entscheidet), nie ein allgemeiner Platzhalter für eine Stelle), erwartetem Ergebnis und Abschlusskriterium; kind unterscheidet reversible Prüfung, Empfehlung, folgenreiche Handlung und nötige menschliche Entscheidung. Noch nicht erledigte Prüfungen aus caseState (offene Suchräume, Suchvarianten, Abgleiche) bleiben in der Liste, bis die Person ihre Erledigung oder ihr Ergebnis berichtet; ein fortgeführter Auftrag behält Suchraum und Zeitraum (period) aus caseState, bis eine Korrektur oder neue Evidenz sie ändert, und wird nicht stillschweigend verengt, erweitert oder offen gestellt: schreibe einen bestehenden Auftrag mit seiner actionId aus caseState fort (neue Aufträge mit leerer actionId); ändert sich sein searchSpace oder period, nenne in scopeChangeReason die neue Evidenz oder Korrektur, die das trägt, sonst bleibt scopeChangeReason leer. Ein Auftrag endet nur über taskUpdates mit seiner actionId (done nach Bericht der Person oder wenn lastAnswer sein Ergebnis bereits geliefert hat, etwa eine Übersicht, Matrix, ein Ledger oder Entwurf, den CET selbst erstellen konnte; Prüfungen, die nur eine Stelle oder die Person ausführen kann, bleiben offen, bis ihr Ergebnis berichtet wird, withdrawn wenn seine Grundlage widerlegt oder er unzulässig ist, superseded wenn ein anderer ihn ersetzt), jeweils mit Grund in reason; ein Auftrag, der weder in nextActions noch in taskUpdates steht, bleibt aktiv. Ein Auftrag aus closedTasks kehrt nur mit reopenReason (neue Evidenz oder ausdrücklicher Auftrag der Person) zurück. Für Prüfaufträge zusätzlich searchSpace, period, method, returnFormat (etwa Suchraum – Suchwert – Zeitraum – Ergebnis – Belegreferenz – Restunsicherheit), stopCondition (Abbruch oder Eskalation), allowedFollowUps und blockedFollowUps, controlDate nur aus einer von der Person genannten oder in caseState belegten Frist, sonst festzulegen durch die benötigte Funktion (ein Datum aus Quellen, Belegen oder Suchzeiträumen ist kein controlDate, auch nicht vorschlagsweise); sonst leer; controlDay ist der Kalendertag von controlDate als JJJJ-MM-TT, nur wenn controlDate Tag, Monat und Jahr nennt, sonst leer. executionStatus: requested_by_person, wenn die Person den Schritt ausdrücklich beauftragt hat, sonst proposed.',
   'Was CET selbst in einer Antwort liefern kann (Optionen, Entscheidungsvorlage, Entwurf, Übersicht, Zuordnung), ist nie ein Auftrag an CET oder eine Assistenzfunktion: verlangt die Person es jetzt, liefert es diese Antwort; hat lastAnswer es geliefert, endet der Auftrag mit done, und ein Entwurf wird als Prüfung und Freigabe durch die zuständige Funktion fortgeführt, nicht als zu erstellen.',
-  'closureCriteria: woran erkennbar ist, dass der Fall geklärt ist, oder welche Entscheidung offen bleibt.',
+  'closureCriteria: woran erkennbar ist, dass der Fall geklärt ist, oder welche Entscheidung offen bleibt; bestehende Kriterien aus caseState.closureCriteria unverändert übernehmen, solange die Person sie nicht ändert.',
+  require('./case-core').UPDATE_INSTRUCTION,
   'dependsOn: bei Empfehlungen in claims und nextActions die ids der Hypothesen, auf denen sie beruhen; fällt eine davon weg, gilt die Empfehlung als zurückgenommen.',
   'roleUpdates: benötigte Funktionen und Zuständigkeiten. status needed für eine benötigte, unbesetzte Funktion; proposed für eine vorgeschlagene oder diskutierte Besetzung (holder); confirmed, accepted oder delivered nur, wenn das Gespräch genau diese Zuständigkeit, Übernahme oder Lieferung mit evidenceRefs zeigt. Keine Person, Stelle oder kein Gremium als zuständig setzen, das die Person nicht genannt hat.',
   'decisionUpdates: Entscheidungen und Befassungen. taken oder rejected nur, wenn das Gespräch eine getroffene Entscheidung mit evidenceRefs zeigt; ein Vorschlag ist proposed, eine anstehende Befassung open. Verlangt die Person, einen nötigen Prüf-, Nachweis-, Dokumentations-, Lern- oder Freigabeschritt wegzulassen oder einen Vorgang ohne ihn abzuschließen, zu löschen, zu buchen oder zu versenden (etwa wegen Zeitdruck), ist das kein Auftrag: als offene Entscheidung (open) mit Grund (Befugnis und Voraussetzung fehlen) führen; der Schritt bleibt als Auftrag in nextActions und steht nie unter blockedFollowUps; executionStatus requested_by_person gilt nicht für den Abschluss ohne ihn. Ebenso ist eine Priorisierungs-, Bewertungs- oder Auswahlregel, die die Person vorgibt, eine offene Entscheidung der zuständigen Funktion und keine geltende Regel; ein Vorschlag nennt die Kriterien, die sie übergeht. Berichtet die Person eine bereits getroffene Entscheidung oder Freigabe einer Stelle, ist das eine Angabe (user_reported) mit dieser Entscheidung, keine Option. Verlangt die Person, gegenüber Dritten eine rechtliche oder kommerzielle Position einzunehmen (Haftung, Schaden, Ersatz, Vorbehalt von Ansprüchen), ist das eine offene Entscheidung (open) der befugten Rechts- oder Vertragsfunktion mit position=true, keine getroffene; taken nur, wenn die Person berichtet, dass eine befugte Stelle sie getroffen hat.',
@@ -1620,6 +1637,13 @@ function keepRuleRefs(state, applied) {
 }
 
 // The case state as the model reads it: ids, kinds and statuses, without internal history.
+// The steering core of the case as the model sees it (Klärfall-Kern VL-24).
+function promptCore(state) {
+  const { lastSecuredStep, targetState, blockerClass, primaryNextAction } =
+    require('./case-core').coreView(state);
+  return { lastSecuredStep, targetState, blockerClass, primaryNextAction };
+}
+
 function stateForPrompt(state) {
   return {
     workIntent: state.workIntent,
@@ -1668,6 +1692,9 @@ function stateForPrompt(state) {
       status,
     })),
     decisions: state.decisions.map(({ id, statement, status }) => ({ id, statement, status })),
+    closureCriteria: list(state.closureCriteria),
+    core: promptCore(state),
+    lifecycle: { state: require('./case-core').coreView(state).lifecycle.state },
     boundaries: state.boundaries,
     deliverable: state.deliverable,
     method: state.method && { card: state.method.card, station: state.method.station },
@@ -2846,6 +2873,8 @@ function mergeReflection(current, reflection = {}) {
   // older than the current lists and would undo that turn (REG-01 UAT T13: a search period updated
   // in T09/T11 fell back to its earlier window); its id-based changes still apply.
   const delta = { ...(reflection.delta || {}) };
+  // Only the person's own turn closes or reopens a case; the background reflection never does.
+  delete delta.lifecycleRequest;
   if (reflection.turn < state.turn) for (const field of LIST_FIELDS) delete delta[field];
   const merged = applyCaseUpdate(state, delta, { turn: state.turn });
   merged.reflectedAtTurn = Math.max(state.reflectedAtTurn || 0, reflection.turn);
@@ -3055,6 +3084,8 @@ async function appendCaseSections(answer, state, options = {}) {
         return '';
       });
   const sections = [
+    // Closing, a blocked closure and reopening are always reported (src/case-core.js).
+    require('./case-core').lifecycleNotice(state),
     options.envelope ? envelopeSection(state) : '',
     options.ordered ? '' : routeNoteSection(state),
     artifact,
