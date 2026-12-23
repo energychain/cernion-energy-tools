@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased — The first turn of a new chat is understood again
+
+- Since the deploy of the case backlog question, every first turn of a new chat ended as
+  `understanding_unavailable`: the provider rejected the understanding's response schema with
+  HTTP 400 ("too many states for serving"). The situation schema had grown to the provider's
+  grammar size limit, and one more question field went past it. Follow-up turns without a pasted
+  mail thread stayed just below it.
+- Fields whose value the turn's input already fixes stay out of the provider grammar and are set
+  after the call: on a first turn the follow-up kind (`none`) and the answer feedback (no earlier
+  answer); without a mail thread the correspondence timeline and its observations (as on
+  follow-ups before). Numeric bounds are left out of the understanding grammar as well. They are
+  enforced locally: a value outside them is clamped instead of failing the understanding.
+- Provider errors in the logs now carry `providerMessage`, the provider's leading clause in plain
+  words (e.g. "The specified schema produces a constraint that has too many states for serving").
+  URLs, quoted text, digits and everything after that clause stay out, so request content is still
+  never logged.
+- A test estimates the grammar size of the understanding and case-update provider schemas per turn
+  shape, using live probes of the limit, and checks keywords and required fields. Still over the
+  limit, and unchanged by this fix: a follow-up turn with a pasted mail thread, and a turn with
+  both a mail thread and package triggers.
+## Unreleased — CI quality job gets 75 minutes
+
+- The `quality` job's time limit rises from 55 to 75 minutes. Passing runs now take about 47
+  minutes, and a slow runner cancelled a green run in the forecast tests after 55.
+
+## Unreleased — A discarded rule draft says which check refused it
+
+- A learned-rule draft refused for an identifier now records which kind of check hit
+  (`refusedBy`: `case_reference`, `person`, `identifier`, `role_holder`, `detail` or
+  `replay_judge`) in the rule list and the log. The draft text and the value that hit are still
+  not kept. This lets a refusal that looks wrong be traced to its check.
 ## Unreleased — Every open case gets a review day
 
 - In the first conversation UAT of the Klärfall-Kern (synthetic tenant, invoicing a consulting
