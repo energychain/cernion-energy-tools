@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — earlier CET answers as secondary evidence
+
+- Session evidence from an earlier case (CET's own earlier answer) stays usable, but is now marked
+  `priorAnswer` / `evidencePriority: secondary`, dated in its text, and ordered after the case record,
+  documents and this turn's reads. The answer dossier tells the model that primary sources win on
+  conflict and that statements an earlier answer made about past lookups, aborts or missing hits only
+  describe that point in time. Statements a person recorded (`memory`) are unchanged.
 ## Unreleased — The main chat offers to continue an input as a case of a package
 
 - When the tenant uses a chat package (assigned, enabled in the setup), the main chat's
