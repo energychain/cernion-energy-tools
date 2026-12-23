@@ -19,6 +19,7 @@ const tracing = require('../src/tracing');
 const { mergeObservabilityContext } = require('../src/observability-context');
 const { rolesFromToken, gatewayForbidden } = require('../src/auth/token-policy');
 const { SUPPORTED_MODELS, GOVERNANCE_MODEL } = require('../src/openai-models');
+const { tenantProductModels } = require('../src/package-models');
 const { hasRole } = require('../src/auth/rbac');
 const { validateTenantId, isTenantAllowed } = require('../src/tenant-context');
 const {
@@ -1119,7 +1120,11 @@ async function handleOpenAiModels(req, res) {
     verification?.valid && verification.type === 'gateway'
       ? {
           ...OPENAI_MODEL_CATALOG,
-          data: OPENAI_MODEL_CATALOG.data.filter((model) => model.id === GOVERNANCE_MODEL),
+          data: [
+            ...OPENAI_MODEL_CATALOG.data.filter((model) => model.id === GOVERNANCE_MODEL),
+            // Cernion-Chat products from the package catalog the tenant is offered.
+            ...(await tenantProductModels(this.broker, verification.tenantId)),
+          ],
         }
       : OPENAI_MODEL_CATALOG;
   res.setHeader('X-Cernion-Build', buildInfo().fingerprint);

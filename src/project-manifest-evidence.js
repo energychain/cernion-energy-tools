@@ -440,13 +440,47 @@ function fromOtherChat(candidate, conversationId) {
   return conversations.length > 0 && !fromConversation(candidate, conversationId);
 }
 
+// The selected sources are independent reads: they run side by side; the result keeps the order
+// of the selection (formerly one read after the other, up to eight).
+async function readSelectedSources(ctx, selected, question, options) {
+  const reads = await Promise.all(
+    selected.map(async (candidate) => {
+      // Routing metadata must not become an instruction for the source query.
+      const result = await require('./tenant-evidence-sources').readEvidenceSource(
+        ctx,
+        candidate,
+        question,
+        { ...options, combinedEvidence: selected.length > 1 }
+      );
+      if (!result) return null;
+      // Material of another chat's case the person brought in stays marked as such for the answer.
+      const other = fromOtherChat(candidate, options.currentConversationId);
+      return {
+        ...result,
+        evidence: other
+          ? (result.evidence || []).map((entry) => ({
+              ...entry,
+              metadata: { ...entry.metadata, otherConversation: true },
+            }))
+          : result.evidence,
+        candidate,
+      };
+    })
+  );
+  return reads.filter(Boolean);
+}
+
 async function projectManifestAnswer(ctx, question, options = {}) {
   const settings = ctx.broker?.getLocalService?.('project-manifest')?.settings || {};
   options = { catalog: settings.catalog, operations: settings.operations, ...options };
+  // Sub-laps of the stored-material step (turn phaseTimes), one per step below.
+  const lap = options.laps?.(performance.now()) || (() => {});
   let candidates = await require('./evidence-endpoint-catalog').projectEvidenceCandidates(
     ctx,
-    question
+    question,
+    { laps: options.laps }
   );
+  lap('scopeCoreCandidatesMs');
   if (options.minSources > 1 && candidates.length < options.minSources) return null;
   let assessments = [];
   let relatedSourceIds = [];
@@ -479,7 +513,8 @@ async function projectManifestAnswer(ctx, question, options = {}) {
     if (contextual) {
       candidates = await require('./evidence-endpoint-catalog').projectEvidenceCandidates(
         ctx,
-        contextual.question
+        contextual.question,
+        { laps: options.laps }
       );
       candidates = candidates.filter(
         (candidate) =>
@@ -498,6 +533,7 @@ async function projectManifestAnswer(ctx, question, options = {}) {
       );
       readQuestion = contextual.question;
     }
+    lap('scopeCoreContextualMs');
   }
   if (options.contextual === 'only' && readQuestion === question) return null;
   if (
@@ -523,6 +559,7 @@ async function projectManifestAnswer(ctx, question, options = {}) {
   );
   if (foreign.length || (chatSources && readQuestion === question)) {
     const kind = await requestKind();
+    lap('scopeCoreKindMs');
     if (chatSources && readQuestion === question && !kind.contentRequested) return null;
     // Another chat's case or statement only on an explicit request for stored or team knowledge;
     // a matching topic is no such request (CTX-01, decision 2026-11-09).
@@ -562,6 +599,7 @@ async function projectManifestAnswer(ctx, question, options = {}) {
           logger: ctx.broker?.logger,
         }
       );
+      lap('scopeCoreGateMs');
       const linked = new Set(gated.evidence.map((item) => item.metadata?.candidateId));
       const dropped = chatForeign.filter((candidate) => !linked.has(candidate.id));
       if (dropped.length) {
@@ -585,6 +623,7 @@ async function projectManifestAnswer(ctx, question, options = {}) {
     );
     if (resolvedForeign.length) {
       const kind = await requestKind();
+      lap('scopeCoreKindMs');
       if (!kind.contentRequested || kind.conversationOnly || !kind.storedKnowledge) {
         ctx.broker?.logger?.info?.('Tenant evidence statement scope', {
           withheld: resolvedForeign.length,
@@ -598,29 +637,8 @@ async function projectManifestAnswer(ctx, question, options = {}) {
       }
     }
   }
-  const results = [];
-  for (const candidate of selected) {
-    // Routing metadata must not become an instruction for the source query.
-    const result = await require('./tenant-evidence-sources').readEvidenceSource(
-      ctx,
-      candidate,
-      question,
-      { ...options, combinedEvidence: selected.length > 1 }
-    );
-    if (!result) continue;
-    // Material of another chat's case the person brought in stays marked as such for the answer.
-    const other = fromOtherChat(candidate, options.currentConversationId);
-    results.push({
-      ...result,
-      evidence: other
-        ? (result.evidence || []).map((entry) => ({
-            ...entry,
-            metadata: { ...entry.metadata, otherConversation: true },
-          }))
-        : result.evidence,
-      candidate,
-    });
-  }
+  const results = await readSelectedSources(ctx, selected, question, options);
+  lap('scopeCoreReadMs');
   if (
     !results.length ||
     (options.minSources > 1 &&

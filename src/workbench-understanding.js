@@ -119,9 +119,9 @@ SITUATION_SCHEMA.properties.quantities = {
 };
 SITUATION_SCHEMA.properties.followupKind = {
   type: 'string',
-  enum: ['none', 'next_step', 'new_information', 'revision', 'question'],
+  enum: ['none', 'next_step', 'continue', 'new_information', 'revision', 'question'],
   description:
-    'Art des aktuellen Turns relativ zum bestehenden Lagebild. next_step nur bei einer Handlungsfrage oder einer Bitte fortzufahren, jeweils ohne neue Sachangaben oder Korrekturen.',
+    'Art des aktuellen Turns relativ zum bestehenden Lagebild. next_step nur bei einer Handlungsfrage; continue nur bei der Bitte, an der Aufgabe weiterzuarbeiten oder fortzufahren, ohne eigenen neuen Auftrag; beide ohne neue Sachangaben oder Korrekturen.',
 };
 SITUATION_SCHEMA.properties.timeline = {
   type: 'array',
@@ -365,6 +365,10 @@ function clampToSchema(value, schema) {
 // The person bound the answer to the attached files (T5 18.12.).
 const SOURCE_RESTRICTION_RULE =
   'Die Person hat ausschließlich die beigefügten Dateien des Falls als Quelle zugelassen. evidence enthält nur diese Dateien. Stütze jede Aussage über den Gegenstand auf sie und nenne als Herkunft nur sie; Allgemeinwissen, frühere Antworten und andere Fälle sind keine Herkunft. Steht etwas Gefragtes nicht in den Dateien, sage genau das, statt es zu ergänzen.';
+// The person asked CET to continue the task and left the choice to CET (followupKind continue):
+// the turn yields work, not a description of it.
+const CONTINUATION_RULE =
+  'Die Person bittet darum, an der Aufgabe weiterzuarbeiten, und gibt nichts Neues vor. Stelle aus conversation und caseState fest, was schon vorliegt, und sage es in höchstens einem Satz; wiederhole den Inhalt nicht und erkläre Vorliegendes nicht für offen. Wähle dann selbst den einen Schritt, der die Aufgabe jetzt am weitesten bringt und den du mit den vorhandenen Angaben ausarbeiten kannst, nenne ihn mit kurzem Grund und arbeite ihn in dieser Antwort aus: das Ergebnis selbst, keine Ankündigung, keine Zuständigkeitsauskunft als Ersatz und keine Rückfrage, womit weitergemacht werden soll. Ist eine Angabe unbekannt, arbeite aus, was ohne sie geht, kennzeichne die Lücke an ihrer Stelle und nenne am Ende höchstens die eine Angabe, die das Ergebnis am meisten ändern würde.';
 const ajv = new Ajv({ allErrors: true });
 Object.assign(SITUATION_SCHEMA.properties, require('./workbench-communication').SCHEMAS);
 const validateSituation = ajv.compile(SITUATION_SCHEMA);
@@ -534,8 +538,18 @@ async function understand({
   onRecovery,
   tenantGlossary = [],
   preferenceExtraction,
+  packageTriggers = [],
 }) {
   const catalog = catalogs(model);
+  // Mitdenken (src/workbench-package-suggestion.js): with candidate triggers of the tenant's packages,
+  // the understanding also grades them. Without candidates schema and prompt stay unchanged.
+  const packageSuggestion = require('./workbench-package-suggestion');
+  const triggerPrompt = packageTriggers.length
+    ? {
+        packageTriggers: packageSuggestion.promptCandidates(packageTriggers),
+        packageTriggerInstruction: packageSuggestion.INSTRUCTION,
+      }
+    : {};
   const thread = require('./workbench-thread');
   const prepared = thread.isThreadInput(message)
     ? thread.prepareThread(message, 6000)
@@ -584,6 +598,16 @@ async function understand({
           ),
         }
       : SITUATION_SCHEMA;
+  const providerSituationSchema = packageTriggers.length
+    ? {
+        ...situationSchema,
+        properties: {
+          ...situationSchema.properties,
+          triggerMatches: packageSuggestion.MATCH_SCHEMA,
+        },
+        required: [...(situationSchema.required || []), 'triggerMatches'],
+      }
+    : situationSchema;
   const options = { ...llmOptions(tenantId), logger, onRecovery };
   let result;
   try {
@@ -593,9 +617,9 @@ async function understand({
       phase: 'understanding',
       generate: async ({ attempt, repairInstruction, attemptOptions }) => {
         const rawResult = await llm.generateStructured(
-          toFacadeSchema(answerProviderSchema(artifactProviderSchema(situationSchema))),
+          toFacadeSchema(answerProviderSchema(artifactProviderSchema(providerSituationSchema))),
           JSON.stringify({
-            schema: artifactProviderSchema(situationSchema),
+            schema: artifactProviderSchema(providerSituationSchema),
             communicationInstruction: require('./workbench-communication').INSTRUCTION,
             tenantGlossary,
             ...(repairInstruction ? { repairInstruction } : {}),
@@ -620,6 +644,7 @@ async function understand({
                   ),
                 }
               : catalog,
+            ...triggerPrompt,
             ...safe.value,
           }),
           attemptOptions
@@ -628,6 +653,12 @@ async function understand({
           restoreContext(rawResult, safe.reidentMap),
           message
         );
+        // The graded trigger matches are not part of the situation contract: taken out before
+        // the contract checks, put back (normalised to the candidates) after them.
+        const triggerMatches = packageTriggers.length
+          ? packageSuggestion.normalizeMatches(restored.triggerMatches, packageTriggers)
+          : null;
+        delete restored.triggerMatches;
         // An overlong quote or list is cut to the schema limit instead of failing the whole
         // understanding (BM-001 on b97695f9: a verbatim basis of a long assignment exceeded
         // maxLength and the turn fell back to the fallback understanding).
@@ -702,6 +733,7 @@ async function understand({
             .join(' ');
           throw error;
         }
+        if (triggerMatches) restored.triggerMatches = triggerMatches;
         return restored;
       },
     });
@@ -1475,6 +1507,23 @@ function fallbackAnswer(
     .join('\n\n');
 }
 
+const FOLLOWUP_INSTRUCTION =
+  'Der erste claim in interpretation beantwortet unmittelbar die aktuelle Nutzerfrage, ohne Einleitung oder Zusammenfassung der alten Lage. Antworte knapp: ein kurzer Einordnungssatz, höchstens zwei nächste Schritte. Lasse expectation leer. Die Einordnung hilft bei der nächsten Handlung; wiederhole keinen vorhandenen Status als vermeintlich neue erledigte Handlung. Erzeuge keinen unveränderten proaktiven Entwurf erneut. Ein proaktives draftRequested im Lagebild ersetzt niemals die fachliche Antwort auf die aktuelle Frage.';
+
+function continuesWork(situation, followup) {
+  return Boolean(
+    followup && situation.followupKind === 'continue' && !situation.requestedOutput?.requested
+  );
+}
+
+function turnInstruction({ followup, draftRequested, continues }) {
+  if (followup && draftRequested)
+    return 'Die aktuelle Nachricht bittet ausdrücklich nur um den Entwurf: liefere den vollständigen Entwurf in draft; interpretation, expectation, nextSteps und assumptions bleiben leer.';
+  if (continues) return 'Folge continuationRule. Lasse expectation leer.';
+  if (followup) return FOLLOWUP_INSTRUCTION;
+  return 'Ordne die neue Anfrage ein und unterstütze die nächsten Schritte.';
+}
+
 function answerPrompt(
   value,
   {
@@ -1556,12 +1605,11 @@ function answerPrompt(
     nextStepInstruction: nextStepOnly
       ? 'Es ist nur eine Frage nach dem nächsten Schritt, ohne neue Angaben: antworte knapp mit einem Einordnungssatz und bis zu zwei konkreten Schritten. draft muss [] bleiben.'
       : '',
-    turnInstruction:
-      followup && draftRequested
-        ? 'Die aktuelle Nachricht bittet ausdrücklich nur um den Entwurf: liefere den vollständigen Entwurf in draft; interpretation, expectation, nextSteps und assumptions bleiben leer.'
-        : followup
-          ? 'Der erste claim in interpretation beantwortet unmittelbar die aktuelle Nutzerfrage, ohne Einleitung oder Zusammenfassung der alten Lage. Antworte knapp: ein kurzer Einordnungssatz, höchstens zwei nächste Schritte. Lasse expectation leer. Die Einordnung hilft bei der nächsten Handlung; wiederhole keinen vorhandenen Status als vermeintlich neue erledigte Handlung. Erzeuge keinen unveränderten proaktiven Entwurf erneut. Ein proaktives draftRequested im Lagebild ersetzt niemals die fachliche Antwort auf die aktuelle Frage.'
-          : 'Ordne die neue Anfrage ein und unterstütze die nächsten Schritte.',
+    turnInstruction: turnInstruction({
+      followup,
+      draftRequested,
+      continues: Boolean(value.continuationRule),
+    }),
     provenanceInstruction:
       'Setze origin=input für wörtlich übernommene Angaben aus Nutzertext/Lagebild (auch DAR, MaLo, Adressen), origin=evidence für belegte Quellenangaben, origin=model für Fachwissen. Gibt ein Absatz eine Beobachtung oder Angabe der Person wieder, liefere inputQuote als unveränderten zusammenhängenden Ausschnitt aus ihrer Nachricht; sonst bleibt inputQuote leer. Eingabe-Angaben werden nie als Modellwissen markiert. supported bleibt evidence bei Quellen und model bei input/model. Keine erfundenen Personendaten. Bei vorhandener Evidenz nutze passende evidenceIds. Evidenz aus dem Tenant-Gedächtnis sind gespeicherte Angaben von Personen (Herkunft „Nutzerangabe“), keine Dokumentbelege: fragt die Person nach einer eigenen gespeicherten Angabe, gib sie vollständig mit allen Zuordnungen, Beteiligten und Werten wieder und nenne die Herkunft „Nutzerangabe“. Evidenz mit origin stammt nicht aus diesem Fall: Erfahrungsmuster nur als allgemeine Erfahrung oder Vergleichshypothese kennzeichnen; Material aus einem von der Person einbezogenen anderen Vorgang nie als Tatsache dieses Falls darstellen, sondern Gemeinsamkeiten, Unterschiede, Zeitpunkt und Belegstand getrennt benennen.',
     ...value,
@@ -1661,6 +1709,9 @@ async function generateAnswerResult({
           : {}),
         // Skills chosen for this turn: procedure for the answer, never evidence (#176).
         ...(skills.length ? { skills, skillRules: require('./workbench-skills').SKILL_RULES } : {}),
+        ...(continuesWork(situation, followup) && !draftRequested
+          ? { continuationRule: CONTINUATION_RULE }
+          : {}),
         ...(require('./workbench-communication').attachedOnly(situation)
           ? { sourceRule: SOURCE_RESTRICTION_RULE }
           : {}),

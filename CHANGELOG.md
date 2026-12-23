@@ -7,6 +7,216 @@
   documents and this turn's reads. The answer dossier tells the model that primary sources win on
   conflict and that statements an earlier answer made about past lookups, aborts or missing hits only
   describe that point in time. Statements a person recorded (`memory`) are unchanged.
+## Unreleased — The main chat offers to continue an input as a case of a package
+
+- When the tenant uses a chat package (assigned, enabled in the setup), the main chat's
+  understanding also grades the package's triggers (score 0..1 from the trigger description, in the
+  same model call; no keyword routing). Without such packages the understanding is unchanged.
+- At or above `PACKAGE_TRIGGER_THRESHOLD` (default 0.7) the answer ends with an offer to continue
+  the input as a case, once per conversation and trigger. Only the explicit answer
+  "Als Fall bearbeiten" accepts it: the package turn starts the case with the original input and
+  the conversation continues under the package's model id.
+- New internal actions `packages.triggers` and `packages.chatFor` (local only, same assignment and
+  setup checks as the chat).
+
+## Unreleased — Asked what waits, CET also names the approvals still open
+
+- A person asked "Was steht heute für mich an?" after the handover notices about three pending
+  approvals had been delivered in an earlier chat. CET answered only "Derzeit gibt es keine neuen
+  Hinweise für dich.": the notice queue lists only notices not yet delivered, and that answer
+  replaced the whole reply. The approvals were still open for the person's role.
+- The answer to an explicit question about what is waiting now lists, after the new notices, the
+  HITL items still open for the person (their role is responsible or a resolver role, or they are
+  named directly), earliest deadline first: reason, deadline and "bei deinen offenen Freigaben
+  entscheiden", at most five plus "Und N weitere". Items the new notices already name are not
+  repeated. Read from `hitl.list` for the person's tenant only; deterministic, no model call.
+- Only when there are neither new notices nor open items does CET say that nothing waits. If the
+  open items cannot be read, it says so and never claims that nothing waits.
+- In the chat content turn, the notice and HITL reads now run as the mapped person, not as the
+  transport principal (Open WebUI gateway chats got "Hinweise sind derzeit nicht erreichbar").
+  Unsolicited notice delivery in an ordinary turn is unchanged.
+
+## Unreleased — Packages answer in the chat through one generic turn
+
+- A task package with a model id carries a `conversation.yaml` (texts of the turn) and declares
+  the facts of its case type. Every such package answers in the chat through the same generic
+  package turn (`src/package-turn/`); there is no per-package code anymore.
+- The Netzanschluss-Lotse is now only the package `netz-anschluss-begleiten` (version 0.2.0):
+  `services/lotse.service.js` and `src/lotse/` are removed. Same model id, same answers and status
+  block; model call phases are now `package_understanding` and `package_answer`.
+- Tenant setup per package: `GET|PUT /api/packages/setup/:packageId` (tenant administration, own
+  tenant), limited to what the package's `tenantExtensions` allow. `GET|DELETE
+  /api/packages/me/:packageId` show or reset the caller's own level. They replace
+  `/api/lotse/profile` and `/api/lotse/me`; the Lotse service had not been deployed, so there is
+  no stored profile to migrate.
+- `/v1/models` offers a package model when the assignment admits it and the tenant's setup
+  enables it.
+
+## Unreleased — Stored material in the conversation core: parallel reads, sub-laps and a time budget
+
+- Two prod turns that named a case (UAT tenant, 2026-12-22) spent 74–83 s in `scopeMs`, almost all
+  of it in `scopeCoreMs`, the stored-material step of the conversation core.
+- From the code, the likely slow part is building the candidates (`evidenceCandidates`); the new
+  laps are there to confirm it in prod. Five sources (project files, documents, datasets,
+  sessions, statements) were collected one after the other. The sessions source loads up to 64
+  cases one by one. The statement, document and dataset sources run an origin check per item that
+  loads the case again. Every case load scans the tenant's function coverage once more
+  (`resolveCaseTeam`). With a contextual follow-up, the whole collection runs a second time.
+- The model calls on this path are few: reference resolution (5 s, no retry), request kind (5 s,
+  judged once per question) and the cross-case gate (no timeout of its own, so the client default
+  applies). Unless the gate call hangs, they do not explain 70 s; `scopeCoreGateMs` will show it.
+- The candidate sources now run side by side, and so do the reads of the selected sources (up to
+  eight). The result keeps its order. Routing, scope checks and the cross-case gate are unchanged.
+- `phaseTimes` splits `scopeCoreMs`: `scopeCoreCandidatesMs`, `scopeCoreContextualMs`,
+  `scopeCoreKindMs`, `scopeCoreGateMs`, `scopeCoreReadMs`, and one lap per candidate source
+  (`scopeCore{Project,Document,Dataset,Case,Memory}SourceMs`). The sources run in parallel, so their
+  laps overlap. The laps reuse the existing `phaseLaps` mechanism.
+- The step has a time budget (`WORKBENCH_CONVERSATION_CORE_BUDGET_MS` or
+  `settings.conversationCore.budgetMs`, default 20 s, through `withinToolBudget`). When the budget
+  runs out, the turn records the source `stored-material` with status `timeout`. The answer then says
+  that "Abgelegtes Material" was not usable; it never says nothing was found.
+
+## Unreleased — "Continue" yields the next piece of work
+
+- After a complete delivery, "Mach bitte weiter." was read as a question about the next step and
+  got a short note on who is responsible. The understanding now tells a request to carry on with
+  the task (`continue`) from a question about the next step (`next_step`).
+- On a request to carry on, CET says in one sentence what is there, chooses the step that brings
+  the task furthest with the information at hand, and works it out in the same answer. A question
+  about the next step stays short, and parts missing from a partial delivery still come first.
+## Unreleased — Packages: catalog, import, registry and model ids from the catalog
+
+- Packages can be imported: `POST /api/packages/import` takes a file map, checks it against the
+  platform contract and stores it; a version is immutable. Only contract files are accepted.
+- Base packages (`kind: base`) carry params, sources and role labels a family shares; a task
+  package names one with `extends` and may cite its sources.
+- The registry role distributes packages like skills: signed catalog and file maps; a customer
+  instance verifies hash and signature before the import.
+- Chat model ids now come from the package catalog instead of a fixed list. `/v1/models` offers a
+  package's model to a gateway tenant by package assignment and setup; the Netzanschluss-Lotse is
+  offered exactly as before while a tenant has no assignment.
+- SonarCloud findings of the case engines and the contract (from #332 and this change) are fixed:
+  explicit sort order, smaller functions, `node:` imports. Engine results are unchanged (20,000
+  generated cases compared).
+
+## Unreleased — Package contract check sorts with an explicit comparison
+
+- `scripts/check-package-contract.js` sorted package directories and handover ids with the default
+  `sort()`, which SonarCloud rates as a critical reliability bug (S2871). On main that failed the
+  quality gate (reliability rating D on new code), and the deploy wrapper then blocked every deploy.
+  Both sorts now use `localeCompare`; the order of the plain ASCII ids is unchanged.
+
+
+## Unreleased — A failed source leaves a visible gap and a safe state in the case (RFP IR-005)
+
+- A source that fails in a turn of a case (timeout or not reachable) is now kept in the case
+  (`sourceOutages`: source, status, attempts, first and last time, reference). The next turn of the
+  case reads its sources again; each further failed read counts as a retry (`attempts`). A source
+  that answers again, with or without hits, has recovered and its entry goes.
+- While an entry is open the case stays at review (readiness rules `readiness-2`): the missing
+  list names "<Quelle> wieder erreichbar", the blocked list adds "bestätigte Einordnung oder
+  Route, solange eine Quelle fehlt", and the route is provisional.
+- The answer of such a turn says: "Sicherer Zustand: Solange … nicht erreichbar ist, bleiben
+  Einordnung und Route vorläufig; nichts wird freigegeben oder versendet." Sources are named by
+  their German label; an unknown source is "eine weitere Quelle", never an internal id.
+- At `CET_SOURCE_OUTAGE_RETRY_LIMIT` failed reads (default 3) the gap is reported once per case and
+  episode as a HITL item (`kind: source-outage`, role `CET_SOURCE_OUTAGE_ROLE`, default
+  `ROLE_TENANT_ADMIN`, due in 24 h). The payload holds case, source label, attempts, first time
+  and reference only. The answer says once that it was reported. A failed report is logged and
+  tried again with the next turn; it never breaks the turn.
+- Fault injection for acceptance tests: `POST/GET/DELETE /api/workbench/fault-injection`
+  (`{ source, mode: timeout|unavailable, turns: 1..10 }`) makes a source of the own tenant fail on
+  purpose. Only for tenants in `CET_FAULT_INJECTION_TENANTS` and for tenant or platform admins;
+  otherwise 404. Kept in memory per process; every call is logged without tokens.
+- The self-knowledge sources report a code-504 failure as `timeout`. `GET /cases/:caseId/state`
+  shows `sourceOutages`.
+
+## Unreleased — CET tells the person whose question it can now answer (Mitdenken 3.1)
+
+- A failed question is replayed in the background once new tenant facts arrive. A passed replay
+  resolved the case, but the person who asked never learned of it.
+- The remembered question now also keeps who asked it: `actorId`, a snapshot of roles and
+  clearance, and `askedAt`. A rejection keeps the asker of the rejected question only when the
+  same person rejects it.
+- On a passed replay the failure register queues one notice for that person
+  (`notices.enqueueReplay`, kind `replay`, ref `W-`), deduplicated per case and asking time. At
+  their next turn in any conversation the answer starts with "Deine Frage vom 12.12. („…“) kann
+  ich jetzt beantworten – inzwischen liegt neues Wissen dazu vor. Stell sie gern noch einmal."
+- The notice quotes only the start of the person's own question (about 120 characters, cut at a
+  word). The replay's answer and the new facts are never passed on: the replay ran with the
+  context of whoever supplied them. A quote that would not read as a notice is left out.
+- Shown once, only to the asker in their tenant, only while their clearance still covers the one
+  they had when asking, and only with the notice preference `all`. A failing notice is logged and
+  does not stop the replay.
+- No notice when the new facts the replay used carry sensitivity flags beyond the asker's
+  clearance at asking: the notice alone would tell them that restricted knowledge exists. The
+  replay passes on only those flags (`usedFlags`, from tenant memory's `flagsByKey`), never text.
+
+## Unreleased — Packages: configuration on generic case engines (contract 1.0.0)
+
+- A package (`packages/<id>/`) is configuration, not code: a manifest, case types with their
+  checklist, rules with legal basis and review state, handover triggers, triggers (the typical
+  inputs a case starts with) and test cases, all as YAML. A package names the sources each rule
+  rests on and what a tenant may add or override.
+- New generic engines in `src/case-engines/` evaluate packages: declarative conditions, checklist,
+  deadline and sequence rules, handover with note, and the expertise profile. They know no subject
+  and are covered by the domain-free core check.
+- New platform contract in `src/case-packages/` (JSON schemas, major version 1): a package with an
+  unknown operator, role, case type or source, without triggers or without test cases is not
+  loaded. `npm run check:package-contract` and a unit test run every package's own test cases on
+  every change.
+- The Netzanschluss-Lotse now runs as the first package (`netz-anschluss-begleiten`). Checklist,
+  rules and handover moved from code into the package; answers are unchanged (20,000 generated
+  cases compared old against new). Rules a tenant adds now carry `kind: tenant`.
+
+## Unreleased — An ordered result asks its follow-up question once
+
+- When a person orders a result (e.g. "Bereite die Korrektur vor") and CET still needs one answer,
+  the system renders that question once ahead of the result. The model wrote the same question
+  into the result as well, so the answer asked it twice.
+- The result instruction now says what the other answer paths already said: questions to the
+  person stay in the understanding's open points, not in the delivered text. Questions that are
+  part of the ordered output (questions to third parties, a question list) stay content.
+
+## Unreleased — Notices reach chats from the Open WebUI interface again
+
+- Chats from the Open WebUI interface carried no next-turn notice: no handover of a HITL item
+  (Mitdenken 2.2c), no memory or quota notice. Only an explicit question about what is waiting
+  listed them.
+- Cause: Open WebUI 0.12 declares its builtin tools (time, ask_user, knowledge browsing) with
+  every chat from its UI, even with no tool installed. The governance path counted any declared
+  tool as a structured answer and suppressed the notice block. It never runs or answers caller
+  tools, though; its answer is always prose.
+- Now only a requested `response_format` keeps the block out of a governance answer. A notice is
+  still shown once per person, and an explicit queue request still lists everything open.
+
+## Unreleased — Where the scope phase spends its time
+
+- Over the last 40 turns of a test tenant, the scope phase (between retrieval and the case state
+  update) took 34 % of the mean turn time: under 3 s in some turns, 15–70 s in more than half.
+- `phaseTimes` now splits it into its steps: related cases, waiting for the memory job, memory
+  relations, documents, conversation core, self-knowledge search, revalidation, cross-case gate and
+  the rest (`scope…Ms`). The steps add up to `scopeMs`. Diagnostics only; no behaviour change.
+## Unreleased — Netzanschluss-Lotse: a coaching chat for the Netz-Kundenservice (Cernion Connect)
+
+- New Cernion-Chat product `cernion-netzanschluss-lotse`: a clerk in the customer service of a
+  Stadtwerk talks through a grid connection request; the Lotse asks back, explains briefly and
+  checks the request from all sides. The general assistant is unchanged.
+- Off per tenant until the tenant administration enables it (`PUT /api/lotse/profile`); only then
+  does the Cernion-Chat discovery (`GET /v1/models` with a gateway token) list it.
+- Checklist after the registration form (VDE-AR-N 4100/4105, Anhang E), extended by the
+  Stadtwerk's own items; deadlines and sequences as fixed rules with their legal basis (§ 8 Abs.
+  5–7 EEG 2023, § 5 Abs. 5 MaStRV, § 14a EnWG, § 13 Abs. 2 NAV) plus dated Stadtwerk rules (e.g. a
+  TAB supplement from a cut-off date). Every rule is marked as not yet reviewed until a specialist
+  signs it off.
+- Fixed handover triggers (above 30 kW or the Stadtwerk's threshold, medium voltage, flexible
+  connection contracts, costs, operation without registration, contradicting Stadtwerk
+  documents, complaints) with a handover note.
+- The Lotse starts every employee as junior and adapts to the expertise it measures from the
+  quality of the answers (graded model signals, no keywords), stored per employee. Cases are kept
+  per employee and conversation; the buyer configures the profile and sees no content.
+- Fixed: the Connect admin endpoints (`/api/connect/connections`, `/api/connect/usage`, …) were
+  only reachable under a doubled prefix (`/api/connect/connect/…`).
 
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 

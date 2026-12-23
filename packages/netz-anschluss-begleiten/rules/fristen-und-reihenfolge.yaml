@@ -1,0 +1,161 @@
+# Deadline and sequence rules with their legal basis. All rules stay `entwurf` until a
+# subject-matter expert signs them off; the answer then says so.
+rules:
+  - id: eeg_8_5_zeitplan
+    kind: frist
+    title: Zeitplan für die Bearbeitung
+    basis: § 8 Abs. 5 Satz 1 EEG 2023
+    grounding: [eeg_2023]
+    review: entwurf
+    when:
+      all:
+        - includesAny: [vorhaben, [pv, balkon_pv, speicher]]
+        - isDate: antragEingangsdatum
+    variants:
+      - when: { isTrue: smallPlant }
+        start: antragEingangsdatum
+        due: { from: antragEingangsdatum, months: 1 }
+        message: >-
+          Nach Eingang des Netzanschlussbegehrens muss der Netzbetreiber unverzüglich einen genauen
+          Zeitplan für die Bearbeitung übermitteln, mit den Arbeitsschritten und den noch benötigten
+          Informationen. Bei Anlagen bis 30 kW auf einem Grundstück mit bestehendem Anschluss gilt:
+          Kommt der Zeitplan nicht innerhalb eines Monats, darf die Anlage nach den maßgeblichen
+          Regeln angeschlossen werden (§ 8 Abs. 5 EEG 2023).
+      - start: antragEingangsdatum
+        message: >-
+          Nach Eingang des Netzanschlussbegehrens muss der Netzbetreiber unverzüglich einen genauen
+          Zeitplan für die Bearbeitung übermitteln, mit den Arbeitsschritten und den noch benötigten
+          Informationen.
+
+  - id: eeg_8_6_netzvertraeglichkeit
+    kind: frist
+    title: Ergebnis der Netzverträglichkeitsprüfung
+    basis: § 8 Abs. 6 Satz 1 und Abs. 7 EEG 2023
+    grounding: [eeg_2023]
+    review: entwurf
+    when: { includesAny: [vorhaben, [pv, balkon_pv, speicher]] }
+    variants:
+      - when:
+          all:
+            - not: { isDate: unterlagenVollstaendigDatum }
+            - isDate: antragEingangsdatum
+        severity: info
+        message: >-
+          Die Frist für das Prüfergebnis beginnt erst, wenn die erforderlichen Informationen
+          vollständig vorliegen. Solange Unterlagen fehlen, läuft sie nicht.
+      - when:
+          all:
+            - isTrue: smallPlant
+            - dateGte: [unterlagenVollstaendigDatum, '2025-01-01']
+        start: unterlagenVollstaendigDatum
+        due: { from: unterlagenVollstaendigDatum, months: 1 }
+        message: >-
+          Anlage bis 30 kW: Das Ergebnis der Netzverträglichkeitsprüfung ist spätestens einen Monat
+          nach Eingang der erforderlichen Informationen fällig (§ 8 Abs. 7 EEG 2023).
+      - when: { isDate: unterlagenVollstaendigDatum }
+        start: unterlagenVollstaendigDatum
+        due: { from: unterlagenVollstaendigDatum, days: 56 }
+        message: >-
+          Der Netzbetreiber muss spätestens acht Wochen nach Eingang der erforderlichen Informationen
+          das Ergebnis der Netzverträglichkeitsprüfung mitteilen – mit Zeitplan für den Anschluss und
+          Kostenvoranschlag.
+
+  - id: mastrv_5_registrierung
+    kind: frist
+    title: Registrierung im Marktstammdatenregister
+    basis: § 5 Abs. 5 MaStRV
+    grounding: [mastrv]
+    review: entwurf
+    when:
+      all:
+        - includesAny: [vorhaben, [pv, balkon_pv, speicher]]
+        - not: { isTrue: mastrRegistriert }
+        - isDate: geplanteInbetriebnahme
+    variants:
+      - start: geplanteInbetriebnahme
+        due: { from: geplanteInbetriebnahme, months: 1 }
+        message: >-
+          Anlage und Speicher müssen innerhalb eines Monats nach Inbetriebnahme im
+          Marktstammdatenregister registriert sein; eine Registrierung vorab ist möglich. Bei
+          Versäumnis droht der Verlust der Vergütung.
+
+  - id: enwg_14a_steuerbar
+    kind: hinweis
+    title: Steuerbare Verbrauchseinrichtung (§ 14a)
+    basis: § 14a EnWG; BNetzA BK6-22-300
+    grounding: [enwg_14a]
+    review: entwurf
+    collect:
+      - when:
+          all:
+            - includes: [vorhaben, wallbox]
+            - gt: [wallboxKw, { param: controllableKw }]
+        text: Wallbox ({{wallboxKw}} kW)
+      - when:
+          all:
+            - includes: [vorhaben, waermepumpe]
+            - gt: [waermepumpeKw, { param: controllableKw }]
+        text: Wärmepumpe ({{waermepumpeKw}} kW)
+      - when:
+          all:
+            - includes: [vorhaben, speicher]
+            - isTrue: speicherNetzbezug
+            - gt: [speicherKw, { param: controllableKw }]
+        text: netzladender Speicher ({{speicherKw}} kW)
+    variants:
+      - when: { isTrue: steuerbarkeitGeklaert }
+        severity: info
+        message: >-
+          {{$collected}}: über 4,2 kW gilt das Gerät als steuerbare Verbrauchseinrichtung. Es muss
+          beim Netzbetreiber angemeldet und steuerbar angebunden werden.
+      - severity: warnung
+        message: >-
+          {{$collected}}: über 4,2 kW gilt das Gerät als steuerbare Verbrauchseinrichtung. Es muss
+          beim Netzbetreiber angemeldet und steuerbar angebunden werden.
+
+  - id: reihenfolge_anmeldung_vor_betrieb
+    kind: reihenfolge
+    title: Anmeldung vor Inbetriebnahme
+    basis: TAB des Netzbetreibers (BDEW-Muster TAB 2023); § 8 Abs. 5/6 EEG 2023
+    grounding: [bdew_tab_2023, eeg_2023]
+    review: entwurf
+    when:
+      all:
+        - isTrue: bereitsInBetrieb
+        - not: { isTrue: anmeldungErfolgt }
+    variants:
+      - severity: kritisch
+        message: >-
+          Die Anlage ist laut Angabe schon in Betrieb, aber noch nicht angemeldet. Die Reihenfolge ist
+          umgekehrt: erst anmelden und Rückmeldung des Netzbetreibers abwarten, dann in Betrieb nehmen.
+
+  - id: reihenfolge_installateur
+    kind: reihenfolge
+    title: Arbeiten nur durch eingetragenes Installationsunternehmen
+    basis: § 13 Abs. 2 NAV
+    grounding: [nav]
+    review: entwurf
+    when: { isFalse: installateurEingetragen }
+    variants:
+      - severity: warnung
+        message: >-
+          Das genannte Unternehmen ist nicht im Installateurverzeichnis eingetragen. Arbeiten an der
+          Kundenanlage darf nur ein eingetragenes Unternehmen ausführen – das muss vor Beginn der
+          Arbeiten geklärt sein.
+
+  - id: reihenfolge_unterlagen_vor_pruefung
+    kind: reihenfolge
+    title: Vollständige Unterlagen vor der Prüfung
+    basis: § 8 Abs. 6 Satz 1 EEG 2023
+    grounding: [eeg_2023]
+    review: entwurf
+    when:
+      all:
+        - gt: [$context.mandatoryOpen, 0]
+        - isDate: antragEingangsdatum
+        - not: { isDate: unterlagenVollstaendigDatum }
+    variants:
+      - severity: info
+        message: >-
+          Es fehlen noch {{$context.mandatoryOpen}} Pflichtangaben. Erst wenn sie vorliegen, kann der
+          Netzbetreiber prüfen – und erst dann beginnt die Prüffrist.
