@@ -1,7 +1,7 @@
 'use strict';
 
-async function projectEvidenceCandidates(ctx, question = '') {
-  return require('./tenant-evidence-sources').evidenceCandidates(ctx, question);
+async function projectEvidenceCandidates(ctx, question = '', options = {}) {
+  return require('./tenant-evidence-sources').evidenceCandidates(ctx, question, options);
 }
 
 function describeProjectEndpoint(endpoint, operation) {

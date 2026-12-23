@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "4a67c1dd54631c70d5c937f1612245714a72d648582077592c1f468624b30ddd",
+  "sourceOpenApiHash": "0d2d925d989c8de885e82c825b96ea98d45f6faa9a7e60b070cc28711cbe2e6e",
   "coverage": {
-    "rawOperationCount": 1364,
-    "operationCount": 1099,
-    "agentableCount": 1097,
+    "rawOperationCount": 1383,
+    "operationCount": 1118,
+    "agentableCount": 1116,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 488,
-      "admin": 25,
-      "object_store_write": 296,
+      "data_read": 498,
+      "admin": 28,
+      "object_store_write": 300,
       "process_step": 29,
       "process_start": 56,
-      "advisory_plan": 49,
+      "advisory_plan": 51,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1079,
+    "resolvedActionCount": 1098,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -75143,6 +75143,702 @@
       "aliases": []
     },
     {
+      "operationId": "packages_assignmentRead",
+      "method": "GET",
+      "path": "/api/packages/assignment",
+      "service": "packages",
+      "action": "packages.assignmentRead",
+      "summary": "Packages assigned to the caller’s tenant",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.assignment_read"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "assignment",
+          "read",
+          "assigned",
+          "to",
+          "caller’s",
+          "tenant"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me packages assigned to the caller’s tenant"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_assignmentDelete",
+      "method": "DELETE",
+      "path": "/api/packages/assignments/:tenantId",
+      "service": "packages",
+      "action": "packages.assignmentDelete",
+      "summary": "Remove the assignment of a tenant (platform admin)",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "admin",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.assignment_delete"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Tenant"
+      ],
+      "requiredScopes": [
+        "packages:write",
+        "admin"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "packages"
+      ],
+      "sideEffects": [
+        "privileged_configuration_change"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "May not be reversible via API - verify with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "tenant_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "assignment",
+          "delete",
+          "remove",
+          "tenant",
+          "(platform",
+          "admin)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please remove the assignment of a tenant (platform admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_assignmentPut",
+      "method": "PUT",
+      "path": "/api/packages/assignments/:tenantId",
+      "service": "packages",
+      "action": "packages.assignmentPut",
+      "summary": "Set the packages of a tenant (platform admin)",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "admin",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.assignment_put"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Tenant"
+      ],
+      "requiredScopes": [
+        "packages:write",
+        "admin"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "packages"
+      ],
+      "sideEffects": [
+        "privileged_configuration_change"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "May not be reversible via API - verify with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "tenant_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "assignment",
+          "put",
+          "set",
+          "tenant",
+          "(platform",
+          "admin)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please set the packages of a tenant (platform admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_list",
+      "method": "GET",
+      "path": "/api/packages/catalog",
+      "service": "packages",
+      "action": "packages.list",
+      "summary": "Package catalog",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "list",
+          "package",
+          "catalog"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me package catalog"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_get",
+      "method": "GET",
+      "path": "/api/packages/catalog/:id",
+      "service": "packages",
+      "action": "packages.get",
+      "summary": "One package: manifest after `extends`, case types, rule ids, roles, triggers",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "PackagesResource"
+      ],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": [
+          {
+            "name": "version",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "one",
+          "package",
+          "manifest",
+          "after",
+          "`extends`,",
+          "case",
+          "types,",
+          "rule",
+          "ids,",
+          "roles,",
+          "triggers"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me one package: manifest after `extends`, case types, rule ids, roles, triggers"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_import",
+      "method": "POST",
+      "path": "/api/packages/import",
+      "service": "packages",
+      "action": "packages.import",
+      "summary": "Import a package version (platform admin)",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "advisory_plan",
+      "consequenceLevel": "low",
+      "recommendedExecutionMode": "explain_only",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.import"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "import",
+          "package",
+          "version",
+          "(platform",
+          "admin)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please import a package version (platform admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_meReset",
+      "method": "DELETE",
+      "path": "/api/packages/me/:packageId",
+      "service": "packages",
+      "action": "packages.meReset",
+      "summary": "Reset the caller’s own expertise profile for a package",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.me_reset"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "packages"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "me",
+          "reset",
+          "caller’s",
+          "own",
+          "expertise",
+          "profile",
+          "package"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please reset the caller’s own expertise profile for a package"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_meGet",
+      "method": "GET",
+      "path": "/api/packages/me/:packageId",
+      "service": "packages",
+      "action": "packages.meGet",
+      "summary": "The caller’s own expertise profile for a package",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.me_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "me",
+          "caller’s",
+          "own",
+          "expertise",
+          "profile",
+          "package"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me the caller’s own expertise profile for a package"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_setupGet",
+      "method": "GET",
+      "path": "/api/packages/setup/:packageId",
+      "service": "packages",
+      "action": "packages.setupGet",
+      "summary": "Setup of a package for the caller’s tenant",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.setup_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "setup",
+          "package",
+          "caller’s",
+          "tenant"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me setup of a package for the caller’s tenant"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_setupPut",
+      "method": "PUT",
+      "path": "/api/packages/setup/:packageId",
+      "service": "packages",
+      "action": "packages.setupPut",
+      "summary": "Replace the setup of a package for the caller’s tenant",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.setup_put"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "packages"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "setup",
+          "put",
+          "replace",
+          "package",
+          "caller’s",
+          "tenant"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please replace the setup of a package for the caller’s tenant"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "personal-agent_chat",
       "method": "POST",
       "path": "/api/personal-agent/chat",
@@ -82650,6 +83346,276 @@
         "negativeCues": [],
         "examples": [
           "Show me read aggregate suggestions; never apply them"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skill-registry-client_packageCatalog",
+      "method": "GET",
+      "path": "/api/skill-registry-client/skills/registry/packages",
+      "service": "skill-registry-client",
+      "action": "skill-registry-client.packageCatalog",
+      "summary": "Verified package catalog of the registry (ROLE_ADMIN)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skill-registry-client.package_catalog"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skill-registry-client:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "client",
+          "package",
+          "catalog",
+          "verified",
+          "(role",
+          "admin)",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me verified package catalog of the registry (role_admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skill-registry-client_packageImport",
+      "method": "POST",
+      "path": "/api/skill-registry-client/skills/registry/packages/import",
+      "service": "skill-registry-client",
+      "action": "skill-registry-client.packageImport",
+      "summary": "Import one registry package version into the local catalog (ROLE_ADMIN)",
+      "tags": [
+        "Skills"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "advisory_plan",
+      "consequenceLevel": "low",
+      "recommendedExecutionMode": "explain_only",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skill-registry-client.package_import"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skill-registry-client:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "client",
+          "package",
+          "import",
+          "one",
+          "version",
+          "into",
+          "local",
+          "catalog",
+          "(role",
+          "admin)",
+          "skills"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please import one registry package version into the local catalog (role_admin)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skill-registry_packages",
+      "method": "GET",
+      "path": "/api/skill-registry/registry/packages",
+      "service": "skill-registry",
+      "action": "skill-registry.packages",
+      "summary": "Package catalog of the registry (licence token with scope skills-registry)",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skill-registry.packages"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "skill-registry:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "packages",
+          "package",
+          "catalog",
+          "(licence",
+          "token",
+          "with",
+          "scope",
+          "skills",
+          "registry)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me package catalog of the registry (licence token with scope skills-registry)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "skill-registry_packageVersion",
+      "method": "GET",
+      "path": "/api/skill-registry/registry/packages/:id/:version",
+      "service": "skill-registry",
+      "action": "skill-registry.packageVersion",
+      "summary": "File map of one registry package version",
+      "tags": [
+        "Skill Registry"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "skill-registry.package_version"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "SkillRegistryResource",
+        "Version"
+      ],
+      "requiredScopes": [
+        "skill-registry:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "skill",
+          "registry",
+          "package",
+          "version",
+          "file",
+          "map",
+          "one"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me file map of one registry package version"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -94475,6 +95441,175 @@
       "aliases": []
     },
     {
+      "operationId": "workbench_caseRules_list",
+      "method": "GET",
+      "path": "/api/workbench/case-rules",
+      "service": "workbench",
+      "action": "workbench.caseRules.list",
+      "summary": "Classification rules learned from approved corrections, with status, origin and replay; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_rules_list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "rules",
+          "list",
+          "classification",
+          "learned",
+          "from",
+          "approved",
+          "corrections,",
+          "with",
+          "status,",
+          "origin",
+          "replay;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me classification rules learned from approved corrections, with status, origin and replay; admin only"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_caseRules_retire",
+      "method": "POST",
+      "path": "/api/workbench/case-rules/:ruleId/retire",
+      "service": "workbench",
+      "action": "workbench.caseRules.retire",
+      "summary": "Retire a learned classification rule with a reason; it no longer applies to any case; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "admin",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_rules_retire"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Rule"
+      ],
+      "requiredScopes": [
+        "workbench:write",
+        "admin"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "privileged_configuration_change"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "May not be reversible via API - verify with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "reason",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "rules",
+          "retire",
+          "learned",
+          "classification",
+          "rule",
+          "with",
+          "reason;",
+          "it",
+          "no",
+          "longer",
+          "applies",
+          "to",
+          "any",
+          "case;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please retire a learned classification rule with a reason; it no longer applies to any case; admin only"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "workbench_caseStarters_list",
       "method": "GET",
       "path": "/api/workbench/case-starters",
@@ -95601,7 +96736,7 @@
       "path": "/api/workbench/cases/:caseId/state",
       "service": "workbench",
       "action": "workbench.cases.state",
-      "summary": "Case envelope, readiness, route, corrections, versions and provenance layers of a visible case",
+      "summary": "Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case",
       "tags": [
         "Workbench"
       ],
@@ -95652,14 +96787,22 @@
           "readiness,",
           "route,",
           "corrections,",
-          "versions",
+          "versions,",
           "provenance",
           "layers",
-          "visible"
+          "steering",
+          "core",
+          "(last",
+          "secured",
+          "step,",
+          "target",
+          "state,",
+          "blocker",
+          "class,"
         ],
         "negativeCues": [],
         "examples": [
-          "Show me case envelope, readiness, route, corrections, versions and provenance layers of a visible case"
+          "Show me case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -97010,6 +98153,238 @@
         "negativeCues": [],
         "examples": [
           "Show me all visible cases of the tenant (ids and status) for the exit package; admin only"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_faultInjection_clear",
+      "method": "DELETE",
+      "path": "/api/workbench/fault-injection",
+      "service": "workbench",
+      "action": "workbench.faultInjection.clear",
+      "summary": "Remove all fault injections of the own tenant (acceptance tests only)",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.fault_injection_clear"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "fault",
+          "injection",
+          "clear",
+          "remove",
+          "all",
+          "injections",
+          "own",
+          "tenant",
+          "(acceptance",
+          "tests",
+          "only)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please remove all fault injections of the own tenant (acceptance tests only)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_faultInjection_list",
+      "method": "GET",
+      "path": "/api/workbench/fault-injection",
+      "service": "workbench",
+      "action": "workbench.faultInjection.list",
+      "summary": "Active fault injections of the own tenant (acceptance tests only)",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.fault_injection_list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "fault",
+          "injection",
+          "list",
+          "active",
+          "injections",
+          "own",
+          "tenant",
+          "(acceptance",
+          "tests",
+          "only)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me active fault injections of the own tenant (acceptance tests only)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_faultInjection_set",
+      "method": "POST",
+      "path": "/api/workbench/fault-injection",
+      "service": "workbench",
+      "action": "workbench.faultInjection.set",
+      "summary": "Make a source of the own tenant fail on purpose for 1-10 turns (source, mode and turns are required; acceptance tests only)",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.fault_injection_set"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "source",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "mode",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "turns",
+            "in": "body",
+            "type": "number",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "fault",
+          "injection",
+          "set",
+          "make",
+          "source",
+          "own",
+          "tenant",
+          "fail",
+          "on",
+          "purpose",
+          "1",
+          "10",
+          "turns",
+          "(source,",
+          "mode",
+          "are",
+          "required;",
+          "acceptance",
+          "tests"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please make a source of the own tenant fail on purpose for 1-10 turns (source, mode and turns are required; acceptance tests only)"
         ],
         "synonyms": [
           "agent infrastructure",

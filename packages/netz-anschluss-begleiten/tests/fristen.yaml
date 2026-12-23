@@ -1,0 +1,99 @@
+# Deterministic package tests: facts in, checklist / findings / handover out.
+# Run for every package on every PR (tests/case-packages/packages.test.js).
+cases:
+  - id: kleinanlage_monat_nach_vollstaendigkeit
+    description: PV mit Speicher bis 30 kW auf bestehendem Anschluss – Prüfergebnis nach einem Monat (§ 8 Abs. 7 EEG)
+    casetype: netzanschlussbegehren
+    today: '2027-02-10'
+    facts:
+      vorhaben: [pv, speicher]
+      pvLeistungKwp: 9.8
+      wechselrichterKva: 8
+      hausanschlussVorhanden: true
+      unterlagenVollstaendigDatum: '2027-02-01'
+    expect:
+      findings:
+        - { ruleId: eeg_8_6_netzvertraeglichkeit, dueDate: '2027-03-01', severity: info }
+      checklistDone: [vorhaben, pv_leistung, wechselrichter, hausanschluss]
+      checklistAbsent: [lageplan, verbraucher_leistung]
+      handover: []
+
+  - id: grossanlage_acht_wochen_ueberfaellig
+    description: über 30 kW – acht Wochen, überfällig ist kritisch, Übergabe an die Netzplanung
+    casetype: netzanschlussbegehren
+    today: '2027-03-15'
+    facts:
+      vorhaben: [pv]
+      pvLeistungKwp: 45
+      hausanschlussVorhanden: true
+      unterlagenVollstaendigDatum: '2027-01-04'
+    expect:
+      findings:
+        - { ruleId: eeg_8_6_netzvertraeglichkeit, dueDate: '2027-03-01', severity: kritisch }
+      handover: [leistung_ueber_schwelle]
+
+  - id: frist_laeuft_erst_mit_vollstaendigen_unterlagen
+    casetype: netzanschlussbegehren
+    today: '2027-01-12'
+    facts:
+      vorhaben: [pv, speicher]
+      pvLeistungKwp: 9.8
+      wechselrichterKva: 8
+      hausanschlussVorhanden: true
+      antragEingangsdatum: '2027-01-10'
+    expect:
+      findings:
+        - { ruleId: eeg_8_6_netzvertraeglichkeit, dueDate: null }
+        - { ruleId: eeg_8_5_zeitplan, dueDate: '2027-02-10' }
+        - { ruleId: reihenfolge_unterlagen_vor_pruefung, messageIncludes: Pflichtangaben }
+
+  - id: betrieb_vor_anmeldung
+    casetype: netzanschlussbegehren
+    facts:
+      vorhaben: [pv]
+      bereitsInBetrieb: true
+    expect:
+      findings:
+        - { ruleId: reihenfolge_anmeldung_vor_betrieb, severity: kritisch }
+      handover: [betrieb_ohne_anmeldung]
+
+  - id: wallbox_steuerbar
+    casetype: netzanschlussbegehren
+    facts:
+      vorhaben: [wallbox]
+      wallboxKw: 11
+    expect:
+      findings:
+        - { ruleId: enwg_14a_steuerbar, severity: warnung, messageIncludes: Wallbox (11 kW) }
+
+  - id: wallbox_unter_schwelle
+    casetype: netzanschlussbegehren
+    facts:
+      vorhaben: [wallbox]
+      wallboxKw: 3.7
+    expect:
+      noFindings: [enwg_14a_steuerbar]
+
+  - id: mandantenregel_stichtag_vor_inbetriebnahme
+    description: Eine Mandantenregel mit Stichtag zwischen heute und der geplanten Inbetriebnahme wird gewarnt (generischer Platzhalter, kein realer Mandant)
+    casetype: netzanschlussbegehren
+    today: '2026-12-22'
+    facts:
+      vorhaben: [pv, speicher]
+      pvLeistungKwp: 9.8
+      wechselrichterKva: 8
+      hausanschlussVorhanden: true
+      geplanteInbetriebnahme: '2027-03-01'
+    extensions:
+      rules:
+        - id: stichtag-2027
+          title: Neue Vorgabe ab 01.01.2027
+          text: Beispielhafte Vorgabe eines Mandanten.
+          validFrom: '2027-01-01'
+          appliesTo: [pv]
+      params:
+        handoverThresholdKw: 5
+    expect:
+      findings:
+        - { ruleId: sw_stichtag-2027, severity: warnung, messageIncludes: gilt ab 2027-01-01 }
+      handover: [leistung_ueber_schwelle]

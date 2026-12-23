@@ -1,0 +1,146 @@
+{
+  "$id": "cernion:package/conversation.schema.json",
+  "title": "Conversation of a task package (conversation.yaml)",
+  "description": "Texts for the generic package turn: who the assistant is, how it reads a message and how it answers. All user-facing wording lives here, none in platform code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["casetype", "tenantLabel", "understanding", "answer", "status"],
+  "properties": {
+    "casetype": {
+      "type": "string",
+      "description": "Case type the conversation works on"
+    },
+    "tenantLabel": {
+      "type": "string",
+      "description": "How the tenant is called in prompts and status, e.g. the company kind"
+    },
+    "knowledgeHint": {
+      "type": "string",
+      "description": "Appended to the knowledge search query, with the case types named so far"
+    },
+    "understanding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instruction", "changed"],
+      "properties": {
+        "instruction": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "changed": {
+          "type": "string",
+          "description": "Question when a value with `change` differs from the case; {{label}}, {{from}}, {{to}}, {{unit}}"
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rules", "styles", "header", "dataIntro", "messageIntro"],
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "styles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["junior", "fortgeschritten", "experte"],
+          "properties": {
+            "junior": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "fortgeschritten": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "experte": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          }
+        },
+        "header": {
+          "type": "string",
+          "description": "Line above the data; {{today}} and {{tenant}} are filled in"
+        },
+        "dataIntro": {
+          "type": "string",
+          "description": "Line introducing the JSON data"
+        },
+        "messageIntro": {
+          "type": "string",
+          "description": "Prefix of the current user message"
+        }
+      }
+    },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "deadlines",
+        "handover",
+        "checklist",
+        "mandatory",
+        "tenantItem",
+        "sources",
+        "draftRule",
+        "until",
+        "complete",
+        "fallbackIntro",
+        "noTenant"
+      ],
+      "properties": {
+        "deadlines": {
+          "type": "string"
+        },
+        "handover": {
+          "type": "string"
+        },
+        "checklist": {
+          "type": "string"
+        },
+        "mandatory": {
+          "type": "string"
+        },
+        "tenantItem": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "string"
+        },
+        "draftRule": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        },
+        "complete": {
+          "type": "string"
+        },
+        "fallbackIntro": {
+          "type": "string"
+        },
+        "noTenant": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

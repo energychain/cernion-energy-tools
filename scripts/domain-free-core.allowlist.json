@@ -1029,6 +1029,10 @@
     {
       "term": "projekt",
       "reason": "Technical ProjectManifest/ProjectSkill container label in the structural state-query grammar and deterministic presenter (#889); names the generic project resource, with no business-domain rule."
+    },
+    {
+      "term": "grounding",
+      "reason": "Package contract field naming the source references (law, standard, guideline) a package rule cites; generic contract metadata checked by src/case-packages/contract.js, no business-domain rule."
     }
   ]
 }
