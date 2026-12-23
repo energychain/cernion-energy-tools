@@ -634,6 +634,9 @@ module.exports = {
       },
       { domain: { type: 'string', optional: true } }
     ),
+    // Fault injection for acceptance tests (RFP IR-005): only for tenants listed in
+    // CET_FAULT_INJECTION_TENANTS and only for tenant or platform admins; otherwise 404.
+    ...require('../src/fault-injection-actions'),
     // The stored case state as audit export (RFP FR-INT-003, AI-002, FR-EVI-004/005, FR-UI-004):
     // envelope with origin and corrections, readiness, route, versions in force per turn.
     // Every case of the tenant the caller may see, without the inbox page limit: the case list of
@@ -657,7 +660,7 @@ module.exports = {
     ),
     'cases.state': action(
       'GET /cases/:caseId/state',
-      'Case envelope, readiness, route, corrections, versions and provenance layers of a visible case',
+      'Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case',
       async function (ctx) {
         const p = principal(ctx, ctx.params);
         await this.loadVisibleCase(ctx, p, ctx.params.caseId);
@@ -673,6 +676,8 @@ module.exports = {
           turn: state.turn,
           envelope: caseState.envelopeOf(state),
           readiness: { ...caseState.readinessOf(state), computedAt: new Date().toISOString() },
+          // Klärfall-Kern (VL-24/25): steering core and lifecycle with its history.
+          core: require('../src/case-core').coreView(state),
           versions: state.versions || [],
           // RFP AI-001: the steps per turn with method class and component.
           processing: state.processing || [],
@@ -680,8 +685,12 @@ module.exports = {
             statement,
             status,
           })),
+          // Learned rules the classification followed (rule, field, value, turn).
+          ruleRefs: state.ruleRefs || [],
           triageRequest: state.triageRequest || null,
           decisionRequest: state.decisionRequest || null,
+          // RFP IR-005: sources that failed and have not answered since, with their retries.
+          sourceOutages: state.sourceOutages || [],
           // RFP FR-INT-004: evidence, claims and corrections with their layer (extraction,
           // interpretation, human addition or correction) and the fingerprint of each extraction.
           provenance: caseState.provenanceOf(state),
@@ -773,6 +782,12 @@ module.exports = {
         const entry = caseState
           .envelopeOf(routed)
           .corrections.find((row) => row.id === ctx.params.correctionId);
+        // Learning from approved corrections runs in the background (Mitdenken 3.2).
+        void require('../src/correction-learning').afterReview(this, ctx, {
+          p,
+          caseId: ctx.params.caseId,
+          correction: entry,
+        });
         return { caseId: ctx.params.caseId, receipt: entry.review, correction: entry };
       },
       {
@@ -781,6 +796,33 @@ module.exports = {
         decision: { type: 'enum', values: ['approved', 'rejected'] },
         note: { type: 'string', optional: true, max: 500 },
       }
+    ),
+    // Rules learned from approved corrections (src/correction-learning.js), for the tenant's
+    // administration: read with origin and status, and taken out of use.
+    'caseRules.list': action(
+      'GET /case-rules',
+      'Classification rules learned from approved corrections, with status, origin and replay; admin only',
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const items = await require('../src/correction-learning').listRules(this, p.tenantId, {
+          status: ctx.params.status,
+        });
+        return { items };
+      },
+      { status: { type: 'string', optional: true, max: 40 } }
+    ),
+    'caseRules.retire': action(
+      'POST /case-rules/:ruleId/retire',
+      'Retire a learned classification rule with a reason; it no longer applies to any case; admin only',
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const rule = await require('../src/correction-learning').retireRule(this, p, {
+          ruleId: ctx.params.ruleId,
+          reason: ctx.params.reason,
+        });
+        return { rule };
+      },
+      { ruleId: { type: 'string', min: 1 }, reason: { type: 'string', min: 3, max: 500 } }
     ),
     'cases.get': action(
       'GET /cases/:caseId',
@@ -2378,13 +2420,30 @@ module.exports = {
     ),
   },
   events: {
-    // A decision on a learned project check (RFP FR-AUD-003) arrives as a resolved HITL item.
-    async 'hitl.item.resolved'(event) {
-      try {
-        await require('../src/project-skill-learning').decideApproval(this.broker, event);
-      } catch (error) {
-        this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
-      }
+    'hitl.item.resolved': {
+      async handler(ctx) {
+        // A decision on a learned project check (RFP FR-AUD-003); behaviour unchanged here.
+        try {
+          await require('../src/project-skill-learning').decideApproval(this.broker, ctx);
+        } catch (error) {
+          this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
+        }
+        // A decision on a rule learned from corrections (Mitdenken 3.2).
+        try {
+          await require('../src/correction-learning').decideApproval(this, ctx.params);
+        } catch (error) {
+          this.logger?.warn?.(`Case rule approval decision failed: ${error.message}`);
+        }
+      },
+    },
+    'hitl.item.expired': {
+      async handler(ctx) {
+        try {
+          await require('../src/correction-learning').expireApproval(this, ctx.params);
+        } catch (error) {
+          this.logger?.warn?.(`Case rule approval expiry failed: ${error.message}`);
+        }
+      },
     },
   },
 
@@ -2394,6 +2453,7 @@ module.exports = {
   },
   async stopped() {
     await require('../src/project-skill-learning').stop(this);
+    await require('../src/correction-learning').stop(this);
     await require('../src/tenant-memory').stopRecovery(this);
     await Promise.allSettled([...(this.workbenchDocumentReviews?.values() || [])]);
     await Promise.allSettled([...(this.tenantMemoryJobs || [])]);

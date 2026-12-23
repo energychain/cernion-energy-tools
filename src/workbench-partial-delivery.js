@@ -44,9 +44,13 @@ function pendingParts(missing, { basis, cause, turn }) {
   };
 }
 
+// The turn asks what comes next or asks CET to continue, without new facts.
+const GOES_ON = new Set(['next_step', 'continue']);
+const goesOn = (situation) => GOES_ON.has(situation?.followupKind);
+
 // Mitdenken 1.3: the turn right after a partial delivery continues with the parts it lacked when
 // the understanding sees no new order of its own: a question about how to go on without new facts
-// (followupKind next_step) or an order that names no parts. A new order with its own parts, a
+// or a request to continue (goesOn) or an order that names no parts. A new order with its own parts, a
 // topic change or a later turn starts fresh. Structure only, no wording of the message is read.
 function resumePending(situation = {}, previous = null) {
   const pending = previous?.pendingParts;
@@ -54,7 +58,7 @@ function resumePending(situation = {}, previous = null) {
   const own = situation.requestedOutput;
   if (own?.requested && own.parts?.length) return null;
   const continues =
-    situation.followupKind === 'next_step' ||
+    goesOn(situation) ||
     (own?.requested === true && !['none', 'new_information'].includes(situation.followupKind));
   if (!continues) return null;
   return pendingOutput(pending, own);
@@ -74,4 +78,11 @@ function pendingOutput(pending, own = null) {
   };
 }
 
-module.exports = { stillMissing, partialNote, pendingParts, pendingOutput, resumePending };
+module.exports = {
+  goesOn,
+  stillMissing,
+  partialNote,
+  pendingParts,
+  pendingOutput,
+  resumePending,
+};
