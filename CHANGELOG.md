@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — A discarded rule draft says which check refused it
+
+- A learned-rule draft refused for an identifier now records which kind of check hit
+  (`refusedBy`: `case_reference`, `person`, `identifier`, `role_holder`, `detail` or
+  `replay_judge`) in the rule list and the log. The draft text and the value that hit are still
+  not kept. This lets a refusal that looks wrong be traced to its check.
 ## Unreleased — Every open case gets a review day
 
 - In the first conversation UAT of the Klärfall-Kern (synthetic tenant, invoicing a consulting
