@@ -30,6 +30,14 @@ const PHASES = Object.freeze({
   context_gate: { step: 'Nutzung fremden Kontexts', component: 'src/foreign-context-gate.js' },
   knowledge_loop: { step: 'Wissenssuche', component: 'src/workbench-knowledge-loop.js' },
   memory_scope: { step: 'Mandantengedächtnis', component: 'src/tenant-memory.js' },
+  correction_learning: {
+    step: 'Regel aus Korrekturen entwerfen',
+    component: 'src/correction-learning.js',
+  },
+  correction_replay: {
+    step: 'Regelentwurf an Fällen prüfen',
+    component: 'src/correction-learning.js',
+  },
   knowledge_need: {
     step: 'Wissensbedarfe abgleichen',
     component: 'src/knowledge-need-recognition.js',
