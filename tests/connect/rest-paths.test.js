@@ -6,10 +6,10 @@ const path = require('path');
 const { ServiceBroker } = require('moleculer');
 const Api = require('../../services/api.service');
 const Connect = require('../../services/connect.service');
-const Lotse = require('../../services/lotse.service');
+const Packages = require('../../services/packages.service');
 
 // The documented REST paths must reach the actions (and their own access checks), not a 404.
-describe('Connect and Lotse REST paths', () => {
+describe('Connect and package REST paths', () => {
   let broker;
   let dir;
   let base;
@@ -23,8 +23,8 @@ describe('Connect and Lotse REST paths', () => {
       settings: { ...Connect.settings, dbPath: path.join(dir, 'c') },
     });
     broker.createService({
-      ...Lotse,
-      settings: { ...Lotse.settings, dbPath: path.join(dir, 'l') },
+      ...Packages,
+      settings: { ...Packages.settings, dbPath: path.join(dir, 'p') },
     });
     await broker.start();
     const api = broker.getLocalService('api');
@@ -41,10 +41,10 @@ describe('Connect and Lotse REST paths', () => {
   it.each([
     ['GET', '/api/connect/connections?tenantId=t1'],
     ['GET', '/api/connect/usage?tenantId=t1&period=2026-12'],
-    ['GET', '/api/lotse/profile'],
-    ['PUT', '/api/lotse/profile'],
-    ['GET', '/api/lotse/me'],
-    ['DELETE', '/api/lotse/me/expertise'],
+    ['GET', '/api/packages/setup/netz-anschluss-begleiten'],
+    ['PUT', '/api/packages/setup/netz-anschluss-begleiten'],
+    ['GET', '/api/packages/me/netz-anschluss-begleiten'],
+    ['DELETE', '/api/packages/me/netz-anschluss-begleiten'],
   ])('%s %s reaches its action', async (method, route) => {
     const response = await fetch(`${base}${route}`, {
       method,

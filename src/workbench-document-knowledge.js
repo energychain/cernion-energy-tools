@@ -90,11 +90,33 @@ async function messageAssertions(p, message) {
   if (!validate(result)) throw new Error('Invalid message assertion extraction');
   return result.assertions || [];
 }
+const EMPTY_TEXT_REASON =
+  'Sie kam ohne lesbaren Text an: Entweder ist ihre Texterkennung noch nicht abgeschlossen (dann in einem Moment erneut senden) oder sie enthält nur gescannte Seiten ohne Texterkennung.';
+// A file without text does not fail the turn (practice T5, chat13: a file sent while Open WebUI was
+// still extracting it ended the turn with "aktiviere OCR"). It goes to the input clarification
+// path (RFP FR-INT-005) and the rest of the message is answered.
+function setAsideEmptyDocuments(envelope) {
+  const documents = envelope.documents || [];
+  const empty = documents.filter((doc) => !String(doc?.text || '').trim());
+  if (!empty.length) return;
+  const inputs = require('./input-clarification');
+  envelope.documents = documents.filter((doc) => !empty.includes(doc));
+  envelope.inputIssues = [
+    ...(envelope.inputIssues || []),
+    ...empty.map((doc) =>
+      inputs.unreadableIssue(
+        { name: doc.name, fileId: doc.original?.fileId || doc.id || null },
+        { message: EMPTY_TEXT_REASON }
+      )
+    ),
+  ];
+}
 async function ingestDocuments(
   service,
   ctx,
   { p, mapping, envelope, situation, sensitivityFlags = [] }
 ) {
+  setAsideEmptyDocuments(envelope);
   if (!ctx.broker.getLocalService('knowledge-rag')?.schema.actions.documentIngest) return null;
   const stored = [];
   for (const doc of envelope.documents || []) {
@@ -360,6 +382,7 @@ module.exports = {
   chatMemoryBudget,
   messageAssertions,
   ingestDocuments,
+  setAsideEmptyDocuments,
   filingReply,
   evidence,
   currentEvidence,

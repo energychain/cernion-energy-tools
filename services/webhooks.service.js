@@ -604,9 +604,15 @@ module.exports = {
       if (!EVENT_WHITELIST.includes(eventName)) return;
 
       const subscriptions = await this.getAllSubscriptions();
+      // An event that names its tenant goes only to that tenant's subscriptions (RFP SEC-001:
+      // approval items and decisions must not reach another tenant's endpoint).
+      const eventTenant = payload?.tenantId ? String(payload.tenantId) : null;
       const active = subscriptions.filter(
         (sub) =>
-          sub.isActive !== false && Array.isArray(sub.events) && sub.events.includes(eventName)
+          sub.isActive !== false &&
+          Array.isArray(sub.events) &&
+          sub.events.includes(eventName) &&
+          (!eventTenant || sub.tenantId === eventTenant)
       );
 
       if (active.length === 0) return;

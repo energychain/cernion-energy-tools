@@ -157,4 +157,24 @@ function summaryOf(doc) {
   };
 }
 
-module.exports = { settings, recordedFor, transcriptOf, summaryOf, actorRef, LIMITS };
+// The structured outcome of a turn for the self-diagnosis (src/self-diagnosis.js): no message,
+// answer, case, conversation, person or evidence.
+function outcomeOf(doc) {
+  return {
+    at: doc.at,
+    state: doc.state || '',
+    answerStatus: doc.answerStatus || '',
+    latencyMs: Number.isFinite(doc.latencyMs) ? doc.latencyMs : null,
+    phaseTimes: doc.phaseTimes && typeof doc.phaseTimes === 'object' ? doc.phaseTimes : {},
+    sources: list(doc.sources).map((row) => ({
+      source: row?.source || '',
+      status: row?.status || '',
+      ms: Number.isFinite(row?.ms) ? row.ms : null,
+    })),
+    faults: list(doc.faults).map((row) => ({ name: row?.name || '', status: row?.status || '' })),
+    degraded: doc.degraded || null,
+    partial: doc.partial || null,
+  };
+}
+
+module.exports = { settings, recordedFor, transcriptOf, summaryOf, outcomeOf, actorRef, LIMITS };

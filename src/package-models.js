@@ -6,9 +6,9 @@
  * The packages service holds the catalog (built-in plus imported packages) and the tenant package
  * assignments. When it is not running, the built-in catalog answers and every tenant counts as
  * unassigned. A model is offered when
- *   - a task package declares it as its modelId and a turn adapter exists for the package,
+ *   - a task package declares it as its modelId and has a conversation (conversation.yaml),
  *   - the tenant's assignment (if the tenant has one) contains the package, and
- *   - the adapter reports the tenant ready (its setup is complete).
+ *   - the tenant has enabled the package in its setup.
  * A failing lookup only hides a product; model discovery itself never fails on it.
  */
 
@@ -31,10 +31,15 @@ function builtinModels() {
   return builtinCatalog()
     .list()
     .filter((entry) => entry.kind === 'task' && entry.modelId)
-    .map((entry) => ({ id: entry.id, version: entry.version, modelId: entry.modelId }));
+    .map((entry) => ({
+      id: entry.id,
+      version: entry.version,
+      modelId: entry.modelId,
+      chat: entry.chat,
+    }));
 }
 
-/** All task packages with a model id: [{ id, version, modelId }]. */
+/** All task packages with a model id: [{ id, version, modelId, chat }]. */
 async function packageModels(broker) {
   return callPackages(broker, 'models', {}, builtinModels);
 }
@@ -47,7 +52,7 @@ async function packageModels(broker) {
 async function resolveProductModel(broker, modelId) {
   if (!modelId) return null;
   const match = (await packageModels(broker)).find((entry) => entry.modelId === modelId);
-  const adapter = match ? turnAdapter(match.id) : null;
+  const adapter = turnAdapter(match);
   if (!adapter) return null;
   return { packageId: match.id, version: match.version, modelId: match.modelId, adapter };
 }
@@ -72,10 +77,10 @@ async function tenantProductModels(broker, tenantId) {
     const assigned = await tenantAssignment(broker, tenantId);
     const offered = [];
     for (const entry of await packageModels(broker)) {
-      const adapter = turnAdapter(entry.id);
+      const adapter = turnAdapter(entry);
       if (!adapter || (assigned !== null && !assigned.includes(entry.id))) continue;
       try {
-        if (await adapter.ready(broker, tenantId))
+        if (await adapter.ready(broker, tenantId, entry.id))
           offered.push({ id: entry.modelId, ...MODEL_ENTRY });
       } catch {
         // a product whose readiness cannot be read is not offered

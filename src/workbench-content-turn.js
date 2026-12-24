@@ -557,6 +557,13 @@ async function runContentTurn(
     { p, envelope, pending, meta }
   );
   if (confirmedProposal) return confirmedProposal;
+  const packageSuggestion = require('./workbench-package-suggestion');
+  const startedPackageCase = await packageSuggestion.confirmSuggestion(service, ctx, {
+    p,
+    envelope,
+    pending,
+  });
+  if (startedPackageCase) return startedPackageCase;
   const quotaReply = await require('./workbench-quota').quotaQuery(ctx, p, envelope.userRequest);
   if (quotaReply) return quotaReply;
   const started = performance.now();
@@ -656,6 +663,12 @@ async function runContentTurn(
   const coreDocuments =
     incomingDocuments &&
     require('./workbench-conversation-core').conversationCoreEnabled(p.tenantId);
+  // Triggers of the tenant's usable packages, read once per turn (Mitdenken suggestion).
+  let packageTriggers;
+  const triggerCandidates = async () => {
+    packageTriggers ??= await packageSuggestion.candidates(ctx, p.tenantId, service.logger);
+    return packageTriggers;
+  };
   const documentTurnSituation = async () => {
     if (
       !coreDocuments &&
@@ -677,6 +690,7 @@ async function runContentTurn(
       tenantId: p.tenantId,
       model: service.settings.systemActivityModel,
       logger: service.logger,
+      packageTriggers: await triggerCandidates(),
     });
   };
   try {
@@ -714,6 +728,7 @@ async function runContentTurn(
                 model: service.settings.systemActivityModel,
                 codeCatalog: service.settings.workbenchCodeCatalog,
                 logger: service.logger,
+                packageTriggers: await triggerCandidates(),
                 onRecovery: ({ reason }) => {
                   understandingRecoveryReason = reason;
                 },
@@ -987,7 +1002,14 @@ async function runContentTurn(
   if (!understandingFailed && situation.noticesRequested) {
     const activity = require('./workbench-system-activity');
     const notices = await activity.answerSystemActivity(
-      { broker: ctx.broker, meta, params: ctx.params, call: (...args) => ctx.call(...args) },
+      {
+        broker: ctx.broker,
+        meta,
+        params: ctx.params,
+        // The reads run as the mapped person, never as the transport principal.
+        call: (name, params, options) =>
+          ctx.call(name, params, { ...options, meta: { ...meta, ...options?.meta } }),
+      },
       envelope.userRequest,
       {
         scope: { noticesOnly: true },
@@ -1057,6 +1079,7 @@ async function runContentTurn(
         conversationId: envelope.conversationId,
         caseId: envelope.cetCaseId || conversation?.cetCaseId,
         conversationCaseId: conversation?.cetCaseId,
+        request: envelope.userRequest,
         previousReads: pending?.retrieval?.evidence || [],
         newDatasetIds: envelope.datasetIds || [],
       }
@@ -1226,7 +1249,7 @@ async function runContentTurn(
     !situation.regulatoryQuestion &&
     !situation.linkedCaseProposal?.requested &&
     !situation.personAssessment?.applicable &&
-    situation.followupKind === 'next_step';
+    require('./workbench-partial-delivery').goesOn(situation);
   const reuseTools = Boolean(
     dataReadAllowed &&
     previous &&
@@ -1727,6 +1750,9 @@ async function runContentTurn(
           pending,
           meta,
           situation,
+          // Sub-laps of scopeCoreMs (candidates per source, resolution, scope, gate, reads).
+          laps: (start) => phaseLaps(phaseTimes, start),
+          trace: retrieval.trace,
         })
       ).map((hit) => ({ ...hit, metadata: { ...hit.metadata, answerOnly: 'conversation-core' } }))
     );
@@ -1753,6 +1779,14 @@ async function runContentTurn(
     retrieval.evidence.push({
       source: 'case-metrics',
       value: await service.caseMetricsEvidence(p),
+      metadata: { requestedSearch: true },
+    });
+  // Backlog and aging of the tenant's cases (Klärfall-Kern VL-26) with the open cases per role, on
+  // the same aggregated question as the process quality.
+  if (situation.processQualityQuestion?.asked && service.caseBacklogEvidence)
+    retrieval.evidence.push({
+      source: 'case-backlog',
+      value: await service.caseBacklogEvidence(p, ''),
       metadata: { requestedSearch: true },
     });
   scopeLap('scopeSelfKnowledgeMs');
@@ -1952,8 +1986,10 @@ async function runContentTurn(
     retrieval,
     lastAnswer: pending?.caseAnswer || '',
     tenantId: p.tenantId,
+    actorId: p.actorId,
     logger: service.logger,
     processFamilies: await orgRouting.processFamilies(ctx, meta),
+    learnedRules: await require('./correction-learning').approvedRules(service, p.tenantId),
   });
   // A source that failed in this turn stays an open gap of the case until it answers again; the
   // case is held at review meanwhile (RFP IR-005). Derived from the turn's own source results.
@@ -2143,7 +2179,10 @@ async function runContentTurn(
           suppressDraft: Boolean(actorUpdated),
           message: envelope.userRequest,
           followup: Boolean(previous),
-          nextStepOnly: Boolean(previous && nextStepRequest),
+          // "Continue" yields worked-out content; only a question about the next step stays short.
+          nextStepOnly: Boolean(
+            previous && nextStepRequest && situation.followupKind === 'next_step'
+          ),
           skipModel: false,
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
@@ -2370,6 +2409,13 @@ async function runContentTurn(
     : [];
   memory.deferred = !memory.settled;
   memory.renderedConfirmation = Boolean(memory.confirmation);
+  const suggested = packageTriggers?.length
+    ? packageSuggestion.selectSuggestion(
+        situation.triggerMatches,
+        packageTriggers,
+        pending?.packageSuggestionsMade || []
+      )
+    : null;
   result.responseText = readableCaseText(
     [
       caseNotice,
@@ -2387,6 +2433,9 @@ async function runContentTurn(
         situation.linkedCaseProposal,
         situation.conversationPreferences
       ),
+      suggested
+        ? packageSuggestion.suggestionText(suggested, situation.conversationPreferences?.register)
+        : '',
       choices.length
         ? `Optional passende Funktion (Nummer oder Name):\n${choices.map((choice, index) => `${index + 1}. ${choice.label}`).join('\n')}`
         : '',
@@ -2526,6 +2575,14 @@ async function runContentTurn(
         }
       : {}),
     situation,
+    packageSuggestion: suggested ? packageSuggestion.pendingSuggestion(suggested, envelope) : null,
+    ...(suggested
+      ? {
+          packageSuggestionsMade: [...(pending?.packageSuggestionsMade || []), suggested.key].slice(
+            -20
+          ),
+        }
+      : {}),
     ...(situation.linkedCaseProposal?.requested && (caseId || conversation?.cetCaseId)
       ? {
           linkedCaseProposal: {

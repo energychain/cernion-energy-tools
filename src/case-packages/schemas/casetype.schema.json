@@ -5,17 +5,32 @@
   "additionalProperties": false,
   "required": ["id", "label", "typesFact", "types", "items"],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
-    "label": { "type": "string" },
-    "typesFact": { "type": "string" },
-    "plannedDateFact": { "type": "string" },
-    "tenantSourceLabel": { "type": "string" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
+    "label": {
+      "type": "string"
+    },
+    "typesFact": {
+      "type": "string"
+    },
+    "plannedDateFact": {
+      "type": "string"
+    },
+    "tenantSourceLabel": {
+      "type": "string"
+    },
     "tenantRuleTexts": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "startsBeforePlanned": { "type": "string" },
-        "endsBeforePlanned": { "type": "string" }
+        "startsBeforePlanned": {
+          "type": "string"
+        },
+        "endsBeforePlanned": {
+          "type": "string"
+        }
       }
     },
     "types": {
@@ -25,7 +40,14 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "label"],
-        "properties": { "id": { "type": "string" }, "label": { "type": "string" } }
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
       }
     },
     "derived": {
@@ -35,9 +57,21 @@
         "additionalProperties": false,
         "required": ["id"],
         "properties": {
-          "id": { "type": "string" },
-          "max": { "type": "array", "items": { "type": "string" } },
-          "min": { "type": "array", "items": { "type": "string" } },
+          "id": {
+            "type": "string"
+          },
+          "max": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "min": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "when": {}
         }
       }
@@ -50,21 +84,46 @@
         "additionalProperties": false,
         "required": ["id", "order", "label", "done"],
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
-          "order": { "type": "number" },
-          "label": { "type": "string" },
-          "anchor": { "type": "boolean" },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "order": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string"
+          },
+          "anchor": {
+            "type": "boolean"
+          },
           "appliesTo": {
             "oneOf": [
-              { "const": "always" },
-              { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              {
+                "const": "always"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
             ]
           },
-          "mandatory": { "type": "boolean" },
+          "mandatory": {
+            "type": "boolean"
+          },
           "done": {},
-          "explain": { "type": "string" },
-          "ask": { "type": "string" },
-          "source": { "type": "string" }
+          "explain": {
+            "type": "string"
+          },
+          "ask": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
         }
       }
     },
@@ -75,18 +134,78 @@
         "additionalProperties": false,
         "required": ["label", "fact"],
         "properties": {
-          "label": { "type": "string" },
-          "fact": { "type": "string" },
-          "unit": { "type": "string" },
-          "labels": { "type": "object", "additionalProperties": { "type": "string" } },
-          "skip": { "type": "array" }
+          "label": {
+            "type": "string"
+          },
+          "fact": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "skip": {
+            "type": "array"
+          }
         }
       }
     },
     "contradictions": {
       "type": "object",
       "additionalProperties": false,
-      "properties": { "fact": { "type": "string" }, "text": { "type": "string" } }
+      "properties": {
+        "fact": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "facts": {
+      "type": "object",
+      "description": "Facts the understanding step reads from a message; the engines evaluate them.",
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type"],
+        "properties": {
+          "type": {
+            "enum": ["number", "boolean", "date", "enum", "types"]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "description": {
+            "type": "string"
+          },
+          "change": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label"],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

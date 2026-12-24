@@ -10,7 +10,9 @@ const {
   unsupportedEarlierDate,
 } = require('./workbench-answer-filter');
 const {
+  PRIOR_ANSWER_RULE,
   citableSource,
+  hasPriorAnswer,
   prepareAnswerEvidence,
   safeSituationText,
   sourceLine,
@@ -119,9 +121,9 @@ SITUATION_SCHEMA.properties.quantities = {
 };
 SITUATION_SCHEMA.properties.followupKind = {
   type: 'string',
-  enum: ['none', 'next_step', 'new_information', 'revision', 'question'],
+  enum: ['none', 'next_step', 'continue', 'new_information', 'revision', 'question'],
   description:
-    'Art des aktuellen Turns relativ zum bestehenden Lagebild. next_step nur bei einer Handlungsfrage oder einer Bitte fortzufahren, jeweils ohne neue Sachangaben oder Korrekturen.',
+    'Art des aktuellen Turns relativ zum bestehenden Lagebild. next_step nur bei einer Handlungsfrage; continue nur bei der Bitte, an der Aufgabe weiterzuarbeiten oder fortzufahren, ohne eigenen neuen Auftrag; beide ohne neue Sachangaben oder Korrekturen.',
 };
 SITUATION_SCHEMA.properties.timeline = {
   type: 'array',
@@ -339,8 +341,15 @@ ARTIFACT_ANSWER_SCHEMA.properties.artifact = {
     ['title', 'content']
   ),
 };
-// Cuts strings and arrays of a parsed model output to the maxLength / maxItems of its schema,
-// in place. Other violations stay for the validator.
+// The provider grammar carries no numeric bounds (situationProviderGrammar): a value outside
+// them is brought to the bound here instead of failing the understanding.
+function clampNumber(value, schema) {
+  const lower = Number.isFinite(schema?.minimum) ? Math.max(schema.minimum, value) : value;
+  return Number.isFinite(schema?.maximum) ? Math.min(schema.maximum, lower) : lower;
+}
+
+// Cuts strings and arrays of a parsed model output to the maxLength / maxItems of its schema and
+// numbers to its bounds, in place. Other violations stay for the validator.
 function clampToSchema(value, schema) {
   if (!schema || value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) {
@@ -357,6 +366,7 @@ function clampToSchema(value, schema) {
     if (!(key in value)) continue;
     if (typeof value[key] === 'string' && Number.isInteger(child?.maxLength))
       value[key] = value[key].slice(0, child.maxLength);
+    else if (typeof value[key] === 'number') value[key] = clampNumber(value[key], child);
     else clampToSchema(value[key], child);
   }
   return value;
@@ -365,6 +375,10 @@ function clampToSchema(value, schema) {
 // The person bound the answer to the attached files (T5 18.12.).
 const SOURCE_RESTRICTION_RULE =
   'Die Person hat ausschließlich die beigefügten Dateien des Falls als Quelle zugelassen. evidence enthält nur diese Dateien. Stütze jede Aussage über den Gegenstand auf sie und nenne als Herkunft nur sie; Allgemeinwissen, frühere Antworten und andere Fälle sind keine Herkunft. Steht etwas Gefragtes nicht in den Dateien, sage genau das, statt es zu ergänzen.';
+// The person asked CET to continue the task and left the choice to CET (followupKind continue):
+// the turn yields work, not a description of it.
+const CONTINUATION_RULE =
+  'Die Person bittet darum, an der Aufgabe weiterzuarbeiten, und gibt nichts Neues vor. Stelle aus conversation und caseState fest, was schon vorliegt, und sage es in höchstens einem Satz; wiederhole den Inhalt nicht und erkläre Vorliegendes nicht für offen. Wähle dann selbst den einen Schritt, der die Aufgabe jetzt am weitesten bringt und den du mit den vorhandenen Angaben ausarbeiten kannst, nenne ihn mit kurzem Grund und arbeite ihn in dieser Antwort aus: das Ergebnis selbst, keine Ankündigung, keine Zuständigkeitsauskunft als Ersatz und keine Rückfrage, womit weitergemacht werden soll. Ist eine Angabe unbekannt, arbeite aus, was ohne sie geht, kennzeichne die Lücke an ihrer Stelle und nenne am Ende höchstens die eine Angabe, die das Ergebnis am meisten ändern würde.';
 const ajv = new Ajv({ allErrors: true });
 Object.assign(SITUATION_SCHEMA.properties, require('./workbench-communication').SCHEMAS);
 const validateSituation = ajv.compile(SITUATION_SCHEMA);
@@ -522,6 +536,57 @@ function mergeCorrespondenceHistory(result, prepared, previous) {
     ].slice(0, 20);
 }
 
+// The provider compiles the response schema into a decoding grammar with a size limit; the
+// situation schema sits at that limit (a property more turned every first turn into a provider
+// 400). Fields whose value the turn's input already fixes therefore stay out of the provider
+// grammar and are set after the call: the correspondence timeline without a thread, the
+// follow-up kind and the answer feedback on a first turn (no earlier answer to follow or reject).
+const THREAD_FIELDS = ['timeline', 'observations'];
+const FOLLOWUP_FIELDS = ['followupKind', 'answerFeedback'];
+function situationProviderSchema({ previous, threadTimeline = [], packageTriggers = [] }) {
+  const fixed = new Set([
+    ...(threadTimeline.length ? [] : THREAD_FIELDS),
+    ...(previous ? [] : FOLLOWUP_FIELDS),
+  ]);
+  const properties = Object.fromEntries(
+    Object.entries(SITUATION_SCHEMA.properties).filter(([key]) => !fixed.has(key))
+  );
+  if (!packageTriggers.length) return { ...SITUATION_SCHEMA, properties };
+  // Mitdenken: with candidate triggers of the tenant's packages the understanding grades them.
+  return {
+    ...SITUATION_SCHEMA,
+    properties: {
+      ...properties,
+      triggerMatches: require('./workbench-package-suggestion').MATCH_SCHEMA,
+    },
+    required: [...(SITUATION_SCHEMA.required || []), 'triggerMatches'],
+  };
+}
+
+// Numeric bounds are expensive in the provider grammar; clampToSchema enforces them locally.
+function withoutValueBounds(value) {
+  if (Array.isArray(value)) return value.map(withoutValueBounds);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, entry]) => typeof entry === 'object' || !['minimum', 'maximum'].includes(key))
+      .map(([key, entry]) => [key, withoutValueBounds(entry)])
+  );
+}
+
+// The response schema the provider receives for the understanding of a turn.
+function situationProviderGrammar(turn) {
+  return withoutValueBounds(
+    toFacadeSchema(answerProviderSchema(artifactProviderSchema(situationProviderSchema(turn))))
+  );
+}
+
+// The values of the first-turn fields left out of the provider grammar.
+function firstTurnFields(result) {
+  result.followupKind = 'none';
+  result.answerFeedback = { disagreement: 0, basis: '' };
+}
+
 async function understand({
   message,
   messages = [],
@@ -534,8 +599,18 @@ async function understand({
   onRecovery,
   tenantGlossary = [],
   preferenceExtraction,
+  packageTriggers = [],
 }) {
   const catalog = catalogs(model);
+  // Mitdenken (src/workbench-package-suggestion.js): with candidate triggers of the tenant's packages,
+  // the understanding also grades them. Without candidates schema and prompt stay unchanged.
+  const packageSuggestion = require('./workbench-package-suggestion');
+  const triggerPrompt = packageTriggers.length
+    ? {
+        packageTriggers: packageSuggestion.promptCandidates(packageTriggers),
+        packageTriggerInstruction: packageSuggestion.INSTRUCTION,
+      }
+    : {};
   const thread = require('./workbench-thread');
   const prepared = thread.isThreadInput(message)
     ? thread.prepareThread(message, 6000)
@@ -573,17 +648,8 @@ async function understand({
       summary: summary.slice(0, Math.floor(6000 / prepared.timeline.length)),
     })),
   });
-  const situationSchema =
-    previous && !prepared.timeline.length
-      ? {
-          ...SITUATION_SCHEMA,
-          properties: Object.fromEntries(
-            Object.entries(SITUATION_SCHEMA.properties).filter(
-              ([key]) => !['timeline', 'observations'].includes(key)
-            )
-          ),
-        }
-      : SITUATION_SCHEMA;
+  const turnShape = { previous, threadTimeline: prepared.timeline, packageTriggers };
+  const providerSituationSchema = situationProviderSchema(turnShape);
   const options = { ...llmOptions(tenantId), logger, onRecovery };
   let result;
   try {
@@ -593,9 +659,9 @@ async function understand({
       phase: 'understanding',
       generate: async ({ attempt, repairInstruction, attemptOptions }) => {
         const rawResult = await llm.generateStructured(
-          toFacadeSchema(answerProviderSchema(artifactProviderSchema(situationSchema))),
+          situationProviderGrammar(turnShape),
           JSON.stringify({
-            schema: artifactProviderSchema(situationSchema),
+            schema: artifactProviderSchema(providerSituationSchema),
             communicationInstruction: require('./workbench-communication').INSTRUCTION,
             tenantGlossary,
             ...(repairInstruction ? { repairInstruction } : {}),
@@ -620,6 +686,7 @@ async function understand({
                   ),
                 }
               : catalog,
+            ...triggerPrompt,
             ...safe.value,
           }),
           attemptOptions
@@ -628,6 +695,12 @@ async function understand({
           restoreContext(rawResult, safe.reidentMap),
           message
         );
+        // The graded trigger matches are not part of the situation contract: taken out before
+        // the contract checks, put back (normalised to the candidates) after them.
+        const triggerMatches = packageTriggers.length
+          ? packageSuggestion.normalizeMatches(restored.triggerMatches, packageTriggers)
+          : null;
+        delete restored.triggerMatches;
         // An overlong quote or list is cut to the schema limit instead of failing the whole
         // understanding (BM-001 on b97695f9: a verbatim basis of a long assignment exceeded
         // maxLength and the turn fell back to the fallback understanding).
@@ -702,6 +775,7 @@ async function understand({
             .join(' ');
           throw error;
         }
+        if (triggerMatches) restored.triggerMatches = triggerMatches;
         return restored;
       },
     });
@@ -725,6 +799,7 @@ async function understand({
     };
     result.dataNeeds = '';
   }
+  if (!previous) firstTurnFields(result);
   // Without an earlier turn or a literal basis there is no answer to reject.
   if (result.answerFeedback) {
     const basis = String(result.answerFeedback.basis || '').trim();
@@ -1475,6 +1550,23 @@ function fallbackAnswer(
     .join('\n\n');
 }
 
+const FOLLOWUP_INSTRUCTION =
+  'Der erste claim in interpretation beantwortet unmittelbar die aktuelle Nutzerfrage, ohne Einleitung oder Zusammenfassung der alten Lage. Antworte knapp: ein kurzer Einordnungssatz, höchstens zwei nächste Schritte. Lasse expectation leer. Die Einordnung hilft bei der nächsten Handlung; wiederhole keinen vorhandenen Status als vermeintlich neue erledigte Handlung. Erzeuge keinen unveränderten proaktiven Entwurf erneut. Ein proaktives draftRequested im Lagebild ersetzt niemals die fachliche Antwort auf die aktuelle Frage.';
+
+function continuesWork(situation, followup) {
+  return Boolean(
+    followup && situation.followupKind === 'continue' && !situation.requestedOutput?.requested
+  );
+}
+
+function turnInstruction({ followup, draftRequested, continues }) {
+  if (followup && draftRequested)
+    return 'Die aktuelle Nachricht bittet ausdrücklich nur um den Entwurf: liefere den vollständigen Entwurf in draft; interpretation, expectation, nextSteps und assumptions bleiben leer.';
+  if (continues) return 'Folge continuationRule. Lasse expectation leer.';
+  if (followup) return FOLLOWUP_INSTRUCTION;
+  return 'Ordne die neue Anfrage ein und unterstütze die nächsten Schritte.';
+}
+
 function answerPrompt(
   value,
   {
@@ -1556,12 +1648,11 @@ function answerPrompt(
     nextStepInstruction: nextStepOnly
       ? 'Es ist nur eine Frage nach dem nächsten Schritt, ohne neue Angaben: antworte knapp mit einem Einordnungssatz und bis zu zwei konkreten Schritten. draft muss [] bleiben.'
       : '',
-    turnInstruction:
-      followup && draftRequested
-        ? 'Die aktuelle Nachricht bittet ausdrücklich nur um den Entwurf: liefere den vollständigen Entwurf in draft; interpretation, expectation, nextSteps und assumptions bleiben leer.'
-        : followup
-          ? 'Der erste claim in interpretation beantwortet unmittelbar die aktuelle Nutzerfrage, ohne Einleitung oder Zusammenfassung der alten Lage. Antworte knapp: ein kurzer Einordnungssatz, höchstens zwei nächste Schritte. Lasse expectation leer. Die Einordnung hilft bei der nächsten Handlung; wiederhole keinen vorhandenen Status als vermeintlich neue erledigte Handlung. Erzeuge keinen unveränderten proaktiven Entwurf erneut. Ein proaktives draftRequested im Lagebild ersetzt niemals die fachliche Antwort auf die aktuelle Frage.'
-          : 'Ordne die neue Anfrage ein und unterstütze die nächsten Schritte.',
+    turnInstruction: turnInstruction({
+      followup,
+      draftRequested,
+      continues: Boolean(value.continuationRule),
+    }),
     provenanceInstruction:
       'Setze origin=input für wörtlich übernommene Angaben aus Nutzertext/Lagebild (auch DAR, MaLo, Adressen), origin=evidence für belegte Quellenangaben, origin=model für Fachwissen. Gibt ein Absatz eine Beobachtung oder Angabe der Person wieder, liefere inputQuote als unveränderten zusammenhängenden Ausschnitt aus ihrer Nachricht; sonst bleibt inputQuote leer. Eingabe-Angaben werden nie als Modellwissen markiert. supported bleibt evidence bei Quellen und model bei input/model. Keine erfundenen Personendaten. Bei vorhandener Evidenz nutze passende evidenceIds. Evidenz aus dem Tenant-Gedächtnis sind gespeicherte Angaben von Personen (Herkunft „Nutzerangabe“), keine Dokumentbelege: fragt die Person nach einer eigenen gespeicherten Angabe, gib sie vollständig mit allen Zuordnungen, Beteiligten und Werten wieder und nenne die Herkunft „Nutzerangabe“. Evidenz mit origin stammt nicht aus diesem Fall: Erfahrungsmuster nur als allgemeine Erfahrung oder Vergleichshypothese kennzeichnen; Material aus einem von der Person einbezogenen anderen Vorgang nie als Tatsache dieses Falls darstellen, sondern Gemeinsamkeiten, Unterschiede, Zeitpunkt und Belegstand getrennt benennen.',
     ...value,
@@ -1661,9 +1752,14 @@ async function generateAnswerResult({
           : {}),
         // Skills chosen for this turn: procedure for the answer, never evidence (#176).
         ...(skills.length ? { skills, skillRules: require('./workbench-skills').SKILL_RULES } : {}),
+        ...(continuesWork(situation, followup) && !draftRequested
+          ? { continuationRule: CONTINUATION_RULE }
+          : {}),
         ...(require('./workbench-communication').attachedOnly(situation)
           ? { sourceRule: SOURCE_RESTRICTION_RULE }
           : {}),
+        // CET's own earlier answers among the evidence rank after the primary sources (#311).
+        ...(hasPriorAnswer(evidence) ? { priorAnswerRule: PRIOR_ANSWER_RULE } : {}),
       });
       safe.value.evidence = safe.value.evidence.map((hit) => ({
         ...hit,
@@ -1858,6 +1954,8 @@ async function generateAnswerResult({
           // An ordered output (e.g. the case envelope as a table) restates case facts on purpose
           // (UAT INT-003 on 7f9d966c: the envelope table was filtered as a copy of the evidence).
           requestedOutput: Boolean(situation.requestedOutput?.requested),
+          // The record of a case this message names by its number may be quoted word for word.
+          quotable: require('./workbench-case-search').namedCaseHits(evidence, message),
           requireCompleteDraft:
             draftRequested && situation.conversationShape === 'task' && !isDraftRequest(message),
         };
@@ -2932,6 +3030,8 @@ module.exports = {
   toFacadeSchema,
   fallbackAnswer,
   SITUATION_SCHEMA,
+  situationProviderGrammar,
+  situationProviderSchema,
   ANSWER_SCHEMA,
   understand,
   answer,
