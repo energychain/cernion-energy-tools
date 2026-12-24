@@ -2016,6 +2016,14 @@ async function runContentTurn(
     logger: service.logger,
   });
   caseState = decision.caseState;
+  // An open input clarification that is overdue or has nobody responsible goes to a person once
+  // per issue (RFP FR-INT-005); checked on each turn of the case.
+  const inputHandover = await require('./input-clarification').escalateInputs(ctx, meta, {
+    caseId: caseId || conversation?.cetCaseId,
+    caseState,
+    logger: service.logger,
+  });
+  caseState = inputHandover.caseState;
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const turnSkills = await skillJob;
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
@@ -2266,7 +2274,13 @@ async function runContentTurn(
       reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     if (decision.note && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${decision.note}` };
-    const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
+    // The hand-over of an open input clarification follows the files of this turn.
+    const inputNote = [
+      require('./input-clarification').inputNote(envelope.inputIssues),
+      inputHandover.note,
+    ]
+      .filter(Boolean)
+      .join('\n');
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
     // Mitdenken 1.2: ordered parts a partial delivery still lacks after the review are named and

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "75bad337803281a2a5bd0464281e8d06759cbde44f82c8e12f7c9c8e9c8a35dd",
+  "sourceHash": "2882ab68c256ee8162398f2b2450b707bdb65b2f14efbddfdbeef35b8132683e",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1122,
+    "indexOperationCount": 1123,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -9798,6 +9798,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -13784,6 +13788,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -22475,6 +22483,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -33484,6 +33496,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -37792,6 +37808,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -58228,6 +58248,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -68886,6 +68910,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -74865,6 +74893,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -80657,6 +80689,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -87036,6 +87072,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -90326,6 +90366,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -93346,6 +93390,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -102541,6 +102589,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -116655,6 +116707,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -129795,6 +129851,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -133141,6 +133201,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -138654,6 +138718,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -143504,6 +143572,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -148457,6 +148529,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -153465,6 +153541,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -178560,6 +178640,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -186080,6 +186164,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",
@@ -208800,6 +208888,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/routing-triage.js"
         },
         {
           "kind": "service",

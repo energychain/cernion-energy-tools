@@ -1,8 +1,8 @@
 'use strict';
 
 // Clarification path for inputs CET cannot process (RFP FR-INT-005). A damaged, unreadable or
-// only partly readable attachment no longer fails the turn: it becomes an intake issue that names
-// the file, the reason and what is needed. The case keeps the issue open until a readable version
+// only partly readable attachment no longer fails the turn: it becomes an input clarification that
+// names the file, the reason and what is needed. The case keeps the issue open until a readable version
 // of the file arrives, and the answer says so instead of working as if the content were known.
 
 const ISSUE_LIMIT = 20;
@@ -66,41 +66,253 @@ function inputNote(issues = []) {
   ].join('\n');
 }
 
-// Records the turn's issues in the case and closes open ones that a readable version of the same
-// file (same name) resolves. Returns a new state; the input stays untouched.
-function recordInputs(state, { issues = [], documents = [], turn } = {}) {
-  if (!state || typeof state !== 'object') return state;
-  const fresh = Array.isArray(issues) ? issues.filter((issue) => NEEDED[issue?.status]) : [];
-  const readable = new Set(
-    (Array.isArray(documents) ? documents : [])
-      .filter((doc) => (doc?.reference?.processingStatus || 'extracted') === 'extracted')
-      .map((doc) => fileName({ name: doc.name || doc.reference?.name }))
-  );
-  const existing = Array.isArray(state.inputIssues) ? state.inputIssues : [];
-  if (!fresh.length && !existing.some((issue) => issue.status !== 'resolved')) return state;
-  const at = Number.isInteger(turn) ? turn : state.turn;
-  const next = existing.map((issue) =>
-    issue.status !== 'resolved' && readable.has(issue.name)
-      ? { ...issue, status: 'resolved', resolvedAtTurn: at }
-      : issue
-  );
-  for (const issue of fresh) {
-    const open = next.find((row) => row.name === issue.name && row.status !== 'resolved');
-    if (open) Object.assign(open, { status: issue.status, reason: issue.reason, atTurn: at });
-    else next.push({ ...issue, atTurn: at });
+const list = (value) => (Array.isArray(value) ? value : []);
+const isOpen = (issue) => issue?.status !== 'resolved';
+
+// The readable versions of the turn, by file id and by name: the reference that resolves an open
+// issue is kept with it, so the resubmission and its resumption stay traceable.
+function readableVersions(documents) {
+  const byName = new Map();
+  const byId = new Map();
+  for (const doc of list(documents)) {
+    if ((doc?.reference?.processingStatus || 'extracted') !== 'extracted') continue;
+    const ref = doc.reference || {};
+    const fileId = ref.fileId || doc.original?.fileId || null;
+    const hash = ref.hash || doc.original?.hash || null;
+    const version = hash ? { fileId, hash } : { fileId };
+    byName.set(fileName({ name: doc.name || ref.name }), version);
+    if (fileId) byId.set(fileId, version);
   }
+  return { byName, byId };
+}
+
+function resolveWith(issue, versions, at) {
+  if (!isOpen(issue)) return issue;
+  const version =
+    (issue.fileId && versions.byId.get(issue.fileId)) || versions.byName.get(issue.name);
+  if (!version) return issue;
+  return { ...issue, status: 'resolved', resolvedAtTurn: at, resolvedBy: version };
+}
+
+const sameInput = (row, issue) =>
+  isOpen(row) && (row.name === issue.name || Boolean(issue.fileId && row.fileId === issue.fileId));
+
+// A file that arrives unreadable again while its issue is open counts as one more attempt of the
+// same issue; its first recording time, and so its deadline, stays.
+function addIssue(rows, issue, at, recordedAt) {
+  const index = rows.findIndex((row) => sameInput(row, issue));
+  if (index < 0) return [...rows, { ...issue, atTurn: at, recordedAt, attempts: 1 }];
+  const open = rows[index];
+  const next = {
+    ...open,
+    status: issue.status,
+    reason: issue.reason,
+    atTurn: at,
+    attempts: (Number.isInteger(open.attempts) ? open.attempts : 1) + 1,
+  };
+  return rows.map((row, position) => (position === index ? next : row));
+}
+
+// Records the turn's issues in the case and closes open ones that a readable version of the same
+// file (same file id or name) resolves. Returns a new state; the input stays untouched.
+function recordInputs(state, { issues = [], documents = [], turn, now = new Date() } = {}) {
+  if (!state || typeof state !== 'object') return state;
+  const fresh = list(issues).filter((issue) => NEEDED[issue?.status]);
+  const existing = list(state.inputIssues);
+  if (!fresh.length && !existing.some(isOpen)) return state;
+  const at = Number.isInteger(turn) ? turn : state.turn;
+  const versions = readableVersions(documents);
+  let next = existing.map((issue) => resolveWith(issue, versions, at));
+  const recordedAt = new Date(now).toISOString();
+  for (const issue of fresh) next = addIssue(next, issue, at, recordedAt);
   return { ...state, inputIssues: next.slice(-ISSUE_LIMIT) };
 }
 
-function openInputs(state) {
-  return (Array.isArray(state?.inputIssues) ? state.inputIssues : [])
-    .filter((issue) => issue.status !== 'resolved')
-    .map(({ name, status, reason, atTurn }) => ({ name, status, reason, atTurn }));
+// Hours an open input clarification has before it escalates (CET_INPUT_CLARIFICATION_HOURS).
+const DEFAULT_HOURS = 48;
+const HOUR_MS = 3600000;
+function clarificationHours(env = process.env) {
+  const value = Number(env.CET_INPUT_CLARIFICATION_HOURS);
+  return Number.isFinite(value) && value > 0 ? value : DEFAULT_HOURS;
+}
+
+// The responsible function of the case from its route; none when the route names a gap or nobody.
+function ownerOf(route) {
+  const owner = route?.ownerGap ? '' : String(route?.primary || '').trim();
+  return owner || null;
+}
+
+// An issue recorded before its recording time was kept has no known deadline; none is derived.
+function dueAtOf(issue, env = process.env) {
+  const recorded = Date.parse(issue?.recordedAt || '');
+  if (!Number.isFinite(recorded)) return null;
+  return new Date(recorded + clarificationHours(env) * HOUR_MS).toISOString();
+}
+
+// The clarification path of an open input (RFP FR-INT-005): who clarifies it, what is needed, by
+// when, and its escalation. Processing facts only; without a named responsibility the path names
+// the gap instead of an owner.
+function clarificationPath(issue, { route, env = process.env } = {}) {
+  const owner = ownerOf(route);
+  return {
+    owner,
+    ownerGap: !owner,
+    nextStep: NEEDED[issue?.status] || '',
+    dueAt: dueAtOf(issue, env),
+    escalation: issue?.escalation || null,
+  };
+}
+
+const isOverdue = (path, now = Date.now()) =>
+  Boolean(path.dueAt) && Date.parse(path.dueAt) <= new Date(now).getTime();
+
+// The open inputs as the case shows them: name, reason and their clarification path.
+function openInputs(state, options = {}) {
+  return list(state?.inputIssues)
+    .filter(isOpen)
+    .map((issue) => ({
+      name: issue.name,
+      status: issue.status,
+      reason: issue.reason,
+      atTurn: issue.atTurn,
+      attempts: issue.attempts || 1,
+      ...clarificationPath(issue, options),
+    }));
+}
+
+// Every input issue of the case with its original reference, for the export and the cross-case
+// list: open ones with their path and whether the deadline has passed at `now`, resolved ones with
+// the version that resolved them.
+function inputRecord(state, { route, now = Date.now(), env = process.env } = {}) {
+  return list(state?.inputIssues).map((issue) => {
+    const base = {
+      fileId: issue.fileId || null,
+      name: issue.name,
+      status: issue.status,
+      reason: issue.reason,
+      atTurn: issue.atTurn ?? null,
+      recordedAt: issue.recordedAt || null,
+      attempts: issue.attempts || 1,
+    };
+    if (!isOpen(issue))
+      return {
+        ...base,
+        resolvedAtTurn: issue.resolvedAtTurn ?? null,
+        resolvedBy: issue.resolvedBy || null,
+      };
+    const path = clarificationPath(issue, { route, env });
+    return { ...base, ...path, overdue: isOverdue(path, now) };
+  });
+}
+
+// The open input clarifications of one case as the cross-case list shows them, with the route the
+// case holds now.
+function caseClarifications(caseState, { now = Date.now(), env = process.env } = {}) {
+  if (!list(caseState?.inputIssues).some(isOpen)) return [];
+  const route = require('./case-state').envelopeOf(caseState).route || {};
+  return inputRecord(caseState, { route, now, env }).filter(isOpen);
+}
+
+// Open issues that need a person now, not yet handed over: overdue, or nobody is responsible.
+// Only for a case with a named task: in a conversation without one, the person writing is the one
+// who can send a readable version, and the input note already asks them.
+function dueEscalations(state, { route, now = Date.now(), env = process.env } = {}) {
+  if (!state?.workIntent?.task) return [];
+  return list(state?.inputIssues)
+    .filter((issue) => isOpen(issue) && !issue.escalation)
+    .map((issue) => ({ issue, path: clarificationPath(issue, { route, env }) }))
+    .filter(({ path }) => path.ownerGap || isOverdue(path, now))
+    .map(({ issue, path }) => ({ issue, path, reason: path.ownerGap ? 'owner_gap' : 'overdue' }));
+}
+
+const ESCALATION_TEXT = {
+  owner_gap: 'keine zuständige Stelle benannt',
+  overdue: 'Frist der Eingangsklärung überschritten',
+};
+
+// One HITL item per issue that is overdue or has no responsible function, created once: the issue
+// keeps the item id, so a later turn does not create a second one. The item goes to the access role
+// of the responsible function when the organisation model names one, otherwise to the triage role
+// that also takes open responsibilities. It is a clarification task, never an approval.
+async function escalateInputs(
+  ctx,
+  meta,
+  { caseId, caseState, logger, now = new Date(), env = process.env } = {}
+) {
+  const unchanged = { caseState, note: '' };
+  if (String(env.CET_INPUT_CLARIFICATION_ESCALATION || '').trim() === 'off') return unchanged;
+  if (!caseId || !caseState) return unchanged;
+  const route = require('./case-state').envelopeOf(caseState).route || {};
+  const due = dueEscalations(caseState, { route, now, env });
+  if (!due.length) return unchanged;
+  const triage = require('./routing-triage');
+  const role = (ownerOf(route) && caseState.orgRoute?.acting?.accessRole) || triage.triageRole(env);
+  const at = new Date(now).toISOString();
+  const created = await Promise.all(
+    due.map(({ issue, path, reason }) =>
+      ctx
+        .call(
+          'hitl.create',
+          {
+            kind: 'input_clarification',
+            governance: true,
+            responsibleRole: role,
+            ...triage.escalationParams(caseState, env),
+            severity: 'warning',
+            originService: 'workbench',
+            originAction: 'input-clarification',
+            payload: {
+              caseId,
+              scope: 'Eingangsklärung',
+              fileId: issue.fileId || null,
+              name: issue.name,
+              status: issue.status,
+              reason: issue.reason,
+              nextStep: path.nextStep,
+              owner: path.owner,
+              ownerGap: path.ownerGap,
+              dueAt: path.dueAt,
+              escalationReason: reason,
+              approval: false,
+            },
+          },
+          { meta }
+        )
+        .then((result) => ({ issue, reason, itemId: result?.item?.id || null }))
+        .catch((error) => {
+          // Without the HITL service the issue stays open and is escalated on a later turn.
+          logger?.warn?.(`Input clarification escalation failed: ${error.message}`);
+          return null;
+        })
+    )
+  );
+  const done = created.filter((row) => row?.itemId);
+  if (!done.length) return unchanged;
+  const byIssue = new Map(done.map((row) => [row.issue, row]));
+  const inputIssues = caseState.inputIssues.map((issue) => {
+    const row = byIssue.get(issue);
+    return row
+      ? { ...issue, escalation: { hitlItemId: row.itemId, at, reason: row.reason } }
+      : issue;
+  });
+  const note = done
+    .map(
+      (row) =>
+        `Eingangsklärung „${row.issue.name}“ an ${role} übergeben (${ESCALATION_TEXT[row.reason]}).`
+    )
+    .join('\n');
+  return { caseState: { ...caseState, inputIssues }, note };
 }
 
 module.exports = {
+  caseClarifications,
+  clarificationHours,
+  clarificationPath,
   contentError,
+  dueEscalations,
+  escalateInputs,
   inputNote,
+  inputRecord,
   openInputs,
   partialIssue,
   recordInputs,

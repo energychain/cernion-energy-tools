@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "f2c7a0dda32447453ff03d2a2812617d54c066058f3ca26bbc58277f660d5619",
+  "sourceOpenApiHash": "980c0b6532cc5bcfc9c7036b81d484a7f98ef401ae79a95599d38a0c62e27299",
   "coverage": {
-    "rawOperationCount": 1387,
-    "operationCount": 1122,
-    "agentableCount": 1120,
+    "rawOperationCount": 1388,
+    "operationCount": 1123,
+    "agentableCount": 1121,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 501,
+      "data_read": 502,
       "admin": 28,
       "object_store_write": 300,
       "process_step": 29,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1102,
+    "resolvedActionCount": 1103,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -99048,6 +99048,83 @@
         "negativeCues": [],
         "examples": [
           "Please resolve a workbench inbox task without erasing event audit"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_inputClarifications_list",
+      "method": "GET",
+      "path": "/api/workbench/input-clarifications",
+      "service": "workbench",
+      "action": "workbench.inputClarifications.list",
+      "summary": "Open input clarifications of the visible cases with responsible function, next step, deadline and escalation (read-only)",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.input_clarifications_list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "number",
+            "description": null,
+            "extractionHint": "result_limit"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "input",
+          "clarifications",
+          "list",
+          "open",
+          "visible",
+          "cases",
+          "with",
+          "responsible",
+          "function,",
+          "next",
+          "step,",
+          "deadline",
+          "escalation",
+          "(read",
+          "only)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me open input clarifications of the visible cases with responsible function, next step, deadline and escalation (read-only)"
         ],
         "synonyms": [
           "agent infrastructure",

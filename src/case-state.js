@@ -1166,7 +1166,9 @@ function caseStateView(state) {
       })),
     openQuestions: s.openQuestions,
     // Files that could not or only partly be read: the case names them as open clarification.
-    eingangsklaerung: require('./input-clarification').openInputs(s),
+    eingangsklaerung: require('./input-clarification').openInputs(s, {
+      route: envelopeOf(s).route,
+    }),
     nextActions: s.nextActions.filter((action) => !weakened(action)),
     // Ended tasks with their reason: named as done or withdrawn, never as open (REG-01 T14).
     closedTasks: list(s.closedTasks).map(({ action, status, reason, closedAtTurn }) => ({
@@ -3164,35 +3166,47 @@ const READINESS_BLOCKED = 'Freigabe, Versand oder produktive Änderung durch CET
 const SOURCE_GAP_BLOCKED = 'bestätigte Einordnung oder Route, solange eine Quelle fehlt';
 // Version of the readiness rules above; raised when a level's criteria change (UAT EVI-004).
 // readiness-2: an open source gap keeps the case at review (RFP IR-005).
-const READINESS_RULES_VERSION = 'readiness-2';
-function readinessOf(state) {
-  const s = state || {};
-  // RFP FR-EVI-003: an item seen in a source or confirmed supports the case unless a review rejected
-  // it. A missing validity scope is marked in the provenance view, not here (scope fill rate first).
-  const observed = evidenceSupports(s);
-  const contested = list(s.contradictions).filter((row) =>
-    ['contradicts', 'unresolved'].includes(row.relation)
-  );
-  const open = list(s.decisions).filter((row) => !SETTLED_DECISIONS.has(row.status));
-  const taken = list(s.decisions).some((row) => row.status === 'taken');
-  const boundaries = list(s.boundaries);
+// readiness-3: an open input clarification (RFP FR-INT-005) keeps the case at review at most.
+const READINESS_RULES_VERSION = 'readiness-3';
+// The case facts the readiness rests on.
+function readinessFacts(s) {
   // Without a named responsibility the case stays in triage (RFP FR-ROU-004): routing it to
   // anyone would invent the owner.
   const envelope = envelopeOf(s);
-  const ownerGap = Boolean(envelope.route?.ownerGap);
-  // A source that failed and has not answered since keeps the case at review (RFP IR-005): no
-  // classification or route counts as confirmed while that evidence may be missing.
-  const sourceGaps = list(s.sourceOutages);
-  let level = 'processing';
-  if (!s.workIntent?.task || ownerGap) level = 'triage';
-  else if (!observed || contested.length || sourceGaps.length) level = 'review';
-  else if (open.length) level = 'decision';
-  else if (taken && !boundaries.length) level = 'implementation';
-  const missing = [
+  return {
+    envelope,
+    ownerGap: Boolean(envelope.route?.ownerGap),
+    // RFP FR-EVI-003: an item seen in a source or confirmed supports the case unless a review
+    // rejected it. A missing validity scope is marked in the provenance view, not here.
+    observed: evidenceSupports(s),
+    contested: list(s.contradictions).filter((row) => WITHIN_ONE.has(row.relation)),
+    open: list(s.decisions).filter((row) => !SETTLED_DECISIONS.has(row.status)),
+    taken: list(s.decisions).some((row) => row.status === 'taken'),
+    boundaries: list(s.boundaries),
+    // Inputs that could not or only partly be read (RFP FR-INT-005): a processing fact, not an
+    // assessment. While one is open the case is not complete.
+    inputs: require('./input-clarification').openInputs(s),
+    // A source that failed and has not answered since keeps the case at review (RFP IR-005): no
+    // classification or route counts as confirmed while that evidence may be missing.
+    sourceGaps: list(s.sourceOutages),
+  };
+}
+function readinessLevel(s, facts) {
+  if (!s.workIntent?.task || facts.ownerGap) return 'triage';
+  if (!facts.observed || facts.contested.length || facts.inputs.length || facts.sourceGaps.length)
+    return 'review';
+  if (facts.open.length) return 'decision';
+  if (facts.taken && !facts.boundaries.length) return 'implementation';
+  return 'processing';
+}
+function readinessMissing(s, facts) {
+  const { envelope, ownerGap, observed, contested, open, inputs, sourceGaps } = facts;
+  return [
     ...(ownerGap ? ['eine benannte zuständige Stelle'] : []),
     ...[...new Set(sourceGaps.map((row) => sourceLabel(row.source)))].map(
       (label) => `${label} wieder erreichbar`
     ),
+    ...inputs.map((row) => `lesbare Fassung von „${row.name}“`),
     ...list(envelope.missingMandatory).filter((row) => !CLASSIFICATION_GAPS.has(row)),
     ...(observed ? [] : ['ein in einer Quelle gesehener oder bestätigter Beleg']),
     ...contested.map((row) => row.clarification || row.difference).filter(Boolean),
@@ -3201,23 +3215,33 @@ function readinessOf(state) {
     ...list(s.openQuestions).map((row) => row.question),
     ...open.map((row) => `Entscheidung: ${row.statement}`),
   ].slice(0, 6);
-  // The criteria already met, so a status names what it rests on (UAT EVI-004).
-  const met = [
+}
+// The criteria already met, so a status names what it rests on (UAT EVI-004). Input clarifications
+// count as met only when the case had some and none is open.
+function readinessMet(s, facts) {
+  const hadInputs = list(s.inputIssues).length > 0;
+  return [
     s.workIntent?.task ? 'Aufgabe benannt' : '',
-    ownerGap ? '' : 'zuständige Stelle benannt',
-    observed ? 'Beleg in einer Quelle gesehen oder bestätigt' : '',
-    contested.length ? '' : 'keine offenen Widersprüche',
-    open.length ? '' : 'keine offene Entscheidung',
+    facts.ownerGap ? '' : 'zuständige Stelle benannt',
+    facts.observed ? 'Beleg in einer Quelle gesehen oder bestätigt' : '',
+    facts.contested.length ? '' : 'keine offenen Widersprüche',
+    facts.open.length ? '' : 'keine offene Entscheidung',
+    hadInputs && !facts.inputs.length ? 'Eingangsklärung abgeschlossen' : '',
   ].filter(Boolean);
+}
+function readinessOf(state) {
+  const s = state || {};
+  const facts = readinessFacts(s);
+  const level = readinessLevel(s, facts);
   return {
     level,
     allowedUse: READINESS[level],
-    met,
-    missing,
+    met: readinessMet(s, facts),
+    missing: readinessMissing(s, facts),
     blocked: [
-      ...boundaries.map((row) => row.action).filter(Boolean),
+      ...facts.boundaries.map((row) => row.action).filter(Boolean),
       READINESS_BLOCKED,
-      ...(sourceGaps.length ? [SOURCE_GAP_BLOCKED] : []),
+      ...(facts.sourceGaps.length ? [SOURCE_GAP_BLOCKED] : []),
     ],
     ruleVersion: READINESS_RULES_VERSION,
     computedAtTurn: Number.isInteger(s.turn) ? s.turn : null,

@@ -40,6 +40,36 @@
   `--release` also requires version 1.0.0 and every criterion passed. `--digest` gives the pin
   for the tenant console.
 
+## Unreleased — Unreadable inputs get a defined clarification path (RFP FR-INT-005)
+
+- A damaged, unreadable or only partly read input already stayed open in the case. The readiness
+  ignored it, so a case could count as ready for processing, a decision or implementation while
+  a file was unread. An open input clarification now keeps the case at review at most (triage
+  stays triage), each one is named as missing ("lesbare Fassung von „…“", after the owner gap),
+  and "Eingangsklärung abgeschlossen" is met only once all of them are resolved. Readiness rules
+  `readiness-3` (together with the source-gap rule of IR-005, which introduced `readiness-2`).
+- Each open input has a clarification path: the responsible function of the case from its route,
+  or the owner gap (CET never invents an owner), the next step, and a deadline of
+  `CET_INPUT_CLARIFICATION_HOURS` (default 48) from its first recording (`recordedAt`). Issues
+  stored before keep an unknown deadline.
+- An open input that is overdue, or has nobody responsible, creates exactly one HITL item of kind
+  `input_clarification` (to the access role of the responsible function, else the triage role
+  `CET_TRIAGE_ROLE`), checked on each turn of a case with a named task (in a conversation without
+  one, the person writing is asked by the input note instead); the issue keeps
+  `escalation: { hitlItemId, at, reason }`. The item is a clarification task, never an approval.
+  `CET_INPUT_CLARIFICATION_ESCALATION=off` switches it off.
+- Resubmissions are versioned: `attempts` counts unreadable resubmissions of the same file, and
+  the readable version that resolves an issue (by name or file id) is kept as
+  `resolvedBy: { fileId, hash }` with `resolvedAtTurn`.
+- A stored original of a type no reader handles is no longer read as text: `files.read` names the
+  type ("Dateityp „.xyz“ wird nicht verarbeitet …"), and the turn sends it to the clarification
+  path.
+- New read-only `GET /api/workbench/input-clarifications`: the open input clarifications of the
+  cases the caller may see (same visibility as the case list) with case, reason, next step, owner
+  or owner gap, deadline, whether it has passed, and the escalation. The case export
+  (`GET /api/workbench/cases/:caseId/state`) carries every input issue as `inputClarifications`.
+
+
 ## Unreleased — Relative Zeitangaben bleiben in Belegen im Wortlaut
 
 - Eine relative Zeitangabe einer Person (etwa „heute um 10:15 Uhr“) wird beim Erfassen eines Belegs nicht mehr in ein Kalenderdatum umgerechnet. In der Nachprüfung zu FR-EVI-003 stand im Beleginhalt ein erfundenes Datum, obwohl der Zeitbezug richtig erfasst war. Die Erfassungszeit hält weiterhin `capturedAt` fest.
