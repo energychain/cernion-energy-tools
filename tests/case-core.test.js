@@ -257,6 +257,13 @@ describe('closure gate', () => {
     expect(lifecycleNotice(reopened)).toBe(
       'Der Fall ist wieder geöffnet: Zahlung wurde zurückgebucht.'
     );
+    const withStop = applyCaseUpdate(closed, {
+      closureCriteria: criteria,
+      lifecycleRequest: { kind: 'reopen', basis: '', reason: 'Zahlung wurde zurückgebucht.' },
+    });
+    expect(lifecycleNotice(withStop)).toBe(
+      'Der Fall ist wieder geöffnet: Zahlung wurde zurückgebucht.'
+    );
     expect(
       reopened.lifecycle.history.filter((e) => e.kind === 'lifecycle').map((e) => e.to)
     ).toEqual(['closed', 'reopened']);
@@ -314,5 +321,21 @@ describe('primary next action across turns', () => {
       caseCore: { primaryNextAction: { action: '', ownerRole: '', reviewDay: '' } },
     });
     expect(later.core.primaryNextAction).toMatchObject({ action: 'Beleg prüfen', derived: true });
+  });
+});
+
+// UAT KF-INV-01 run d, T3: right after the invoice went out the case read "keiner", so the review
+// day came after 3 instead of 7 days. The class is what the case waits for, not who acts next.
+describe('the blocker class while a third party is awaited', () => {
+  const { UPDATE_INSTRUCTION, PROPOSED_REVIEW_DAYS } = require('../src/case-core');
+
+  test('the instruction defines the class by what the case waits for', () => {
+    const rule = String(UPDATE_INSTRUCTION);
+    expect(rule).toMatch(/worauf der Fall gerade wartet, nicht wer als Nächstes handelt/);
+    expect(rule).toMatch(/rueckmeldung_extern, auch wenn die nächste Aktion das Nachhalten ist/);
+  });
+
+  test('waiting on a third party proposes the longer review day', () => {
+    expect(PROPOSED_REVIEW_DAYS.rueckmeldung_extern).toBeGreaterThan(PROPOSED_REVIEW_DAYS.keiner);
   });
 });
