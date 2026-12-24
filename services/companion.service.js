@@ -1537,9 +1537,12 @@ module.exports = {
         const { tenantId, userId } = guard(ctx);
         const { sessionId, kind, action, target, goal, blockId, note } = ctx.params;
         const at = nowIso();
+        // Steps recorded within the same millisecond keep the order they were recorded in.
+        this.journalSeq = (this.journalSeq || 0) + 1;
         const doc = {
           _id: `${JOURNAL_PREFIX}${sessionId}:${at}:${crypto.randomBytes(4).toString('hex')}`,
           type: 'journal',
+          seq: this.journalSeq,
           tenantId,
           sessionId,
           userId,
@@ -1572,8 +1575,8 @@ module.exports = {
         });
         return {
           steps: result.docs
-            .map(({ _id: _i, _rev: _r, type: _k, tenantId: _t, ...rest }) => rest)
-            .sort((a, b) => a.at.localeCompare(b.at)),
+            .sort((a, b) => a.at.localeCompare(b.at) || (a.seq || 0) - (b.seq || 0))
+            .map(({ _id: _i, _rev: _r, type: _k, tenantId: _t, seq: _s, ...rest }) => rest),
         };
       },
     },

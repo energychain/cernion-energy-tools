@@ -440,6 +440,17 @@ describe('companion service', () => {
     }
   });
 
+  test('journal steps of the same millisecond keep their order', async () => {
+    const sessionId = 'sess_order_1';
+    const kinds = ['proposed', 'confirmed', 'executed', 'proposed', 'rejected', 'user_took_over'];
+    for (const kind of kinds) {
+      await broker.call('companion.recordStep', { sessionId, kind, target: 'Menü' }, authed());
+    }
+    const { steps } = await broker.call('companion.listSteps', { sessionId }, authed());
+    expect(steps.map((s) => s.kind)).toEqual(kinds);
+    expect(steps[0].seq).toBeUndefined();
+  });
+
   test('journal keeps steps per tenant and session without typed text', async () => {
     const sessionId = 'sess_12345678';
     await broker.call(
