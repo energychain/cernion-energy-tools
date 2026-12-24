@@ -1079,6 +1079,7 @@ async function runContentTurn(
         conversationId: envelope.conversationId,
         caseId: envelope.cetCaseId || conversation?.cetCaseId,
         conversationCaseId: conversation?.cetCaseId,
+        request: envelope.userRequest,
         previousReads: pending?.retrieval?.evidence || [],
         newDatasetIds: envelope.datasetIds || [],
       }

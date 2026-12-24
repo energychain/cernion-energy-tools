@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Notizliste ohne die gerade gestellte Anfrage
+
+- Wird ein Fall über seine Nummer gezeigt, steht die gerade beantwortete Anfrage nicht mehr als Notiz des eigenen Falls in der Liste. Eine früher wortgleich gestellte Anfrage war im Fall gespeichert und erschien deshalb als Notiz (FR-COR-004). Verglichen wird nur der exakte Wortlaut; alle anderen Notizen bleiben unverändert.
+
 ## Unreleased — Refused tool calls and parameters are security events (SEC-007)
 
 - An instruction inside a document could make the planner ask for a tool outside the turn's
