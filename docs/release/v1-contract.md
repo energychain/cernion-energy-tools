@@ -94,3 +94,17 @@ stored case file and checks it against the schema before returning it. The resul
 The result never contains internal role ids, tenant ids or case ids. A `ROLE_*` id becomes the
 label of the most specific product role in the contract. Tenant and case appear only as
 pseudonymous references.
+
+## Release gates (state of the release candidate)
+
+The contract records each gate's result with its evidence:
+
+- **passed:**
+  - CET unit and integration tests, TDD matrix, OpenAPI audit, generated files, security audit and the release contract (all through `release:check` in Maintenance CI);
+  - the Evidence-Readiness export and the synthetic scenarios A and B (`tests/v1-e2e-scenarios.test.js`);
+  - the tenant console check (`npm run check`, `npm test`, contract sync against CET main, `npm run readiness:v1` with all 14 items backed).
+- **open:**
+  - `conversation_uat`: it needs a deployed release;
+  - `sonar_zero_findings`: CET main and every v1 pull request in both repositories have 0 open findings, but the console's main-branch analysis does not run in SonarCloud yet.
+
+The new console capabilities (entitlement activation, drift view, guided onboarding) are recorded at the level `code_merged`. The Evidence-Readiness export is also at `code_merged`, not deployed. `node scripts/check-release-contract.js --release` therefore still fails: version 1.0.0 and the two open gates. The 1.0.0 bump follows only once both are passed.

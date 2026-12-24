@@ -102,6 +102,27 @@
   blocks before it (result `skipped`), so the browser start and login are not repeated. A manual
   run that skips leading blocks still approves the flow.
 
+## Unreleased — runtime dependency advisories closed
+
+- `axios` moves to 1.23 and the indirect `hono` dependency to 4.13.28. This closes the three
+  open runtime advisories: a redirect around a slash-only `baseURL`, an uncaught exception during
+  fetch signal cleanup, and Host-header path confusion in the AWS Lambda adapter. Cernion does not
+  use that adapter. `npm audit --omit=dev` reports no vulnerabilities.
+
+## Unreleased — v1.0.0 release gates recorded in the release contract
+
+- The release contract records the results of the acceptance gates with their evidence:
+  - CET unit and integration tests, TDD matrix, OpenAPI audit, generated files, security audit,
+    release contract, Evidence-Readiness export and the synthetic scenarios A and B: `passed`,
+    from `release:check` in CI;
+  - the tenant console check: `passed`.
+- Still `open`: the conversation UAT, which needs a deployed release, and zero Sonar findings,
+  because the console's main-branch analysis does not run yet.
+- The capability `evidence_readiness_export` is now recorded at `code_merged`. Three tenant
+  console capabilities are added at `code_merged`: entitlement activation, drift view and guided
+  onboarding. The lock records them; the change is additive.
+- `--release` still fails on version 1.0.0 and the two open gates. The bump to 1.0.0 follows only
+  after both are passed.
 ## Unreleased — Synthetic end-to-end scenarios for the v1 Klärfall process
 
 - Two synthetic scenarios run through the Workbench service and read back what a client reads:
