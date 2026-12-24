@@ -3,6 +3,23 @@
 ## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
 
 - Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
+## Unreleased — Evidence-Readiness result of a case
+
+- New `GET /api/workbench/cases/:caseId/evidence-readiness` returns the result of a visible case
+  as JSON (release contract v1 result format) and as readable text. It is built only from the
+  case file:
+  - state;
+  - present and missing evidence, and contradictions;
+  - the blocker;
+  - one next action with a readable function name, and a review day marked as proposed or named;
+  - aging;
+  - meeting decisions and assumptions;
+  - closure readiness per criterion;
+  - lifecycle history with reasons and the case state digest;
+  - an internal Continue/Pivot/Park/Kill recommendation.
+- The commercial boundary is fixed: no legal advice, no process approval, no promise, and price
+  and offer are null.
+- No internal role id, tenant id or case id appears in the result.
 
 ## Unreleased — Machine-readable release contract for v1.0.0
 
