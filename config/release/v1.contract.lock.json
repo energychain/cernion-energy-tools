@@ -5,6 +5,9 @@
     "case_backlog_aging",
     "case_steering_core",
     "closure_gate_and_reopen",
+    "console_drift_inventory",
+    "console_entitlement_activation",
+    "console_guided_onboarding",
     "console_provisioning_saga",
     "console_suspend_reactivate",
     "evidence_provenance",
@@ -12,15 +15,8 @@
     "meeting_decisions",
     "proposed_review_day"
   ],
-  "roles": [
-    "case_worker",
-    "process_owner",
-    "tenant_admin"
-  ],
-  "entitlements": [
-    "evidence_readiness@1",
-    "klaerfall_core@1"
-  ],
+  "roles": ["case_worker", "process_owner", "tenant_admin"],
+  "entitlements": ["evidence_readiness@1", "klaerfall_core@1"],
   "endpoints": {
     "actor_mappings": "GET /api/workbench/admin/mappings",
     "case_backlog": "GET /api/workbench/backlog",
@@ -43,10 +39,5 @@
     "provisioning",
     "readback"
   ],
-  "modes": [
-    "dry_run",
-    "internally_verified",
-    "inventory_only",
-    "production_activation_pending"
-  ]
+  "modes": ["dry_run", "internally_verified", "inventory_only", "production_activation_pending"]
 }
