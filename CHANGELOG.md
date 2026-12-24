@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — runtime dependency advisories closed
+
+- `axios` moves to 1.23 and the indirect `hono` dependency to 4.13.28. This closes the three
+  open runtime advisories: a redirect around a slash-only `baseURL`, an uncaught exception during
+  fetch signal cleanup, and Host-header path confusion in the AWS Lambda adapter. Cernion does not
+  use that adapter. `npm audit --omit=dev` reports no vulnerabilities.
+
 ## Unreleased — v1.0.0 release gates recorded in the release contract
 
 - The release contract records the results of the acceptance gates with their evidence:
