@@ -3,6 +3,16 @@
 ## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
 
 - Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
+## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
+
+- The blocker class (`core.blockerClass`) now names what the case waits for, not who acts next. A
+  case that waits for an answer, payment or service of a third party after its own step (for
+  example a dispatch or a request) is `rueckmeldung_extern`, also when the next action is to
+  follow it up. `keiner` applies only when nothing is outstanding and the next action can be done
+  at once. In a conversation UAT the case read `keiner` right after an invoice was sent, so the
+  proposed review day came after 3 instead of 7 days.
+- The reopen notice no longer ends in two full stops when the reason already ends in one.
+
 ## Unreleased — Evidence-Readiness result of a case
 
 - New `GET /api/workbench/cases/:caseId/evidence-readiness` returns the result of a visible case
@@ -20,6 +30,7 @@
 - The commercial boundary is fixed: no legal advice, no process approval, no promise, and price
   and offer are null.
 - No internal role id, tenant id or case id appears in the result.
+
 
 ## Unreleased — Machine-readable release contract for v1.0.0
 
@@ -42,6 +53,7 @@
 
   `--release` also requires version 1.0.0 and every criterion passed. `--digest` gives the pin
   for the tenant console.
+
 
 ## Unreleased — Unreadable inputs get a defined clarification path (RFP FR-INT-005)
 
