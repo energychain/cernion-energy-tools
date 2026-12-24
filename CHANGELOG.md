@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — Evidence-Readiness result of a case
+
+- New `GET /api/workbench/cases/:caseId/evidence-readiness` returns the result of a visible case
+  as JSON (release contract v1 result format) and as readable text. It is built only from the
+  case file:
+  - state;
+  - present and missing evidence, and contradictions;
+  - the blocker;
+  - one next action with a readable function name, and a review day marked as proposed or named;
+  - aging;
+  - meeting decisions and assumptions;
+  - closure readiness per criterion;
+  - lifecycle history with reasons and the case state digest;
+  - an internal Continue/Pivot/Park/Kill recommendation.
+- The commercial boundary is fixed: no legal advice, no process approval, no promise, and price
+  and offer are null.
+- No internal role id, tenant id or case id appears in the result.
+
 ## Unreleased — Machine-readable release contract for v1.0.0
 
 - New `config/release/v1.contract.json`. It holds the release scope (Evidence-Readiness and

@@ -737,6 +737,29 @@ module.exports = {
       },
       { caseId: 'string' }
     ),
+    // Release contract v1: the Evidence-Readiness result of a visible case, built only from its
+    // case file (JSON and a readable rendering). No prices, no legal statement, no approval.
+    'cases.evidenceReadiness': action(
+      'GET /cases/:caseId/evidence-readiness',
+      'Evidence-Readiness result of a visible case: state, present and missing evidence, contradictions, blocker, one next action with role and review day, aging, meetings, closure readiness, history and audit digest; JSON and readable text',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        await this.loadVisibleCase(ctx, p, ctx.params.caseId);
+        const doc = await this.store.getCaseStateDoc({
+          tenantId: p.tenantId,
+          caseId: ctx.params.caseId,
+        });
+        if (!doc)
+          throw new Errors.MoleculerClientError('Case state not found', 404, 'WORKBENCH_NOT_FOUND');
+        const readiness = require('../src/evidence-readiness');
+        const result = readiness.evidenceReadinessResult(doc, { mode: ctx.params.mode });
+        return { result, markdown: readiness.renderMarkdown(result) };
+      },
+      {
+        caseId: 'string',
+        mode: { type: 'enum', values: ['synthetic', 'internal_test'], optional: true },
+      }
+    ),
     // A person corrects a classification field of a case (RFP FR-UI-004): with a structured
     // reason and a preview of what it changes; the original stays in the history, and learning
     // uses the correction only after a second person reviewed it.

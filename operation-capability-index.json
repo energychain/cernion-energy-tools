@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "3f988a11ab1a6f02ef3c16cb28b65361d8d5e68ba7b562eb3373a58c7c9188f8",
+  "sourceOpenApiHash": "f2c7a0dda32447453ff03d2a2812617d54c066058f3ca26bbc58277f660d5619",
   "coverage": {
-    "rawOperationCount": 1386,
-    "operationCount": 1121,
-    "agentableCount": 1119,
+    "rawOperationCount": 1387,
+    "operationCount": 1122,
+    "agentableCount": 1120,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 500,
+      "data_read": 501,
       "admin": 28,
       "object_store_write": 300,
       "process_step": 29,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1101,
+    "resolvedActionCount": 1102,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -96724,6 +96724,97 @@
         "negativeCues": [],
         "examples": [
           "Please attach open webui file references as auditable cet evidencerefs"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_cases_evidenceReadiness",
+      "method": "GET",
+      "path": "/api/workbench/cases/:caseId/evidence-readiness",
+      "service": "workbench",
+      "action": "workbench.cases.evidenceReadiness",
+      "summary": "Evidence-Readiness result of a visible case: state, present and missing evidence, contradictions, blocker, one next action with role and review day, aging, meetings, closure readiness, history and audit digest; JSON and readable text",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.cases_evidence_readiness"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case"
+      ],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "mode",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "cases",
+          "evidence",
+          "readiness",
+          "result",
+          "visible",
+          "case",
+          "state,",
+          "present",
+          "missing",
+          "evidence,",
+          "contradictions,",
+          "blocker,",
+          "one",
+          "next",
+          "action",
+          "with",
+          "role",
+          "review",
+          "day,"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me evidence-readiness result of a visible case: state, present and missing evidence, contradictions, blocker, one next action with role and review day, aging, meetings, closure readiness, history and audit digest; json and readable text"
         ],
         "synonyms": [
           "agent infrastructure",

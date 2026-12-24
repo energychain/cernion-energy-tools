@@ -66,3 +66,31 @@ change starts here, and the console takes the new file and digest.
 
 The version bump to 1.0.0 is the last change. `--release` must pass first: package version
 1.0.0 and every acceptance criterion `passed` with evidence.
+
+## Evidence-Readiness result of a case
+
+`GET /api/workbench/cases/:caseId/evidence-readiness` returns `{ result, markdown }` for a case
+the caller may see. The `mode` parameter takes `synthetic` or `internal_test`; any other value
+falls back to `internal_test`. `src/evidence-readiness.js` builds the result only from the
+stored case file and checks it against the schema before returning it. The result contains:
+
+- **State.** Lifecycle, last secured step and target state.
+- **Evidence.** Present items with origin and reliability, missing items, and contradictions.
+  Missing items are readiness gaps plus every closure criterion without evidence.
+- **Blocker.** The blocker class with a readable label.
+- **Next action.** The primary next action with a readable function name. A review day is marked
+  `proposed` (by blocker class) or `named` (by a person). It is never shown as a deadline.
+- **Aging.** Open and idle days, and whether the review day is overdue.
+- **Meetings.** Decisions and open assumptions.
+- **Closure.** Readiness for closure, which requires every criterion to be backed by evidence.
+- **History and audit.** Lifecycle history with reasons, the case state digest and the turn.
+- **Internal recommendation.** One value, for the team that runs a readiness check:
+  - `kill` when there is neither a task nor evidence;
+  - `pivot` when the evidence contradicts itself or no responsibility is named;
+  - `park` when the case is closed, or waits outside the team without an overdue review day;
+  - `continue` otherwise.
+- **Commercial boundary.** Fixed: no legal advice, no approval, no promise, price and offer null.
+
+The result never contains internal role ids, tenant ids or case ids. A `ROLE_*` id becomes the
+label of the most specific product role in the contract. Tenant and case appear only as
+pseudonymous references.
