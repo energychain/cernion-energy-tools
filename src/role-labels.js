@@ -1,7 +1,7 @@
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 // Internal role ids never reach a person: a ROLE_* token becomes the label of the most specific
 // product role of the release contract that carries it, else a neutral name.
