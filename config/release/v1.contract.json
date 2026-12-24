@@ -380,7 +380,9 @@
         "ref": "test:unit:ci"
       },
       "status": "passed",
-      "evidence": ["Maintenance CI run 51605657410 on CET main 90cb81f9 (release:check)"]
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "cet_tdd_matrix",
@@ -390,7 +392,9 @@
         "ref": "check:tdd-matrix-coverage"
       },
       "status": "passed",
-      "evidence": ["Maintenance CI run 51605657410 on CET main 90cb81f9 (release:check)"]
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "cet_openapi",
@@ -400,7 +404,9 @@
         "ref": "audit:openapi"
       },
       "status": "passed",
-      "evidence": ["Maintenance CI run 51605657410 on CET main 90cb81f9 (release:check)"]
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "cet_generated",
@@ -410,7 +416,9 @@
         "ref": "release:check"
       },
       "status": "passed",
-      "evidence": ["Maintenance CI run 51605657410 on CET main 90cb81f9 (release:check)"]
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "cet_security",
@@ -420,7 +428,9 @@
         "ref": "audit:security"
       },
       "status": "passed",
-      "evidence": ["Maintenance CI run 51605657410 on CET main 90cb81f9 (release:check)"]
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "release_contract",
@@ -430,7 +440,9 @@
         "ref": "check:release-contract"
       },
       "status": "passed",
-      "evidence": ["Maintenance CI run 51605657410 on CET main 90cb81f9 (release:check)"]
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "evidence_readiness_export",
@@ -441,7 +453,7 @@
       },
       "status": "passed",
       "evidence": [
-        "tests/v1-e2e-scenarios.test.js and tests/evidence-readiness.test.js in Maintenance CI run 51605657410 on CET main 90cb81f9 (release:check)"
+        "tests/v1-e2e-scenarios.test.js and tests/evidence-readiness.test.js in Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
       ]
     },
     {
@@ -453,7 +465,7 @@
       },
       "status": "passed",
       "evidence": [
-        "tests/v1-e2e-scenarios.test.js scenario A in Maintenance CI run 51605657410 on CET main 90cb81f9 (release:check)"
+        "tests/v1-e2e-scenarios.test.js scenario A in Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
       ]
     },
     {
@@ -465,7 +477,7 @@
       },
       "status": "passed",
       "evidence": [
-        "tests/v1-e2e-scenarios.test.js scenario B in Maintenance CI run 51605657410 on CET main 90cb81f9 (release:check)"
+        "tests/v1-e2e-scenarios.test.js scenario B in Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
       ]
     },
     {
