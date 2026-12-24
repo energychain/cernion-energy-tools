@@ -179,7 +179,10 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Role proposals': 'governance',
   Skills: 'platform',
   'Skill Registry': 'platform',
+  'Cernion Connect': 'platform',
+  Packages: 'platform',
   'Self-improvement': 'platform',
+  'Self-diagnosis': 'platform',
   'Actor Personas': 'platform',
   'Agent Manifest': 'platform',
   'Evidence Router': 'platform',
@@ -243,6 +246,8 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Turn Transcripts': 'platform',
   // model configuration approval after a reference gate run (RFP AI-006)
   'Model Activation': 'governance',
+  // tenant exit package (RFP NFR-005)
+  Exit: 'governance',
   // data flow register and egress guard (RFP SEC-004)
   'Data Flows': 'governance',
   Analytics: 'platform',
@@ -251,6 +256,7 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   Jobs: 'platform',
   'Knowledge RAG': 'platform',
   'Knowledge Gateway': 'platform',
+  'Chat Deliveries': 'platform',
   'MCP Server': 'platform',
   'MaStR Monitor': 'grid-ops',
   'MaStR Data Quality': 'grid-ops',

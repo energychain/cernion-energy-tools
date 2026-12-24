@@ -39,6 +39,7 @@ function situationView(situation = {}) {
   return {
     concern: clip(situation.concern, 600),
     turnKind: situation.turnKind || '',
+    followupKind: situation.followupKind || '',
     outputKind: situation.outputKind || '',
     analysisRequest: situation.analysisRequest
       ? {
@@ -115,8 +116,25 @@ function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
         source: row?.source || '',
         title: clip(row?.title, 200),
         retrievalSource: row?.retrievalSource || '',
+        kind: row?.kind || '',
       })),
+    // RFP FR-INT-004: what this turn added to the case, each with its layer (extraction,
+    // interpretation, human addition or correction).
+    provenance: provenanceView(response?.provenance),
     retrievalTrace: clip(JSON.stringify(response?.retrievalTrace || []), LIMITS.trace),
+  };
+}
+
+function provenanceView(value) {
+  if (!value || typeof value !== 'object') return null;
+  const rows = (key, fields) =>
+    list(value[key])
+      .slice(0, LIMITS.evidence)
+      .map((row) => Object.fromEntries(fields.map((field) => [field, row?.[field] ?? ''])));
+  return {
+    evidence: rows('evidence', ['id', 'kind', 'layer', 'source', 'fingerprint', 'turn']),
+    claims: rows('claims', ['id', 'statement', 'basis', 'layer', 'evidenceIds', 'replacedBy']),
+    corrections: rows('corrections', ['subject', 'value', 'replaces', 'correctedBy', 'layer']),
   };
 }
 
@@ -139,4 +157,24 @@ function summaryOf(doc) {
   };
 }
 
-module.exports = { settings, recordedFor, transcriptOf, summaryOf, actorRef, LIMITS };
+// The structured outcome of a turn for the self-diagnosis (src/self-diagnosis.js): no message,
+// answer, case, conversation, person or evidence.
+function outcomeOf(doc) {
+  return {
+    at: doc.at,
+    state: doc.state || '',
+    answerStatus: doc.answerStatus || '',
+    latencyMs: Number.isFinite(doc.latencyMs) ? doc.latencyMs : null,
+    phaseTimes: doc.phaseTimes && typeof doc.phaseTimes === 'object' ? doc.phaseTimes : {},
+    sources: list(doc.sources).map((row) => ({
+      source: row?.source || '',
+      status: row?.status || '',
+      ms: Number.isFinite(row?.ms) ? row.ms : null,
+    })),
+    faults: list(doc.faults).map((row) => ({ name: row?.name || '', status: row?.status || '' })),
+    degraded: doc.degraded || null,
+    partial: doc.partial || null,
+  };
+}
+
+module.exports = { settings, recordedFor, transcriptOf, summaryOf, outcomeOf, actorRef, LIMITS };

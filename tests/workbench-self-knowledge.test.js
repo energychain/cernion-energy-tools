@@ -173,3 +173,13 @@ test('"which failures did you recognise" reports cases of the own tenant with le
   });
   expect(other.evidence.filter((hit) => hit.source === 'self-improvement')).toEqual([]);
 });
+
+test('an exhausted tool budget is reported as a timeout, not as an outage', async () => {
+  const { service, ctx } = setup();
+  ctx.call.mockRejectedValue(
+    Object.assign(new Error('Werkzeug-Zeitbudget erschöpft'), { code: 504 })
+  );
+  const result = await searchKnowledge(service, ctx, p, { selfKnowledge: { query: 'System X' } });
+  expect(result.trace.find((entry) => entry.source === 'tenant-memory').status).toBe('timeout');
+  expect(searchSummary(result.trace)).toContain('Tenant-Gedächtnis (Zeitbudget überschritten)');
+});

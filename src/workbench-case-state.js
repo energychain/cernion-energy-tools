@@ -44,13 +44,21 @@ function scheduleReflection(service, p, envelope, { caseState, recentTurns = [],
           .saveCaseState(service.conversationsDb, p, envelope, (current) =>
             mergeReflection(current || caseState, reflection)
           )
-          .then((merged) => {
+          .then(async (merged) => {
             logger?.info?.('Workbench case reflection', {
               ms: Date.now() - started,
               turn: reflection.turn,
               addendum: Boolean(reflection.addendum),
               stored: Boolean(merged),
             });
+            await require('./chat-delivery').deliverAddendum(
+              service,
+              p,
+              envelope,
+              merged,
+              reflection,
+              logger
+            );
             return merged;
           })
       )
@@ -61,15 +69,39 @@ function scheduleReflection(service, p, envelope, { caseState, recentTurns = [],
   });
 }
 
-// An addendum from the background reflection precedes the next answer, once.
+// Mitdenken 2.1: the parts a partial delivery left out are worked out after the turn, one
+// completion per conversation at a time (src/workbench-pending-completion.js).
+function scheduleCompletion(service, p, envelope, { caseState, complete, logger } = {}) {
+  const completion = require('./workbench-pending-completion');
+  if (!completion.completionEnabled() || typeof complete !== 'function') return null;
+  if (!completion.completable(caseState)) return null;
+  const key = [p.tenantId, p.actorId, envelope.channel, envelope.conversationId, 'completion'];
+  return reflections.schedule(key.join(':'), () =>
+    completion
+      .runCompletion(service, p, envelope, { caseState, complete, logger })
+      .catch((error) => {
+        logger?.warn?.(`Workbench pending parts completion failed: ${error.message}`);
+        return null;
+      })
+  );
+}
+
+// An addendum from the background reflection and the background completion of missing parts
+// precede the next answer, once.
 function withAddendum(reply, caseState) {
-  const { addendum, state } = takeAddendum(caseState);
-  if (!addendum || !reply?.responseText) return { reply, caseState: caseState && state };
+  const { addendum, state: afterAddendum } = takeAddendum(caseState);
+  const { completion, state } = require('./workbench-pending-completion').takeCompletion(
+    afterAddendum
+  );
+  if ((!addendum && !completion) || !reply?.responseText)
+    return { reply, caseState: caseState && state };
+  const { COMPLETION_LABEL } = require('./chat-delivery');
+  const leading = [
+    ...(addendum ? [`${ADDENDUM_LABEL} ${addendum}`] : []),
+    ...(completion ? [`${COMPLETION_LABEL} ${completion}`] : []),
+  ];
   return {
-    reply: {
-      ...reply,
-      responseText: `${ADDENDUM_LABEL} ${addendum}\n\n${reply.responseText}`,
-    },
+    reply: { ...reply, responseText: [...leading, reply.responseText].join('\n\n') },
     caseState: state,
   };
 }
@@ -113,6 +145,8 @@ async function updateTurnCaseState({
   logger,
   lastAnswer = '',
   processFamilies = [],
+  actorId = null,
+  learnedRules = [],
 }) {
   // Unreadable or partly read files of the turn stay open in the case (RFP FR-INT-005).
   const withInputs = (state) =>
@@ -129,8 +163,9 @@ async function updateTurnCaseState({
           newEvidence: turnEvidence(envelope, retrieval),
           lastAnswer,
           processFamilies,
+          learnedRules,
         },
-        { tenantId }
+        { tenantId, actorId }
       )
     );
   } catch (error) {
@@ -148,16 +183,36 @@ async function updateTurnCaseState({
 // few items only, and a skill arrives as one hit per section, so its later sections (procedure,
 // rules, deadlines) never reached them and its steps were struck as unsupported (Uslar UAT skill
 // turns on 36760701, 2026-12-14).
+// A case found by the turn (its number, record of notes and tasks, also those taken over from a
+// merged case) reaches the answer whole, so it reaches the review too, first: without it a note
+// taken over from another case was struck as unbacked (UAT COR-004 after #276, F-361 0 of 3).
+const reviewedWhole = (hit) => hit?.metadata?.keepWhole === true || hit?.source === 'cases';
 function wholeTurnEvidence(evidence = []) {
   const bySource = new Map();
-  for (const hit of Array.isArray(evidence) ? evidence : []) {
-    if (hit?.metadata?.keepWhole !== true || !String(hit.value || '').trim()) continue;
-    const source = hit.title || hit.source;
-    const section = hit.metadata.sectionTitle;
+  const hits = Array.isArray(evidence) ? evidence : [];
+  const ordered = [
+    ...hits.filter((hit) => hit?.source === 'cases'),
+    ...hits.filter((hit) => hit?.source !== 'cases'),
+  ];
+  for (const hit of ordered) {
+    if (!reviewedWhole(hit) || !String(hit.value || '').trim()) continue;
+    const source = hit.source === 'cases' ? hit.metadata?.name || 'cases' : hit.title || hit.source;
+    const section = hit.metadata?.sectionTitle;
     const part = section ? `## ${section}\n${String(hit.value)}` : String(hit.value);
     bySource.set(source, [...(bySource.get(source) || []), part]);
   }
   return [...bySource].map(([source, parts]) => ({ source, content: parts.join('\n\n') }));
+}
+
+// The files of the case as the answer read them (inventory, tables with their rows, digests or
+// sections), one entry per file, for the step that writes a missing work order or section.
+function caseDocumentTexts(evidence = []) {
+  const byFile = new Map();
+  for (const hit of Array.isArray(evidence) ? evidence : []) {
+    if (hit?.retrievalSource !== 'documents' || hit.metadata?.ownConversation !== true) continue;
+    byFile.set(hit.source, [...(byFile.get(hit.source) || []), String(hit.value || '')]);
+  }
+  return [...byFile].map(([source, parts]) => ({ source, content: parts.join('\n') }));
 }
 
 async function reviewTurnReply(
@@ -173,12 +228,14 @@ async function reviewTurnReply(
     conversation = [],
     envelopeShown = false,
     questions = [],
+    assignments = [],
     ordered = false,
   } = {}
 ) {
   // A fallback is no answer to correct: a revision would turn it into an invented one (TWL).
   if (!caseState || !reply?.responseText || reply.answerStatus === 'fallback') return reply;
   const turnEvidence = wholeTurnEvidence(evidence);
+  const caseDocuments = caseDocumentTexts(evidence);
   // File names the answer may cite: the turn's sources and attachments and the person's messages.
   const files = require('./source-file-names');
   const knownFiles = [
@@ -196,7 +253,10 @@ async function reviewTurnReply(
       tenantId,
       unsourced,
       turnEvidence,
+      caseDocuments,
       questions,
+      assignments,
+      logger,
       orderedOutput: ordered,
       // The previous answer, so a correction turn does not blame the person's material for it.
       previousAnswer: typeof previousAnswer === 'string' ? previousAnswer : '',
@@ -304,12 +364,15 @@ async function envelopeCommand(service, p, envelope, turnAction) {
 }
 
 module.exports = {
+  wholeTurnEvidence,
+  caseDocumentTexts,
   envelopeCommand,
   reflections,
   caseStateView,
   reflectionEnabled,
   reviewTurnReply,
   scheduleReflection,
+  scheduleCompletion,
   turnEvidence,
   updateTurnCaseState,
   withAddendum,

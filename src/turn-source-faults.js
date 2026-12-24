@@ -16,7 +16,20 @@ const LABELS = {
   'analysis-planner': 'Analyseplanung',
   'capability-read': 'Fachsystem-Abfrage',
   pipeline: 'Quellensuche',
+  skills: 'Arbeitsanleitungen',
+  // Sources of CET's own records (src/workbench-self-knowledge.js).
+  cases: 'Fälle',
+  'tenant-memory': 'Tenant-Gedächtnis',
+  documents: 'Dokumente',
+  datasets: 'Datensätze',
+  'knowledge-register': 'Wissensbedarfe',
+  'self-improvement': 'Selbst erkannte Fehler',
+  // Stored material of the conversation core (src/workbench-conversation-core.js).
+  'stored-material': 'Abgelegtes Material',
 };
+// A source without a label is named generically: the answer never shows an internal identifier.
+const UNNAMED = 'eine weitere Quelle';
+const sourceLabel = (name) => (Object.hasOwn(LABELS, name) ? LABELS[name] : UNNAMED);
 const FAULTS = new Set(['timeout', 'unavailable']);
 
 function sourceFaults(sources = []) {
@@ -30,15 +43,17 @@ function sourceFaults(sources = []) {
     .filter((entry) => !seen.has(entry.name) && seen.add(entry.name));
 }
 
+// The reference of a turn: the request id when it has a safe format, else a new one.
+const correlationReference = (requestId) =>
+  /^[A-Za-z0-9._-]{8,80}$/u.test(String(requestId || '')) ? String(requestId) : randomUUID();
+
 function sourceFaultNote(sources, { requestId } = {}) {
   const faults = sourceFaults(sources);
   if (!faults.length) return null;
-  const correlationId = /^[A-Za-z0-9._-]{8,80}$/u.test(String(requestId || ''))
-    ? String(requestId)
-    : randomUUID();
+  const correlationId = correlationReference(requestId);
   const named = faults.map(
     (row) =>
-      `${LABELS[row.name] || row.name} (${row.status === 'timeout' ? 'Zeitbudget überschritten' : 'nicht erreichbar'})`
+      `${sourceLabel(row.name)} (${row.status === 'timeout' ? 'Zeitbudget überschritten' : 'nicht erreichbar'})`
   );
   return {
     correlationId,
@@ -50,4 +65,11 @@ function sourceFaultNote(sources, { requestId } = {}) {
   };
 }
 
-module.exports = { sourceFaults, sourceFaultNote };
+module.exports = {
+  FAULTS,
+  LABELS,
+  correlationReference,
+  sourceFaults,
+  sourceFaultNote,
+  sourceLabel,
+};

@@ -796,6 +796,8 @@ test('a reading variant is no correction; open checks stay; negative searches st
   // LON-A: an OCR reading became the "valid" value and replaced the original reference.
   expect(instruction).toMatch(/OCR-Ergebnis, eine Schreibvariante.*ist nie eine Korrektur/u);
   expect(instruction).toMatch(/Noch nicht erledigte Prüfungen aus caseState/u);
+  // EVI-003 re-test: "heute um 10:15 Uhr" became an invented calendar date in the evidence content.
+  expect(instruction).toMatch(/relative Zeitangabe.*wird nicht in ein Datum umgerechnet/u);
   const rules = CASE_VIEW_RULES.join(' ');
   expect(rules).toMatch(/ergebnisloser Suchlauf belegt das Fehlen nur/u);
   expect(rules).toMatch(/Ähnliche Kennungen, Referenzen oder Treffer sind Vergleichsmaterial/u);
@@ -1579,7 +1581,8 @@ describe('purpose-bound readiness', () => {
             source: 'Log',
             content: 'Fehler im Log',
             timeRef: '',
-            scope: '',
+            // FR-EVI-003: a seen item supports readiness only with its validity scope.
+            scope: 'Lauf des Vortags',
           },
         ],
         decisionUpdates: [{ statement: 'Behebungsweg wählen', status: 'open', evidenceRefs: [] }],
@@ -2015,7 +2018,7 @@ describe('readiness names what it rests on (UAT EVI-004)', () => {
       level: 'review',
       met: expect.arrayContaining(['Aufgabe benannt', 'zuständige Stelle benannt']),
       missing: expect.arrayContaining(['ein in einer Quelle gesehener oder bestätigter Beleg']),
-      ruleVersion: 'readiness-1',
+      ruleVersion: 'readiness-2',
       computedAtTurn: 3,
     });
   });
@@ -2243,7 +2246,9 @@ describe('the review sees the person and never cuts a word (BM-002 T2 on fa2ee92
     };
     const review = await reviewAnswer(draft, state(), { llm });
     expect(review.reply).not.toMatch(/\bwortcodes/u);
-    expect(review.reply).toContain('beantwortet. A35');
+    // The replacement closes its sentence, so the rest of that sentence ("A35 und Z12.") is no
+    // fragment after the new full stop (T5 chat9 on 44ded394); the next sentence stays.
+    expect(review.reply).toBe('Die Anfrage wurde am 16.10. beantwortet. Danach offen.');
   });
 
   test('the person’s own messages go to the review, newest last and bounded', async () => {

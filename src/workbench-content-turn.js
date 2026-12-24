@@ -1,5 +1,15 @@
 'use strict';
 
+// Adds the time since the previous lap to phaseTimes[name] (milliseconds, summed).
+function phaseLaps(phaseTimes, start) {
+  let last = start;
+  return (name) => {
+    const now = performance.now();
+    phaseTimes[name] = (phaseTimes[name] || 0) + Math.round(now - last);
+    last = now;
+  };
+}
+
 const PERFORMANCE_PROFILING_REFUSAL = [
   'Eine Bewertung, Rangliste oder ein Leistungsprofil einzelner Personen erstelle ich nicht, auch nicht als Tabelle oder Export. Dafür gibt es keine dokumentierte rechtliche und betriebliche Grundlage, und Arbeits-, Zeit- und Korrekturdaten werden nicht zur Leistungskontrolle verdichtet.',
   'Möglich ist eine Auswertung nach Funktion, Team als Ganzes oder Prozessfamilie: wo sich Fälle stauen, wo Zuständigkeiten fehlen und wo Korrekturen gehäuft auftreten. Soll ich das so aufbereiten?',
@@ -488,6 +498,44 @@ async function incomingDatasetReply(service, ctx, { p, envelope, pending, meta }
   };
 }
 
+// Mitdenken 2.1: the answer path of this turn for the parts it left pending, run after the turn
+// without its time budget (src/workbench-pending-completion.js) and reviewed like a turn.
+function completionPath(service, p, envelope, ctx, turn) {
+  const workbenchCaseState = require('./workbench-case-state');
+  const documentFlow = require('./workbench-document-flow');
+  const conversation = () => documentFlow.cleanDocumentHistory(ctx.params.messages || []);
+  return async (requestedOutput, { timeoutMs }) => {
+    const caseState = turn.caseState();
+    const completed = await understanding.answer({
+      situation: { ...turn.situation, requestedOutput },
+      retrieval: turn.retrieval,
+      tenantId: p.tenantId,
+      displayName: require('./workbench-chat-presentation').mappedDisplayName(
+        turn.mapping,
+        ctx.meta
+      ),
+      suppressDraft: true,
+      message: envelope.userRequest,
+      followup: true,
+      lastAnswer: turn.lastAnswer(),
+      conversation: conversation(),
+      caseView: caseState ? workbenchCaseState.caseStateView(caseState) : null,
+      skills: turn.restricted ? [] : turn.skills,
+      logger: service.logger,
+      llmTimeoutMs: timeoutMs,
+    });
+    return workbenchCaseState.reviewTurnReply(completed, caseState, {
+      tenantId: p.tenantId,
+      logger: service.logger,
+      evidence: turn.retrieval.evidence,
+      message: envelope.userRequest,
+      conversation: conversation(),
+      questions: require('./answer-frame').outlineQuestions(requestedOutput, []),
+      ordered: true,
+    });
+  };
+}
+
 async function runContentTurn(
   service,
   ctx,
@@ -509,6 +557,13 @@ async function runContentTurn(
     { p, envelope, pending, meta }
   );
   if (confirmedProposal) return confirmedProposal;
+  const packageSuggestion = require('./workbench-package-suggestion');
+  const startedPackageCase = await packageSuggestion.confirmSuggestion(service, ctx, {
+    p,
+    envelope,
+    pending,
+  });
+  if (startedPackageCase) return startedPackageCase;
   const quotaReply = await require('./workbench-quota').quotaQuery(ctx, p, envelope.userRequest);
   if (quotaReply) return quotaReply;
   const started = performance.now();
@@ -608,6 +663,12 @@ async function runContentTurn(
   const coreDocuments =
     incomingDocuments &&
     require('./workbench-conversation-core').conversationCoreEnabled(p.tenantId);
+  // Triggers of the tenant's usable packages, read once per turn (Mitdenken suggestion).
+  let packageTriggers;
+  const triggerCandidates = async () => {
+    packageTriggers ??= await packageSuggestion.candidates(ctx, p.tenantId, service.logger);
+    return packageTriggers;
+  };
   const documentTurnSituation = async () => {
     if (
       !coreDocuments &&
@@ -629,6 +690,7 @@ async function runContentTurn(
       tenantId: p.tenantId,
       model: service.settings.systemActivityModel,
       logger: service.logger,
+      packageTriggers: await triggerCandidates(),
     });
   };
   try {
@@ -666,6 +728,7 @@ async function runContentTurn(
                 model: service.settings.systemActivityModel,
                 codeCatalog: service.settings.workbenchCodeCatalog,
                 logger: service.logger,
+                packageTriggers: await triggerCandidates(),
                 onRecovery: ({ reason }) => {
                   understandingRecoveryReason = reason;
                 },
@@ -718,6 +781,13 @@ async function runContentTurn(
   }
   situation.conversationPreferences =
     situation.conversationPreferences || previous?.conversationPreferences || {};
+  // Mitdenken 1.3: the parts the previous delivery lacked come first when the person goes on
+  // without a new order (src/workbench-partial-delivery.js).
+  const resumedOutput = require('./workbench-partial-delivery').resumePending(
+    situation,
+    pending?.caseState
+  );
+  if (resumedOutput) situation.requestedOutput = resumedOutput;
   if (situation.requestedOutput?.requested) {
     situation.requestedOutput.forbiddenTerms = [
       ...new Set([
@@ -932,7 +1002,14 @@ async function runContentTurn(
   if (!understandingFailed && situation.noticesRequested) {
     const activity = require('./workbench-system-activity');
     const notices = await activity.answerSystemActivity(
-      { broker: ctx.broker, meta, params: ctx.params, call: (...args) => ctx.call(...args) },
+      {
+        broker: ctx.broker,
+        meta,
+        params: ctx.params,
+        // The reads run as the mapped person, never as the transport principal.
+        call: (name, params, options) =>
+          ctx.call(name, params, { ...options, meta: { ...meta, ...options?.meta } }),
+      },
       envelope.userRequest,
       {
         scope: { noticesOnly: true },
@@ -1002,6 +1079,7 @@ async function runContentTurn(
         conversationId: envelope.conversationId,
         caseId: envelope.cetCaseId || conversation?.cetCaseId,
         conversationCaseId: conversation?.cetCaseId,
+        request: envelope.userRequest,
         previousReads: pending?.retrieval?.evidence || [],
         newDatasetIds: envelope.datasetIds || [],
       }
@@ -1171,7 +1249,7 @@ async function runContentTurn(
     !situation.regulatoryQuestion &&
     !situation.linkedCaseProposal?.requested &&
     !situation.personAssessment?.applicable &&
-    situation.followupKind === 'next_step';
+    require('./workbench-partial-delivery').goesOn(situation);
   const reuseTools = Boolean(
     dataReadAllowed &&
     previous &&
@@ -1614,7 +1692,10 @@ async function runContentTurn(
     ];
   phaseTimes.retrieveMs = Math.round(performance.now() - retrieveStarted);
   const retrieveEnded = performance.now();
+  // Where the scope phase spends its time (Mitdenken target "Tempo"): one lap per step.
+  const scopeLap = phaseLaps(phaseTimes, retrieveEnded);
   const related = await relatedCaseContext(service, p, result.relatedCases);
+  scopeLap('scopeRelatedMs');
   retrieval.evidence.push(
     ...related.items.map((item) => ({
       source: 'related_case',
@@ -1640,6 +1721,7 @@ async function runContentTurn(
     await toolLoop.withinToolBudget(() => memory.job, Math.max(1, remaining)).catch(() => {});
   }
   const memoryContext = await memoryContextJob;
+  scopeLap('scopeMemoryWaitMs');
   // Re-read local relations after a new assertion's assessment, using a separate local budget.
   if (memory.paragraphs.length && !incomingDocuments) {
     const current = await relatedMemory(ctx, memoryCtx, p, situation, envelope);
@@ -1649,9 +1731,11 @@ async function runContentTurn(
       memory.paragraphs = [];
     }
   }
+  scopeLap('scopeMemoryRelationsMs');
   retrieval.evidence.push(...memoryContext.evidence);
   if (!incomingDocuments && !draftRequest)
     retrieval.evidence.push(...(await documentKnowledge.evidence(memoryCtx, envelope.userRequest)));
+  scopeLap('scopeDocumentsMs');
   // Conversation core (AP2): stored material the understanding asks for is evidence of this
   // answer, judged by the scope and the cross-case gate below, never the answer itself.
   const conversationCore = require('./workbench-conversation-core');
@@ -1666,9 +1750,13 @@ async function runContentTurn(
           pending,
           meta,
           situation,
+          // Sub-laps of scopeCoreMs (candidates per source, resolution, scope, gate, reads).
+          laps: (start) => phaseLaps(phaseTimes, start),
+          trace: retrieval.trace,
         })
       ).map((hit) => ({ ...hit, metadata: { ...hit.metadata, answerOnly: 'conversation-core' } }))
     );
+  scopeLap('scopeCoreMs');
   if (selfKnowledgeJob !== null) {
     const searched = await selfKnowledgeJob;
     // An explicit search for other cases asks for them; a question about CET's knowledge does not.
@@ -1693,8 +1781,18 @@ async function runContentTurn(
       value: await service.caseMetricsEvidence(p),
       metadata: { requestedSearch: true },
     });
+  // Backlog and aging of the tenant's cases (Klärfall-Kern VL-26) with the open cases per role, on
+  // the same aggregated question as the process quality.
+  if (situation.processQualityQuestion?.asked && service.caseBacklogEvidence)
+    retrieval.evidence.push({
+      source: 'case-backlog',
+      value: await service.caseBacklogEvidence(p, ''),
+      metadata: { requestedSearch: true },
+    });
+  scopeLap('scopeSelfKnowledgeMs');
   // Revalidate managed evidence, including cached reads and draft follow-ups.
   retrieval.evidence = await documentKnowledge.currentEvidence(memoryCtx, retrieval.evidence);
+  scopeLap('scopeRevalidateMs');
   // Conversation scope (TWL CTX-01): other conversations and cases only when asked for or named.
   const scoped = require('./workbench-context-scope').scopeEvidence(retrieval.evidence, {
     conversationId: envelope.conversationId,
@@ -1723,6 +1821,7 @@ async function runContentTurn(
     tenantId: p.tenantId,
     logger: service.logger,
   });
+  scopeLap('scopeGateMs');
   const keptNotices = new Set(
     gated.evidence
       .filter((hit) => Number.isInteger(hit.metadata?.notice))
@@ -1866,6 +1965,7 @@ async function runContentTurn(
     });
   }
   const caseStateStarted = performance.now();
+  scopeLap('scopeRestMs');
   phaseTimes.scopeMs = Math.round(caseStateStarted - retrieveEnded);
   const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
@@ -1886,9 +1986,16 @@ async function runContentTurn(
     retrieval,
     lastAnswer: pending?.caseAnswer || '',
     tenantId: p.tenantId,
+    actorId: p.actorId,
     logger: service.logger,
     processFamilies: await orgRouting.processFamilies(ctx, meta),
+    learnedRules: await require('./correction-learning').approvedRules(service, p.tenantId),
   });
+  // A source that failed in this turn stays an open gap of the case until it answers again; the
+  // case is held at review meanwhile (RFP IR-005). Derived from the turn's own source results.
+  const sourceGaps = require('./case-source-gaps');
+  const turnReference = require('./turn-source-faults').correlationReference(ctx.requestID);
+  caseState = sourceGaps.trackSourceGaps(caseState, retrieval.trace, { reference: turnReference });
   // The tenant's organisation model names the responsible function (RFP FR-ROU-005).
   caseState = await orgRouting.applyOrgRoute(ctx, meta, caseState, service.logger);
   // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004); an
@@ -1912,6 +2019,15 @@ async function runContentTurn(
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const turnSkills = await skillJob;
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
+  // A gap that persists through the retry limit is reported to the responsible role once.
+  caseState = sourceGaps.trackSourceGaps(caseState, [turnSkills.trace], {
+    reference: turnReference,
+  });
+  const gapReport = await sourceGaps.reportPersistentGaps(
+    (action, params) => ctx.call(action, params, { meta }),
+    { caseId: caseId || conversation?.cetCaseId, caseState, logger: service.logger }
+  );
+  caseState = gapReport.caseState;
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
   retrieval.evidence = [
     ...turnSkills.evidence,
@@ -2007,6 +2123,8 @@ async function runContentTurn(
   }
   let reply;
   let documentResult;
+  // Mitdenken 2.1: works out parts this turn left pending, after the turn (scheduleCompletion).
+  let completeLater = null;
   try {
     documentResult = await documentFlow.documentReply(service, ctx, {
       p,
@@ -2053,7 +2171,10 @@ async function runContentTurn(
           suppressDraft: Boolean(actorUpdated),
           message: envelope.userRequest,
           followup: Boolean(previous),
-          nextStepOnly: Boolean(previous && nextStepRequest),
+          // "Continue" yields worked-out content; only a question about the next step stays short.
+          nextStepOnly: Boolean(
+            previous && nextStepRequest && situation.followupKind === 'next_step'
+          ),
           skipModel: false,
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
@@ -2061,9 +2182,28 @@ async function runContentTurn(
           skills: restricted ? [] : turnSkills.skills,
           logger: service.logger,
         });
+    if (!documentResult)
+      completeLater = completionPath(service, p, envelope, ctx, {
+        situation,
+        retrieval,
+        mapping,
+        restricted,
+        skills: turnSkills.skills,
+        lastAnswer: () => reply?.responseText || '',
+        caseState: () => caseState,
+      });
     if (storageNote) reply = { ...reply, responseText: `${reply.responseText}\n\n${storageNote}` };
     // The addendum is checked together with the answer it precedes.
+    const beforeAddendum = caseState;
     ({ reply, caseState } = workbenchCaseState.withAddendum(reply, caseState));
+    // Withdrawal runs in the background; failures are caught inside.
+    void require('./chat-delivery').withdrawHeldDeliveries(
+      service,
+      p,
+      envelope,
+      beforeAddendum,
+      caseState
+    );
     // Micro-agent tier (Phase 4): every checkable detail of the answer is looked up in the turn's
     // sources; sentences with a detail found nowhere go to the case review as unsourced.
     let unsourced = [];
@@ -2103,6 +2243,12 @@ async function runContentTurn(
         situation.requestedOutput,
         analysisQuestions
       ),
+      // The listed work orders when the ordered parts are the outline: each is checked for being
+      // worked out inside a part (T5 chat9: order 7 of 9 had no part and went missing).
+      assignments: require('./answer-frame').outlineAssignments(
+        situation.requestedOutput,
+        analysisQuestions
+      ),
       // Asked for the case envelope, the system appends it from the case state (FR-INT-003).
       envelopeShown: Boolean(situation.envelopeQuestion?.asked || envelope.envelopeCorrected),
       // A structure the person ordered gets no appended method blocks.
@@ -2123,6 +2269,29 @@ async function runContentTurn(
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
+    // Mitdenken 1.2: ordered parts a partial delivery still lacks after the review are named and
+    // kept in the case state, never silently dropped.
+    const partialDelivery = require('./workbench-partial-delivery');
+    const stillMissing = partialDelivery.stillMissing(
+      reply?.metadata?.partial?.missing,
+      reply?.responseText
+    );
+    if (stillMissing.length && reply?.responseText) {
+      const cause = reply.metadata.partial.cause;
+      reply = {
+        ...reply,
+        responseText: `${reply.responseText}\n\n${partialDelivery.partialNote(stillMissing, cause)}`,
+      };
+      if (caseState)
+        caseState.pendingParts = partialDelivery.pendingParts(stillMissing, {
+          basis: situation.requestedOutput?.basis || envelope.userRequest,
+          cause,
+          turn: caseState.turn,
+        });
+    } else if (caseState?.pendingParts && situation.requestedOutput?.requested) {
+      // A complete ordered delivery, the continued parts included, leaves nothing pending.
+      caseState.pendingParts = null;
+    }
     // The readiness follows the answer when the person asks for it or asks for an action with
     // effect outside (FR-GAT-005): the safe next step and the blocked actions, never silently.
     if (
@@ -2226,6 +2395,13 @@ async function runContentTurn(
     : [];
   memory.deferred = !memory.settled;
   memory.renderedConfirmation = Boolean(memory.confirmation);
+  const suggested = packageTriggers?.length
+    ? packageSuggestion.selectSuggestion(
+        situation.triggerMatches,
+        packageTriggers,
+        pending?.packageSuggestionsMade || []
+      )
+    : null;
   result.responseText = readableCaseText(
     [
       caseNotice,
@@ -2243,6 +2419,9 @@ async function runContentTurn(
         situation.linkedCaseProposal,
         situation.conversationPreferences
       ),
+      suggested
+        ? packageSuggestion.suggestionText(suggested, situation.conversationPreferences?.register)
+        : '',
       choices.length
         ? `Optional passende Funktion (Nummer oder Name):\n${choices.map((choice, index) => `${index + 1}. ${choice.label}`).join('\n')}`
         : '',
@@ -2297,9 +2476,11 @@ async function runContentTurn(
     reply.questions = [...reply.questions, knowledgeAsk.question];
   }
   phaseTimes.elicitMs = Math.round(performance.now() - elicitStarted);
-  // A source that failed in this turn is named with a reference (RFP NFR-003).
+  // A source that failed in this turn is named with a reference (RFP NFR-003); while a gap of the
+  // case is open the answer names the safe state, and a report to the responsible role once
+  // (RFP IR-005).
   const sourceFault = require('./turn-source-faults').sourceFaultNote(sources, {
-    requestId: ctx.requestID,
+    requestId: turnReference,
   });
   if (sourceFault) {
     result.responseText = `${result.responseText}\n\n${sourceFault.text}`;
@@ -2309,6 +2490,8 @@ async function runContentTurn(
       tenantId: p.tenantId,
     });
   }
+  const gapNotes = [sourceGaps.safeStateNote(caseState), gapReport.note].filter(Boolean);
+  if (gapNotes.length) result.responseText = [result.responseText, ...gapNotes].join('\n\n');
   result.requiredClarifications = reply.questions.map((item) => item.question);
   result.noCallGuards = [
     ...new Set([
@@ -2356,6 +2539,12 @@ async function runContentTurn(
   phaseTimes.routerMs = Math.round(performance.now() - routerStarted);
   // RFP AI-001: the steps of this turn are part of the stored case state.
   if (caseState) require('./processing-record').keepProcessing(caseState, caseState.turn);
+  // Mitdenken 2.2: a known deadline or follow-up due today or tomorrow, or passed, opens the
+  // answer once per stage.
+  const dueNotices = require('./workbench-deadline-notice').caseNotices(caseState, {
+    previous: previousCaseState,
+  });
+  if (dueNotices) caseState = dueNotices.caseState;
   const saveStarted = performance.now();
   const savedTurn = await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
     ...(assignment?.deferred
@@ -2372,6 +2561,14 @@ async function runContentTurn(
         }
       : {}),
     situation,
+    packageSuggestion: suggested ? packageSuggestion.pendingSuggestion(suggested, envelope) : null,
+    ...(suggested
+      ? {
+          packageSuggestionsMade: [...(pending?.packageSuggestionsMade || []), suggested.key].slice(
+            -20
+          ),
+        }
+      : {}),
     ...(situation.linkedCaseProposal?.requested && (caseId || conversation?.cetCaseId)
       ? {
           linkedCaseProposal: {
@@ -2416,10 +2613,16 @@ async function runContentTurn(
   // Background reflection on the stored state; the turn does not wait for it.
   workbenchCaseState.scheduleReflection(service, p, envelope, {
     caseState,
-    recentTurns: [
-      { role: 'user', text: envelope.userRequest },
-      { role: 'assistant', text: reply.responseText },
-    ],
+    recentTurns: reflectionTurns(
+      documentFlow.cleanDocumentHistory(ctx.params.messages || []),
+      envelope.userRequest,
+      reply.responseText
+    ),
+    logger: service.logger,
+  });
+  workbenchCaseState.scheduleCompletion(service, p, envelope, {
+    caseState,
+    complete: completeLater,
     logger: service.logger,
   });
   const roleConfirmation = require('./workbench-role-context').roleConfirmation(
@@ -2434,6 +2637,7 @@ async function runContentTurn(
     ]
       .filter(Boolean)
       .join('\n\n');
+  if (dueNotices) result.responseText = `${dueNotices.text}\n\n${result.responseText}`;
   memory.deferred = !memory.settled;
   phaseTimes.saveMs = Math.round(performance.now() - saveStarted);
   const memoryStarted = performance.now();
@@ -2473,6 +2677,11 @@ async function runContentTurn(
     state: understandingFailed && !previous ? 'understanding_unavailable' : 'assistance',
     nonBinding: true,
     situation,
+    // RFP FR-INT-004: this turn's evidence, claims and corrections with their origin, for the
+    // debug turn record only (taken off the response in queuedContentTurn).
+    provenance: caseState
+      ? require('./case-state').provenanceOf(caseState, { turn: caseState.turn })
+      : null,
     draft: reply.draft,
     evidence: reply.evidence,
     retrievalTrace: [...(retrieval.trace || []), reply.evidenceTrace],
@@ -2484,6 +2693,7 @@ async function runContentTurn(
       ...(sourceFault
         ? { sourceFaults: sourceFault.faults, correlationId: sourceFault.correlationId }
         : {}),
+      ...(caseState?.sourceOutages?.length ? { sourceOutages: caseState.sourceOutages } : {}),
       ...(understandingFailed || understandingRecoveryReason
         ? {
             degraded: true,
@@ -2631,11 +2841,14 @@ async function queuedContentTurn(service, ctx, input) {
         response.responseText,
         displayName
       );
-    // Debug record of the turn for development (src/turn-record.js).
+    // Debug record of the turn for development (src/turn-record.js); the provenance layers go to
+    // the debug record, not to the chat response.
+    const provenance = response.provenance;
+    delete response.provenance;
     require('./turn-record').recordTurn(service, ctx, {
       p: input.p,
       envelope: input.envelope,
-      response,
+      response: { ...response, provenance },
     });
     return response;
   } catch (error) {
@@ -2648,12 +2861,26 @@ async function queuedContentTurn(service, ctx, input) {
   }
 }
 
+// The reflection sees the turns before this one too, shortened like the answer's history. With
+// only this turn it took a follow-up's claim that delivered parts were open at face value (Mitdenken).
+function reflectionTurns(messages, request, answer) {
+  const earlier = (Array.isArray(messages) ? messages : []).slice();
+  const last = earlier.at(-1);
+  if (last?.role === 'user' && String(last.content || '').trim() === String(request || '').trim())
+    earlier.pop();
+  return require('./conversation-context').conversationHistory(
+    [...earlier, { role: 'user', content: request }, { role: 'assistant', content: answer }],
+    { recentTurns: 4, budget: 16000 }
+  ).turns;
+}
+
 module.exports = {
   runContentTurn: queuedContentTurn,
   discard,
   selectChoice,
   incomingDatasetReply,
   analysisIds,
+  reflectionTurns,
 };
 
 function memoryDocumentContext(ctx, meta) {

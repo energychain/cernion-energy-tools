@@ -149,12 +149,25 @@ function caseListPage(states, params, { eventSummary, taskSummary }) {
 }
 
 // A role list from the environment restricts an action; without it every authenticated role may.
-function allowedRole(p, envVar) {
-  const allowed = String(process.env[envVar] || '')
+const rolesFrom = (envVar) =>
+  String(process.env[envVar] || '')
     .split(',')
     .map((role) => role.trim())
     .filter(Boolean);
+function allowedRole(p, envVar) {
+  const allowed = rolesFrom(envVar);
   return !allowed.length || (p.roles || []).some((role) => allowed.includes(role));
+}
+// Evidence reviews (RFP FR-EVI-003) follow their own role list, else the correction review's.
+const evidenceReviewRolesVar = () =>
+  rolesFrom('CET_EVIDENCE_REVIEW_ROLES').length
+    ? 'CET_EVIDENCE_REVIEW_ROLES'
+    : 'CET_CORRECTION_REVIEW_ROLES';
+// The role under which a person acts: the first of their roles the list allows, else the first.
+function authorisingRole(p, envVar) {
+  const allowed = rolesFrom(envVar);
+  const roles = p.roles || [];
+  return roles.find((role) => allowed.includes(role)) || roles[0] || '';
 }
 // Explicit opt-in to the closed scalar case/ToolRun inspector projections (#660).
 const toolRunViewParams = { view: { type: 'enum', values: [INSPECTOR_VIEW], optional: true } };
@@ -253,6 +266,32 @@ module.exports = {
           .call('org-model.current', {}, { meta: ctx.meta })
           .catch(() => null);
         return require('../src/case-priorities').priorities(docs, { model: current?.model });
+      }
+    ),
+    // Backlog and aging (Klärfall-Kern VL-26): age, idle time, blocker, overdue review days and
+    // lifecycle per case and per responsible role; no persons.
+    caseBacklog: action(
+      'GET /backlog',
+      'Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        if (!require('../src/pilot-metrics').mayReadMetrics(p.roles))
+          throw new Errors.MoleculerClientError(
+            'The backlog requires a management role',
+            403,
+            'WORKBENCH_FORBIDDEN'
+          );
+        const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+        return require('../src/case-backlog').backlog(docs, {
+          role: ctx.params.role || '',
+          includeClosed: ctx.params.includeClosed === true || ctx.params.includeClosed === 'true',
+          limit: Number(ctx.params.limit) || 50,
+        });
+      },
+      {
+        role: { type: 'string', optional: true, max: 120 },
+        includeClosed: { type: 'boolean', optional: true, convert: true },
+        limit: { type: 'number', optional: true, convert: true, integer: true, min: 1, max: 500 },
       }
     ),
     'activities.list': action(
@@ -634,11 +673,33 @@ module.exports = {
       },
       { domain: { type: 'string', optional: true } }
     ),
+    // Fault injection for acceptance tests (RFP IR-005): only for tenants listed in
+    // CET_FAULT_INJECTION_TENANTS and only for tenant or platform admins; otherwise 404.
+    ...require('../src/fault-injection-actions'),
     // The stored case state as audit export (RFP FR-INT-003, AI-002, FR-EVI-004/005, FR-UI-004):
     // envelope with origin and corrections, readiness, route, versions in force per turn.
+    // Every case of the tenant the caller may see, without the inbox page limit: the case list of
+    // an exit package (RFP NFR-005). Admin only; the content of each case comes from cases.state.
+    'exit.cases': action(
+      'GET /exit/cases',
+      'All visible cases of the tenant (ids and status) for the exit package; admin only',
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const states = await this.visibleDomainStates(p);
+        return {
+          items: states.map((state) => ({
+            caseId: state.cetCaseId,
+            status: state.status || null,
+            domain: state.domain || null,
+            createdAt: state.createdAt || null,
+            updatedAt: state.updatedAt || null,
+          })),
+        };
+      }
+    ),
     'cases.state': action(
       'GET /cases/:caseId/state',
-      'Case envelope, readiness, route, corrections and versions per turn of a visible case',
+      'Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case',
       async function (ctx) {
         const p = principal(ctx, ctx.params);
         await this.loadVisibleCase(ctx, p, ctx.params.caseId);
@@ -654,6 +715,8 @@ module.exports = {
           turn: state.turn,
           envelope: caseState.envelopeOf(state),
           readiness: { ...caseState.readinessOf(state), computedAt: new Date().toISOString() },
+          // Klärfall-Kern (VL-24/25): steering core and lifecycle with its history.
+          core: require('../src/case-core').coreView(state),
           versions: state.versions || [],
           // RFP AI-001: the steps per turn with method class and component.
           processing: state.processing || [],
@@ -661,8 +724,15 @@ module.exports = {
             statement,
             status,
           })),
+          // Learned rules the classification followed (rule, field, value, turn).
+          ruleRefs: state.ruleRefs || [],
           triageRequest: state.triageRequest || null,
           decisionRequest: state.decisionRequest || null,
+          // RFP IR-005: sources that failed and have not answered since, with their retries.
+          sourceOutages: state.sourceOutages || [],
+          // RFP FR-INT-004: evidence, claims and corrections with their layer (extraction,
+          // interpretation, human addition or correction) and the fingerprint of each extraction.
+          provenance: caseState.provenanceOf(state),
         };
       },
       { caseId: 'string' }
@@ -751,6 +821,12 @@ module.exports = {
         const entry = caseState
           .envelopeOf(routed)
           .corrections.find((row) => row.id === ctx.params.correctionId);
+        // Learning from approved corrections runs in the background (Mitdenken 3.2).
+        void require('../src/correction-learning').afterReview(this, ctx, {
+          p,
+          caseId: ctx.params.caseId,
+          correction: entry,
+        });
         return { caseId: ctx.params.caseId, receipt: entry.review, correction: entry };
       },
       {
@@ -759,6 +835,74 @@ module.exports = {
         decision: { type: 'enum', values: ['approved', 'rejected'] },
         note: { type: 'string', optional: true, max: 500 },
       }
+    ),
+    // A person confirms or rejects one evidence item of a case (RFP FR-EVI-003), with reason; the
+    // review is its own event (who, roles, when, fingerprint of the content) in the case record.
+    'cases.reviewEvidence': action(
+      'POST /cases/:caseId/evidence/:evidenceId/review',
+      'Confirm or reject one evidence item of a visible case with reason; recorded as a review event',
+      async function (ctx) {
+        const envVar = evidenceReviewRolesVar();
+        const { p, state } = await correctionTarget(this, ctx, envVar);
+        const caseState = require('../src/case-state');
+        let next;
+        try {
+          next = caseState.reviewEvidenceItem(state, {
+            evidenceId: ctx.params.evidenceId,
+            decision: ctx.params.decision,
+            reason: ctx.params.reason,
+            actorId: p.actorId,
+            roles: p.roles,
+            role: authorisingRole(p, envVar),
+          });
+        } catch (error) {
+          const status = error.code === 'EVIDENCE_NOT_FOUND' ? 404 : 409;
+          throw new Errors.MoleculerClientError(
+            error.message,
+            status,
+            error.code || 'WORKBENCH_CONFLICT'
+          );
+        }
+        await saveCorrectedState(this, p, ctx.params.caseId, next);
+        const review = next.evidenceReviews.at(-1);
+        const item = caseState
+          .provenanceOf(next)
+          .evidence.find((row) => row.id === ctx.params.evidenceId);
+        return { caseId: ctx.params.caseId, review, evidence: item };
+      },
+      {
+        caseId: 'string',
+        evidenceId: { type: 'string', min: 1, max: 20 },
+        decision: { type: 'enum', values: ['confirmed', 'rejected'] },
+        reason: { type: 'string', min: 3, max: 500 },
+      }
+    ),
+    // Rules learned from approved corrections (src/correction-learning.js), for the tenant's
+    // administration: read with origin and status, and taken out of use.
+    'caseRules.list': action(
+      'GET /case-rules',
+      'Classification rules learned from approved corrections, with status, origin and replay; admin only',
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const items = await require('../src/correction-learning').listRules(this, p.tenantId, {
+          status: ctx.params.status,
+        });
+        return { items };
+      },
+      { status: { type: 'string', optional: true, max: 40 } }
+    ),
+    'caseRules.retire': action(
+      'POST /case-rules/:ruleId/retire',
+      'Retire a learned classification rule with a reason; it no longer applies to any case; admin only',
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const rule = await require('../src/correction-learning').retireRule(this, p, {
+          ruleId: ctx.params.ruleId,
+          reason: ctx.params.reason,
+        });
+        return { rule };
+      },
+      { ruleId: { type: 'string', min: 1 }, reason: { type: 'string', min: 3, max: 500 } }
     ),
     'cases.get': action(
       'GET /cases/:caseId',
@@ -958,6 +1102,27 @@ module.exports = {
         attentionOnly: { type: 'boolean', optional: true, convert: true },
       }
     ),
+    // A reflection addendum or background completion CET delivered into the chat (chat-deliveries,
+    // E1) is not shown again before the next answer; a newer one stays.
+    addendumDelivered: {
+      visibility: 'protected',
+      params: {
+        tenantId: { type: 'string', min: 1 },
+        actorId: { type: 'string', min: 1 },
+        conversationId: { type: 'string', min: 1 },
+        text: { type: 'string', min: 1 },
+      },
+      async handler(ctx) {
+        const { tenantId, actorId, conversationId, text } = ctx.params;
+        const cleared = await conversationAssistance.saveCaseState(
+          this.conversationsDb,
+          { tenantId, actorId },
+          { channel: 'open-webui', conversationId },
+          (current) => require('../src/chat-delivery').withoutDelivered(current, text)
+        );
+        return { cleared: Boolean(cleared) };
+      },
+    },
     'events.ack': action(
       'POST /events/:eventId/ack',
       'Acknowledge a Workbench event after visible delivery',
@@ -2157,11 +2322,6 @@ module.exports = {
         ) {
           return contentTurn.discard(this, ctx, p, envelope, pending, correctionMeta);
         }
-        const confirmation = turnAction
-          ? turnAction.action === 'confirm'
-          : conversationAssistance.emptyConfirmation(envelope.userRequest);
-        const offeredContent =
-          pending?.offeredContent || conversationAssistance.substantiveMessage(ctx.params.messages);
         const caseLinkCorrection = await caseLinking.handleCaseLinkTurn(
           this,
           ctx,
@@ -2191,9 +2351,6 @@ module.exports = {
           {
             model: this.settings.systemActivityModel,
             ...(turnAction ? { intent: turnAction.correction } : {}),
-            allowUnmatchedConfirmation:
-              confirmation &&
-              !!(offeredContent || pending?.lastQuestion || pending?.askedQuestions?.length),
           }
         );
         if (correctionResult) {
@@ -2343,13 +2500,31 @@ module.exports = {
     ),
   },
   events: {
-    // A decision on a learned project check (RFP FR-AUD-003) arrives as a resolved HITL item.
-    async 'hitl.item.resolved'(event) {
-      try {
-        await require('../src/project-skill-learning').decideApproval(this.broker, event);
-      } catch (error) {
-        this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
-      }
+    'hitl.item.resolved': {
+      async handler(ctx) {
+        // A decision on a learned project check (RFP FR-AUD-003): only on the item requested for
+        // that check, by the approving role, in its tenant.
+        try {
+          await require('../src/project-skill-learning').decideApproval(this, ctx.params);
+        } catch (error) {
+          this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
+        }
+        // A decision on a rule learned from corrections (Mitdenken 3.2).
+        try {
+          await require('../src/correction-learning').decideApproval(this, ctx.params);
+        } catch (error) {
+          this.logger?.warn?.(`Case rule approval decision failed: ${error.message}`);
+        }
+      },
+    },
+    'hitl.item.expired': {
+      async handler(ctx) {
+        try {
+          await require('../src/correction-learning').expireApproval(this, ctx.params);
+        } catch (error) {
+          this.logger?.warn?.(`Case rule approval expiry failed: ${error.message}`);
+        }
+      },
     },
   },
 
@@ -2359,6 +2534,7 @@ module.exports = {
   },
   async stopped() {
     await require('../src/project-skill-learning').stop(this);
+    await require('../src/correction-learning').stop(this);
     await require('../src/tenant-memory').stopRecovery(this);
     await Promise.allSettled([...(this.workbenchDocumentReviews?.values() || [])]);
     await Promise.allSettled([...(this.tenantMemoryJobs || [])]);
@@ -2390,6 +2566,14 @@ module.exports = {
     async caseMetricsEvidence(p) {
       const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
       return require('../src/pilot-metrics').metricsEvidence(docs, p.roles || []);
+    },
+    // The backlog as chat evidence (Klärfall-Kern VL-26); figures for management roles only.
+    async caseBacklogEvidence(p, role) {
+      const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+      return require('../src/case-backlog').backlogEvidence(docs, p.roles || [], {
+        role,
+        mayRead: require('../src/pilot-metrics').mayReadMetrics,
+      });
     },
     safeUserContext(profile) {
       if (!profile) return null;

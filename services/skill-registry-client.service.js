@@ -191,6 +191,44 @@ module.exports = {
       },
     },
 
+    packageCatalog: {
+      rest: 'GET /skills/registry/packages',
+      openapi: {
+        summary: 'Verified package catalog of the registry (ROLE_ADMIN)',
+        description:
+          'Package versions the registry offers whose signature verifies; `rejected` lists ids that failed.',
+        tags: [TAG],
+      },
+      async handler(ctx) {
+        admin(ctx);
+        if (!this.enabled) return { configured: false, entries: [], rejected: [] };
+        return { configured: true, ...(await this.client.packages()) };
+      },
+    },
+
+    packageImport: {
+      rest: 'POST /skills/registry/packages/import',
+      params: { id: { type: 'string' }, version: { type: 'string' } },
+      openapi: {
+        summary: 'Import one registry package version into the local catalog (ROLE_ADMIN)',
+        description:
+          'Fetches the file map, checks content hash and signature, then imports it through the platform contract check (packages.import). A base package named in `extends` must be imported first.',
+        tags: [TAG],
+      },
+      async handler(ctx) {
+        admin(ctx);
+        if (!this.enabled)
+          throw skillError('SKILL_REGISTRY_NOT_CONFIGURED', 'No Skill Registry configured.', 409);
+        const { entries } = await this.client.packages();
+        const entry = entries.find(
+          (e) => e.id === ctx.params.id && e.version === ctx.params.version
+        );
+        if (!entry) throw skillError('PACKAGE_NOT_FOUND', 'Package not in the registry.', 404);
+        const files = await this.client.packageFiles(entry);
+        return ctx.call('packages.import', { files }, { meta: ctx.meta });
+      },
+    },
+
     syncNow: {
       rest: 'POST /skills/registry/sync',
       openapi: {

@@ -72,4 +72,15 @@ function outlineQuestions(request, questions = []) {
   return titles.length > 1 ? titles : questions;
 }
 
-module.exports = { requestedOutputFor, withQuestionOutline, outlineQuestions, FRAMES };
+// With several ordered parts the parts are the outline; the person's listed work orders are
+// then checked on their own, as assignments worked out inside those parts.
+function outlineAssignments(request, questions = []) {
+  return outlineQuestions(request, questions) === questions ? [] : questions;
+}
+module.exports = {
+  requestedOutputFor,
+  withQuestionOutline,
+  outlineQuestions,
+  outlineAssignments,
+  FRAMES,
+};

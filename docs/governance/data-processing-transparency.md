@@ -99,9 +99,13 @@ wird gegen das Datenflussregister geprüft und je Ziel protokolliert (`src/egres
 - **Register:** Je Ziel Host (auch `*.domain`), Verarbeiter, Rolle, Zweck, Datenkategorien,
   Speicherort und Vertragsreferenz. Ein Eintrag ohne Host, Verarbeiter, Zweck oder Speicherort gilt
   nicht als Deklaration und wird gemeldet. Ohne Betreiberregister gilt
-  `src/data-flow-register.default.json` (Modellanbieter, Fachauskünfte, öffentliche Register); der
-  Betreiber setzt sein Register mit `CET_DATA_FLOW_REGISTER` und ergänzt interne Hosts,
-  Unterauftragnehmer und Vertragsreferenzen.
+  `src/data-flow-register.default.json` mit jedem Ziel, das der Code ohne Konfiguration aufruft
+  (Modellanbieter, Fachauskünfte, MCP-Werkzeuge, Websuche, öffentliche Register, Geo- und
+  Wetterdaten); ein Test hält es mit den Standardendpunkten des Codes gleich. Der Betreiber setzt
+  sein Register mit `CET_DATA_FLOW_REGISTER`. Es ersetzt das Standardregister und enthält dessen
+  Einträge sowie interne Hosts (z. B. Vektordatenbank, eigene Instanz, lokale Geodienste),
+  Unterauftragnehmer und Vertragsreferenzen. Vor `enforce` wird es im Modus `observe` geprüft, bis
+  `undeclared` leer ist, und dann freigegeben.
 - **Modus** `CET_EGRESS_MODE`: `observe` (Standard) protokolliert und meldet nicht deklarierte
   Ziele (Governance-Ereignis `egress_undeclared`), `enforce` verweigert eine Verbindung zu einem
   nicht freigegebenen Ziel, bevor Daten den Prozess verlassen (`EGRESS_UNDECLARED`), `off`

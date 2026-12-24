@@ -1,5 +1,5 @@
 {
-  "version": "default-1",
+  "version": "default-2",
   "description": "Default data flow register (RFP SEC-004): the external destinations CET's code can reach. The operator replaces it with its own register (CET_DATA_FLOW_REGISTER) that adds internal hosts, contract references and subprocessors.",
   "entries": [
     {
@@ -62,6 +62,51 @@
       "role": "Datenquelle",
       "purpose": "Öffentliche Marktdaten lesen",
       "dataCategories": "Abfrageparameter, keine Mandantendaten",
+      "storageLocation": "keine Speicherung von Mandantendaten",
+      "contractRef": ""
+    },
+    {
+      "host": "mcp.cernion.de",
+      "processor": "STROMDAO (Cernion MCP)",
+      "role": "Auftragsverarbeiter",
+      "purpose": "Werkzeuge für Marktakteure und Netzdaten",
+      "dataCategories": "Werkzeugparameter (z. B. Marktpartner-ID, Ort), keine Fallinhalte",
+      "storageLocation": "Anbieter laut Vertrag",
+      "contractRef": ""
+    },
+    {
+      "host": "search.corrently.cloud",
+      "processor": "STROMDAO (Corrently Suche)",
+      "role": "Auftragsverarbeiter",
+      "purpose": "Websuche nach öffentlichen Quellen",
+      "dataCategories": "Suchbegriffe aus der Anfrage",
+      "storageLocation": "Anbieter laut Vertrag",
+      "contractRef": ""
+    },
+    {
+      "host": "nominatim.openstreetmap.org",
+      "processor": "OpenStreetMap Foundation (Nominatim)",
+      "role": "Datenquelle",
+      "purpose": "Orte und Gemeinden auflösen",
+      "dataCategories": "Orts- und Koordinatenangaben, keine Mandantendaten",
+      "storageLocation": "keine Speicherung von Mandantendaten",
+      "contractRef": ""
+    },
+    {
+      "host": "overpass-api.de",
+      "processor": "Overpass API (OpenStreetMap-Daten)",
+      "role": "Datenquelle",
+      "purpose": "Öffentliche Netz-, Gebäude- und Flächendaten lesen",
+      "dataCategories": "Gebietsabfrage, keine Mandantendaten",
+      "storageLocation": "keine Speicherung von Mandantendaten",
+      "contractRef": ""
+    },
+    {
+      "host": "previous-runs-api.open-meteo.com",
+      "processor": "Open-Meteo",
+      "role": "Datenquelle",
+      "purpose": "Wetterdaten für Prognosen lesen",
+      "dataCategories": "Koordinaten und Zeitraum, keine Mandantendaten",
       "storageLocation": "keine Speicherung von Mandantendaten",
       "contractRef": ""
     }

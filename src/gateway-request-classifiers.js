@@ -66,7 +66,27 @@ function isChatJobRequest(method, requestPath) {
   return m === 'GET' && /^\/v1\/chat\/jobs\/[0-9a-f-]{36}(?:\/message)?$/.test(pathOnly);
 }
 
+// The Open WebUI delivery writer claims and acknowledges CET messages for chats of its
+// organisation (services/chat-deliveries.service.js, Mitdenken E1).
+function isChatDeliveryRequest(method, requestPath) {
+  const m = String(method || '').toUpperCase();
+  const pathOnly = String(requestPath || '').split('?')[0];
+  return (
+    (m === 'GET' && pathOnly === '/api/workbench/deliveries') ||
+    (m === 'POST' && /^\/api\/workbench\/deliveries\/dlv_[a-f0-9]{32}\/ack$/.test(pathOnly))
+  );
+}
+
+// Requests that need a caller of their own: without a token the gateway would answer for the
+// installation's default tenant, so approval queues (payloads, decisions) stay closed to anonymous
+// callers in every method (RFP SEC-001, deny by default).
+function requiresAuthenticatedCaller(requestPath) {
+  const pathOnly = String(requestPath || '').split('?')[0];
+  return pathOnly === '/api/hitl' || pathOnly.startsWith('/api/hitl/');
+}
+
 module.exports = {
+  isChatDeliveryRequest,
   isChatJobRequest,
   isKnowledgeGatewayRequest,
   isReadMethod,
@@ -74,4 +94,5 @@ module.exports = {
   isOperationsRunbookInvocation,
   isSkillsRegistryReport,
   isDomainRouterAdvisoryInvocation,
+  requiresAuthenticatedCaller,
 };

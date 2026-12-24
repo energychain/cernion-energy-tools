@@ -53,9 +53,156 @@ describe('GET /api/workbench/cases/:caseId/state', () => {
       roles: ['ROLE_ALPHA'],
       at: '2026-12-09T08:00:00.000Z',
     });
-    expect(result.readiness).toMatchObject({ ruleVersion: 'readiness-1' });
+    expect(result.readiness).toMatchObject({ ruleVersion: 'readiness-2' });
     expect(result.readiness.computedAt).toBeTruthy();
     expect(result.versions[0]).toMatchObject({ since: 1, orgModel: 'nicht verwendet' });
+  });
+
+  test('keeps original, extraction, interpretation, human addition and correction apart (FR-INT-004)', async () => {
+    const created = await app.create([{ kind: 'reference-a', value: 'ANON-STATE-INT4' }]);
+    const original = 'Rechnung SYN-RE-4004 Betrag 1.240,00';
+    let state = applyCaseUpdate(
+      createCaseState(),
+      {
+        workIntent: { object: 'Rechnung SYN-RE-4004', task: 'prüfen' },
+        evidence: [
+          {
+            ref: 'd1',
+            kind: 'source_observed',
+            source: 'Dokument SYN-RE-4004.txt',
+            content: original,
+          },
+          {
+            ref: 'p1',
+            kind: 'user_reported',
+            source: 'Person',
+            content: 'Anzahlung 240,00 telefonisch',
+          },
+        ],
+        claims: [{ statement: 'Der Betrag ist netto.', basis: 'derived', evidenceRefs: ['d1'] }],
+      },
+      { turn: 1 }
+    );
+    state = applyCaseUpdate(
+      state,
+      {
+        claims: [
+          {
+            statement: 'Der Betrag ist brutto.',
+            basis: 'user_reported',
+            evidenceRefs: ['p2'],
+            replacesClaimId: 'C1',
+          },
+        ],
+        evidence: [
+          { ref: 'p2', kind: 'user_reported', source: 'Person', content: 'brutto, nicht netto' },
+        ],
+        corrections: [
+          {
+            subject: 'Steuerstatus des Betrags',
+            value: 'brutto',
+            replaces: 'netto',
+            correctedBy: 'Person',
+          },
+        ],
+      },
+      { turn: 2 }
+    );
+    await app.workbench.store.saveCaseState({
+      tenantId: 'tenant-a',
+      caseId: created.cetCaseId,
+      caseState: state,
+    });
+    const { provenance } = await app.call('workbench.cases.state', { caseId: created.cetCaseId });
+    const [document, payment, correction] = provenance.evidence;
+    expect(document).toMatchObject({
+      layer: 'extraction',
+      kind: 'source_observed',
+      content: original,
+      turn: 1,
+    });
+    expect(document.fingerprint).toBe(
+      require('node:crypto').createHash('sha256').update(original).digest('hex').slice(0, 16)
+    );
+    expect(payment).toMatchObject({ layer: 'human_addition', kind: 'user_reported' });
+    expect(correction).toMatchObject({ layer: 'human_addition', turn: 2 });
+    expect(provenance.claims).toEqual([
+      expect.objectContaining({
+        id: 'C1',
+        layer: 'interpretation',
+        replacedBy: 'C2',
+        evidenceIds: ['E1'],
+      }),
+      expect.objectContaining({
+        id: 'C2',
+        basis: 'user_reported',
+        layer: 'human_addition',
+        replacedBy: '',
+      }),
+    ]);
+    expect(provenance.corrections).toEqual([
+      expect.objectContaining({
+        value: 'brutto',
+        replaces: 'netto',
+        layer: 'human_correction',
+        turn: 2,
+      }),
+    ]);
+    // Correcting the interpretation leaves the original's extraction as it was.
+    expect(provenance.evidence[0].content).toBe(original);
+  });
+
+  test('a newer document version replacing a value is a source correction, not a human one (FR-INT-004)', async () => {
+    const created = await app.create([{ kind: 'reference-a', value: 'ANON-STATE-INT4B' }]);
+    let state = applyCaseUpdate(
+      createCaseState(),
+      {
+        evidence: [
+          { ref: 'd1', kind: 'source_observed', source: 'Dokument v1', content: 'Betrag 1.240,00' },
+        ],
+      },
+      { turn: 1 }
+    );
+    state = applyCaseUpdate(
+      state,
+      {
+        evidence: [
+          {
+            ref: 'd2',
+            kind: 'source_observed',
+            source: 'Dokument v2',
+            content: 'Version 2 Betrag 1.420,00',
+          },
+        ],
+        corrections: [
+          {
+            subject: 'Rechnungsbetrag',
+            value: '1.420,00',
+            replaces: '1.240,00',
+            correctedBy: 'Dokument v2',
+            evidenceRefs: ['d2'],
+          },
+        ],
+      },
+      { turn: 2 }
+    );
+    await app.workbench.store.saveCaseState({
+      tenantId: 'tenant-a',
+      caseId: created.cetCaseId,
+      caseState: state,
+    });
+    const { provenance } = await app.call('workbench.cases.state', { caseId: created.cetCaseId });
+    expect(provenance.corrections).toEqual([
+      expect.objectContaining({
+        value: '1.420,00',
+        layer: 'source_correction',
+        evidenceIds: ['E2'],
+      }),
+    ]);
+    const [v1, v2] = provenance.evidence;
+    expect(v1).toMatchObject({ layer: 'extraction', content: 'Betrag 1.240,00' });
+    expect(v2).toMatchObject({ layer: 'extraction', turn: 2 });
+    expect(v2.fingerprint).not.toBe(v1.fingerprint);
   });
 
   test('another tenant does not read the case state', async () => {
