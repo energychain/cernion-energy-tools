@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "f7e35231d381bf5ebb5f79cd924a63a9efcb91a5a4a8a2302c27982817b03723",
+  "sourceHash": "5090022e41405e1210d20196578530f20dc5cd597f93ceb61ee02685266cccc0",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1115,
+    "indexOperationCount": 1122,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -8000,6 +8000,20 @@
           ]
         },
         {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.08544348928968577,
+          "evidence": [
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
+            }
+          ]
+        },
+        {
           "functionId": "fn-energy-sharing-42c-cutover-readiness",
           "weight": 0.08513205447938016,
           "evidence": [
@@ -9316,7 +9330,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -9776,6 +9798,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -9964,6 +9990,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -10029,6 +10059,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -12087,6 +12121,20 @@
           ]
         },
         {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.08544348928968577,
+          "evidence": [
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
+            }
+          ]
+        },
+        {
           "functionId": "fn-smgw-connector-readiness-status",
           "weight": 0.08513205447938016,
           "evidence": [
@@ -13283,7 +13331,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -13735,6 +13791,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -13919,6 +13979,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -13984,6 +14048,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -21942,7 +22010,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -22410,6 +22486,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -22598,6 +22678,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -22663,6 +22747,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -32936,7 +33024,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -33400,6 +33496,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -33588,6 +33688,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -33653,6 +33757,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -35921,6 +36029,20 @@
           ]
         },
         {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.08544348928968577,
+          "evidence": [
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
+            }
+          ]
+        },
+        {
           "functionId": "fn-e2e-connection-check",
           "weight": 0.08453882436532342,
           "evidence": [
@@ -37205,7 +37327,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -37681,6 +37811,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -37869,6 +38003,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -37934,6 +38072,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -39405,6 +39547,26 @@
           ]
         },
         {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.10896657286989751,
+          "evidence": [
+            {
+              "kind": "shared",
+              "feature": "domains",
+              "ref": "governance",
+              "weight": 0.023523083580211736
+            },
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
+            }
+          ]
+        },
+        {
           "functionId": "fn-redispatch-data-governance",
           "weight": 0.10460089780899948,
           "evidence": [
@@ -39910,18 +40072,6 @@
         },
         {
           "functionId": "fn-netzkoppelvertrag-workflow",
-          "weight": 0.023523083580211736,
-          "evidence": [
-            {
-              "kind": "shared",
-              "feature": "domains",
-              "ref": "governance",
-              "weight": 0.023523083580211736
-            }
-          ]
-        },
-        {
-          "functionId": "fn-project-skill-learning",
           "weight": 0.023523083580211736,
           "evidence": [
             {
@@ -43867,6 +44017,20 @@
               "feature": "keywordTokens",
               "ref": "blockierte",
               "weight": 0.05405234998479252
+            }
+          ]
+        },
+        {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.08544348928968577,
+          "evidence": [
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
             }
           ]
         },
@@ -57624,7 +57788,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -58076,6 +58248,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -58260,6 +58436,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -58325,6 +58505,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -68254,7 +68438,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -68718,6 +68910,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -68906,6 +69102,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -68971,6 +69171,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -74237,7 +74441,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -74681,6 +74893,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -74865,6 +75081,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -74930,6 +75150,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -79996,7 +80220,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -80460,6 +80692,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -80648,6 +80884,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -80713,6 +80953,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -86360,7 +86604,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -86820,6 +87072,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -87008,6 +87264,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -87073,6 +87333,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -89650,7 +89914,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -90094,6 +90366,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -90278,6 +90554,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -90343,6 +90623,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -92613,7 +92897,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -93101,6 +93393,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -93289,6 +93585,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -93354,6 +93654,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -95689,6 +95993,20 @@
               "feature": "keywordTokens",
               "ref": "investment",
               "weight": 0.05635971212274974
+            }
+          ]
+        },
+        {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.08544348928968577,
+          "evidence": [
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
             }
           ]
         },
@@ -101778,7 +102096,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -102266,6 +102592,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -102454,6 +102784,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -102519,6 +102853,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -105158,6 +105496,20 @@
               "feature": "keywordTokens",
               "ref": "risk",
               "weight": 0.05017077361143127
+            }
+          ]
+        },
+        {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.08544348928968577,
+          "evidence": [
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
             }
           ]
         },
@@ -115867,7 +116219,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -116347,6 +116707,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -116535,6 +116899,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -116600,6 +116968,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -119751,6 +120123,20 @@
           ]
         },
         {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.08544348928968577,
+          "evidence": [
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
+            }
+          ]
+        },
+        {
           "functionId": "fn-vnb-100-tage-assessment",
           "weight": 0.08453882436532342,
           "evidence": [
@@ -122826,6 +123212,20 @@
               "feature": "keywordTokens",
               "ref": "decision",
               "weight": 0.04560243573380351
+            }
+          ]
+        },
+        {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.08544348928968577,
+          "evidence": [
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
             }
           ]
         },
@@ -127670,6 +128070,20 @@
           ]
         },
         {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.08544348928968577,
+          "evidence": [
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
+            }
+          ]
+        },
+        {
           "functionId": "fn-gas-capacity-booking-review-gate",
           "weight": 0.07026722067786319,
           "evidence": [
@@ -128785,7 +129199,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -129429,6 +129851,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -129629,6 +130055,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -129694,6 +130124,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -132318,7 +132752,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -132762,6 +133204,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -132954,6 +133400,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -133019,6 +133469,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -136271,6 +136725,26 @@
           ]
         },
         {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.10896657286989751,
+          "evidence": [
+            {
+              "kind": "shared",
+              "feature": "domains",
+              "ref": "governance",
+              "weight": 0.023523083580211736
+            },
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
+            }
+          ]
+        },
+        {
           "functionId": "fn-gremiencoach-workbook-readiness",
           "weight": 0.10654520642609566,
           "evidence": [
@@ -136776,18 +137250,6 @@
         },
         {
           "functionId": "fn-netzkoppelvertrag-workflow",
-          "weight": 0.023523083580211736,
-          "evidence": [
-            {
-              "kind": "shared",
-              "feature": "domains",
-              "ref": "governance",
-              "weight": 0.023523083580211736
-            }
-          ]
-        },
-        {
-          "functionId": "fn-project-skill-learning",
           "weight": 0.023523083580211736,
           "evidence": [
             {
@@ -137772,7 +138234,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -138248,6 +138718,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -138436,6 +138910,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -138501,6 +138979,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -142605,7 +143087,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -143085,6 +143575,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -143273,6 +143767,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -143338,6 +143836,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -147570,7 +148072,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -148022,6 +148532,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -148206,6 +148720,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -148271,6 +148789,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -152570,7 +153092,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -153014,6 +153544,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -153202,6 +153736,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -153267,6 +153805,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -160091,6 +160633,26 @@
           ]
         },
         {
+          "functionId": "fn-project-skill-learning",
+          "weight": 0.10896657286989751,
+          "evidence": [
+            {
+              "kind": "shared",
+              "feature": "domains",
+              "ref": "governance",
+              "weight": 0.023523083580211736
+            },
+            {
+              "kind": "event",
+              "feature": "events",
+              "ref": "hitl.item.expired",
+              "weight": 0.08544348928968577,
+              "listener": "hitl.item.expired",
+              "listenerRarity": 0.47468605160936544
+            }
+          ]
+        },
+        {
           "functionId": "fn-stadtwerk-mauer-capability-projection",
           "weight": 0.10806190794553516,
           "evidence": [
@@ -160404,18 +160966,6 @@
         },
         {
           "functionId": "fn-automation-risk-gate",
-          "weight": 0.023523083580211736,
-          "evidence": [
-            {
-              "kind": "shared",
-              "feature": "domains",
-              "ref": "governance",
-              "weight": 0.023523083580211736
-            }
-          ]
-        },
-        {
-          "functionId": "fn-project-skill-learning",
           "weight": 0.023523083580211736,
           "evidence": [
             {
@@ -167362,7 +167912,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-backlog.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-continuation.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-core.js"
         },
         {
           "kind": "service",
@@ -167371,6 +167929,10 @@
         {
           "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -167487,6 +168049,10 @@
         {
           "kind": "service",
           "ref": "src/conversation-context.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/correction-learning.js"
         },
         {
           "kind": "service",
@@ -168250,6 +168816,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-partial-delivery.js"
         },
         {
@@ -168394,6 +168964,7 @@
           "project.skill.lifecycle.v1"
         ],
         "listens": [
+          "hitl.item.expired",
           "hitl.item.resolved",
           "project.graph.changed.v1",
           "project.manifest.changed.v1",
@@ -177521,7 +178092,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -178053,6 +178632,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -178237,6 +178820,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -178302,6 +178889,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -185088,7 +185679,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -185560,6 +186159,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -185748,6 +186351,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -185813,6 +186420,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -207788,7 +208399,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-core.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-linking.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/case-meeting.js"
         },
         {
           "kind": "service",
@@ -208264,6 +208883,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/routing-triage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -208452,6 +209075,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-conversation.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-corrections.js"
         },
         {
@@ -208517,6 +209144,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-output-contract.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-package-suggestion.js"
         },
         {
           "kind": "service",
@@ -212099,7 +212730,7 @@
       },
       {
         "service": "api",
-        "ref": "services/api.service.js:543: dynamic emission"
+        "ref": "services/api.service.js:544: dynamic emission"
       },
       {
         "service": "api",
@@ -212330,14 +212961,6 @@
         "ref": "src/llm-client.js:228: dynamic emission"
       },
       {
-        "service": "lotse",
-        "ref": "src/job-store.js:67: dynamic emission"
-      },
-      {
-        "service": "lotse",
-        "ref": "src/llm-client.js:228: dynamic emission"
-      },
-      {
         "service": "mastr-monitor",
         "ref": "src/job-store.js:67: dynamic emission"
       },
@@ -212355,7 +212978,7 @@
       },
       {
         "service": "nova",
-        "ref": "services/nova.service.js:1079: dynamic emission"
+        "ref": "services/nova.service.js:1110: dynamic emission"
       },
       {
         "service": "nova",
@@ -212388,6 +213011,14 @@
       {
         "service": "osm-geo",
         "ref": "src/job-store.js:67: dynamic emission"
+      },
+      {
+        "service": "packages",
+        "ref": "src/job-store.js:67: dynamic emission"
+      },
+      {
+        "service": "packages",
+        "ref": "src/llm-client.js:228: dynamic emission"
       },
       {
         "service": "personal-agent-work-out-loud-listener",
@@ -212463,6 +213094,14 @@
       },
       {
         "service": "role-proposals",
+        "ref": "src/llm-client.js:228: dynamic emission"
+      },
+      {
+        "service": "self-diagnosis",
+        "ref": "src/job-store.js:67: dynamic emission"
+      },
+      {
+        "service": "self-diagnosis",
         "ref": "src/llm-client.js:228: dynamic emission"
       },
       {

@@ -143,7 +143,8 @@
     "src/knowledge-prefill.js",
     "src/micro-agents/*.js",
     "src/case-engines/*.js",
-    "src/case-packages/*.js"
+    "src/case-packages/*.js",
+    "src/package-turn/*.js"
   ],
   "optionalPaths": [
     "src/function-model.js",

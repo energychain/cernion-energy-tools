@@ -126,6 +126,37 @@ describe('webhooks service', () => {
     expect(deliveries.deliveries[0].status).toBe('sent');
   });
 
+  test("an event that names its tenant reaches only that tenant's subscriptions", async () => {
+    axios.post.mockResolvedValue({ status: 200, data: {} });
+    const subscribe = (tenantId) =>
+      broker.call(
+        'webhooks.create',
+        { url: `https://example.com/${tenantId}`, events: ['hitl.item.created'] },
+        { meta: { tenantId } }
+      );
+    const own = await subscribe('tenant-own');
+    const other = await subscribe('tenant-other');
+
+    await broker.emit('hitl.item.created', {
+      itemId: 'hitl-scope',
+      tenantId: 'tenant-own',
+      eventId: 'evt-scope',
+    });
+
+    const deliveries = async (sub, tenantId) =>
+      (
+        await broker.call(
+          'webhooks.listDeliveries',
+          { id: sub.subscription.id },
+          { meta: { tenantId } }
+        )
+      ).count;
+    expect(await deliveries(own, 'tenant-own')).toBe(1);
+    expect(await deliveries(other, 'tenant-other')).toBe(0);
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(axios.post.mock.calls[0][0]).toBe('https://example.com/tenant-own');
+  });
+
   test('accepts quota and rate-limit events in webhook subscriptions', async () => {
     const created = await broker.call(
       'webhooks.create',

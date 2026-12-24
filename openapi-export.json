@@ -56034,112 +56034,6 @@
         }
       }
     },
-    "/api/lotse/profile": {
-      "get": {
-        "operationId": "lotse_profileGet",
-        "summary": "Read the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
-        "tags": [
-          "Netzanschluss-Lotse"
-        ],
-        "responses": {
-          "200": {
-            "description": "The profile (enabled=false when not configured)."
-          },
-          "403": {
-            "description": "Not allowed for the caller."
-          }
-        },
-        "description": "Tenant administration only. The profile switches the Lotse on and holds the Stadtwerk’s dated rules, extra checklist items, handover departments and knowledge bases. It contains no conversation content."
-      },
-      "put": {
-        "operationId": "lotse_profilePut",
-        "summary": "Set the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
-        "tags": [
-          "Netzanschluss-Lotse"
-        ],
-        "responses": {
-          "200": {
-            "description": "The stored profile."
-          },
-          "403": {
-            "description": "Not allowed for the caller."
-          },
-          "422": {
-            "description": "Invalid profile."
-          }
-        },
-        "description": "Tenant administration only. Replaces the profile: enabled, stadtwerkName, knowledgeBaseIds, rules (id, title, text, validFrom, validUntil, appliesTo, source, review), extraChecklist (id, label, explain, ask, appliesTo, mandatory, source) and handover (thresholdKw, departments).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              },
-              "example": {
-                "enabled": true,
-                "stadtwerkName": "Stadtwerk Musterstadt",
-                "knowledgeBaseIds": [
-                  "kb_example"
-                ],
-                "rules": [
-                  {
-                    "id": "tab-beiblatt-2027",
-                    "title": "TAB-Beiblatt ab 01.01.2027",
-                    "text": "Zählerplätze mit BKE-Befestigung, wenn das Stadtwerk Messstellenbetreiber ist.",
-                    "validFrom": "2027-01-01",
-                    "appliesTo": [
-                      "pv",
-                      "wallbox",
-                      "waermepumpe"
-                    ],
-                    "source": "TAB-Beiblatt des Stadtwerks"
-                  }
-                ],
-                "handover": {
-                  "thresholdKw": 30
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/lotse/me": {
-      "get": {
-        "operationId": "lotse_meGet",
-        "summary": "The caller’s own expertise level in the Netzanschluss-Lotse",
-        "tags": [
-          "Netzanschluss-Lotse"
-        ],
-        "responses": {
-          "200": {
-            "description": "Own level."
-          },
-          "403": {
-            "description": "Not allowed for the caller."
-          }
-        },
-        "description": "Returns only the caller’s own level (junior, fortgeschritten, experte) and answer preference. Nobody else can read it."
-      }
-    },
-    "/api/lotse/me/expertise": {
-      "delete": {
-        "operationId": "lotse_meReset",
-        "summary": "Reset the caller’s own expertise level to junior",
-        "tags": [
-          "Netzanschluss-Lotse"
-        ],
-        "responses": {
-          "200": {
-            "description": "Level reset."
-          },
-          "403": {
-            "description": "Not allowed for the caller."
-          }
-        }
-      }
-    },
     "/api/mastr-monitor/watches": {
       "post": {
         "operationId": "mastr-monitor_createWatch",
@@ -60780,6 +60674,115 @@
         "parameters": [
           {
             "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/packages/setup/:packageId": {
+      "get": {
+        "operationId": "packages_setupGet",
+        "summary": "Setup of a package for the caller’s tenant",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The setup (enabled=false when not configured)."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "Tenant administration only. enabled, tenantName, knowledgeBaseIds and what the package lets a tenant add: extraChecklist, rules (dated), roles (handover names), params (tenant values). No conversation content.",
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "packages_setupPut",
+        "summary": "Replace the setup of a package for the caller’s tenant",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored setup."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          },
+          "422": {
+            "description": "The setup does not fit the package."
+          }
+        },
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/packages/me/:packageId": {
+      "get": {
+        "operationId": "packages_meGet",
+        "summary": "The caller’s own expertise profile for a package",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The expertise profile."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "Level (junior, fortgeschritten, experte), answer preference and turn count. Only the user sees it; no case content.",
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "packages_meReset",
+        "summary": "Reset the caller’s own expertise profile for a package",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "Reset."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "parameters": [
+          {
+            "name": "packageId",
             "in": "path",
             "required": true,
             "schema": {
@@ -67801,6 +67804,48 @@
         "description": "Protected read-only presenter (role_proposal_presenter_contract): { contract, safety, scope: \"own_rows\", notice, rows[] } with the same scalar row vocabulary as the admin list, filtered server-side to the authenticated person. Learned roles are advisory and grant no access rights."
       }
     },
+    "/api/self-diagnosis/latest": {
+      "get": {
+        "operationId": "self-diagnosis_latest",
+        "summary": "Latest self-diagnosis report of the tenant and its development proposal",
+        "tags": [
+          "Self-diagnosis"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/self-diagnosis/run": {
+      "post": {
+        "operationId": "self-diagnosis_run",
+        "summary": "Build the self-diagnosis report of the last 7 days now (administration)",
+        "tags": [
+          "Self-diagnosis"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settlement/redispatch/calculate": {
       "post": {
         "operationId": "settlement_calculateRedispatch",
@@ -74380,6 +74425,67 @@
         "parameters": []
       }
     },
+    "/api/workbench/backlog": {
+      "get": {
+        "operationId": "workbench_caseBacklog",
+        "summary": "Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeClosed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
     "/api/workbench/activities": {
       "get": {
         "operationId": "workbench_activities_list",
@@ -75676,7 +75782,7 @@
     "/api/workbench/cases/:caseId/state": {
       "get": {
         "operationId": "workbench_cases_state",
-        "summary": "Case envelope, readiness, route, corrections, versions and provenance layers of a visible case",
+        "summary": "Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case",
         "tags": [
           "Workbench"
         ],
@@ -75870,6 +75976,201 @@
                 },
                 "required": [
                   "decision"
+                ]
+              },
+              "examples": {
+                "minimal": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workbench/cases/:caseId/evidence/:evidenceId/review": {
+      "post": {
+        "operationId": "workbench_cases_reviewEvidence",
+        "summary": "Confirm or reject one evidence item of a visible case with reason; recorded as a review event",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "decision": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "decision",
+                  "reason"
+                ]
+              },
+              "examples": {
+                "minimal": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workbench/case-rules": {
+      "get": {
+        "operationId": "workbench_caseRules_list",
+        "summary": "Classification rules learned from approved corrections, with status, origin and replay; admin only",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/workbench/case-rules/:ruleId/retire": {
+      "post": {
+        "operationId": "workbench_caseRules_retire",
+        "summary": "Retire a learned classification rule with a reason; it no longer applies to any case; admin only",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
                 ]
               },
               "examples": {
@@ -76479,6 +76780,51 @@
           },
           {
             "name": "evidenceLimit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/api/workbench/input-clarifications": {
+      "get": {
+        "operationId": "workbench_inputClarifications_list",
+        "summary": "Open input clarifications of the visible cases with responsible function, next step, deadline and escalation (read-only)",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "limit",
             "in": "query",
             "required": false,
             "schema": {

@@ -27,6 +27,7 @@ const settingsFor = (service) => ({
   approverRole: 'ROLE_TENANT_ADMIN',
   ...service.settings?.projectSkills,
 });
+const APPROVAL_KIND = 'project-skill-approval';
 const keyFor = (ctx, projectId) => JSON.stringify([principal(ctx).tenantId, projectId]);
 function stateFor(service) {
   return (service.projectSkillWorker ||= {
@@ -545,40 +546,75 @@ async function stop(service) {
   state.versions.clear();
 }
 // Approval of a learned check (RFP FR-AUD-003): a HITL item for the approving role; the check stays
-// out of answers until a person approves it. Without the HITL service it simply keeps waiting.
+// out of answers until a person approves it. The item id is kept on the check, so only a decision
+// on that very item counts. Without the HITL service the check simply keeps waiting.
 async function requestApproval(service, ctx, skill) {
   try {
-    await ctx.call('hitl.create', {
-      kind: 'project-skill-approval',
-      governance: true,
-      originService: 'workbench',
-      originAction: 'project-skill-learning',
-      severity: 'info',
-      responsibleRole: settingsFor(service).approverRole,
-      payload: {
-        skillId: skill.skillId,
-        projectId: skill.projectId,
-        title: skill.title,
-        intent: skill.intent,
-        checks: (skill.validation?.checks || []).length,
+    const { tenantId } = principal(ctx);
+    const created = await ctx.call(
+      'hitl.create',
+      {
+        kind: APPROVAL_KIND,
+        governance: true,
+        originService: 'workbench',
+        originAction: 'project-skill-learning',
+        severity: 'info',
+        responsibleRole: settingsFor(service).approverRole,
+        payload: {
+          skillId: skill.skillId,
+          projectId: skill.projectId,
+          title: skill.title,
+          intent: skill.intent,
+          checks: (skill.validation?.checks || []).length,
+        },
       },
-    });
+      { meta: { tenantId } }
+    );
+    const itemId = created?.item?.id;
+    if (!itemId) throw new Error('approval item without id');
+    const waiting = (await projectSkills(ctx, skill.projectId)).find(
+      (row) => row.skillId === skill.skillId && row.lifecycle === 'awaiting_approval'
+    );
+    if (waiting)
+      await save(
+        ctx,
+        { ...waiting, hitlItemId: itemId },
+        null,
+        waiting.reason || 'automatic_validation_passed'
+      );
+    return itemId;
   } catch (error) {
     service.logger?.warn?.(`Project skill approval request failed: ${error.message}`);
+    return null;
   }
 }
 
-// The decision on a learned check arrives as the resolution of its HITL item. The approver acts in
-// the item's tenant with their own roles; the check is validated again against the current file
-// before it becomes active, a rejection retires it.
-async function decideApproval(broker, event) {
-  if (event?.kind !== 'project-skill-approval' || !event.resolvedBy) return null;
+// A resolution counts as a decision only with its kind, an item id, a tenant and a named person who
+// holds the approving role.
+function decisionEvent(service, event) {
+  if (event?.kind !== APPROVAL_KIND || !event.tenantId || !event.resolvedBy || !event.itemId)
+    return false;
+  const roles = Array.isArray(event.resolverRoles) ? event.resolverRoles : [];
+  if (roles.includes(settingsFor(service).approverRole)) return true;
+  service.logger?.warn?.('Project skill decision without the approving role ignored');
+  return false;
+}
+
+// The decision on a learned check arrives as the resolution of its HITL item. Only the item CET
+// requested for this check, in its tenant, by the approving role decides. The approver acts in the
+// item's tenant with their own roles; the check is validated again against the current file before
+// it becomes active, a rejection retires it. A check waiting without a recorded item stays waiting.
+async function decideApproval(service, event) {
+  if (!decisionEvent(service, event)) return null;
+  const { skillId, projectId } = event.payload || {};
+  if (!skillId || !projectId) return null;
+  const broker = service.broker;
   const meta = {
     tenantId: event.tenantId,
     authUser: {
       userId: event.resolvedBy,
       tenantId: event.tenantId,
-      roles: event.resolverRoles || [],
+      roles: event.resolverRoles,
     },
   };
   const ctx = {
@@ -588,11 +624,20 @@ async function decideApproval(broker, event) {
     call: (name, params, options = {}) =>
       broker.call(name, params, { ...options, meta: { ...meta, ...options.meta } }),
   };
-  const { skillId, projectId } = event.payload || {};
   const skill = (await projectSkills(ctx, projectId)).find(
     (row) => row.skillId === skillId && row.lifecycle === 'awaiting_approval'
   );
   if (!skill) return null;
+  if (skill.tenantId !== event.tenantId || !skill.hitlItemId || skill.hitlItemId !== event.itemId) {
+    service.logger?.warn?.(
+      'Project skill decision on another item than the requested one ignored',
+      {
+        skillId,
+        requested: Boolean(skill.hitlItemId),
+      }
+    );
+    return null;
+  }
   if (event.status !== 'approved')
     return save(ctx, { ...skill, lifecycle: 'retired' }, 'retired', 'approval_rejected');
   const manifest = await ctx.call('project-manifest.get', { projectId });

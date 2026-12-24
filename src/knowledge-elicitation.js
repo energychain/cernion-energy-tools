@@ -70,6 +70,12 @@ async function roleAsk(ctx, { envelope, situation, signals, meta }) {
   );
 }
 
+// A turn that reads a case record works on that case: a context question must fit the turn's
+// own capabilities, operations or functions there, never only the person's neighbouring functions
+// (COR-004 chat-notes29: a question about an unrelated term under the notes of a named case).
+const caseInFocus = (retrieval) =>
+  (retrieval?.evidence || []).some((hit) => hit?.source === 'cases');
+
 async function inlineAsk(
   ctx,
   { situation, envelope, pending, reply, result, retrieval, incomingDocuments, meta }
@@ -103,7 +109,11 @@ async function inlineAsk(
     if (!ctx.broker.getLocalService?.('knowledge-needs')) return null;
     const need = await ctx.call(
       'knowledge-needs.selectAsk',
-      { conversationId: envelope.conversationId, ...signals },
+      {
+        conversationId: envelope.conversationId,
+        ...signals,
+        currentTaskOnly: caseInFocus(retrieval),
+      },
       { meta }
     );
     if (!need) return null;
@@ -114,4 +124,4 @@ async function inlineAsk(
   }
 }
 
-module.exports = { inlineAsk, turnSignals, askText };
+module.exports = { inlineAsk, turnSignals, askText, caseInFocus };

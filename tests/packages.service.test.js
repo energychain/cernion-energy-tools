@@ -33,14 +33,18 @@ function neutralTask(id, modelId, version = '1.0.0') {
 describe('packages service', () => {
   let broker;
   let dir;
-  const ready = jest.fn(async () => ({ enabled: true }));
-
   async function start() {
     broker = new ServiceBroker({ logger: false });
     broker.createService({ ...Packages, settings: { ...Packages.settings, dbPath: dir } });
-    broker.createService({ name: 'lotse', actions: { enabled: (ctx) => ready(ctx.params) } });
     await broker.start();
   }
+
+  const enable = (tenantId, packageId, enabled = true) =>
+    broker.call(
+      'packages.setupPut',
+      { packageId, enabled },
+      { meta: { authUser: { tenantId, userId: 'a', roles: ['ROLE_TENANT_ADMIN'] } } }
+    );
 
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'packages-'));
@@ -94,23 +98,32 @@ describe('packages service', () => {
     expect(packages.find((p) => p.id === 'second-task')).toMatchObject({ source: 'import' });
   });
 
-  it('resolves model ids through the catalog; only packages with a turn adapter answer', async () => {
+  it('resolves model ids through the catalog; every task package with a conversation answers', async () => {
     const product = await resolveProductModel(broker, 'cernion-netzanschluss-lotse');
     expect(product).toMatchObject({
       packageId: 'netz-anschluss-begleiten',
       modelId: 'cernion-netzanschluss-lotse',
     });
     expect(typeof product.adapter.complete).toBe('function');
-    // Imported, but no turn adapter yet: not a model.
-    await expect(resolveProductModel(broker, 'cernion-second-task')).resolves.toBeNull();
+    // Imported packages answer through the same generic turn; there is no per-package code.
+    await expect(resolveProductModel(broker, 'cernion-second-task')).resolves.toMatchObject({
+      packageId: 'second-task',
+      adapter: product.adapter,
+    });
     await expect(resolveProductModel(broker, 'unknown')).resolves.toBeNull();
   });
 
   it('offers product models by assignment and readiness', async () => {
     const ids = async (tenantId) => (await tenantProductModels(broker, tenantId)).map((m) => m.id);
-    expect(await ids('t1')).toEqual(['cernion-netzanschluss-lotse']);
-    ready.mockResolvedValueOnce({ enabled: false });
+    // Nothing is offered before the tenant enables it in its setup.
     expect(await ids('t1')).toEqual([]);
+    await enable('t1', 'netz-anschluss-begleiten');
+    await enable('t2', 'netz-anschluss-begleiten');
+    expect(await ids('t1')).toEqual(['cernion-netzanschluss-lotse']);
+    await enable('t1', 'netz-anschluss-begleiten', false);
+    expect(await ids('t1')).toEqual([]);
+    await enable('t1', 'netz-anschluss-begleiten');
+    await enable('t1', 'second-task');
 
     await expect(
       broker.call(
@@ -124,7 +137,7 @@ describe('packages service', () => {
       { tenantId: 't1', packages: ['second-task'] },
       platformAdmin
     );
-    expect(await ids('t1')).toEqual([]);
+    expect(await ids('t1')).toEqual(['cernion-second-task']);
     await expect(packageAssigned(broker, 't1', 'netz-anschluss-begleiten')).resolves.toBe(false);
     await expect(broker.call('packages.assignmentRead', {}, tenantAdmin)).resolves.toEqual({
       tenantId: 't1',
@@ -133,14 +146,13 @@ describe('packages service', () => {
     expect(await ids('t2')).toEqual(['cernion-netzanschluss-lotse']);
 
     await broker.call('packages.assignmentDelete', { tenantId: 't1' }, platformAdmin);
-    expect(await ids('t1')).toEqual(['cernion-netzanschluss-lotse']);
+    expect(await ids('t1')).toEqual(['cernion-netzanschluss-lotse', 'cernion-second-task']);
   });
 });
 
 describe('package models without the packages service', () => {
-  it('fall back to the built-in catalog', async () => {
+  it('fall back to the built-in catalog but offer nothing without a setup', async () => {
     const broker = new ServiceBroker({ logger: false });
-    broker.createService({ name: 'lotse', actions: { enabled: () => ({ enabled: true }) } });
     await broker.start();
     try {
       await expect(
@@ -148,9 +160,7 @@ describe('package models without the packages service', () => {
       ).resolves.toMatchObject({
         packageId: 'netz-anschluss-begleiten',
       });
-      await expect(tenantProductModels(broker, 't1')).resolves.toEqual([
-        expect.objectContaining({ id: 'cernion-netzanschluss-lotse' }),
-      ]);
+      await expect(tenantProductModels(broker, 't1')).resolves.toEqual([]);
       await expect(packageAssigned(broker, 't1', 'netz-anschluss-begleiten')).resolves.toBe(true);
     } finally {
       await broker.stop();

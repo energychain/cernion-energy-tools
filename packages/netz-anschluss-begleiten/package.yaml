@@ -3,7 +3,7 @@
 # Nothing in here is specific to one tenant: tenant rules, items and role names come from the
 # tenant setup (tenantExtensions).
 id: netz-anschluss-begleiten
-version: 0.1.0
+version: 0.2.0
 contract: 1
 title: Netzanschluss begleiten
 description: >-

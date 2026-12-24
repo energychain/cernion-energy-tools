@@ -606,7 +606,7 @@ module.exports = {
               403,
               'model_not_enabled'
             );
-          return product.adapter.complete(ctx, messages, metadata);
+          return product.adapter.complete(ctx, product, messages, metadata);
         }
 
         // Pasted screenshots arrive as image parts; they join the turn's files and are read there.
