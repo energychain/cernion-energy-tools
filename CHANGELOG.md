@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — Machine-readable release contract for v1.0.0
+
+- New `config/release/v1.contract.json`. It holds the release scope (Evidence-Readiness and
+  Klärfall core, primary process, non-goals, value ladder without prices), the result format, the
+  claim ladder per capability, the Console↔CET contract, compatibility rules and the acceptance
+  criteria.
+  - The Console↔CET contract covers product roles, versioned entitlements, endpoints and the
+    operation states with activation only after readback and the isolation test.
+- New `config/release/evidence-readiness-result.v1.schema.json` for the result of one case. Its
+  commercial boundary allows no legal advice, process approval or production promise, and price
+  and offer must be null.
+- `npm run check:release-contract` (part of `release:check`) checks:
+  - the schema;
+  - evidence for every claimed level, with no automated claim above internal use;
+  - that endpoints exist in their services;
+  - that activation is unreachable without readback and the isolation test;
+  - that price fields are null;
+  - additive changes only against `v1.contract.lock.json`.
+
+  `--release` also requires version 1.0.0 and every criterion passed. `--digest` gives the pin
+  for the tenant console.
+
 ## Unreleased — Unreadable inputs get a defined clarification path (RFP FR-INT-005)
 
 - A damaged, unreadable or only partly read input already stayed open in the case. The readiness
@@ -28,6 +50,7 @@
   cases the caller may see (same visibility as the case list) with case, reason, next step, owner
   or owner gap, deadline, whether it has passed, and the escalation. The case export
   (`GET /api/workbench/cases/:caseId/state`) carries every input issue as `inputClarifications`.
+
 
 ## Unreleased — Relative Zeitangaben bleiben in Belegen im Wortlaut
 
