@@ -8,6 +8,14 @@
   (<role>). Nenne einen anderen Termin, wenn er nicht passt.", like the closure and meeting notices.
   The answer must not claim that a set review day is missing.
 
+## Unreleased — Webhooks deliver a tenant's events only to that tenant
+
+- An event that names its tenant (approval items, decisions, sessions) is delivered only to that
+  tenant's webhook subscriptions (`enqueueFromEvent` in `services/webhooks.service.js`). Before,
+  every active subscription for the event got it, whatever tenant registered it, including the
+  approval item's metadata and decision comment (RFP SEC-001). Events without a tenant are
+  delivered as before.
+
 ## Unreleased — The first turn of a new chat is understood again
 
 - Since the deploy of the case backlog question, every first turn of a new chat ended as
