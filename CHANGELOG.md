@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Relative Zeitangaben bleiben in Belegen im Wortlaut
+
+- Eine relative Zeitangabe einer Person (etwa „heute um 10:15 Uhr“) wird beim Erfassen eines Belegs nicht mehr in ein Kalenderdatum umgerechnet. In der Nachprüfung zu FR-EVI-003 stand im Beleginhalt ein erfundenes Datum, obwohl der Zeitbezug richtig erfasst war. Die Erfassungszeit hält weiterhin `capturedAt` fest.
+
 ## Unreleased — The answer leaves the review day to its notice
 
 - In the third conversation UAT run the notice "Wiedervorlage vorgeschlagen: …" was appended in

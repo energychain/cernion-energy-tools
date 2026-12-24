@@ -796,6 +796,8 @@ test('a reading variant is no correction; open checks stay; negative searches st
   // LON-A: an OCR reading became the "valid" value and replaced the original reference.
   expect(instruction).toMatch(/OCR-Ergebnis, eine Schreibvariante.*ist nie eine Korrektur/u);
   expect(instruction).toMatch(/Noch nicht erledigte Prüfungen aus caseState/u);
+  // EVI-003 re-test: "heute um 10:15 Uhr" became an invented calendar date in the evidence content.
+  expect(instruction).toMatch(/relative Zeitangabe.*wird nicht in ein Datum umgerechnet/u);
   const rules = CASE_VIEW_RULES.join(' ');
   expect(rules).toMatch(/ergebnisloser Suchlauf belegt das Fehlen nur/u);
   expect(rules).toMatch(/Ähnliche Kennungen, Referenzen oder Treffer sind Vergleichsmaterial/u);
