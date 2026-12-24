@@ -133,4 +133,4 @@ async function requestDecision(ctx, meta, { caseId, caseState, logger } = {}) {
   }
 }
 
-module.exports = { requestTriage, triageRole, requestDecision, decisionRole };
+module.exports = { requestTriage, triageRole, requestDecision, decisionRole, escalationParams };
