@@ -118,11 +118,13 @@ the case side off.
 
 Many flows begin with the same blocks (start the browser, open the application, reach the main
 page). A flow may name a `finish` return path that runs after its last block and restores such an
-origin, e.g. the main page. At the start of a run the companion recognises the screen once against
-the start states of the flow's blocks; when it already shows the start of a later block, the blocks
-before it are skipped (result `skipped`). A manual run with blocks skipped at the start still
-approves the flow; the skipped blocks keep the pauses of the previous approval of the same block
-versions (otherwise 0, i.e. confirmed by hand when they are needed later).
+origin, e.g. the main page; the view reports it as `finish` with its `end` state. At the start of a
+run of such a flow, the companion looks once whether the screen already shows the origin; then it
+begins with the first later block that starts there and skips the blocks before it (result
+`skipped`). Only the declared origin counts: states hold no data, so a look-alike screen elsewhere
+must not skip work. A manual run with blocks skipped at the start still approves the flow; the
+skipped blocks keep the pauses of the previous approval of the same block versions (otherwise 0,
+i.e. confirmed by hand when they are needed later).
 
 ### Return paths (Rückwege)
 

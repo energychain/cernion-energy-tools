@@ -97,9 +97,10 @@
   A job belongs to the person of the case conversation: only a companion whose CET token is
   issued for that person gets it. When that companion is not connected, the answer says the flow
   waits for it.
-- A flow may end with a return path to its origin (`finish`, e.g. the main page). A run that
-  starts where a later block begins skips the blocks before it (result `skipped`), so the browser
-  start and login are not repeated. A manual run that skips leading blocks still approves the flow.
+- A flow may end with a return path to its origin (`finish`, e.g. the main page). A later run
+  whose screen already shows that origin begins with the first block starting there and skips the
+  blocks before it (result `skipped`), so the browser start and login are not repeated. A manual
+  run that skips leading blocks still approves the flow.
 
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 
