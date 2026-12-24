@@ -13,6 +13,7 @@
  */
 
 const crypto = require('node:crypto');
+const { compareCanonicalStrings } = require('./canonical-order');
 const fs = require('node:fs');
 const path = require('node:path');
 const Ajv = require('ajv');
@@ -40,34 +41,44 @@ function duplicates(values) {
   return [...dup];
 }
 
-function claimErrors(contract) {
+function levelErrors(cap, levels) {
   const errors = [];
+  const reachedIndex = cap.reached == null ? -1 : levels.indexOf(cap.reached);
+  for (const level of Object.keys(cap.evidence)) {
+    const index = levels.indexOf(level);
+    if (index < 0) errors.push(`capability ${cap.id}: evidence for unknown level ${level}`);
+    else if (index > reachedIndex)
+      errors.push(`capability ${cap.id}: evidence for ${level} above its reached level`);
+  }
+  const unproven = levels.slice(0, reachedIndex + 1).filter((l) => !(cap.evidence[l] || []).length);
+  return [...errors, ...unproven.map((l) => `capability ${cap.id}: no evidence for ${l}`)];
+}
+
+function capabilityErrors(cap, levels, maxIndex, maxLevel) {
+  const reachedIndex = cap.reached == null ? -1 : levels.indexOf(cap.reached);
+  const errors = [];
+  if (cap.reached != null && reachedIndex < 0)
+    errors.push(`capability ${cap.id}: unknown level ${cap.reached}`);
+  if (maxIndex >= 0 && reachedIndex > maxIndex)
+    errors.push(
+      `capability ${cap.id}: ${cap.reached} is above ${maxLevel} and needs a recorded human confirmation`
+    );
+  return [...errors, ...levelErrors(cap, levels)];
+}
+
+function claimErrors(contract) {
   const { levels, maxSelfAssertedLevel } = contract.claimLadder;
   const maxIndex = levels.indexOf(maxSelfAssertedLevel);
-  if (maxIndex < 0)
-    errors.push(`claim ladder: unknown maxSelfAssertedLevel ${maxSelfAssertedLevel}`);
+  const errors =
+    maxIndex < 0 ? [`claim ladder: unknown maxSelfAssertedLevel ${maxSelfAssertedLevel}`] : [];
   for (const id of duplicates(contract.capabilities.map((c) => c.id)))
     errors.push(`capability ${id} is listed twice`);
-  for (const cap of contract.capabilities) {
-    const reachedIndex = cap.reached == null ? -1 : levels.indexOf(cap.reached);
-    if (cap.reached != null && reachedIndex < 0)
-      errors.push(`capability ${cap.id}: unknown level ${cap.reached}`);
-    if (maxIndex >= 0 && reachedIndex > maxIndex)
-      errors.push(
-        `capability ${cap.id}: ${cap.reached} is above ${maxSelfAssertedLevel} and needs a recorded human confirmation`
-      );
-    for (const level of Object.keys(cap.evidence)) {
-      const index = levels.indexOf(level);
-      if (index < 0) errors.push(`capability ${cap.id}: evidence for unknown level ${level}`);
-      else if (index > reachedIndex)
-        errors.push(`capability ${cap.id}: evidence for ${level} above its reached level`);
-    }
-    for (let i = 0; i <= reachedIndex; i += 1) {
-      if (!(cap.evidence[levels[i]] || []).length)
-        errors.push(`capability ${cap.id}: no evidence for ${levels[i]}`);
-    }
-  }
-  return errors;
+  return [
+    ...errors,
+    ...contract.capabilities.flatMap((cap) =>
+      capabilityErrors(cap, levels, maxIndex, maxSelfAssertedLevel)
+    ),
+  ];
 }
 
 // Every path from the initial state to the activation state must pass through readback and
@@ -85,30 +96,37 @@ function reachable(transitions, from, removed) {
   return seen;
 }
 
+function shapeErrors(states, names) {
+  const missing = [states.initial, states.activationState, ...states.terminal]
+    .filter((name) => !names.has(name))
+    .map((name) => `operation states: ${name} has no transition entry`);
+  const unknown = Object.entries(states.transitions).flatMap(([from, targets]) =>
+    targets
+      .filter((to) => !names.has(to))
+      .map((to) => `operation states: ${from} -> unknown state ${to}`)
+  );
+  const leaving = states.terminal
+    .filter((name) => (states.transitions[name] || []).length)
+    .map((name) => `operation states: terminal state ${name} has outgoing transitions`);
+  return [...missing, ...unknown, ...leaving];
+}
+
+function gateErrors(states, names) {
+  return ['readback', 'isolation_verified'].flatMap((gate) => {
+    if (!names.has(gate)) return [`operation states: required gate ${gate} is missing`];
+    const bypass = reachable(states.transitions, states.initial, new Set([gate]));
+    return bypass.has(states.activationState)
+      ? [`operation states: activation is reachable without ${gate}`]
+      : [];
+  });
+}
+
 function stateErrors(states) {
-  const errors = [];
   const names = new Set(Object.keys(states.transitions));
-  for (const name of [states.initial, states.activationState, ...states.terminal]) {
-    if (!names.has(name)) errors.push(`operation states: ${name} has no transition entry`);
-  }
-  for (const [from, targets] of Object.entries(states.transitions)) {
-    for (const to of targets)
-      if (!names.has(to)) errors.push(`operation states: ${from} -> unknown state ${to}`);
-  }
-  for (const name of states.terminal) {
-    if ((states.transitions[name] || []).length)
-      errors.push(`operation states: terminal state ${name} has outgoing transitions`);
-  }
+  const errors = shapeErrors(states, names);
   if (!reachable(states.transitions, states.initial, new Set()).has(states.activationState))
     errors.push('operation states: the activation state is unreachable');
-  for (const gate of ['readback', 'isolation_verified']) {
-    if (!names.has(gate)) errors.push(`operation states: required gate ${gate} is missing`);
-    else if (
-      reachable(states.transitions, states.initial, new Set([gate])).has(states.activationState)
-    )
-      errors.push(`operation states: activation is reachable without ${gate}`);
-  }
-  return errors;
+  return [...errors, ...gateErrors(states, names)];
 }
 
 // An available endpoint must be declared by its service exactly as 'METHOD /path'; a planned
@@ -205,14 +223,16 @@ function lockOf(contract) {
   return {
     contractId: contract.contractId,
     major: Number(contract.contractVersion.split('.')[0]),
-    capabilities: contract.capabilities.map((c) => c.id).sort(),
-    roles: cc.roles.map((r) => r.productRole).sort(),
-    entitlements: cc.entitlements.map((e) => `${e.id}@${e.version}`).sort(),
+    capabilities: contract.capabilities.map((c) => c.id).sort(compareCanonicalStrings),
+    roles: cc.roles.map((r) => r.productRole).sort(compareCanonicalStrings),
+    entitlements: cc.entitlements.map((e) => `${e.id}@${e.version}`).sort(compareCanonicalStrings),
     endpoints: Object.fromEntries(
-      cc.endpoints.map((e) => [e.id, `${e.method} ${e.mount}${e.path}`]).sort()
+      cc.endpoints
+        .map((e) => [e.id, `${e.method} ${e.mount}${e.path}`])
+        .sort((a, b) => compareCanonicalStrings(a[0], b[0]))
     ),
-    operationStates: Object.keys(cc.operationStates.transitions).sort(),
-    modes: [...cc.modes].sort(),
+    operationStates: Object.keys(cc.operationStates.transitions).sort(compareCanonicalStrings),
+    modes: [...cc.modes].sort(compareCanonicalStrings),
   };
 }
 
@@ -249,12 +269,9 @@ function checkContract({ root = ROOT, release = false, contract, lock } = {}) {
   if (errors.length) return errors;
   const pkg = readJson(root, 'package.json');
   const lockFile = path.join(root, c.compatibility.lock);
-  const currentLock =
-    lock !== undefined
-      ? lock
-      : fs.existsSync(lockFile)
-        ? readJson(root, c.compatibility.lock)
-        : null;
+  let currentLock = lock;
+  if (currentLock === undefined)
+    currentLock = fs.existsSync(lockFile) ? readJson(root, c.compatibility.lock) : null;
   return [
     ...claimErrors(c),
     ...consoleErrors(c),
