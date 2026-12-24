@@ -310,7 +310,7 @@
         "path": "/cases/:caseId/evidence-readiness",
         "mount": "/api/workbench",
         "mutating": false,
-        "status": "planned"
+        "status": "available"
       }
     ],
     "operationStates": {

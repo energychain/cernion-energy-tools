@@ -87,8 +87,7 @@ describe('release contract v1', () => {
       /case_state: GET \/cases\/:caseId\/nowhere is not declared/
     );
     const d = contract();
-    const planned = d.consoleContract.endpoints.find((e) => e.status === 'planned');
-    planned.path = '/cases/:caseId/state';
+    d.consoleContract.endpoints.find((e) => e.id === 'case_state').status = 'planned';
     expect(check(d).join('\n')).toMatch(/is declared, mark it available/);
   });
 
