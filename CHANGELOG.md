@@ -1,10 +1,45 @@
 # Changelog
 
+## Unreleased — runtime dependency advisories closed
+
+- `axios` moves to 1.23 and the indirect `hono` dependency to 4.13.28. This closes the three
+  open runtime advisories: a redirect around a slash-only `baseURL`, an uncaught exception during
+  fetch signal cleanup, and Host-header path confusion in the AWS Lambda adapter. Cernion does not
+  use that adapter. `npm audit --omit=dev` reports no vulnerabilities.
+
+## Unreleased — v1.0.0 release gates recorded in the release contract
+
+- The release contract records the results of the acceptance gates with their evidence:
+  - CET unit and integration tests, TDD matrix, OpenAPI audit, generated files, security audit,
+    release contract, Evidence-Readiness export and the synthetic scenarios A and B: `passed`,
+    from `release:check` in CI;
+  - the tenant console check: `passed`.
+- Still `open`: the conversation UAT, which needs a deployed release, and zero Sonar findings,
+  because the console's main-branch analysis does not run yet.
+- The capability `evidence_readiness_export` is now recorded at `code_merged`. Three tenant
+  console capabilities are added at `code_merged`: entitlement activation, drift view and guided
+  onboarding. The lock records them; the change is additive.
+- `--release` still fails on version 1.0.0 and the two open gates. The bump to 1.0.0 follows only
+  after both are passed.
+## Unreleased — Synthetic end-to-end scenarios for the v1 Klärfall process
+
+- Two synthetic scenarios run through the Workbench service and read back what a client reads:
+  case state, backlog and the Evidence-Readiness result with its rendering
+  (`tests/v1-e2e-scenarios.test.js`).
+  - **A, "Rechnung versendet ist nicht erledigt":** a sent invoice does not close the case, and
+    payment evidence is reported as missing. The booked payment closes it. A reopen request
+    without a reason is refused; with a reason, the case reopens and keeps the reason.
+  - **B, market communication:** two pieces of evidence contradict each other on the supply
+    start. The scenario checks the gap to the closure criterion, the blocker `datenfehler`, one
+    next action with its function, the internal recommendation `pivot`, and an audit digest.
+- Neither scenario shows an internal role id or a commercial statement. Invented values only.
+
 ## Unreleased — Geschützte Bereiche nur mit eigenem Aufrufer (SEC-001)
 
 - Entscheidungsprotokolle, Freigabewarteschlangen, Betriebsansichten, Sicherungen, Webhook-Abonnements, Mandantenkontingente und die Auswertungen der Persona-Auflösung verlangen jetzt einen geprüften Aufrufer (API-Token oder Sitzung). Das gilt für den sprechenden Pfad und für die allgemeine Dienstroute derselben Aktion. Ein Token, das das Gateway nicht prüfen kann, zählt dabei nicht als Aufrufer.
 - Betriebsansichten (Protokolle, Metriken, Übersicht) und das Lesen von Sicherungen stehen Support und Plattformadministration offen; Sicherungen anlegen, wiederherstellen und löschen nur der Plattformadministration.
 - Neuer Schalter `CET_ANONYMOUS_API_MODE` für alle übrigen Anfragen ohne Aufrufer: `observe` (Standard) antwortet wie bisher und meldet jede so erreichte Aktion einmal im Protokoll; `enforce` antwortet mit 401, außer für die offenen Einstiegspunkte und die in `CET_ANONYMOUS_API_ALLOW` genannten Aktionen.
+
 ## Unreleased — A status passage in an answer to the person never announces a check by Cernion
 
 - The authority rewrite turned an unbacked status passage into "wir prüfen den Vorgang und melden
@@ -16,6 +51,7 @@
 ## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
 
 - Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
+
 ## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
 
 - The blocker class (`core.blockerClass`) now names what the case waits for, not who acts next. A
