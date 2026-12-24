@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — Machine-readable release contract for v1.0.0
+
+- New `config/release/v1.contract.json`. It holds the release scope (Evidence-Readiness and
+  Klärfall core, primary process, non-goals, value ladder without prices), the result format, the
+  claim ladder per capability, the Console↔CET contract, compatibility rules and the acceptance
+  criteria.
+  - The Console↔CET contract covers product roles, versioned entitlements, endpoints and the
+    operation states with activation only after readback and the isolation test.
+- New `config/release/evidence-readiness-result.v1.schema.json` for the result of one case. Its
+  commercial boundary allows no legal advice, process approval or production promise, and price
+  and offer must be null.
+- `npm run check:release-contract` (part of `release:check`) checks:
+  - the schema;
+  - evidence for every claimed level, with no automated claim above internal use;
+  - that endpoints exist in their services;
+  - that activation is unreachable without readback and the isolation test;
+  - that price fields are null;
+  - additive changes only against `v1.contract.lock.json`.
+
+  `--release` also requires version 1.0.0 and every criterion passed. `--digest` gives the pin
+  for the tenant console.
+
 ## Unreleased — Relative Zeitangaben bleiben in Belegen im Wortlaut
 
 - Eine relative Zeitangabe einer Person (etwa „heute um 10:15 Uhr“) wird beim Erfassen eines Belegs nicht mehr in ein Kalenderdatum umgerechnet. In der Nachprüfung zu FR-EVI-003 stand im Beleginhalt ein erfundenes Datum, obwohl der Zeitbezug richtig erfasst war. Die Erfassungszeit hält weiterhin `capturedAt` fest.
