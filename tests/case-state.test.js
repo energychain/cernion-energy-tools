@@ -798,6 +798,9 @@ test('a reading variant is no correction; open checks stay; negative searches st
   expect(instruction).toMatch(/Noch nicht erledigte Prüfungen aus caseState/u);
   // EVI-003 re-test: "heute um 10:15 Uhr" became an invented calendar date in the evidence content.
   expect(instruction).toMatch(/relative Zeitangabe.*wird nicht in ein Datum umgerechnet/u);
+  // EVI-003 re-test: the validity scope named the work step ("Fallabfrage") instead of what the
+  // statement applies to.
+  expect(instruction).toMatch(/scope nennt, wofür die Angabe gilt.*nicht den Arbeitsschritt/u);
   const rules = CASE_VIEW_RULES.join(' ');
   expect(rules).toMatch(/ergebnisloser Suchlauf belegt das Fehlen nur/u);
   expect(rules).toMatch(/Ähnliche Kennungen, Referenzen oder Treffer sind Vergleichsmaterial/u);
