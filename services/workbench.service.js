@@ -149,12 +149,25 @@ function caseListPage(states, params, { eventSummary, taskSummary }) {
 }
 
 // A role list from the environment restricts an action; without it every authenticated role may.
-function allowedRole(p, envVar) {
-  const allowed = String(process.env[envVar] || '')
+const rolesFrom = (envVar) =>
+  String(process.env[envVar] || '')
     .split(',')
     .map((role) => role.trim())
     .filter(Boolean);
+function allowedRole(p, envVar) {
+  const allowed = rolesFrom(envVar);
   return !allowed.length || (p.roles || []).some((role) => allowed.includes(role));
+}
+// Evidence reviews (RFP FR-EVI-003) follow their own role list, else the correction review's.
+const evidenceReviewRolesVar = () =>
+  rolesFrom('CET_EVIDENCE_REVIEW_ROLES').length
+    ? 'CET_EVIDENCE_REVIEW_ROLES'
+    : 'CET_CORRECTION_REVIEW_ROLES';
+// The role under which a person acts: the first of their roles the list allows, else the first.
+function authorisingRole(p, envVar) {
+  const allowed = rolesFrom(envVar);
+  const roles = p.roles || [];
+  return roles.find((role) => allowed.includes(role)) || roles[0] || '';
 }
 // Explicit opt-in to the closed scalar case/ToolRun inspector projections (#660).
 const toolRunViewParams = { view: { type: 'enum', values: [INSPECTOR_VIEW], optional: true } };
@@ -821,6 +834,47 @@ module.exports = {
         correctionId: 'string',
         decision: { type: 'enum', values: ['approved', 'rejected'] },
         note: { type: 'string', optional: true, max: 500 },
+      }
+    ),
+    // A person confirms or rejects one evidence item of a case (RFP FR-EVI-003), with reason; the
+    // review is its own event (who, roles, when, fingerprint of the content) in the case record.
+    'cases.reviewEvidence': action(
+      'POST /cases/:caseId/evidence/:evidenceId/review',
+      'Confirm or reject one evidence item of a visible case with reason; recorded as a review event',
+      async function (ctx) {
+        const envVar = evidenceReviewRolesVar();
+        const { p, state } = await correctionTarget(this, ctx, envVar);
+        const caseState = require('../src/case-state');
+        let next;
+        try {
+          next = caseState.reviewEvidenceItem(state, {
+            evidenceId: ctx.params.evidenceId,
+            decision: ctx.params.decision,
+            reason: ctx.params.reason,
+            actorId: p.actorId,
+            roles: p.roles,
+            role: authorisingRole(p, envVar),
+          });
+        } catch (error) {
+          const status = error.code === 'EVIDENCE_NOT_FOUND' ? 404 : 409;
+          throw new Errors.MoleculerClientError(
+            error.message,
+            status,
+            error.code || 'WORKBENCH_CONFLICT'
+          );
+        }
+        await saveCorrectedState(this, p, ctx.params.caseId, next);
+        const review = next.evidenceReviews.at(-1);
+        const item = caseState
+          .provenanceOf(next)
+          .evidence.find((row) => row.id === ctx.params.evidenceId);
+        return { caseId: ctx.params.caseId, review, evidence: item };
+      },
+      {
+        caseId: 'string',
+        evidenceId: { type: 'string', min: 1, max: 20 },
+        decision: { type: 'enum', values: ['confirmed', 'rejected'] },
+        reason: { type: 'string', min: 3, max: 500 },
       }
     ),
     // Rules learned from approved corrections (src/correction-learning.js), for the tenant's

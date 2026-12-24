@@ -1579,7 +1579,8 @@ describe('purpose-bound readiness', () => {
             source: 'Log',
             content: 'Fehler im Log',
             timeRef: '',
-            scope: '',
+            // FR-EVI-003: a seen item supports readiness only with its validity scope.
+            scope: 'Lauf des Vortags',
           },
         ],
         decisionUpdates: [{ statement: 'Behebungsweg wählen', status: 'open', evidenceRefs: [] }],
