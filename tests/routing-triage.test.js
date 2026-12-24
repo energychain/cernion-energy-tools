@@ -63,7 +63,16 @@ describe('a decision assigned by the organisation model (UAT ROU-005)', () => {
   const waitingForDecision = () =>
     applyCaseUpdate(createCaseState(), {
       workIntent: { object: 'Gutschrift', task: 'Gutschrift prüfen', processFamily: 'Abrechnung' },
-      evidence: [{ ref: 'r', kind: 'source_observed', source: 'Rechnung', content: 'Betrag' }],
+      // FR-EVI-003: a seen item supports the decision stage only with its validity scope.
+      evidence: [
+        {
+          ref: 'r',
+          kind: 'source_observed',
+          source: 'Rechnung',
+          content: 'Betrag',
+          scope: 'diese Gutschrift',
+        },
+      ],
       decisionUpdates: [
         {
           statement: 'Gutschrift über der Befugnisgrenze freigeben',

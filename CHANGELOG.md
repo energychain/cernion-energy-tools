@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — Each evidence item names when it entered the case, its scope, reliability and role (FR-EVI-003)
+
+- An evidence item in the case record had a source, a time reference, its kind and a fingerprint.
+  It did not show when it was captured, its validity scope, how reliable it is or which role is
+  responsible for it. Nobody could confirm a single item.
+- New items get `capturedAt` (ISO time) and `capturedBy` (the actor of the turn) once, when they
+  enter the case. Older items show their turn and `capturedAt: null`. No time is invented.
+- The provenance of `GET /api/workbench/cases/:caseId/state` (the case export) now lists for each
+  item: `scope`, `capturedAt`, `reliability`, `responsibleRole` with `responsibleRoleBasis`, and
+  `status` (`complete`/`incomplete`) with the `missing` fields.
+  - Reliability follows from the recorded kind (`source_observed`, `user_reported`, `derived`,
+    `confirmed`, otherwise `unknown`). A review overrides it with `confirmed` or `rejected`.
+  - The responsible role is the role of the person who confirmed the item, else the case's own
+    route when it is not provisional. Otherwise it is `null` and listed as missing.
+- New `POST /api/workbench/cases/:caseId/evidence/:evidenceId/review` (`decision`: confirmed or
+  rejected, `reason`). It is stored as its own event in `evidenceReviews` (actor, roles, time,
+  fingerprint of the reviewed content). The person who added the item cannot review it. Roles:
+  `CET_EVIDENCE_REVIEW_ROLES`, else `CET_CORRECTION_REVIEW_ROLES`. A review made while a turn is
+  pending is carried into that turn.
+- Readiness: an item a review rejected no longer supports the case; a person's statement
+  confirmed through the review now does. A missing validity scope is marked in the provenance view
+  (`status: incomplete`) but does not change readiness yet: how often live items carry a scope is
+  measured first, through this view.
+- Answer prompts are unchanged.
 ## Unreleased — Refused tool calls and parameters are security events (SEC-007)
 
 - An instruction inside a document could make the planner ask for a tool outside the turn's
