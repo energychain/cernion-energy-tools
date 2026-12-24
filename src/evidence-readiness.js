@@ -14,6 +14,7 @@
  * the team running a readiness check, never a decision about the case itself.
  */
 
+const { withReadableRoles } = require('./role-labels');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,7 +28,6 @@ const DAY_MS = 86400000;
 const MODES = Object.freeze(['synthetic', 'internal_test', 'pilot']);
 const ROOT = path.resolve(__dirname, '..');
 const SCHEMA_FILE = path.join(ROOT, 'config/release/evidence-readiness-result.v1.schema.json');
-const CONTRACT_FILE = path.join(ROOT, 'config/release/v1.contract.json');
 
 const BLOCKER_LABELS = Object.freeze({
   keiner: 'kein Hemmnis benannt',
@@ -56,21 +56,8 @@ function validate(result) {
   return validator(result) ? [] : validator.errors.map((e) => `${e.instancePath} ${e.message}`);
 }
 
-// Internal role ids never reach a person: a ROLE_* token becomes the label of the most specific
-// product role of the release contract that carries it, else a neutral name.
-let roleLabels;
 function readableRole(value) {
-  if (!roleLabels) {
-    roleLabels = new Map();
-    const roles = JSON.parse(fs.readFileSync(CONTRACT_FILE, 'utf8')).consoleContract.roles;
-    for (const role of roles.toSorted((a, b) => a.internalRoles.length - b.internalRoles.length))
-      for (const id of role.internalRoles) if (!roleLabels.has(id)) roleLabels.set(id, role.label);
-  }
-  const out = text(value, 200).replace(
-    /\bROLE_[A-Z_]+\b/g,
-    (id) => roleLabels.get(id) || 'zuständige Funktion'
-  );
-  return out || null;
+  return withReadableRoles(text(value, 200)) || null;
 }
 
 function pseudonym(kind, value) {

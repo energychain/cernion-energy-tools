@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — readable role names in triage and decision notes
+
+- The triage note in an answer names the product role instead of the internal role id: "ich
+  habe die Triage an Mandantenverantwortung übergeben" instead of the id of the tenant
+  administrator role. The decision note does the same for the configured fallback role. A
+  decision held by a function of the organisation model is recorded there under that function's
+  name.
+- The labels come from the product roles of the release contract. The Evidence-Readiness
+  result and the notes share one helper; an unknown id becomes "zuständige Funktion".
+
 ## Unreleased — a claimed closure after a dispatch stays a closure request
 
 - When a message reports an intermediate step and calls the case done at the same time ("the
@@ -8,6 +18,7 @@
   notice naming the missing evidence.
 - After such an unbacked closure claim the blocker class is never `keiner`: the case still waits
   on something, for example the payment.
+
 
 ## Unreleased — runtime dependency advisories closed
 
