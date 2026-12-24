@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Vermutung zum Sachverhalt ist keine Personenbewertung; keine doppelten Absätze
+
+- Eine eigene Vermutung zum Sachverhalt („Ich vermute, dass kein Zählerstand da ist“) wird als Annahme zum Fall behandelt und erhält nicht mehr den Rahmen für Personenbewertungen (Beobachtung, Hypothese, Wirkung, Führungsfähig).
+- Ein Absatz, der den vorhergehenden wörtlich wiederholt, erscheint in der Antwort nur einmal (zuvor stand in einem Antwortentwurf derselbe Satz dreimal).
+
 ## Unreleased — readable role names in triage and decision notes
 
 - The triage note in an answer names the product role instead of the internal role id: "ich
