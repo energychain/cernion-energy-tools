@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — A status passage in an answer to the person never announces a check by Cernion
+
+- The authority rewrite turned an unbacked status passage into "wir prüfen den Vorgang und melden
+  uns …" also in an answer to the person, outside any letter. Cernion announced a check it does not
+  run. The rewrite now learns whether the reply is a letter to a third party (`letter`). Outside a
+  letter it names the status as still open, with the function that clarifies it, and announces no
+  check, reply or commitment of its own. Inside a letter the interim wording stays as before.
+
 ## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
 
 - The blocker class (`core.blockerClass`) now names what the case waits for, not who acts next. A
@@ -9,6 +17,7 @@
   at once. In a conversation UAT the case read `keiner` right after an invoice was sent, so the
   proposed review day came after 3 instead of 7 days.
 - The reopen notice no longer ends in two full stops when the reason already ends in one.
+
 
 ## Unreleased — Evidence-Readiness result of a case
 
