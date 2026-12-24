@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
+
+- Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
+
 ## Unreleased — Machine-readable release contract for v1.0.0
 
 - New `config/release/v1.contract.json`. It holds the release scope (Evidence-Readiness and
