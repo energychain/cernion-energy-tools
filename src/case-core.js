@@ -303,6 +303,13 @@ function coreView(state) {
   };
 }
 
+const CLOSING_STOPS = new Set(['.', '!', '?', '…']);
+function withoutClosingStop(value) {
+  let end = value.length;
+  while (end > 0 && CLOSING_STOPS.has(value[end - 1])) end -= 1;
+  return value.slice(0, end);
+}
+
 /** The notice of this turn's lifecycle change (closed, closure blocked, reopened), or ''. */
 function lifecycleNotice(state) {
   const lifecycle = { ...emptyLifecycle(), ...state?.lifecycle };
@@ -320,7 +327,7 @@ function lifecycleNotice(state) {
     return 'Der Fall ist abgeschlossen: Für jedes Abschlusskriterium liegt ein Nachweis vor.';
   if (change?.to === 'reopened') {
     // The reason is the model's own sentence and may already end in a full stop (UAT run d: "..").
-    const reason = text(change.reason).replace(/[.!?…]+$/u, '');
+    const reason = withoutClosingStop(text(change.reason));
     return reason ? `Der Fall ist wieder geöffnet: ${reason}.` : 'Der Fall ist wieder geöffnet.';
   }
   return '';
