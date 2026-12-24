@@ -1235,6 +1235,18 @@ class WorkbenchStore {
     }
   }
 
+  /** The stored case-state document with its created and updated time, or null. */
+  async getCaseStateDoc({ tenantId, caseId }) {
+    if (!tenantId || !caseId) return null;
+    try {
+      const doc = await this.turnMemoryDb.get(caseStateId(tenantId, caseId));
+      return doc?.caseState ? doc : null;
+    } catch (e) {
+      if (e.status === 404) return null;
+      throw e;
+    }
+  }
+
   async listCaseStates({ tenantId, limit = 5000 }) {
     const prefix = `${caseStateId(tenantId, '')}`;
     const { rows } = await this.turnMemoryDb.allDocs({

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "dc24116dbe42b4da60b964ea68699e6d53838a8ee1ef8badcc0ddb9326d2678f",
+  "sourceHash": "37b7c5c7f9dcd068fc63eab1edcc99fe697858a677678fc39aab630ca8fc6265",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1122,
+    "indexOperationCount": 1123,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -167864,6 +167864,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/agent-receipts-registry.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/agent-sidecar-policy.js"
         },
         {
@@ -168133,6 +168137,10 @@
         {
           "kind": "service",
           "ref": "src/evidence-endpoint-catalog.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/evidence-readiness.js"
         },
         {
           "kind": "service",
