@@ -1920,6 +1920,40 @@ describe('API Gateway Service', () => {
       }
     });
 
+    it('rejects anonymous approval-queue requests in every method (SEC-001)', async () => {
+      const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
+      const anonymous = [
+        { method: 'GET', url: '/api/hitl/items' },
+        { method: 'GET', url: '/api/hitl/items/item-1' },
+        { method: 'GET', url: '/api/hitl/summary?tenantId=default' },
+        { method: 'POST', url: '/api/hitl/items/item-1/approve' },
+      ];
+
+      for (const request of anonymous) {
+        const ctx = { meta: {} };
+        const req = {
+          headers: { 'x-tenant-id': 'default' },
+          query: {},
+          body: {},
+          params: {},
+          $params: {},
+          method: request.method,
+          url: request.url,
+        };
+
+        await expect(
+          apiRoute.onBeforeCall.call(
+            { logger: { debug: jest.fn(), warn: jest.fn() }, broker },
+            ctx,
+            apiRoute,
+            req,
+            {}
+          )
+        ).rejects.toMatchObject({ code: 401, type: 'AUTH_REQUIRED' });
+        expect(ctx.meta.tenantId).toBeUndefined();
+      }
+    });
+
     it('should keep token verification endpoint open for token payload verification', async () => {
       const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
       const ctx = { meta: {} };

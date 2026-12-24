@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "0d2d925d989c8de885e82c825b96ea98d45f6faa9a7e60b070cc28711cbe2e6e",
+  "sourceOpenApiHash": "3f988a11ab1a6f02ef3c16cb28b65361d8d5e68ba7b562eb3373a58c7c9188f8",
   "coverage": {
-    "rawOperationCount": 1383,
-    "operationCount": 1118,
-    "agentableCount": 1116,
+    "rawOperationCount": 1386,
+    "operationCount": 1121,
+    "agentableCount": 1119,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 498,
+      "data_read": 500,
       "admin": 28,
       "object_store_write": 300,
       "process_step": 29,
-      "process_start": 56,
+      "process_start": 57,
       "advisory_plan": 51,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1098,
+    "resolvedActionCount": 1101,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -82319,6 +82319,134 @@
       "aliases": []
     },
     {
+      "operationId": "self-diagnosis_latest",
+      "method": "GET",
+      "path": "/api/self-diagnosis/latest",
+      "service": "self-diagnosis",
+      "action": "self-diagnosis.latest",
+      "summary": "Latest self-diagnosis report of the tenant and its development proposal",
+      "tags": [
+        "Self-diagnosis"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "self-diagnosis.latest"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "self-diagnosis:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "self",
+          "diagnosis",
+          "latest",
+          "report",
+          "tenant",
+          "its",
+          "development",
+          "proposal"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me latest self-diagnosis report of the tenant and its development proposal"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "self-diagnosis_run",
+      "method": "POST",
+      "path": "/api/self-diagnosis/run",
+      "service": "self-diagnosis",
+      "action": "self-diagnosis.run",
+      "summary": "Build the self-diagnosis report of the last 7 days now (administration)",
+      "tags": [
+        "Self-diagnosis"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "self-diagnosis.run"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "self-diagnosis:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "self-diagnosis"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "self",
+          "diagnosis",
+          "run",
+          "build",
+          "report",
+          "last",
+          "7",
+          "days",
+          "now",
+          "(administration)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please build the self-diagnosis report of the last 7 days now (administration)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "settlement_listSettlements",
       "method": "GET",
       "path": "/api/settlement",
@@ -95430,6 +95558,97 @@
         "negativeCues": [],
         "examples": [
           "Please save a cet-governed workbench workspace context profile"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_caseBacklog",
+      "method": "GET",
+      "path": "/api/workbench/backlog",
+      "service": "workbench",
+      "action": "workbench.caseBacklog",
+      "summary": "Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_backlog"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "role",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "includeClosed",
+            "in": "query",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "number",
+            "description": null,
+            "extractionHint": "result_limit"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "backlog",
+          "aging",
+          "per",
+          "role",
+          "age,",
+          "idle",
+          "days,",
+          "blocker",
+          "class,",
+          "overdue",
+          "review",
+          "open",
+          "closed",
+          "reopened"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened"
         ],
         "synonyms": [
           "agent infrastructure",

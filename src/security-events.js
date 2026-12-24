@@ -119,10 +119,13 @@ const GOVERNANCE_KINDS = new Set([
   'llm_training_blocked',
   'model_activation_unapproved',
   'org_model_fields_ignored',
+  'parameter_refused',
+  'tool_refused',
 ]);
 
-// Records a governance event in the same chained log (RFP FR-EVI-005, FR-GAT-003, SEC-006, AI-006):
-// a blocked action, a refused model call or an unapproved model configuration. Without content:
+// Records a governance event in the same chained log (RFP FR-EVI-005, FR-GAT-003, SEC-006, AI-006,
+// SEC-007): a blocked action, a refused model call, an unapproved model configuration or a refused
+// tool call or tool parameter. Without content:
 // kind, tenant, actor, case and a short reason only. Never throws.
 function recordGovernanceEvent({ kind, tenantId, actorId, caseId, reason, broker } = {}) {
   if (!GOVERNANCE_KINDS.has(kind)) return null;

@@ -137,6 +137,8 @@ function createCaseState() {
     core: require('./case-core').emptyCore(),
     closureEvidence: [],
     lifecycle: require('./case-core').emptyLifecycle(),
+    // Meetings passed on as input (src/case-meeting.js): decisions, assumptions, owner, next session.
+    meetings: [],
     violations: [],
     roles: [],
     decisions: [],
@@ -1594,12 +1596,13 @@ const CASE_UPDATE_SCHEMA = obj(
     'caseCore',
     'closureEvidence',
     'lifecycleRequest',
+    'meeting',
   ]
 );
 
 const UPDATE_INSTRUCTION = [
   'Du führst den Fallzustand eines Arbeitsfalls wie ein erfahrener Kollege. Antworte ausschließlich als JSON nach Schema.',
-  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit und passt eine Familie daraus fachlich zum Gegenstand des Falls, wörtlich diese; passt keine, nie die nächstbeste daraus, sondern die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist, sonst leer), deadlineDate (der Kalendertag dieser Frist als JJJJ-MM-TT, nur wenn deadline Tag, Monat und Jahr nennt, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). alternativeReadings: weitere plausible Deutungen des Falls neben caseType und processFamily, wenn Merkmale aus Nachricht oder Quellen in verschiedene Richtungen weisen, die plausibelste zuerst; reading die Deutung, signals die beobachteten Merkmale, die sie stützen; ohne solche Merkmale leer. Was weder Person noch Quelle tragen, bleibt leer oder offen.',
+  'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit und passt eine Familie daraus fachlich zum Gegenstand des Falls, wörtlich diese; passt keine, nie die nächstbeste daraus, sondern die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist des Falls, sonst leer; ein Termin, zu dem ein Auftrag wieder vorgelegt oder nachgehalten werden soll, ist keine Frist des Falls, sondern controlDate dieses Auftrags), deadlineDate (der Kalendertag dieser Frist als JJJJ-MM-TT, nur wenn deadline Tag, Monat und Jahr nennt, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). alternativeReadings: weitere plausible Deutungen des Falls neben caseType und processFamily, wenn Merkmale aus Nachricht oder Quellen in verschiedene Richtungen weisen, die plausibelste zuerst; reading die Deutung, signals die beobachteten Merkmale, die sie stützen; ohne solche Merkmale leer. Was weder Person noch Quelle tragen, bleibt leer oder offen.',
   'routeFit: Bewerte jeden Kandidaten in candidates danach, ob er den Auftrag tatsächlich bearbeitet (fits), nur teilweise (partial) oder einen anderen Auftrag (unrelated). Gemeinsame Begriffe allein sind keine Passung.',
   'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person; jede Sachangabe in ihrer Nachricht (etwa eine berichtete Zahlung, Mitteilung oder Beobachtung) ist eigene Evidenz mit Quelle Nachricht der Person, auch wenn zugleich ein Dokument geliefert wird, und eine Aussage dazu zitiert diese ref; source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich.',
   'claims: Nur neue oder geänderte wesentliche Aussagen dieses Turns (bestehende Aussagen aus caseState nicht wiederholen), je mit basis und evidenceRefs (neue refs oder bestehende E-ids). source_observed oder confirmed nur, wenn genau diese Aussage samt Zeitbezug und Reichweite in der zitierten Evidenz steht; eine Nutzerangabe bleibt user_reported, eine Folgerung derived, Unbelegtes hypothesis. Ersetzt eine Aussage eine frühere, setze replacesClaimId. central für die Kernaussagen.',
@@ -3134,6 +3137,8 @@ async function appendCaseSections(answer, state, options = {}) {
   const sections = [
     // Closing, a blocked closure and reopening are always reported (src/case-core.js).
     require('./case-core').lifecycleNotice(state),
+    require('./case-core').meetingNotice(state),
+    require('./case-core').reviewNotice(state),
     options.envelope ? envelopeSection(state) : '',
     options.ordered ? '' : routeNoteSection(state),
     artifact,
@@ -3926,6 +3931,7 @@ module.exports = {
   CASE_STATE_VERSION,
   CASE_VIEW_RULES,
   CASE_UPDATE_SCHEMA,
+  updateSchema,
   EVIDENCE_KINDS,
   HYPOTHESIS_STATES,
   activeHypotheses,

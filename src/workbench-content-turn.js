@@ -1780,6 +1780,14 @@ async function runContentTurn(
       value: await service.caseMetricsEvidence(p),
       metadata: { requestedSearch: true },
     });
+  // Backlog and aging of the tenant's cases (Klärfall-Kern VL-26) with the open cases per role, on
+  // the same aggregated question as the process quality.
+  if (situation.processQualityQuestion?.asked && service.caseBacklogEvidence)
+    retrieval.evidence.push({
+      source: 'case-backlog',
+      value: await service.caseBacklogEvidence(p, ''),
+      metadata: { requestedSearch: true },
+    });
   scopeLap('scopeSelfKnowledgeMs');
   // Revalidate managed evidence, including cached reads and draft follow-ups.
   retrieval.evidence = await documentKnowledge.currentEvidence(memoryCtx, retrieval.evidence);

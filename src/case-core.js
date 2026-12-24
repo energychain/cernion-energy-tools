@@ -8,7 +8,9 @@
  * - core.targetState: the state the case is to reach.
  * - core.blockerClass: why the case does not move (platform classes, BLOCKER_CLASSES).
  * - core.primaryNextAction: exactly one next action with owner role and review day. Without one
- *   from the update it is the first active next action of the case.
+ *   from the update it is the first active next action of the case. Without a review day from a
+ *   named or documented date, an open case gets a proposed one (reviewDayProposed), so every open
+ *   case comes up again; the proposal is never presented as a deadline.
  * - closureEvidence: evidence ids per closure criterion.
  * - lifecycle: open, closed or reopened, with the history of state changes. A case closes only on
  *   a closure request whose every closure criterion has evidence (closure gate); otherwise it stays
@@ -32,6 +34,19 @@ const LIFECYCLE_REQUESTS = Object.freeze(['none', 'close', 'reopen']);
 const MAX_REFS = 6;
 const MAX_HISTORY = 30;
 const MAX_CRITERIA = 4;
+// Days until the proposed review, by why the case does not move: waiting for someone outside takes
+// longer than an internal answer; a system or data fault is looked at again soon.
+const PROPOSED_REVIEW_DAYS = Object.freeze({
+  keiner: 3,
+  angabe_fehlt: 3,
+  rueckmeldung_extern: 7,
+  rueckmeldung_intern: 3,
+  entscheidung_offen: 3,
+  datenfehler: 2,
+  systemfehler: 1,
+  kapazitaet: 5,
+});
+const meetings = require('./case-meeting');
 
 const text = (value, max = 300) =>
   String(value ?? '')
@@ -91,15 +106,17 @@ const UPDATE_PROPERTIES = Object.freeze({
     basis: str(300),
     reason: str(300),
   }),
+  ...meetings.UPDATE_PROPERTIES,
 });
 
 const UPDATE_INSTRUCTION = [
   'caseCore: der Steuerungskern des Falls. lastSecuredStep ist der letzte Prozessschritt, der durch Evidenz gesichert ist (etwa eine bestätigte Verarbeitung oder ein vorliegender Beleg), mit seinen evidenceRefs in lastSecuredStepRefs; ein nur angekündigter, beauftragter oder versandter Schritt ist nicht gesichert; ohne neue gesicherte Angabe lastSecuredStep leer, der bisherige bleibt.',
   'targetState: der Zustand, den der Fall erreichen soll, wie Person oder Quellen ihn nennen; sonst leer.',
   'blockerClass: warum der Fall gerade nicht weiterkommt: angabe_fehlt, rueckmeldung_extern, rueckmeldung_intern, entscheidung_offen, datenfehler, systemfehler, kapazitaet; keiner, wenn nichts blockiert.',
-  'primaryNextAction: genau eine nächste Aktion, die den Fall am weitesten bringt (action), die Funktion, die sie ausführt (ownerRole, nach den Regeln für role in nextActions), und reviewDay (Prüftermin als JJJJ-MM-TT nur aus einer genannten oder belegten Frist, sonst leer); sonst leere Felder.',
+  'primaryNextAction: genau eine nächste Aktion, die den Fall am weitesten bringt (action), die Funktion, die sie ausführt (ownerRole, nach den Regeln für role in nextActions), und reviewDay (Prüftermin als JJJJ-MM-TT nur aus einer genannten oder belegten Frist, sonst leer); ist die bisherige primaryNextAction aus caseState erledigt oder überholt, die neue nennen; ohne Änderung leere Felder, die bisherige bleibt.',
   'closureEvidence: für jedes Abschlusskriterium aus closureCriteria die evidenceRefs (neue refs oder bestehende E-ids), die belegen, dass genau dieses Kriterium erreicht ist; ein Versand, eine Ticketanlage oder eine Zusage belegt nicht, dass der Sollzustand erreicht ist; ohne Beleg leere evidenceRefs.',
   'lifecycleRequest: kind=close nur, wenn die Person ausdrücklich meldet, dass der Fall erledigt ist, oder den Abschluss verlangt, basis ist ihr wörtliches Belegstück; kind=reopen nur bei einem abgeschlossenen Fall (lifecycle.state closed), wenn neue Evidenz oder die Person ihn wieder öffnet, Grund in reason; sonst kind=none und leere Felder.',
+  meetings.UPDATE_INSTRUCTION,
 ].join(' ');
 
 function recordHistory(state, entry) {
@@ -146,17 +163,40 @@ function keepCore(state, update, { turn, resolve, violations }) {
       recordHistory(state, { turn, kind: 'blocker', from: core.blockerClass, to: blocker });
     core.blockerClass = blocker;
     const action = text(update.primaryNextAction?.action);
-    core.primaryNextAction = action
-      ? {
-          action,
-          ownerRole: text(update.primaryNextAction.ownerRole, 200),
-          reviewDay: calendarDate(update.primaryNextAction.reviewDay),
-          derived: false,
-        }
-      : null;
+    // A primary next action set earlier stays until a new one replaces it (VL-28 proof: an update
+    // without one dropped the action and its review day); a derived one is derived again.
+    if (action)
+      core.primaryNextAction = {
+        action,
+        ownerRole: text(update.primaryNextAction.ownerRole, 200),
+        reviewDay: calendarDate(update.primaryNextAction.reviewDay),
+        derived: false,
+      };
+    else if (core.primaryNextAction?.derived !== false) core.primaryNextAction = null;
   }
   if (!core.primaryNextAction?.action) core.primaryNextAction = derivedNextAction(state);
   state.core = core;
+}
+
+function addDays(day, days) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+// An open case whose next action has no review day gets a proposed one (UAT KF-INV-01 on
+// 9670dca2: no turn set a review day, so the case never came up as due). A proposal stays until
+// the action changes or a date is named; a closed case gets none.
+function proposeReviewDay(state, today, turn) {
+  const action = state.core?.primaryNextAction;
+  if (!action?.action || state.lifecycle?.state === 'closed') return;
+  if (action.reviewDay) return;
+  const day = calendarDate(today);
+  if (!day) return;
+  const days = PROPOSED_REVIEW_DAYS[state.core.blockerClass] || PROPOSED_REVIEW_DAYS.keiner;
+  action.reviewDay = addDays(day, days);
+  action.reviewDayProposed = true;
+  action.reviewDayProposedTurn = turn;
 }
 
 function keepClosureEvidence(state, rows, resolve) {
@@ -229,11 +269,17 @@ function keepLifecycle(state, request, turn) {
  * Apply the core part of a case update. `resolve` turns evidence refs of the update into existing
  * evidence ids (refs of the same update included).
  */
-function applyCoreUpdate(state, delta, { turn, resolve }) {
+function applyCoreUpdate(
+  state,
+  delta,
+  { turn, resolve, today = new Date().toISOString().slice(0, 10) }
+) {
   const violations = [];
   keepCore(state, delta?.caseCore, { turn, resolve, violations });
+  violations.push(...meetings.applyMeeting(state, delta?.meeting, { turn, resolve }));
   keepClosureEvidence(state, delta?.closureEvidence, resolve);
   keepLifecycle(state, delta?.lifecycleRequest, turn);
+  proposeReviewDay(state, today, turn);
   return violations;
 }
 
@@ -253,6 +299,7 @@ function coreView(state) {
       closureBlocked: lifecycle.closureBlocked,
       history: lifecycle.history.slice(-10),
     },
+    meetings: meetings.meetingsView(state),
   };
 }
 
@@ -278,11 +325,27 @@ function lifecycleNotice(state) {
   return '';
 }
 
+const germanDay = (day) => day.split('-').reverse().join('.');
+
+/**
+ * The notice of a review day proposed in this turn, or ''. The answer did not name the proposal in
+ * the second UAT run on e19384b0 (and once said a review day was still to be set), so it is
+ * appended like the lifecycle notices.
+ */
+function reviewNotice(state) {
+  const action = state?.core?.primaryNextAction;
+  if (!action?.reviewDayProposed || action.reviewDayProposedTurn !== state.turn) return '';
+  if (state.lifecycle?.state === 'closed') return '';
+  const role = action.ownerRole ? ` (${action.ownerRole})` : '';
+  return `Wiedervorlage vorgeschlagen: ${germanDay(action.reviewDay)} für „${action.action}“${role}. Nenne einen anderen Termin, wenn er nicht passt.`;
+}
+
 const VIEW_RULE =
-  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion, Prüftermin nur wenn gesetzt). Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung oder Wiederöffnung wird der Antwort angefügt: nicht selbst formulieren.';
+  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion, Prüftermin); ist reviewDayProposed true, nenne den Prüftermin als vorgeschlagene Wiedervorlage, die die Person ändern kann, nie als Frist; ist reviewDay gesetzt, sage nicht, ein Prüftermin fehle oder sei noch festzulegen. Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung, Wiederöffnung oder festgehaltene Besprechung wird der Antwort angefügt: nicht selbst formulieren.';
 
 module.exports = {
   BLOCKER_CLASSES,
+  PROPOSED_REVIEW_DAYS,
   LIFECYCLE_STATES,
   UPDATE_INSTRUCTION,
   UPDATE_PROPERTIES,
@@ -292,5 +355,7 @@ module.exports = {
   emptyCore,
   emptyLifecycle,
   lifecycleNotice,
+  meetingNotice: meetings.meetingNotice,
+  reviewNotice,
   missingClosureEvidence,
 };

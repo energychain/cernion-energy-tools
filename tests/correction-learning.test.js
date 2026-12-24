@@ -377,6 +377,7 @@ test('a draft with an identifier of a source case is refused and its text not ke
     expect.objectContaining({
       status: 'discarded',
       reason: 'identifier_in_draft',
+      refusedBy: 'identifier',
       appliesWhen: '',
       notWhen: '',
     }),
@@ -396,6 +397,7 @@ test('a draft the replay finds to name someone is refused', async () => {
     expect.objectContaining({
       status: 'discarded',
       reason: 'identifier_in_draft',
+      refusedBy: 'replay_judge',
       appliesWhen: '',
     }),
   ]);
@@ -598,4 +600,28 @@ describe('case update', () => {
     expect(unnamed.state.workIntent.organisationRole).toBe('');
     expect(unnamed.state.ruleRefs).toEqual([]);
   });
+});
+
+test('a refusal names the kind of check that hit, never the value', () => {
+  const source = {
+    caseId: 'case-1',
+    state: { roles: [{ holder: 'Team Nord' }], identifiers: [], evidence: [], claims: [] },
+    record: null,
+    correction: { actorId: 'actor-a', reason: { text: '' } },
+  };
+  const problem = (draftText, value = 'Wert') =>
+    learning.identifierProblem([source], value, draftText);
+  expect(problem('Das Team Nord prüft solche Fälle.')).toEqual({
+    refused: 'identifier_in_draft',
+    check: 'role_holder',
+  });
+  expect(problem('Wie in case-1.')).toEqual({
+    refused: 'identifier_in_draft',
+    check: 'case_reference',
+  });
+  expect(problem('Ein allgemeiner Satz.', 'Team Nord')).toEqual({
+    refused: 'identifier_in_value',
+    check: 'role_holder',
+  });
+  expect(problem('Ein allgemeiner Satz.')).toBeNull();
 });

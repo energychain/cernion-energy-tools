@@ -10,7 +10,9 @@ const {
   unsupportedEarlierDate,
 } = require('./workbench-answer-filter');
 const {
+  PRIOR_ANSWER_RULE,
   citableSource,
+  hasPriorAnswer,
   prepareAnswerEvidence,
   safeSituationText,
   sourceLine,
@@ -339,8 +341,15 @@ ARTIFACT_ANSWER_SCHEMA.properties.artifact = {
     ['title', 'content']
   ),
 };
-// Cuts strings and arrays of a parsed model output to the maxLength / maxItems of its schema,
-// in place. Other violations stay for the validator.
+// The provider grammar carries no numeric bounds (situationProviderGrammar): a value outside
+// them is brought to the bound here instead of failing the understanding.
+function clampNumber(value, schema) {
+  const lower = Number.isFinite(schema?.minimum) ? Math.max(schema.minimum, value) : value;
+  return Number.isFinite(schema?.maximum) ? Math.min(schema.maximum, lower) : lower;
+}
+
+// Cuts strings and arrays of a parsed model output to the maxLength / maxItems of its schema and
+// numbers to its bounds, in place. Other violations stay for the validator.
 function clampToSchema(value, schema) {
   if (!schema || value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) {
@@ -357,6 +366,7 @@ function clampToSchema(value, schema) {
     if (!(key in value)) continue;
     if (typeof value[key] === 'string' && Number.isInteger(child?.maxLength))
       value[key] = value[key].slice(0, child.maxLength);
+    else if (typeof value[key] === 'number') value[key] = clampNumber(value[key], child);
     else clampToSchema(value[key], child);
   }
   return value;
@@ -526,6 +536,57 @@ function mergeCorrespondenceHistory(result, prepared, previous) {
     ].slice(0, 20);
 }
 
+// The provider compiles the response schema into a decoding grammar with a size limit; the
+// situation schema sits at that limit (a property more turned every first turn into a provider
+// 400). Fields whose value the turn's input already fixes therefore stay out of the provider
+// grammar and are set after the call: the correspondence timeline without a thread, the
+// follow-up kind and the answer feedback on a first turn (no earlier answer to follow or reject).
+const THREAD_FIELDS = ['timeline', 'observations'];
+const FOLLOWUP_FIELDS = ['followupKind', 'answerFeedback'];
+function situationProviderSchema({ previous, threadTimeline = [], packageTriggers = [] }) {
+  const fixed = new Set([
+    ...(threadTimeline.length ? [] : THREAD_FIELDS),
+    ...(previous ? [] : FOLLOWUP_FIELDS),
+  ]);
+  const properties = Object.fromEntries(
+    Object.entries(SITUATION_SCHEMA.properties).filter(([key]) => !fixed.has(key))
+  );
+  if (!packageTriggers.length) return { ...SITUATION_SCHEMA, properties };
+  // Mitdenken: with candidate triggers of the tenant's packages the understanding grades them.
+  return {
+    ...SITUATION_SCHEMA,
+    properties: {
+      ...properties,
+      triggerMatches: require('./workbench-package-suggestion').MATCH_SCHEMA,
+    },
+    required: [...(SITUATION_SCHEMA.required || []), 'triggerMatches'],
+  };
+}
+
+// Numeric bounds are expensive in the provider grammar; clampToSchema enforces them locally.
+function withoutValueBounds(value) {
+  if (Array.isArray(value)) return value.map(withoutValueBounds);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, entry]) => typeof entry === 'object' || !['minimum', 'maximum'].includes(key))
+      .map(([key, entry]) => [key, withoutValueBounds(entry)])
+  );
+}
+
+// The response schema the provider receives for the understanding of a turn.
+function situationProviderGrammar(turn) {
+  return withoutValueBounds(
+    toFacadeSchema(answerProviderSchema(artifactProviderSchema(situationProviderSchema(turn))))
+  );
+}
+
+// The values of the first-turn fields left out of the provider grammar.
+function firstTurnFields(result) {
+  result.followupKind = 'none';
+  result.answerFeedback = { disagreement: 0, basis: '' };
+}
+
 async function understand({
   message,
   messages = [],
@@ -587,27 +648,8 @@ async function understand({
       summary: summary.slice(0, Math.floor(6000 / prepared.timeline.length)),
     })),
   });
-  const situationSchema =
-    previous && !prepared.timeline.length
-      ? {
-          ...SITUATION_SCHEMA,
-          properties: Object.fromEntries(
-            Object.entries(SITUATION_SCHEMA.properties).filter(
-              ([key]) => !['timeline', 'observations'].includes(key)
-            )
-          ),
-        }
-      : SITUATION_SCHEMA;
-  const providerSituationSchema = packageTriggers.length
-    ? {
-        ...situationSchema,
-        properties: {
-          ...situationSchema.properties,
-          triggerMatches: packageSuggestion.MATCH_SCHEMA,
-        },
-        required: [...(situationSchema.required || []), 'triggerMatches'],
-      }
-    : situationSchema;
+  const turnShape = { previous, threadTimeline: prepared.timeline, packageTriggers };
+  const providerSituationSchema = situationProviderSchema(turnShape);
   const options = { ...llmOptions(tenantId), logger, onRecovery };
   let result;
   try {
@@ -617,7 +659,7 @@ async function understand({
       phase: 'understanding',
       generate: async ({ attempt, repairInstruction, attemptOptions }) => {
         const rawResult = await llm.generateStructured(
-          toFacadeSchema(answerProviderSchema(artifactProviderSchema(providerSituationSchema))),
+          situationProviderGrammar(turnShape),
           JSON.stringify({
             schema: artifactProviderSchema(providerSituationSchema),
             communicationInstruction: require('./workbench-communication').INSTRUCTION,
@@ -757,6 +799,7 @@ async function understand({
     };
     result.dataNeeds = '';
   }
+  if (!previous) firstTurnFields(result);
   // Without an earlier turn or a literal basis there is no answer to reject.
   if (result.answerFeedback) {
     const basis = String(result.answerFeedback.basis || '').trim();
@@ -1715,6 +1758,8 @@ async function generateAnswerResult({
         ...(require('./workbench-communication').attachedOnly(situation)
           ? { sourceRule: SOURCE_RESTRICTION_RULE }
           : {}),
+        // CET's own earlier answers among the evidence rank after the primary sources (#311).
+        ...(hasPriorAnswer(evidence) ? { priorAnswerRule: PRIOR_ANSWER_RULE } : {}),
       });
       safe.value.evidence = safe.value.evidence.map((hit) => ({
         ...hit,
@@ -1909,6 +1954,8 @@ async function generateAnswerResult({
           // An ordered output (e.g. the case envelope as a table) restates case facts on purpose
           // (UAT INT-003 on 7f9d966c: the envelope table was filtered as a copy of the evidence).
           requestedOutput: Boolean(situation.requestedOutput?.requested),
+          // The record of a case this message names by its number may be quoted word for word.
+          quotable: require('./workbench-case-search').namedCaseHits(evidence, message),
           requireCompleteDraft:
             draftRequested && situation.conversationShape === 'task' && !isDraftRequest(message),
         };
@@ -2983,6 +3030,8 @@ module.exports = {
   toFacadeSchema,
   fallbackAnswer,
   SITUATION_SCHEMA,
+  situationProviderGrammar,
+  situationProviderSchema,
   ANSWER_SCHEMA,
   understand,
   answer,
