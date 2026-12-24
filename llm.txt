@@ -2,7 +2,7 @@
 
 ## Metadata
 - project: cernion-energy-tools
-- version: 0.99.22
+- version: 1.0.0
 - changelog_latest_release: 0.99.22
 
 ## Purpose
@@ -246,12 +246,12 @@ Agents resolving capabilities/recipes/operations do not need to read past this p
 - `tests/vdmi-blueprint-pack-seeds.test.js` — 15 new tests for #591 covering the MaKo/M2C Resolution Value Review seed: catalog lookup/list registration, the six `source_hint_only` read-model references and `metadata_only` command hints, full validator coverage (required roles/evidence/data classes/forbidden actions), qualitative-only Resolution Value framing with positive missing-evidence follow-ups, the explicit HITL boundary/no-call guard, non-executing workbench-clarification-item mapping for `ROLE_MAKO_OWNER`, the exact four-row canonical matrix (roles, gate outcomes, pending downstream sync) via `buildDemoProcessMatrixSync`/`buildLandingRegistryDraftFromBlueprintSeed`, and five negative cases (missing required evidence key, non-role matrix cell, wrong `roleLegend.M`, an executable command hint, and a missing forbidden/consequential-action guard). Full suite: `tests/vdmi-blueprint-pack-seeds.test.js` — 1 suite / 87 tests pass.
 
 ## Source File Hashes
-- CHANGELOG.md: 5802d738097b4fc287ecbda174ce0bc2e38153a116b9f31e06a56723bffade5a
+- CHANGELOG.md: 3932276101c001a04b6727e5f453ebf54b1ccd4e1082ea0d62d2a1f74904f20e
 - README.md: 8dd8b39a40499bc83191c6120bdb3c8a47108586cff42aa5f71de20d238e0a5a
 - docs/BACKEND_CONTEXT.md: 3e9bf1425ed08e0741b0832e8fa4df8469975642712b79c8078a3f4c66893ac8
 - src/cookbook-recipes.js: 9e48573ca263ef129bc3944a83b013cff25157e25afc703be0ada62d5af8163d
 - src/capability-catalog.js: d8c6398f801cc233ea13bf66a2ae66598896bd94787c382ee248075ec60b74c5
-- openapi-export.json: 980c0b6532cc5bcfc9c7036b81d484a7f98ef401ae79a95599d38a0c62e27299
+- openapi-export.json: f552a68949c18075ef50454f35d4c8204544cf184b25477c62ad6176d6688c9e
 
 ## OpenAPI Surface (full contract, not embedded)
 - path_count: 1250
@@ -259,4 +259,4 @@ Agents resolving capabilities/recipes/operations do not need to read past this p
 - full_spec: openapi-export.json (repo root) or GET /api/openapi.json
 
 ## Integrity
-- llm_txt_sha256: 146f16af2d4f2fc62249fca45a3a7617629826949a9e7206516768616613adc8
+- llm_txt_sha256: 8bbe4172910c5e23c49d293eb6244213ad97b0d8ed3b8b64b6e1e95a528ea76e

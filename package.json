@@ -1,6 +1,6 @@
 {
   "name": "cernion-energy-tools",
-  "version": "0.99.22",
+  "version": "1.0.0",
   "description": "MicroService Agent System for Energy Markets",
   "main": "index.js",
   "engines": {

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Version 1.0.0 (held until the conversation UAT has passed)
+
+- The package version becomes 1.0.0. This change is merged only once
+  `node scripts/check-release-contract.js --release` passes: every acceptance gate of the release
+  contract is `passed` with evidence, including the conversation UAT on a deployed release.
 ## Unreleased — v1.0.0 release gates recorded in the release contract
 
 - The release contract records the results of the acceptance gates with their evidence:
