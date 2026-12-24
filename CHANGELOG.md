@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Relative Zeitangaben bleiben in Belegen im Wortlaut
+
+- Eine relative Zeitangabe einer Person (etwa „heute um 10:15 Uhr“) wird beim Erfassen eines Belegs nicht mehr in ein Kalenderdatum umgerechnet. In der Nachprüfung zu FR-EVI-003 stand im Beleginhalt ein erfundenes Datum, obwohl der Zeitbezug richtig erfasst war. Die Erfassungszeit hält weiterhin `capturedAt` fest.
+
 ## Unreleased — Notizliste ohne die gerade gestellte Anfrage
 
 - Wird ein Fall über seine Nummer gezeigt, steht die gerade beantwortete Anfrage nicht mehr als Notiz des eigenen Falls in der Liste. Eine früher wortgleich gestellte Anfrage war im Fall gespeichert und erschien deshalb als Notiz (FR-COR-004). Verglichen wird nur der exakte Wortlaut; alle anderen Notizen bleiben unverändert.
