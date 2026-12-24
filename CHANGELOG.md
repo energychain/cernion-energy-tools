@@ -5,6 +5,13 @@
 - Entscheidungsprotokolle, Freigabewarteschlangen, Betriebsansichten, Sicherungen, Webhook-Abonnements, Mandantenkontingente und die Auswertungen der Persona-Auflösung verlangen jetzt einen geprüften Aufrufer (API-Token oder Sitzung). Das gilt für den sprechenden Pfad und für die allgemeine Dienstroute derselben Aktion. Ein Token, das das Gateway nicht prüfen kann, zählt dabei nicht als Aufrufer.
 - Betriebsansichten (Protokolle, Metriken, Übersicht) und das Lesen von Sicherungen stehen Support und Plattformadministration offen; Sicherungen anlegen, wiederherstellen und löschen nur der Plattformadministration.
 - Neuer Schalter `CET_ANONYMOUS_API_MODE` für alle übrigen Anfragen ohne Aufrufer: `observe` (Standard) antwortet wie bisher und meldet jede so erreichte Aktion einmal im Protokoll; `enforce` antwortet mit 401, außer für die offenen Einstiegspunkte und die in `CET_ANONYMOUS_API_ALLOW` genannten Aktionen.
+## Unreleased — A status passage in an answer to the person never announces a check by Cernion
+
+- The authority rewrite turned an unbacked status passage into "wir prüfen den Vorgang und melden
+  uns …" also in an answer to the person, outside any letter. Cernion announced a check it does not
+  run. The rewrite now learns whether the reply is a letter to a third party (`letter`). Outside a
+  letter it names the status as still open, with the function that clarifies it, and announces no
+  check, reply or commitment of its own. Inside a letter the interim wording stays as before.
 
 ## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
 
@@ -15,6 +22,7 @@
   at once. In a conversation UAT the case read `keiner` right after an invoice was sent, so the
   proposed review day came after 3 instead of 7 days.
 - The reopen notice no longer ends in two full stops when the reason already ends in one.
+
 
 ## Unreleased — Evidence-Readiness result of a case
 
