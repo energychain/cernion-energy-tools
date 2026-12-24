@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Gültigkeitsbereich eines Belegs nennt, wofür er gilt (EVI-003)
+
+- Der Gültigkeitsbereich eines Belegs nennt jetzt Gegenstand, Vorgang, Zeitraum oder Umfang der Angabe statt des Arbeitsschritts, in dem sie fiel (etwa „Fallabfrage“). Ohne engeren Bereich im Gespräch gilt der Gegenstand des Falls.
+
 ## Unreleased — Geschützte Bereiche nur mit eigenem Aufrufer (SEC-001)
 
 - Entscheidungsprotokolle, Freigabewarteschlangen, Betriebsansichten, Sicherungen, Webhook-Abonnements, Mandantenkontingente und die Auswertungen der Persona-Auflösung verlangen jetzt einen geprüften Aufrufer (API-Token oder Sitzung). Das gilt für den sprechenden Pfad und für die allgemeine Dienstroute derselben Aktion. Ein Token, das das Gateway nicht prüfen kann, zählt dabei nicht als Aufrufer.
