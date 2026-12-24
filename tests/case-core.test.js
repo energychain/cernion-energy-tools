@@ -339,3 +339,24 @@ describe('the blocker class while a third party is awaited', () => {
     expect(PROPOSED_REVIEW_DAYS.rueckmeldung_extern).toBeGreaterThan(PROPOSED_REVIEW_DAYS.keiner);
   });
 });
+
+// UAT 2026-12-24-e: "Rechnung … raus. Damit ist der Fall erledigt." was once read as no closure
+// request at all, and twice as blocker keiner after the refused closure. A claimed closure without
+// evidence is still a closure request, and the case still waits on something.
+describe('a claimed closure together with an intermediate step', () => {
+  const { UPDATE_INSTRUCTION } = require('../src/case-core');
+
+  test('the instruction asks for close even when the message also reports a dispatch', () => {
+    const rule = String(UPDATE_INSTRUCTION);
+    expect(rule).toMatch(
+      /auch wenn dieselbe Nachricht zugleich einen Zwischenschritt wie einen Versand meldet/
+    );
+    expect(rule).toMatch(/prüft das System anhand von closureEvidence/);
+  });
+
+  test('the instruction never allows blocker keiner after an unbacked closure claim', () => {
+    expect(String(UPDATE_INSTRUCTION)).toMatch(
+      /ohne dass jedes Abschlusskriterium belegt ist, wartet der Fall weiter, dann nie keiner/
+    );
+  });
+});
