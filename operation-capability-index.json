@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "9cc865ae2cfbecfcc5d518f733d057df550dab93bf6a1ea1c7c986735f77abb3",
+  "sourceOpenApiHash": "e35845c3102100ed98d61b754906b648c4af67f64db7cb3f9354fddc69f762b4",
   "coverage": {
-    "rawOperationCount": 1385,
-    "operationCount": 1120,
-    "agentableCount": 1118,
+    "rawOperationCount": 1388,
+    "operationCount": 1123,
+    "agentableCount": 1121,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 496,
+      "data_read": 497,
       "admin": 25,
-      "object_store_write": 302,
+      "object_store_write": 304,
       "process_step": 28,
       "process_start": 63,
       "advisory_plan": 50,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1100,
+    "resolvedActionCount": 1103,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -66724,6 +66724,198 @@
       "aliases": []
     },
     {
+      "operationId": "companion_addJobFile",
+      "method": "POST",
+      "path": "/api/jobs/:jobId/files",
+      "service": "jobs",
+      "action": "companion.addJobFile",
+      "summary": "Hand a file the job downloaded over into its case",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "jobs.companion_add_job_file"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Job"
+      ],
+      "requiredScopes": [
+        "jobs:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "jobs"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "contentBase64",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "mimeType",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "add",
+          "job",
+          "file",
+          "hand",
+          "downloaded",
+          "over",
+          "into",
+          "its",
+          "case",
+          "jobs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please hand a file the job downloaded over into its case"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_finishJob",
+      "method": "POST",
+      "path": "/api/jobs/:jobId/finish",
+      "service": "jobs",
+      "action": "companion.finishJob",
+      "summary": "Finish a job: the case chat hears how it went",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "jobs.companion_finish_job"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Job"
+      ],
+      "requiredScopes": [
+        "jobs:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "jobs"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "status",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "note",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "finish",
+          "job",
+          "case",
+          "chat",
+          "hears",
+          "how",
+          "it",
+          "went",
+          "jobs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please finish a job: the case chat hears how it went"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "job-status_progress",
       "method": "GET",
       "path": "/api/jobs/:jobId/progress",
@@ -67311,6 +67503,76 @@
       "aliases": [
         "POST /api/job-status/alarms/:alarmId/resolve"
       ]
+    },
+    {
+      "operationId": "companion_nextJob",
+      "method": "GET",
+      "path": "/api/jobs/next",
+      "service": "jobs",
+      "action": "companion.nextJob",
+      "summary": "Claim the next job a case queued for this connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "jobs.companion_next_job"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "jobs:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "next",
+          "job",
+          "claim",
+          "case",
+          "queued",
+          "this",
+          "connection",
+          "jobs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me claim the next job a case queued for this connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
     },
     {
       "operationId": "knowledge-continuity-governance-gate_evaluate",

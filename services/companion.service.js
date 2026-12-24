@@ -23,8 +23,13 @@
  * It must be run once with every step confirmed by hand; that run records the user's pauses,
  * and only then may it run automatically with these pauses. Input values are never stored.
  *
+ * A case conversation may start an approved flow without asking (createJob, called by the case
+ * turn): the person's companion claims the job, runs the flow automatically and hands the
+ * downloaded files into the case; the case chat then hears how it went. The input values the
+ * case named stay on the job only until it is finished.
+ *
  * Persistence: PouchDB at data/companion/ (doc prefixes cb: blocks, cs: states, cf: flows,
- * cr: flow runs, cj: journal).
+ * cr: flow runs, cj: journal, cjb: jobs).
  *
  * Actions:
  *   analyze         POST   /api/companion/screen/analyze
@@ -49,6 +54,10 @@
  *   listFlowRuns    GET    /api/companion/flows/:id/runs
  *   recordStep      POST   /api/companion/sessions/:sessionId/steps
  *   listSteps       GET    /api/companion/sessions/:sessionId/steps
+ *   createJob       (internal: a case turn queues an approved flow)
+ *   nextJob         GET    /api/companion/jobs/next
+ *   addJobFile      POST   /api/companion/jobs/:jobId/files
+ *   finishJob       POST   /api/companion/jobs/:jobId/finish
  */
 
 const crypto = require('crypto');
@@ -59,6 +68,7 @@ const llm = require('../src/llm-client');
 const screen = require('../src/companion/screen');
 const compare = require('../src/companion/compare');
 const flows = require('../src/companion/flows');
+const jobs = require('../src/companion/jobs');
 
 const OPENAPI_TAG = 'Companion';
 const BLOCK_PREFIX = 'cb:';
@@ -1561,9 +1571,337 @@ module.exports = {
         };
       },
     },
+
+    // ─── Jobs from a case ──────────────────────────────────────────────────────
+    // A case turn queues an approved flow (createJob, internal); the person's companion claims
+    // it (nextJob), hands the downloaded files into the case (addJobFile) and finishes it
+    // (finishJob), which tells the case chat.
+
+    createJob: {
+      visibility: 'protected',
+      params: {
+        caseId: { type: 'string', min: 1, max: 120 },
+        caseRef: { type: 'string', optional: true, max: 40 },
+        flowId: { type: 'uuid' },
+        values: { type: 'object', optional: true },
+        principal: {
+          type: 'object',
+          props: {
+            tenantId: { type: 'string', min: 1 },
+            actorId: { type: 'string', min: 1 },
+            roles: { type: 'array', items: 'string', optional: true },
+            clearance: { type: 'array', items: 'string', optional: true },
+          },
+        },
+        delivery: { type: 'object', optional: true },
+      },
+      async handler(ctx) {
+        if (!enabled()) return { created: false, reason: 'disabled' };
+        const p = ctx.params.principal;
+        const flow = await this.loadOwned(FLOW_PREFIX, ctx.params.flowId, p.tenantId);
+        if (!flow) return { created: false, reason: 'flow_not_found' };
+        const view = await this.flowView(flow, p.tenantId, { steps: false });
+        // Only flows that already run automatically are started from a case.
+        if (!view.automatable || view.missing.length)
+          return { created: false, reason: 'flow_not_automatable' };
+        const values = {};
+        for (const input of view.inputs) {
+          const value = String(ctx.params.values?.[input] ?? '').trim();
+          if (!value) return { created: false, reason: 'value_missing', input };
+          values[input] = value.slice(0, 200);
+        }
+        const open = await this.findDocs(p.tenantId, 'companion_job', null, {
+          caseId: ctx.params.caseId,
+        });
+        const duplicate = jobs.duplicateOf(open, {
+          caseId: ctx.params.caseId,
+          flowId: ctx.params.flowId,
+          values,
+        });
+        if (duplicate)
+          return { created: false, reason: 'duplicate', job: jobs.publicJob(duplicate) };
+        const delivery = ctx.params.delivery || {};
+        const doc = {
+          _id: `${jobs.JOB_PREFIX}${crypto.randomUUID()}`,
+          type: 'companion_job',
+          tenantId: p.tenantId,
+          caseId: ctx.params.caseId,
+          caseRef: ctx.params.caseRef || null,
+          flowId: ctx.params.flowId,
+          flowName: view.name,
+          connectionKey: view.connectionKey,
+          values,
+          valuesKey: jobs.valuesKey(values),
+          // The case's principal: files are attached to the case under it.
+          principal: {
+            tenantId: p.tenantId,
+            actorId: p.actorId,
+            roles: p.roles || [],
+            clearance: p.clearance || [],
+          },
+          delivery: {
+            channel: delivery.channel || null,
+            conversationId: delivery.conversationId || null,
+            openWebuiOrgId: delivery.openWebuiOrgId || null,
+            openWebuiUserId: delivery.openWebuiUserId || null,
+            openWebuiUserEmail: delivery.openWebuiUserEmail || null,
+          },
+          status: 'queued',
+          files: [],
+          createdAt: nowIso(),
+        };
+        await this.db.put(doc);
+        return { created: true, job: jobs.publicJob(doc) };
+      },
+    },
+
+    nextJob: {
+      rest: 'GET /jobs/next',
+      params: { connectionKey: CONNECTION_KEY },
+      openapi: {
+        summary: 'Claim the next job a case queued for this connection',
+        description:
+          'A case conversation in CET may start an approved (automatable) flow of this connection. The companion connected to it claims the oldest open job; the job holds the input values the case named and is leased to this companion for 30 minutes. Answers { job: null } when nothing is waiting.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'connectionKey', in: 'query', required: true, schema: { type: 'string' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const candidates = await this.findDocs(tenantId, 'companion_job', ctx.params.connectionKey);
+        const now = Date.now();
+        for (const doc of candidates.filter((job) => jobs.expired(job, now)))
+          await this.closeJob(doc, { status: 'expired' }).catch((err) =>
+            this.logger.warn(`Companion job not expired: ${err.message}`)
+          );
+        const next = candidates
+          .filter((job) => jobs.claimable(job, now))
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+        if (!next) return { job: null };
+        const claimed = {
+          ...next,
+          status: 'claimed',
+          claimedBy: userId,
+          claimedAt: nowIso(),
+          leaseUntil: new Date(now + jobs.LEASE_MS).toISOString(),
+        };
+        try {
+          const saved = await this.db.put(claimed);
+          claimed._rev = saved.rev;
+        } catch (err) {
+          // Another companion claimed it at the same moment.
+          if (err.status === 409) return { job: null };
+          throw err;
+        }
+        return { job: jobs.publicJob(claimed) };
+      },
+    },
+
+    addJobFile: {
+      rest: 'POST /jobs/:jobId/files',
+      params: {
+        jobId: { type: 'uuid' },
+        name: { type: 'string', min: 1, max: 200 },
+        mimeType: { type: 'string', optional: true, max: 120 },
+        contentBase64: { type: 'string', min: 1 },
+      },
+      openapi: {
+        summary: 'Hand a file the job downloaded over into its case',
+        description:
+          'The file is stored as an original of the tenant (same checks as the file channel: type, size, signature) and attached to the case as a readable document. A refused file is recorded with its reason; the job goes on. The answer says whether it was accepted.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'contentBase64'],
+                properties: {
+                  name: { type: 'string', example: 'Marktmeldungen.xlsx' },
+                  mimeType: { type: 'string' },
+                  contentBase64: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const job = await this.openJob(ctx.params.jobId, tenantId);
+        if ((job.files || []).length >= jobs.MAX_JOB_FILES) {
+          throw new MoleculerClientError('Too many files for one job.', 413, 'JOB_FILE_LIMIT');
+        }
+        const entry = await this.attachJobFile(ctx, job, ctx.params);
+        await this.updateJob(job._id, (doc) => ({ ...doc, files: [...(doc.files || []), entry] }));
+        return entry;
+      },
+    },
+
+    finishJob: {
+      rest: 'POST /jobs/:jobId/finish',
+      params: {
+        jobId: { type: 'uuid' },
+        status: { type: 'enum', values: ['done', 'failed'] },
+        note: { type: 'string', optional: true, max: 300 },
+      },
+      openapi: {
+        summary: 'Finish a job: the case chat hears how it went',
+        description:
+          'done: the flow ran; failed: it stopped (note says where, without input values). The input values are removed from the job, and the case conversation gets a message naming the flow and the files handed over.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: { type: 'string', enum: ['done', 'failed'] },
+                  note: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const job = await this.openJob(ctx.params.jobId, tenantId);
+        const closed = await this.closeJob(job, {
+          status: ctx.params.status,
+          note: ctx.params.note || '',
+        });
+        return { job: jobs.publicJob(closed) };
+      },
+    },
   },
 
   methods: {
+    // The approved flows of a tenant a case may start, with what they need.
+    async automatableFlows(tenantId) {
+      const docs = await this.findDocs(tenantId, 'flow');
+      const views = await Promise.all(
+        docs.map((doc) => this.flowView(doc, tenantId, { steps: false }))
+      );
+      return views
+        .filter((view) => view.automatable && !view.missing.length)
+        .map(({ id, name, description, inputs, connectionKey }) => ({
+          id,
+          name,
+          description,
+          inputs,
+          connectionKey,
+        }));
+    },
+
+    async openJob(jobId, tenantId) {
+      const job = await this.loadOwned(jobs.JOB_PREFIX, jobId, tenantId);
+      if (!job) throw new MoleculerClientError('Job not found.', 404, 'JOB_NOT_FOUND');
+      if (!['queued', 'claimed'].includes(job.status)) {
+        throw new MoleculerClientError('Job is already finished.', 409, 'JOB_FINISHED');
+      }
+      return job;
+    },
+
+    async updateJob(id, change) {
+      for (let attempt = 0; ; attempt += 1) {
+        const doc = await this.db.get(id);
+        try {
+          const next = change(doc);
+          const saved = await this.db.put(next);
+          return { ...next, _rev: saved.rev };
+        } catch (err) {
+          if (err.status !== 409 || attempt >= 4) throw err;
+        }
+      }
+    },
+
+    // Stores the file as an original of the tenant and attaches it to the case as a document,
+    // under the case's principal. A refused file is reported, not thrown.
+    async attachJobFile(ctx, job, input) {
+      const p = job.principal;
+      const files = this.broker.getLocalService('files');
+      const workbench = this.broker.getLocalService('workbench');
+      const base = {
+        name: String(input.name),
+        size: Math.floor((input.contentBase64.length * 3) / 4),
+      };
+      if (!files || !workbench)
+        return { ...base, accepted: false, reason: 'Fallakte nicht erreichbar' };
+      try {
+        const ref = await files.storeFile(ctx, p, {
+          name: input.name,
+          mimeType: input.mimeType,
+          contentBase64: input.contentBase64,
+          channel: 'api',
+          sourceRef: `companion:${job.flowName}`,
+        });
+        const original = await files.readFile(ctx, p, ref.fileId);
+        const document = await require('../src/file-channel-extract').extractOriginal(original);
+        await require('../src/workbench-document').attachDocuments(
+          workbench.store,
+          {
+            tenantId: p.tenantId,
+            actorId: p.actorId,
+            caseId: job.caseId,
+            clearance: p.clearance || [],
+          },
+          [document],
+          { logger: this.logger }
+        );
+        return { ...base, size: ref.size ?? base.size, accepted: true };
+      } catch (err) {
+        this.logger.warn(`Companion job file not attached: ${err.type || err.message}`);
+        return { ...base, accepted: false, reason: jobs.refusalText(err) };
+      }
+    },
+
+    // Ends a job: drops its values and tells the case chat.
+    async closeJob(job, { status, note = '' }) {
+      const closed = await this.updateJob(job._id, (doc) => ({
+        ...doc,
+        status,
+        note: note.slice(0, 300),
+        values: {},
+        finishedAt: nowIso(),
+      }));
+      await this.tellCase(closed);
+      return closed;
+    },
+
+    async tellCase(job) {
+      const delivery = require('../src/chat-delivery');
+      const envelope = job.delivery || {};
+      if (!delivery.deliverable(this, envelope)) return;
+      try {
+        await this.broker.call('chat-deliveries.enqueue', {
+          tenantId: job.tenantId,
+          actorId: job.principal.actorId,
+          externalOrgId: envelope.openWebuiOrgId,
+          ...(envelope.openWebuiUserId ? { externalUserId: envelope.openWebuiUserId } : {}),
+          ...(envelope.openWebuiUserEmail
+            ? { externalUserEmail: envelope.openWebuiUserEmail }
+            : {}),
+          conversationId: envelope.conversationId,
+          kind: 'companion_result',
+          text: jobs.resultText(job),
+          dedupKey: `companion:${job._id}`,
+        });
+      } catch (err) {
+        this.logger.warn(`Companion job result not delivered: ${err.message}`);
+      }
+    },
+
     // The flow with its blocks resolved to their active versions, gaps, inputs, approval.
     async flowView(doc, tenantId, { steps = true } = {}) {
       const [blockDocs, states] = await Promise.all([

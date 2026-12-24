@@ -8473,6 +8473,155 @@
         ]
       }
     },
+    "/api/jobs/next": {
+      "get": {
+        "operationId": "companion_nextJob",
+        "summary": "Claim the next job a case queued for this connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A case conversation in CET may start an approved (automatable) flow of this connection. The companion connected to it claims the oldest open job; the job holds the input values the case named and is leased to this companion for 30 minutes. Answers { job: null } when nothing is waiting.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/jobs/:jobId/files": {
+      "post": {
+        "operationId": "companion_addJobFile",
+        "summary": "Hand a file the job downloaded over into its case",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The file is stored as an original of the tenant (same checks as the file channel: type, size, signature) and attached to the case as a readable document. A refused file is recorded with its reason; the job goes on. The answer says whether it was accepted.",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "contentBase64"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Marktmeldungen.xlsx"
+                  },
+                  "mimeType": {
+                    "type": "string"
+                  },
+                  "contentBase64": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/:jobId/finish": {
+      "post": {
+        "operationId": "companion_finishJob",
+        "summary": "Finish a job: the case chat hears how it went",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "done: the flow ran; failed: it stopped (note says where, without input values). The input values are removed from the job, and the case conversation gets a message naming the flow and the files handed over.",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "done",
+                      "failed"
+                    ]
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/company/companies": {
       "post": {
         "operationId": "company_create",

@@ -36,6 +36,9 @@ All endpoints need an authenticated caller and `COMPANION_ENABLED=true`; data is
 | `POST /api/companion/flows/:id/runs/:runId/finish`, `GET /api/companion/flows/:id/runs` | Finish a run with `status`, per-block `results` and, for manual runs, `pauses` per step and `allConfirmed`; run log newest first, without input values.                                                                                                                                                                                                                           |
 | `POST /api/companion/sessions/:sessionId/steps`                                         | Journal entry: `proposed`, `confirmed`, `rejected`, `executed`, `user_took_over`, `failed`, `note`.                                                                                                                                                                                                                                                                               |
 | `GET /api/companion/sessions/:sessionId/steps`                                          | Journal of one session.                                                                                                                                                                                                                                                                                                                                                           |
+| `GET /api/companion/jobs/next?connectionKey=…`                                          | Claim the oldest job a case queued for this connection (leased for 30 minutes); `{ job: null }` when none waits. The job carries the flow and the input `values` the case named.                                                                                                                                                                                                  |
+| `POST /api/companion/jobs/:jobId/files`                                                 | Hand a file of the job (`name`, `contentBase64`) into its case: stored like a file-channel original and attached as a readable case document; a refused file is answered with `accepted: false` and `reason`.                                                                                                                                                                     |
+| `POST /api/companion/jobs/:jobId/finish`                                                | Finish a job, `status` `done` or `failed` (`note` without values). The values are dropped and the case chat gets the outcome.                                                                                                                                                                                                                                                     |
 
 `instruct` classifies a chat message as `instruction`, `goal` or `question`. For an instruction it returns
 exactly the named `steps` as target descriptions without points; the companion locates each target right
@@ -82,7 +85,7 @@ A flow names blocks of one connection in a fixed order; every run uses the activ
 block. When it is saved, the answer lists gaps (a block ends in another state than the next one
 starts in) and the inputs, i.e. the variables of all blocks. The companion asks for every input
 once at the start of a run; the values stay in the browser for that run and are never sent to the
-flow endpoints or stored.
+flow endpoints or stored. (A job from a case carries its values; see "Jobs from a case".)
 
 A flow must run once by hand: every step is confirmed with "Übernehmen". The companion measures,
 per step, how long the proposal was shown before the user confirmed it, including a long look
@@ -92,6 +95,21 @@ are kept (at most 10 minutes each). An automatic run then confirms each step aft
 deviation (target not found or ambiguous, state not recognised, the user stepping in) hands the
 rest of the run back to manual confirmation. A new active version of a block, or another block
 order, needs a manual run again.
+
+### Jobs from a case
+
+A case conversation may start an approved flow on its own (`src/workbench-companion-turn.js`):
+when the person's request needs what a flow fetches (e.g. the documents of a market location),
+CET queues a job without asking and says so in its answer. Only flows that already run
+automatically are offered; the model chooses by meaning, and every input value must be a
+reference of the case (deterministic check). The same flow with the same values is not queued
+twice for a case within an hour. The connected companion of that system claims the job while it
+is visible and idle, runs the flow automatically with these values, hands the files the run
+saved to the intake drive over into the case and finishes the job. The case chat (Open WebUI)
+then gets a message naming the flow and the files; a job nobody claims within a day expires and
+the chat hears that too. Here the input values are sent by CET, from the case; they stay on the
+job only until it is finished and never reach the run log. `COMPANION_CASE_JOBS=off` switches
+the case side off.
 
 ### Return paths (Rückwege)
 

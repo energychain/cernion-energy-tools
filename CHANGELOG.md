@@ -85,6 +85,15 @@
   OpenAI-compatible endpoint: ten of ten elements found in three runs, about 1.5 s to locate one
   element and 6 s for a next-step proposal. End to end against an RDP test application (recorded
   routine with a variable, replayed with another value), five runs: all five replays hit every step.
+- A case conversation can start an approved companion flow by itself (`COMPANION_CASE_JOBS`,
+  on with the companion). When a request needs what a flow fetches, for example the documents of
+  a market location, CET queues a job and says so in its answer. Only flows that already run
+  automatically are offered. The model chooses the flow; every input value must be a reference of
+  the case. The connected companion claims the job (`GET /api/companion/jobs/next`), runs the flow,
+  hands the downloaded files into the case as readable documents
+  (`POST /api/companion/jobs/:jobId/files`) and finishes it (`POST /api/companion/jobs/:jobId/finish`).
+  The Open WebUI chat of the case then gets a message naming the flow and the files. The values
+  stay on the job only until it is finished.
 
 ## Unreleased — The role a HITL item comes to learns it in the chat (Mitdenken 2.2c)
 

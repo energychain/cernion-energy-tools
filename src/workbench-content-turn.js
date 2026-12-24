@@ -1954,6 +1954,19 @@ async function runContentTurn(
     logger: service.logger,
   });
   caseState = decision.caseState;
+  // An approved companion flow the request needs starts without asking (its outcome reaches the
+  // chat later); decided next to the answer, its note joins the answer.
+  const companionCaseId = caseId || conversation?.cetCaseId;
+  const companionJob = require('./workbench-companion-turn').requestCompanionRun(ctx, {
+    p,
+    caseId: companionCaseId,
+    situation,
+    caseState,
+    envelope,
+    documents: () =>
+      require('./workbench-companion-turn').caseDocumentNames(service.store, p, companionCaseId),
+    logger: service.logger,
+  });
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const turnSkills = await skillJob;
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
@@ -2192,6 +2205,9 @@ async function runContentTurn(
       reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     if (decision.note && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${decision.note}` };
+    const companionNote = (await companionJob).note;
+    if (companionNote && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${companionNote}` };
     const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
