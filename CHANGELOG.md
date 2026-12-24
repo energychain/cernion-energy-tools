@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — a claimed closure after a dispatch stays a closure request
+
+- When a message reports an intermediate step and calls the case done at the same time ("the
+  invoice is out, so the case is done"), the case core treats it as a closure request. Whether
+  closure is allowed is still decided by the closure evidence, so the case stays open with the
+  notice naming the missing evidence.
+- After such an unbacked closure claim the blocker class is never `keiner`: the case still waits
+  on something, for example the payment.
+
+## Unreleased — runtime dependency advisories closed
+
+- `axios` moves to 1.23 and the indirect `hono` dependency to 4.13.28. This closes the three
+  open runtime advisories: a redirect around a slash-only `baseURL`, an uncaught exception during
+  fetch signal cleanup, and Host-header path confusion in the AWS Lambda adapter. Cernion does not
+  use that adapter. `npm audit --omit=dev` reports no vulnerabilities.
+
 ## Unreleased — v1.0.0 release gates recorded in the release contract
 
 - The release contract records the results of the acceptance gates with their evidence:
@@ -41,6 +57,9 @@
   letter it names the status as still open, with the function that clarifies it, and announces no
   check, reply or commitment of its own. Inside a letter the interim wording stays as before.
 
+## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
+
+- Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
 
 ## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
 
