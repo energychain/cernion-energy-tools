@@ -274,6 +274,13 @@ describe('companion jobs from a case', () => {
     await make('Anmelden', 'Anmeldung', 'Hauptseite');
     await make('Akte holen', 'Hauptseite', 'Akte');
     await make('Zur Hauptseite', 'Akte', 'Hauptseite', { fromAnywhere: true });
+    const { blocks } = await broker.call('companion.listBlocks', { connectionKey: conn }, authed());
+    expect(blocks.map((block) => block.name).sort((x, y) => x.localeCompare(y))).toEqual([
+      'Akte holen',
+      'Anmelden',
+      'Chrome starten',
+      'Zur Hauptseite',
+    ]);
   });
 
   test('a flow ends on its origin; a run that skips the leading blocks still approves', async () => {

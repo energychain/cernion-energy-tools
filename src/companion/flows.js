@@ -59,11 +59,15 @@ function blockView(doc, { prefix, stateName, stateDetails = () => ({}) }) {
  */
 function resolveFlow(flow, blockDocs, { sameName, stateName, stateDetails, prefix }) {
   const activeDocs = blockDocs.filter((doc) => doc.active !== false);
+  const view = (doc) => blockView(doc, { prefix, stateName, stateDetails });
+  // A named extra block (preparation, finish) as entry of the run, marked with its role.
+  const extra = (name, role) => {
+    const doc = activeDocs.find((d) => sameName(d.name, name));
+    return doc ? { ...view(doc), [role]: true } : { name, missing: true, [role]: true };
+  };
   const named = flow.blocks.map((name) => {
     const active = activeDocs.find((doc) => sameName(doc.name, name));
-    return active
-      ? blockView(active, { prefix, stateName, stateDetails })
-      : { name, missing: true };
+    return active ? view(active) : { name, missing: true };
   });
   const returnPaths = activeDocs
     .filter((doc) => doc.fromAnywhere === true)
@@ -72,47 +76,17 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, stateDetails, prefi
   const blocks = [];
   // Preparation: a return path that brings any screen to the first block's start state (e.g.
   // the desktop). It runs first and belongs to the run like any other block.
-  let prepare = null;
-  if (flow.prepare) {
-    const doc = activeDocs.find((d) => sameName(d.name, flow.prepare));
-    const entry = doc
-      ? { ...blockView(doc, { prefix, stateName, stateDetails }), prepare: true }
-      : { name: flow.prepare, missing: true, prepare: true };
-    const first = named[0];
-    prepare = {
-      name: entry.name,
-      missing: Boolean(entry.missing),
-      returnPath: Boolean(entry.fromAnywhere),
-      leadsToStart: Boolean(
-        !entry.missing && first && !first.missing && entry.end.id === first.start.id
-      ),
-    };
-    blocks.push(entry);
-    if (!entry.missing && first && !first.missing && !prepare.leadsToStart) {
-      gaps.push({
-        after: 0,
-        from: entry.name,
-        to: first.name,
-        end: entry.end,
-        next: first.start,
-        bridge: null,
-      });
-    }
+  const prepare = flow.prepare ? prepareEntry(extra(flow.prepare, 'prepare'), named[0]) : null;
+  if (prepare) {
+    blocks.push(prepare.entry);
+    if (prepare.gap) gaps.push(prepare.gap);
   }
   for (const [index, block] of named.entries()) {
-    const previous = named[index - 1];
-    if (previous && !previous.missing && !block.missing && previous.end.id !== block.start.id) {
-      const bridge = returnPaths.find((doc) => doc.endStateId === block.start.id) || null;
-      gaps.push({
-        after: index,
-        from: previous.name,
-        to: block.name,
-        end: previous.end,
-        next: block.start,
-        bridge: bridge ? { id: blockId(bridge, prefix), name: bridge.name } : null,
-      });
-      if (bridge)
-        blocks.push({ ...blockView(bridge, { prefix, stateName, stateDetails }), bridge: true });
+    const gap = gapBefore(named[index - 1], block, index, returnPaths, prefix);
+    if (gap) gaps.push(gap);
+    if (gap?.bridge) {
+      const bridge = returnPaths.find((doc) => blockId(doc, prefix) === gap.bridge.id);
+      blocks.push({ ...view(bridge), bridge: true });
     }
     blocks.push(block);
   }
@@ -120,10 +94,7 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, stateDetails, prefi
   // the next run can skip the blocks that only lead there.
   let finish = null;
   if (flow.finish) {
-    const doc = activeDocs.find((d) => sameName(d.name, flow.finish));
-    const entry = doc
-      ? { ...blockView(doc, { prefix, stateName, stateDetails }), finish: true }
-      : { name: flow.finish, missing: true, finish: true };
+    const entry = extra(flow.finish, 'finish');
     finish = {
       name: entry.name,
       missing: Boolean(entry.missing),
@@ -135,14 +106,64 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, stateDetails, prefi
   const inputs = [...new Set(blocks.flatMap((block) => block.variables || []))];
   const missing = blocks.filter((block) => block.missing).map((block) => block.name);
   const ids = blocks.map((block) => block.id || null);
-  const approval = flow.approval || null;
-  // Learned for exactly these versions: a new active version needs a manual run again.
-  const automatable =
+  const automatable = missing.length === 0 && approvedFor(flow.approval, ids);
+  return {
+    blocks,
+    gaps,
+    inputs,
+    missing,
+    automatable,
+    prepare: prepare?.summary || null,
+    finish,
+  };
+}
+
+/** The preparation entry, its summary and the gap when it does not lead to the first block. */
+function prepareEntry(entry, first) {
+  const comparable = !entry.missing && first && !first.missing;
+  const leadsToStart = Boolean(comparable && entry.end.id === first.start.id);
+  const summary = {
+    name: entry.name,
+    missing: Boolean(entry.missing),
+    returnPath: Boolean(entry.fromAnywhere),
+    leadsToStart,
+  };
+  const gap =
+    comparable && !leadsToStart
+      ? {
+          after: 0,
+          from: entry.name,
+          to: first.name,
+          end: entry.end,
+          next: first.start,
+          bridge: null,
+        }
+      : null;
+  return { entry, summary, gap };
+}
+
+/** The gap between two named blocks, bridged by a return path ending in the next start. */
+function gapBefore(previous, block, index, returnPaths, prefix) {
+  if (!previous || previous.missing || block.missing || previous.end.id === block.start.id)
+    return null;
+  const bridge = returnPaths.find((doc) => doc.endStateId === block.start.id) || null;
+  return {
+    after: index,
+    from: previous.name,
+    to: block.name,
+    end: previous.end,
+    next: block.start,
+    bridge: bridge ? { id: blockId(bridge, prefix), name: bridge.name } : null,
+  };
+}
+
+/** Learned for exactly these versions: a new active version needs a manual run again. */
+function approvedFor(approval, ids) {
+  return (
     Boolean(approval) &&
-    missing.length === 0 &&
     approval.blockIds.length === ids.length &&
-    approval.blockIds.every((id, index) => id === ids[index]);
-  return { blocks, gaps, inputs, missing, automatable, prepare, finish };
+    approval.blockIds.every((id, index) => id === ids[index])
+  );
 }
 
 /**

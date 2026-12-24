@@ -22,7 +22,7 @@ const PRESENCE_PREFIX = 'cpr:';
 
 /** The presence document of one person's companion on one connection. */
 function presenceId(tenantId, actorId, connectionKey) {
-  const hash = require('crypto')
+  const hash = require('node:crypto')
     .createHash('sha256')
     .update([tenantId, actorId, connectionKey].join('\u0000'))
     .digest('hex')
@@ -33,7 +33,7 @@ function presenceId(tenantId, actorId, connectionKey) {
 function valuesKey(values = {}) {
   return JSON.stringify(
     Object.keys(values)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map((key) => [key, String(values[key])])
   );
 }
@@ -93,32 +93,35 @@ function refusalText(error) {
   return 'konnte nicht in die Fallakte übernommen werden';
 }
 
+function filesText(count) {
+  return count === 1 ? '1 Datei liegt' : `${count} Dateien liegen`;
+}
+
+/** The first line of the result: what happened to the flow. */
+function headline(job, flow, accepted) {
+  if (job.status === 'done') {
+    if (!accepted)
+      return `Der Companion hat den Ablauf ${flow} ausgeführt; dabei sind keine Dateien angekommen.`;
+    return `Der Companion hat den Ablauf ${flow} ausgeführt; ${filesText(accepted)} jetzt als Unterlage in diesem Fall:`;
+  }
+  if (job.status === 'expired')
+    return `Der Ablauf ${flow} wurde nicht ausgeführt: Kein Companion mit dieser Verbindung hat ihn innerhalb eines Tages übernommen.`;
+  const note = job.note ? ` (${job.note})` : '';
+  const kept = accepted ? ' Diese Dateien sind trotzdem im Fall:' : '';
+  return `Der Ablauf ${flow} ist im Companion nicht durchgelaufen${note}.${kept}`;
+}
+
 /** The chat message a finished job leaves in its case. Names and counts only, no values. */
 function resultText(job) {
   const flow = `„${job.flowName}“`;
   const accepted = (job.files || []).filter((file) => file.accepted);
   const refused = (job.files || []).filter((file) => !file.accepted);
-  const lines = [];
-  if (job.status === 'done') {
-    lines.push(
-      accepted.length
-        ? `Der Companion hat den Ablauf ${flow} ausgeführt; ${accepted.length} ${accepted.length === 1 ? 'Datei liegt' : 'Dateien liegen'} jetzt als Unterlage in diesem Fall:`
-        : `Der Companion hat den Ablauf ${flow} ausgeführt; dabei sind keine Dateien angekommen.`
-    );
-  } else if (job.status === 'expired') {
-    lines.push(
-      `Der Ablauf ${flow} wurde nicht ausgeführt: Kein Companion mit dieser Verbindung hat ihn innerhalb eines Tages übernommen.`
-    );
-  } else {
-    lines.push(
-      `Der Ablauf ${flow} ist im Companion nicht durchgelaufen${job.note ? ` (${job.note})` : ''}.${accepted.length ? ' Diese Dateien sind trotzdem im Fall:' : ''}`
-    );
-  }
+  const lines = [headline(job, flow, accepted.length)];
   for (const file of accepted) lines.push(`- ${file.name}`);
-  if (refused.length) {
-    lines.push('Nicht übernommen:');
-    for (const file of refused)
-      lines.push(`- ${file.name}${file.reason ? ` – ${file.reason}` : ''}`);
+  if (refused.length) lines.push('Nicht übernommen:');
+  for (const file of refused) {
+    const reason = file.reason ? ` – ${file.reason}` : '';
+    lines.push(`- ${file.name}${reason}`);
   }
   return lines.join('\n');
 }

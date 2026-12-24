@@ -18,8 +18,8 @@ const POINTED = new Set(['click', 'double_click', 'right_click', 'scroll']);
 const MOVED_DISTANCE = 0.08;
 // Up to this distance a pairing gets a bonus, so the nearest same-type step wins.
 const NEAR_DISTANCE = 0.25;
-const SAME_ELEMENT = ['same', 'different', 'unclear'];
-const CLEARER = ['old', 'new', 'equal'];
+const SAME_ELEMENT = new Set(['same', 'different', 'unclear']);
+const CLEARER = new Set(['old', 'new', 'equal']);
 
 function relativeDistance(a, b) {
   if (!a?.hint || !b?.hint) return null;
@@ -43,6 +43,23 @@ function pairScore(a, b) {
 function alignSteps(base, candidate) {
   const n = base.length;
   const m = candidate.length;
+  const score = alignmentScores(base, candidate);
+  const rows = [];
+  let i = 0;
+  let j = 0;
+  while (i < n || j < m) {
+    const row = nextRow(score, base, candidate, i, j);
+    rows.push(row);
+    if (row.base != null) i += 1;
+    if (row.candidate != null) j += 1;
+  }
+  return rows;
+}
+
+// score[i][j]: best alignment score of base[i..] and candidate[j..].
+function alignmentScores(base, candidate) {
+  const n = base.length;
+  const m = candidate.length;
   const score = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i -= 1) {
     for (let j = m - 1; j >= 0; j -= 1) {
@@ -54,36 +71,17 @@ function alignSteps(base, candidate) {
       );
     }
   }
-  const rows = [];
-  let i = 0;
-  let j = 0;
-  while (i < n || j < m) {
-    if (i < n && j < m) {
-      const pair = pairScore(base[i], candidate[j]);
-      if (pair != null && score[i][j] === pair + score[i + 1][j + 1]) {
-        rows.push({ base: i, candidate: j });
-        i += 1;
-        j += 1;
-        continue;
-      }
-      if (score[i][j] === score[i + 1][j]) {
-        rows.push({ base: i, candidate: null });
-        i += 1;
-        continue;
-      }
-      rows.push({ base: null, candidate: j });
-      j += 1;
-      continue;
-    }
-    if (i < n) {
-      rows.push({ base: i, candidate: null });
-      i += 1;
-    } else {
-      rows.push({ base: null, candidate: j });
-      j += 1;
-    }
-  }
-  return rows;
+  return score;
+}
+
+// One traceback step from (i, j): pair both, or skip one side.
+function nextRow(score, base, candidate, i, j) {
+  if (i >= base.length) return { base: null, candidate: j };
+  if (j >= candidate.length) return { base: i, candidate: null };
+  const pair = pairScore(base[i], candidate[j]);
+  if (pair != null && score[i][j] === pair + score[i + 1][j + 1]) return { base: i, candidate: j };
+  if (score[i][j] === score[i + 1][j]) return { base: i, candidate: null };
+  return { base: null, candidate: j };
 }
 
 /** Paired steps whose target descriptions differ and need the model's judgement. */
@@ -151,8 +149,8 @@ function readJudgements(data, pairs) {
     const id = Number(item?.id);
     if (!asked.has(id)) continue;
     judgements.set(id, {
-      sameElement: SAME_ELEMENT.includes(item.sameElement) ? item.sameElement : 'unclear',
-      clearer: CLEARER.includes(item.clearer) ? item.clearer : 'equal',
+      sameElement: SAME_ELEMENT.has(item.sameElement) ? item.sameElement : 'unclear',
+      clearer: CLEARER.has(item.clearer) ? item.clearer : 'equal',
       reason: clip(item.reason, 200),
     });
   }
@@ -201,31 +199,38 @@ function compareSteps(base, candidate, rows, judgements = new Map()) {
     };
     if (!a) return { ...out, verdict: 'added', reasons: [] };
     if (!b) return { ...out, verdict: 'missing', reasons: [] };
-    const reasons = [];
     const type = a.action.type;
-    if (POINTED.has(type) || a.target || b.target) {
-      const oldTarget = String(a.target || '').trim();
-      const newTarget = String(b.target || '').trim();
-      if (oldTarget !== newTarget) {
-        const judgement = judgements.get(index) || {
-          sameElement: 'unclear',
-          clearer: 'equal',
-          reason: '',
-        };
-        out.judgement = judgement;
-        if (judgement.sameElement !== 'same') reasons.push('description');
-      }
-      const distance = relativeDistance(a, b);
-      if (distance != null) {
-        out.distance = Math.round(distance * 1000) / 1000;
-        if (distance > MOVED_DISTANCE) reasons.push('position');
-      }
-    }
-    if (type === 'type' && !sameTyped(a, b)) reasons.push('typed');
-    if (type === 'key' && a.action.key !== b.action.key) reasons.push('key');
-    if (type === 'scroll' && a.action.direction !== b.action.direction) reasons.push('direction');
+    const reasons =
+      POINTED.has(type) || a.target || b.target
+        ? targetReasons(out, a, b, judgements.get(index))
+        : [];
+    reasons.push(...actionReasons(type, a, b));
     return { ...out, verdict: reasons.length ? 'unsharp' : 'stable', reasons };
   });
+}
+
+// Description and position of a pointed step; adds judgement and distance to the row.
+function targetReasons(out, a, b, judged) {
+  const reasons = [];
+  if (String(a.target || '').trim() !== String(b.target || '').trim()) {
+    const judgement = judged || { sameElement: 'unclear', clearer: 'equal', reason: '' };
+    out.judgement = judgement;
+    if (judgement.sameElement !== 'same') reasons.push('description');
+  }
+  const distance = relativeDistance(a, b);
+  if (distance != null) {
+    out.distance = Math.round(distance * 1000) / 1000;
+    if (distance > MOVED_DISTANCE) reasons.push('position');
+  }
+  return reasons;
+}
+
+// What a step of the given type carries besides its target: typed text, key, scroll direction.
+function actionReasons(type, a, b) {
+  if (type === 'type' && !sameTyped(a, b)) return ['typed'];
+  if (type === 'key' && a.action.key !== b.action.key) return ['key'];
+  if (type === 'scroll' && a.action.direction !== b.action.direction) return ['direction'];
+  return [];
 }
 
 function summarize(rows) {

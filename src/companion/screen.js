@@ -144,9 +144,14 @@ function coordinateHint(screen, mode = coordinateMode()) {
     : `Koordinaten in Pixeln des Bildes (${screen.width}x${screen.height}), [x, y], Ursprung oben links, Mittelpunkt des Elements.`;
 }
 
+// A coordinate below the screen size; a missing or non-numeric one is not on screen.
+function onScreen(value, size) {
+  return Number.isFinite(value) && value < size;
+}
+
 // Where the element was when the block was recorded: a hint only, the description decides.
 function nearHint(near, screen, mode) {
-  if (!near || !(near.x < screen.width) || !(near.y < screen.height)) return '';
+  if (!near || !onScreen(near.x, screen.width) || !onScreen(near.y, screen.height)) return '';
   const point =
     mode === 'norm1000'
       ? [Math.round((near.x / screen.width) * 1000), Math.round((near.y / screen.height) * 1000)]
@@ -159,118 +164,131 @@ function historyBlock(history = []) {
     .slice(-MAX_HISTORY)
     .map((entry) => clip(entry, 300))
     .filter(Boolean);
-  return items.length
-    ? `Bisherige Schritte (älteste zuerst):\n${items.map((item, i) => `${i + 1}. ${item}`).join('\n')}`
-    : 'Bisher wurden keine Schritte ausgeführt.';
+  if (!items.length) return 'Bisher wurden keine Schritte ausgeführt.';
+  const numbered = items.map((item, i) => String(i + 1) + '. ' + item).join('\n');
+  return `Bisherige Schritte (älteste zuerst):\n${numbered}`;
 }
 
-/** Builds the instruction for one task. */
-function buildPrompt(task, request, screen, mode = coordinateMode()) {
-  const hint = coordinateHint(screen, mode);
-  if (task === 'describe') {
-    return [
-      'Du siehst ein Bildschirmfoto einer Anwendung.',
-      DATA_NOTICE,
-      `Antworte nur mit JSON: {"summary": "höchstens drei Sätze, was die Ansicht zeigt", "visibleText": "wichtiger sichtbarer Text wörtlich, Tabellen zeilenweise mit | ", "elements": [{"label": "Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "point": [x, y]}]}.`,
-      `Nenne in "elements" bis zu ${MAX_ELEMENTS} bedienbare Elemente. ${hint}`,
-      request.instruction ? `Frage des Nutzers: ${clip(request.instruction, 1000)}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
-  }
-  if (task === 'locate') {
-    return [
-      'Du siehst ein Bildschirmfoto einer Anwendung.',
-      DATA_NOTICE,
-      `Finde dieses Element: ${clip(request.target, 300)}`,
-      `Antworte nur mit JSON: {"found": true|false, "label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "point": [x, y], "ambiguous": true|false}. ${hint}`,
-      'Setze found=false, wenn das Element nicht sichtbar ist; rate keine Position.',
-      request.purpose === 'type'
-        ? 'Dort soll Text eingegeben werden: gib die Mitte des Eingabefeldes selbst an (die Fläche, in die man tippt), nicht seine Beschriftung daneben oder darüber.'
-        : '',
-      request.purpose === 'scroll'
-        ? 'Dort soll gescrollt werden: gib einen Punkt mitten im scrollbaren Inhalt selbst an (in der Liste, dem Baum oder der Tabelle, zwischen den Einträgen), nicht die Beschriftung oder Überschrift darüber und nicht die Bildlaufleiste.'
-        : '',
-      nearHint(request.near, screen, mode),
-    ]
-      .filter(Boolean)
-      .join('\n');
-  }
-  if (task === 'describe_point') {
-    return [
-      'Du siehst ein Bildschirmfoto einer Anwendung.',
-      DATA_NOTICE,
-      `Der Nutzer hat bei Punkt [${request.point.x}, ${request.point.y}] geklickt (Pixel des Bildes, ${screen.width}x${screen.height}); die Stelle ist mit einem roten Kreis markiert.`,
-      'Beschreibe genau das Element im roten Kreis so, dass man es später auf einem ähnlichen Bildschirm wiederfindet: seine sichtbare Beschriftung wörtlich (bei Eingabefeldern die Beschriftung daneben), Art und Ort (z. B. "Menüeintrag Vertragssuche im geöffneten Menü Vertrag"). Den roten Kreis selbst nicht erwähnen.',
-      'Hat das Element einen eigenen sichtbaren Text (Schaltfläche, Listeneintrag, Reiter, Menüeintrag), gehört dieser Text wörtlich in "label" und in die Beschreibung. Eine Ortsangabe wie "unten rechts" oder "unter Zuletzt gestartet" ergänzt den Text nur und ersetzt ihn nie. Bei einem Symbol ohne Text beschreibe, was es darstellt (z. B. "Lupen-Symbol").',
-      request.purpose === 'scroll'
-        ? 'Hier wurde gescrollt: beschreibe nicht den einzelnen Eintrag, sondern den scrollbaren Bereich, in dem der Punkt liegt (z. B. "Liste unter der Beschriftung Element"), so dass man diesen Bereich wiederfindet.'
-        : '',
-      'Antworte nur mit JSON: {"label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "description": "wiederauffindbare Beschreibung", "effect": "none|navigation|data_change|unknown"}.',
-    ]
-      .filter(Boolean)
-      .join('\n');
-  }
-  if (task === 'instruct') {
-    return [
-      'Du assistierst einem Nutzer, der eine Anwendung bedient. Jeder Schritt wird ihm vorgeschlagen und erst nach seiner Bestätigung ausgeführt.',
-      DATA_NOTICE,
-      `Nachricht des Nutzers: ${clip(request.instruction, 1000)}`,
-      historyBlock(request.history),
-      'Ordne die Nachricht ein:',
-      '- "instruction": Der Nutzer sagt konkret, was zu tun ist (klicken, auswählen, ein Feld ausfüllen, eine Taste drücken), auch mehrere Schritte nacheinander. Gib genau diese Schritte in dieser Reihenfolge zurück, keinen zusätzlichen.',
-      '- "goal": Der Nutzer nennt ein Ziel, ohne die Schritte zu nennen. Gib keine Schritte zurück.',
-      '- "question": Der Nutzer fragt, was auf dem Bildschirm steht oder zu sehen ist. Beantworte sie in "answer" nur aus dem Sichtbaren.',
-      '- "block_start": Der Nutzer will einen neuen Baustein beginnen (eine Folge von Schritten, die gespeichert wird). Ein genannter Name gehört in "title", weitere Angaben zu Zweck oder Voraussetzungen in "note".',
-      '- "block_end": Der Nutzer will den gerade aufgezeichneten Baustein beenden. Angaben zu Zweck oder Einordnung gehören in "note".',
-      '- "block_next": Der Nutzer will den gerade aufgezeichneten Baustein beenden und gleich den nächsten beginnen, der dort anfängt, wo der vorige endet. Der Name des nächsten gehört in "title", Angaben zum beendeten in "note".',
-      request.blockOpen
-        ? 'Gerade wird ein Baustein aufgezeichnet. Eine Nachricht, die ihn abschließt (z. B. "fertig", "Baustein beenden"), ist block_end; schließt sie ihn ab und nennt den nächsten Baustein, ist sie block_next.'
-        : 'Gerade wird kein Baustein aufgezeichnet.',
-      'Regeln für Schritte: "target" beschreibt das Element so, dass man es auf dem dann aktuellen Bildschirm wiederfindet; keine Koordinaten. Schaltflächen, Menüs, Reiter und Einträge nennst du mit ihrer eigenen Beschriftung, wie der Nutzer sie nennt (z. B. "Schaltfläche Suche starten", "Menü Vertrag"). Nur ein Eingabefeld, das keine eigene Beschriftung trägt, beschreibst du über die Beschriftung daneben (z. B. "Eingabefeld neben der Beschriftung Zählpunkt"). Ein Feld ausfüllen oder einen Wert eintragen ist genau ein Schritt type mit dem Eingabefeld als target; es wird dabei angeklickt. Text übernimmst du wörtlich aus der Nachricht. Eine Taste ohne Element hat kein target. Ein Element, das erst nach einem vorherigen Schritt erscheint, nimmst du trotzdem auf; es wird vor seiner Ausführung gesucht. Keine Anmeldung und keine Passworteingabe.',
-      'Scrollen ist ein Schritt scroll; "target" ist der scrollbare Bereich selbst (z. B. "Liste unter Element"), nicht seine Beschriftung. Soll gescrollt werden, bis etwas sichtbar ist, gehört dieses Element in "until" (z. B. "Eintrag Werk_NETZ_SWU"); es wird dann so lange gescrollt, bis es zu sehen ist. Das ist ein einziger Schritt.',
-      REPLACE_NOTE,
-      `Antworte nur mit JSON: {"kind": "${MESSAGE_KINDS.join('|')}", "title": "nur bei block_start oder block_next", "note": "nur bei block_start, block_end oder block_next", "steps": [{"type": "${PLAN_STEP_TYPES.join('|')}", "target": "Beschriftung und Ort", "text": "nur bei type", "replace": true, "key": "nur bei key, z. B. Enter, Tab, Ctrl+S", "direction": "up|down, nur bei scroll", "until": "nur bei scroll: Element, das sichtbar werden soll", "effect": "${EFFECTS.join('|')}"}], "answer": "nur bei question", "observation": "was jetzt sichtbar ist, ein Satz"}.`,
-      '"effect" ist data_change, wenn der Schritt speichert, bucht, sendet, löscht, storniert, freigibt oder Daten ändert.',
-    ].join('\n');
-  }
-  if (task === 'capture_state') {
-    const known = (Array.isArray(request.knownStates) ? request.knownStates : []).slice(0, 60);
-    return [
-      'Du siehst ein Bildschirmfoto einer Anwendung. Halte fest, in welchem Zustand sie gerade ist, so dass man diesen Zustand später auf einem ähnlichen Bildschirm wiedererkennt.',
-      DATA_NOTICE,
-      'Ein Zustand beschreibt die Ansicht, nicht die Daten darin: welche Anwendung, welche Seite oder Maske, welcher Reiter aktiv ist, welche Dialoge offen sind. Merkmale sind dauerhafte Bestandteile dieser Ansicht: Fenster- oder Seitentitel, Menüs, Reiter, Überschriften, Beschriftungen von Feldern und Schaltflächen. Nicht dazu gehören Werte (Namen, Nummern, Beträge, Datumsangaben, Listeninhalte, Feldinhalte) und Status- oder Meldungstexte, die sich ändern.',
-      'Viele Masken einer Anwendung teilen denselben Rahmen (Seitenleiste, Kopfzeile, Suchfeld). Merkmale wie diese allein unterscheiden keine Ansicht. Nenne vor allem, was diese Ansicht von anderen derselben Anwendung unterscheidet: Titel der geöffneten Maske oder des aktiven Reiters im Inhaltsbereich, Überschriften, typische Feldbeschriftungen, offene Dialoge. Der Name nennt Anwendung und Maske, z. B. "Schleupen: Netznutzungsverträge Suche".',
-      known.length
-        ? `Bekannte Zustände:\n${known
-            .map(
-              (state) =>
-                `- id ${clip(state.id, 64)}: ${clip(state.name, 120)}${
-                  state.features?.length
-                    ? ` (Merkmale: ${state.features.map((f) => clip(f, 200)).join('; ')})`
-                    : ''
-                }${(Array.isArray(state.variants) ? state.variants : [])
-                  .slice(0, 3)
-                  .filter((list) => Array.isArray(list) && list.length)
-                  .map((list) => ` – oder so gesehen: ${list.map((f) => clip(f, 200)).join('; ')}`)
-                  .join('')}`
-            )
-            .join(
-              '\n'
-            )}\nEntspricht die Ansicht einem davon, gib dessen id in "matchId" an und übernimm seinen Namen; sonst ist "matchId" null. Steht bei einem Zustand "oder so gesehen", hat der Nutzer bestätigt, dass er auch so aussieht: passt die Ansicht zu einer dieser Merkmalslisten, ist es dieser Zustand. Ein bekannter Zustand passt nur, wenn auch der Inhaltsbereich übereinstimmt (gleiche Maske, gleicher aktiver Reiter, gleiche offene Dialoge); gleicher Anwendungsrahmen allein reicht nicht. Ein offener Dialog oder ein weiteres Fenster, das zu dem bekannten Zustand nicht gehört, oder ein fehlender, der dazu gehört, ist ein anderer Zustand.`
-        : 'Es sind noch keine Zustände bekannt; "matchId" ist null.',
-      // "seen" and "check" come first so the model compares before it decides on matchId.
-      `Antworte nur mit JSON: {"seen": "was die Ansicht ausmacht: Anwendung, Maske oder Seite, aktiver Reiter, offene Dialoge", "check": "${known.length ? 'Abgleich mit dem ähnlichsten bekannten Zustand: stimmen Maske, Reiter und offene Dialoge überein, was weicht ab?' : 'leer'}", "matchId": "id oder null", "name": "kurzer Name, z. B. Anwendung: Maske", "features": ["3 bis 6 sichtbare, dauerhafte Merkmale der Ansicht"], "description": "ein Satz"}.`,
-    ].join('\n');
-  }
-  if (task === 'verify') {
-    return [
-      'Du siehst ein Bildschirmfoto einer Anwendung.',
-      DATA_NOTICE,
-      `Prüfe auf dem Bild: ${clip(request.expectation, 1500)}`,
-      'Antworte nur mit JSON: {"matches": true|false, "observed": "was an dieser Stelle tatsächlich zu sehen ist, wörtlich"}. Setze matches=false, wenn du es nicht eindeutig erkennst.',
-    ].join('\n');
-  }
+function describePrompt({ request, hint }) {
+  return [
+    'Du siehst ein Bildschirmfoto einer Anwendung.',
+    DATA_NOTICE,
+    `Antworte nur mit JSON: {"summary": "höchstens drei Sätze, was die Ansicht zeigt", "visibleText": "wichtiger sichtbarer Text wörtlich, Tabellen zeilenweise mit | ", "elements": [{"label": "Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "point": [x, y]}]}.`,
+    `Nenne in "elements" bis zu ${MAX_ELEMENTS} bedienbare Elemente. ${hint}`,
+    request.instruction ? `Frage des Nutzers: ${clip(request.instruction, 1000)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function locatePrompt({ request, screen, hint, mode }) {
+  return [
+    'Du siehst ein Bildschirmfoto einer Anwendung.',
+    DATA_NOTICE,
+    `Finde dieses Element: ${clip(request.target, 300)}`,
+    `Antworte nur mit JSON: {"found": true|false, "label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "point": [x, y], "ambiguous": true|false}. ${hint}`,
+    'Setze found=false, wenn das Element nicht sichtbar ist; rate keine Position.',
+    request.purpose === 'type'
+      ? 'Dort soll Text eingegeben werden: gib die Mitte des Eingabefeldes selbst an (die Fläche, in die man tippt), nicht seine Beschriftung daneben oder darüber.'
+      : '',
+    request.purpose === 'scroll'
+      ? 'Dort soll gescrollt werden: gib einen Punkt mitten im scrollbaren Inhalt selbst an (in der Liste, dem Baum oder der Tabelle, zwischen den Einträgen), nicht die Beschriftung oder Überschrift darüber und nicht die Bildlaufleiste.'
+      : '',
+    nearHint(request.near, screen, mode),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function describePointPrompt({ request, screen }) {
+  return [
+    'Du siehst ein Bildschirmfoto einer Anwendung.',
+    DATA_NOTICE,
+    `Der Nutzer hat bei Punkt [${request.point.x}, ${request.point.y}] geklickt (Pixel des Bildes, ${screen.width}x${screen.height}); die Stelle ist mit einem roten Kreis markiert.`,
+    'Beschreibe genau das Element im roten Kreis so, dass man es später auf einem ähnlichen Bildschirm wiederfindet: seine sichtbare Beschriftung wörtlich (bei Eingabefeldern die Beschriftung daneben), Art und Ort (z. B. "Menüeintrag Vertragssuche im geöffneten Menü Vertrag"). Den roten Kreis selbst nicht erwähnen.',
+    'Hat das Element einen eigenen sichtbaren Text (Schaltfläche, Listeneintrag, Reiter, Menüeintrag), gehört dieser Text wörtlich in "label" und in die Beschreibung. Eine Ortsangabe wie "unten rechts" oder "unter Zuletzt gestartet" ergänzt den Text nur und ersetzt ihn nie. Bei einem Symbol ohne Text beschreibe, was es darstellt (z. B. "Lupen-Symbol").',
+    request.purpose === 'scroll'
+      ? 'Hier wurde gescrollt: beschreibe nicht den einzelnen Eintrag, sondern den scrollbaren Bereich, in dem der Punkt liegt (z. B. "Liste unter der Beschriftung Element"), so dass man diesen Bereich wiederfindet.'
+      : '',
+    'Antworte nur mit JSON: {"label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "description": "wiederauffindbare Beschreibung", "effect": "none|navigation|data_change|unknown"}.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function instructPrompt({ request }) {
+  return [
+    'Du assistierst einem Nutzer, der eine Anwendung bedient. Jeder Schritt wird ihm vorgeschlagen und erst nach seiner Bestätigung ausgeführt.',
+    DATA_NOTICE,
+    `Nachricht des Nutzers: ${clip(request.instruction, 1000)}`,
+    historyBlock(request.history),
+    'Ordne die Nachricht ein:',
+    '- "instruction": Der Nutzer sagt konkret, was zu tun ist (klicken, auswählen, ein Feld ausfüllen, eine Taste drücken), auch mehrere Schritte nacheinander. Gib genau diese Schritte in dieser Reihenfolge zurück, keinen zusätzlichen.',
+    '- "goal": Der Nutzer nennt ein Ziel, ohne die Schritte zu nennen. Gib keine Schritte zurück.',
+    '- "question": Der Nutzer fragt, was auf dem Bildschirm steht oder zu sehen ist. Beantworte sie in "answer" nur aus dem Sichtbaren.',
+    '- "block_start": Der Nutzer will einen neuen Baustein beginnen (eine Folge von Schritten, die gespeichert wird). Ein genannter Name gehört in "title", weitere Angaben zu Zweck oder Voraussetzungen in "note".',
+    '- "block_end": Der Nutzer will den gerade aufgezeichneten Baustein beenden. Angaben zu Zweck oder Einordnung gehören in "note".',
+    '- "block_next": Der Nutzer will den gerade aufgezeichneten Baustein beenden und gleich den nächsten beginnen, der dort anfängt, wo der vorige endet. Der Name des nächsten gehört in "title", Angaben zum beendeten in "note".',
+    request.blockOpen
+      ? 'Gerade wird ein Baustein aufgezeichnet. Eine Nachricht, die ihn abschließt (z. B. "fertig", "Baustein beenden"), ist block_end; schließt sie ihn ab und nennt den nächsten Baustein, ist sie block_next.'
+      : 'Gerade wird kein Baustein aufgezeichnet.',
+    'Regeln für Schritte: "target" beschreibt das Element so, dass man es auf dem dann aktuellen Bildschirm wiederfindet; keine Koordinaten. Schaltflächen, Menüs, Reiter und Einträge nennst du mit ihrer eigenen Beschriftung, wie der Nutzer sie nennt (z. B. "Schaltfläche Suche starten", "Menü Vertrag"). Nur ein Eingabefeld, das keine eigene Beschriftung trägt, beschreibst du über die Beschriftung daneben (z. B. "Eingabefeld neben der Beschriftung Zählpunkt"). Ein Feld ausfüllen oder einen Wert eintragen ist genau ein Schritt type mit dem Eingabefeld als target; es wird dabei angeklickt. Text übernimmst du wörtlich aus der Nachricht. Eine Taste ohne Element hat kein target. Ein Element, das erst nach einem vorherigen Schritt erscheint, nimmst du trotzdem auf; es wird vor seiner Ausführung gesucht. Keine Anmeldung und keine Passworteingabe.',
+    'Scrollen ist ein Schritt scroll; "target" ist der scrollbare Bereich selbst (z. B. "Liste unter Element"), nicht seine Beschriftung. Soll gescrollt werden, bis etwas sichtbar ist, gehört dieses Element in "until" (z. B. "Eintrag Werk_NETZ_SWU"); es wird dann so lange gescrollt, bis es zu sehen ist. Das ist ein einziger Schritt.',
+    REPLACE_NOTE,
+    `Antworte nur mit JSON: {"kind": "${MESSAGE_KINDS.join('|')}", "title": "nur bei block_start oder block_next", "note": "nur bei block_start, block_end oder block_next", "steps": [{"type": "${PLAN_STEP_TYPES.join('|')}", "target": "Beschriftung und Ort", "text": "nur bei type", "replace": true, "key": "nur bei key, z. B. Enter, Tab, Ctrl+S", "direction": "up|down, nur bei scroll", "until": "nur bei scroll: Element, das sichtbar werden soll", "effect": "${EFFECTS.join('|')}"}], "answer": "nur bei question", "observation": "was jetzt sichtbar ist, ein Satz"}.`,
+    '"effect" ist data_change, wenn der Schritt speichert, bucht, sendet, löscht, storniert, freigibt oder Daten ändert.',
+  ].join('\n');
+}
+
+const KNOWN_STATES_RULE =
+  'Entspricht die Ansicht einem davon, gib dessen id in "matchId" an und übernimm seinen Namen; sonst ist "matchId" null. Steht bei einem Zustand "oder so gesehen", hat der Nutzer bestätigt, dass er auch so aussieht: passt die Ansicht zu einer dieser Merkmalslisten, ist es dieser Zustand. Ein bekannter Zustand passt nur, wenn auch der Inhaltsbereich übereinstimmt (gleiche Maske, gleicher aktiver Reiter, gleiche offene Dialoge); gleicher Anwendungsrahmen allein reicht nicht. Ein offener Dialog oder ein weiteres Fenster, das zu dem bekannten Zustand nicht gehört, oder ein fehlender, der dazu gehört, ist ein anderer Zustand.';
+
+function featureList(features) {
+  return features.map((f) => clip(f, 200)).join('; ');
+}
+
+// One known state: id, name, its features and the variants the user confirmed.
+function knownStateLine(state) {
+  const features = state.features?.length ? ` (Merkmale: ${featureList(state.features)})` : '';
+  const variants = (Array.isArray(state.variants) ? state.variants : [])
+    .slice(0, 3)
+    .filter((list) => Array.isArray(list) && list.length)
+    .map((list) => ` – oder so gesehen: ${featureList(list)}`)
+    .join('');
+  return `- id ${clip(state.id, 64)}: ${clip(state.name, 120)}${features}${variants}`;
+}
+
+function knownStatesBlock(known) {
+  if (!known.length) return 'Es sind noch keine Zustände bekannt; "matchId" ist null.';
+  return `Bekannte Zustände:\n${known.map(knownStateLine).join('\n')}\n${KNOWN_STATES_RULE}`;
+}
+
+function captureStatePrompt({ request }) {
+  const known = (Array.isArray(request.knownStates) ? request.knownStates : []).slice(0, 60);
+  const check = known.length
+    ? 'Abgleich mit dem ähnlichsten bekannten Zustand: stimmen Maske, Reiter und offene Dialoge überein, was weicht ab?'
+    : 'leer';
+  return [
+    'Du siehst ein Bildschirmfoto einer Anwendung. Halte fest, in welchem Zustand sie gerade ist, so dass man diesen Zustand später auf einem ähnlichen Bildschirm wiedererkennt.',
+    DATA_NOTICE,
+    'Ein Zustand beschreibt die Ansicht, nicht die Daten darin: welche Anwendung, welche Seite oder Maske, welcher Reiter aktiv ist, welche Dialoge offen sind. Merkmale sind dauerhafte Bestandteile dieser Ansicht: Fenster- oder Seitentitel, Menüs, Reiter, Überschriften, Beschriftungen von Feldern und Schaltflächen. Nicht dazu gehören Werte (Namen, Nummern, Beträge, Datumsangaben, Listeninhalte, Feldinhalte) und Status- oder Meldungstexte, die sich ändern.',
+    'Viele Masken einer Anwendung teilen denselben Rahmen (Seitenleiste, Kopfzeile, Suchfeld). Merkmale wie diese allein unterscheiden keine Ansicht. Nenne vor allem, was diese Ansicht von anderen derselben Anwendung unterscheidet: Titel der geöffneten Maske oder des aktiven Reiters im Inhaltsbereich, Überschriften, typische Feldbeschriftungen, offene Dialoge. Der Name nennt Anwendung und Maske, z. B. "Schleupen: Netznutzungsverträge Suche".',
+    knownStatesBlock(known),
+    // "seen" and "check" come first so the model compares before it decides on matchId.
+    `Antworte nur mit JSON: {"seen": "was die Ansicht ausmacht: Anwendung, Maske oder Seite, aktiver Reiter, offene Dialoge", "check": "${check}", "matchId": "id oder null", "name": "kurzer Name, z. B. Anwendung: Maske", "features": ["3 bis 6 sichtbare, dauerhafte Merkmale der Ansicht"], "description": "ein Satz"}.`,
+  ].join('\n');
+}
+
+function verifyPrompt({ request }) {
+  return [
+    'Du siehst ein Bildschirmfoto einer Anwendung.',
+    DATA_NOTICE,
+    `Prüfe auf dem Bild: ${clip(request.expectation, 1500)}`,
+    'Antworte nur mit JSON: {"matches": true|false, "observed": "was an dieser Stelle tatsächlich zu sehen ist, wörtlich"}. Setze matches=false, wenn du es nicht eindeutig erkennst.',
+  ].join('\n');
+}
+
+function nextStepPrompt({ request, hint }) {
   return [
     'Du assistierst einem Nutzer, der eine Anwendung bedient. Du schlägst genau einen nächsten Schritt vor; der Nutzer bestätigt ihn, bevor er ausgeführt wird.',
     DATA_NOTICE,
@@ -282,23 +300,52 @@ function buildPrompt(task, request, screen, mode = coordinateMode()) {
   ].join('\n');
 }
 
+const PROMPTS = {
+  describe: describePrompt,
+  locate: locatePrompt,
+  describe_point: describePointPrompt,
+  instruct: instructPrompt,
+  capture_state: captureStatePrompt,
+  verify: verifyPrompt,
+};
+
+/** Builds the instruction for one task. */
+function buildPrompt(task, request, screen, mode = coordinateMode()) {
+  const hint = coordinateHint(screen, mode);
+  const build = PROMPTS[task] || nextStepPrompt;
+  return build({ request, screen, hint, mode });
+}
+
+// The text between the first pair of ``` fences (an optional "json" after the opening one).
+function fencedText(text) {
+  const open = text.indexOf('```');
+  if (open < 0) return null;
+  let from = open + 3;
+  if (text.slice(from, from + 4).toLowerCase() === 'json') from += 4;
+  const close = text.indexOf('```', from);
+  return close < 0 ? null : text.slice(from, close).trim();
+}
+
+function tryJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 function parseModelJson(raw) {
   const text = String(raw || '')
     .replace(/<think>[\s\S]*?<\/think>/gu, '')
     .trim();
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/iu);
-  const candidate = fenced ? fenced[1] : text;
-  try {
-    return JSON.parse(candidate);
-  } catch {
-    const object = candidate.match(/\{[\s\S]*\}/u);
-    if (!object) return null;
-    try {
-      return JSON.parse(object[0]);
-    } catch {
-      return null;
-    }
-  }
+  const candidate = fencedText(text) ?? text;
+  const parsed = tryJson(candidate);
+  if (parsed !== undefined) return parsed;
+  // The outermost object in surrounding prose.
+  const first = candidate.indexOf('{');
+  const last = candidate.lastIndexOf('}');
+  if (first < 0 || last < first) return null;
+  return tryJson(candidate.slice(first, last + 1)) ?? null;
 }
 
 function normalizeAction(action, screen, mode) {
@@ -310,25 +357,39 @@ function normalizeAction(action, screen, mode) {
     if (!point) return { type: 'none', target: out.target, invalid: 'point_outside_screen' };
     out.point = point;
   }
-  if (type === 'scroll') out.direction = action.direction === 'up' ? 'up' : 'down';
+  if (type === 'scroll') out.direction = scrollDirection(action);
+  const invalid = addTypedText(out, action) || addKey(out, action);
+  if (invalid) return { type: 'none', target: out.target, invalid };
+  // Typing goes into the focused field; a point, when given, is clicked first by the client.
   if (type === 'type') {
-    const text = String(action.text ?? '');
-    if (!text || text.length > MAX_TEXT || /[\r\n]/u.test(text)) {
-      return { type: 'none', target: out.target, invalid: 'text_not_allowed' };
-    }
-    out.text = text;
-    // Filling a field replaces its content unless the model explicitly says to append.
-    out.replace = action.replace !== false;
-    // Typing goes into the focused field; a point, when given, is clicked first by the client.
     const point = pointFromModel(action.point ?? [action.x, action.y], screen, mode);
     if (point) out.point = point;
   }
-  if (type === 'key') {
-    const key = normalizeKey(action.key);
-    if (!key) return { type: 'none', target: out.target, invalid: 'key_not_allowed' };
-    out.key = key;
-  }
   return out;
+}
+
+function scrollDirection(step) {
+  return step.direction === 'up' ? 'up' : 'down';
+}
+
+// The text of a type step; returns the reason when it is not allowed. Filling a field replaces
+// its content unless the model explicitly says to append.
+function addTypedText(out, step) {
+  if (out.type !== 'type') return null;
+  const text = String(step.text ?? '');
+  if (!text || text.length > MAX_TEXT || /[\r\n]/u.test(text)) return 'text_not_allowed';
+  out.text = text;
+  out.replace = step.replace !== false;
+  return null;
+}
+
+// The key of a key step; returns the reason when it is not allowed.
+function addKey(out, step) {
+  if (out.type !== 'key') return null;
+  const key = normalizeKey(step.key);
+  if (!key) return 'key_not_allowed';
+  out.key = key;
+  return null;
 }
 
 // One step of an instruction plan: a target description instead of a point, because the
@@ -339,25 +400,15 @@ function normalizePlanStep(step) {
   const out = { type: step.type, target: clip(step.target, MAX_LABEL) || null };
   if (TARGETED_ACTIONS.has(out.type) && !out.target) return { invalid: 'target_missing' };
   if (out.type === 'scroll') {
-    out.direction = step.direction === 'up' ? 'up' : 'down';
+    out.direction = scrollDirection(step);
     // "Scroll until X is visible": the companion scrolls step by step and stops at X.
     const until = clip(step.until, MAX_LABEL);
     if (until) out.until = until;
   }
-  if (out.type === 'type') {
-    const text = String(step.text ?? '');
-    if (!text || text.length > MAX_TEXT || /[\r\n]/u.test(text)) {
-      return { invalid: 'text_not_allowed' };
-    }
-    out.text = text;
-    out.replace = step.replace !== false;
-  }
-  if (out.type === 'key') {
-    const key = normalizeKey(step.key);
-    if (!key) return { invalid: 'key_not_allowed' };
-    out.key = key;
-    out.target = null;
-  }
+  const invalid = addTypedText(out, step) || addKey(out, step);
+  if (invalid) return { invalid };
+  // A key needs no element.
+  if (out.type === 'key') out.target = null;
   const effect = EFFECTS.includes(step.effect) ? step.effect : 'unknown';
   return { ...out, effect, caution: cautionFor(out, effect, { explicit: true }) };
 }
@@ -427,7 +478,9 @@ function interpretState(data, request) {
   const byName = name
     ? known.filter((state) => String(state.name || '').toLowerCase() === name.toLowerCase())
     : [];
-  const matchId = byId ? byId.id : byName.length === 1 ? byName[0].id : null;
+  let matchId = null;
+  if (byId) matchId = byId.id;
+  else if (byName.length === 1) matchId = byName[0].id;
   const features = (Array.isArray(data.features) ? data.features : [])
     .map((feature) => clip(feature, 200))
     .filter(Boolean)

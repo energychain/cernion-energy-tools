@@ -60,7 +60,7 @@
  *   finishJob       POST   /api/companion/jobs/:jobId/finish
  */
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 const { MoleculerClientError, MoleculerError } = require('moleculer').Errors;
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { getTenantId } = require('../src/tenant-context');
@@ -69,6 +69,26 @@ const screen = require('../src/companion/screen');
 const compare = require('../src/companion/compare');
 const flows = require('../src/companion/flows');
 const jobs = require('../src/companion/jobs');
+
+// What each analyze task needs besides the image; [task, missing(params), message, code].
+const ANALYZE_NEEDS = [
+  ['next_step', (p) => !p.goal, 'next_step needs a goal.', 'GOAL_REQUIRED'],
+  ['locate', (p) => !p.target, 'locate needs a target.', 'TARGET_REQUIRED'],
+  ['instruct', (p) => !p.instruction, 'instruct needs the instruction.', 'INSTRUCTION_REQUIRED'],
+  ['verify', (p) => !p.expectation, 'verify needs an expectation.', 'EXPECTATION_REQUIRED'],
+  [
+    'describe_point',
+    (p) => !p.point || p.point.x >= p.screen.width || p.point.y >= p.screen.height,
+    'describe_point needs a point on the screen.',
+    'POINT_REQUIRED',
+  ],
+];
+
+function checkAnalyzeParams(p) {
+  for (const [task, missing, message, code] of ANALYZE_NEEDS) {
+    if (p.task === task && missing(p)) throw new MoleculerClientError(message, 422, code);
+  }
+}
 
 const OPENAPI_TAG = 'Companion';
 const BLOCK_PREFIX = 'cb:';
@@ -156,7 +176,7 @@ const BLOCK_STEP = {
         key: { type: 'string', optional: true, max: 40 },
         text: { type: 'string', optional: true, max: 500 },
         replace: { type: 'boolean', optional: true },
-        variable: { type: 'string', optional: true, pattern: /^[A-Za-z][A-Za-z0-9_]{0,39}$/ },
+        variable: { type: 'string', optional: true, pattern: /^[A-Za-z]\w{0,39}$/ },
         direction: { type: 'enum', values: ['up', 'down'], optional: true },
         // scroll: the element to scroll to; replay scrolls until it is visible.
         until: { type: 'string', optional: true, max: 300 },
@@ -448,35 +468,7 @@ module.exports = {
       async handler(ctx) {
         const { tenantId } = guard(ctx);
         const p = ctx.params;
-        if (p.task === 'next_step' && !p.goal) {
-          throw new MoleculerClientError('next_step needs a goal.', 422, 'GOAL_REQUIRED');
-        }
-        if (p.task === 'locate' && !p.target) {
-          throw new MoleculerClientError('locate needs a target.', 422, 'TARGET_REQUIRED');
-        }
-        if (p.task === 'instruct' && !p.instruction) {
-          throw new MoleculerClientError(
-            'instruct needs the instruction.',
-            422,
-            'INSTRUCTION_REQUIRED'
-          );
-        }
-        if (p.task === 'verify' && !p.expectation) {
-          throw new MoleculerClientError(
-            'verify needs an expectation.',
-            422,
-            'EXPECTATION_REQUIRED'
-          );
-        }
-        if (p.task === 'describe_point') {
-          if (!p.point || p.point.x >= p.screen.width || p.point.y >= p.screen.height) {
-            throw new MoleculerClientError(
-              'describe_point needs a point on the screen.',
-              422,
-              'POINT_REQUIRED'
-            );
-          }
-        }
+        checkAnalyzeParams(p);
         const bytes = Buffer.from(p.image, 'base64');
         const size = screen.pngSize(bytes);
         if (size && (size.width !== p.screen.width || size.height !== p.screen.height)) {
@@ -1158,7 +1150,7 @@ module.exports = {
         const returnPathNamed = (name, type) => {
           if (!name) return null;
           const doc = blockDocs.find((d) => d.active !== false && sameName(d.name, name));
-          if (!doc || doc.fromAnywhere !== true) {
+          if (doc?.fromAnywhere !== true) {
             throw new MoleculerClientError(
               `“${name}” is not a return path of this connection.`,
               422,
@@ -1224,7 +1216,8 @@ module.exports = {
         const flows = await this.findDocs(tenantId, 'flow', ctx.params.connectionKey);
         const views = [];
         for (const doc of flows) views.push(await this.flowView(doc, tenantId, { steps: false }));
-        return { flows: views.sort((a, b) => a.name.localeCompare(b.name, 'de')) };
+        views.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+        return { flows: views };
       },
     },
 
