@@ -2312,6 +2312,34 @@ describe('a gate rewrite never empties a section (Uslar practice run on 91a5b6be
     const result = await authorityGate(draft, state, { llm, outbound: true });
     expect(result.reply).toContain(body);
   });
+
+  test('tells the rewrite whether the reply is a letter to a third party', async () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: { object: 'Rechnung', task: 'Abrechnung klären' },
+    });
+    const reply = `Die Abnahme liegt vor. ${'Belegt ist der berichtete Stand. '.repeat(10)}Die Reisekosten werden derzeit geprüft.`;
+    const passage = {
+      excerpt: 'Die Reisekosten werden derzeit geprüft.',
+      subject: 'status',
+      presentedAs: 'existing',
+      backing: '',
+    };
+    const payloads = [];
+    for (const outbound of [false, true]) {
+      const llm = {
+        generateStructured: jest
+          .fn()
+          .mockResolvedValueOnce({ statements: [passage] })
+          .mockImplementationOnce(async (_schema, prompt) => {
+            payloads.push(JSON.parse(prompt));
+            return { revisedReply: reply };
+          }),
+      };
+      await authorityGate(reply, state, { llm, outbound });
+    }
+    expect(payloads.map((payload) => payload.letter)).toEqual([false, true]);
+    expect(payloads[0].instruction).toMatch(/bei letter false/);
+  });
 });
 
 describe('a contradiction within one evidence item', () => {
