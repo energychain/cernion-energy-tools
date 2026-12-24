@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — The answer leaves the review day to its notice
+
+- In the third conversation UAT run the notice "Wiedervorlage vorgeschlagen: …" was appended in
+  every proposing turn, but twice the answer text above it still announced a review day "still to
+  be set". The view rule now leaves the review day to the notice (or a date the person named): the
+  answer text no longer calls it open, missing or still to be set.
+
 ## Unreleased — Refused tool calls and parameters are security events (SEC-007)
 
 - An instruction inside a document could make the planner ask for a tool outside the turn's
