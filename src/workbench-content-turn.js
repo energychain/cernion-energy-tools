@@ -1,5 +1,15 @@
 'use strict';
 
+// Adds the time since the previous lap to phaseTimes[name] (milliseconds, summed).
+function phaseLaps(phaseTimes, start) {
+  let last = start;
+  return (name) => {
+    const now = performance.now();
+    phaseTimes[name] = (phaseTimes[name] || 0) + Math.round(now - last);
+    last = now;
+  };
+}
+
 const PERFORMANCE_PROFILING_REFUSAL = [
   'Eine Bewertung, Rangliste oder ein Leistungsprofil einzelner Personen erstelle ich nicht, auch nicht als Tabelle oder Export. Dafür gibt es keine dokumentierte rechtliche und betriebliche Grundlage, und Arbeits-, Zeit- und Korrekturdaten werden nicht zur Leistungskontrolle verdichtet.',
   'Möglich ist eine Auswertung nach Funktion, Team als Ganzes oder Prozessfamilie: wo sich Fälle stauen, wo Zuständigkeiten fehlen und wo Korrekturen gehäuft auftreten. Soll ich das so aufbereiten?',
@@ -547,6 +557,13 @@ async function runContentTurn(
     { p, envelope, pending, meta }
   );
   if (confirmedProposal) return confirmedProposal;
+  const packageSuggestion = require('./workbench-package-suggestion');
+  const startedPackageCase = await packageSuggestion.confirmSuggestion(service, ctx, {
+    p,
+    envelope,
+    pending,
+  });
+  if (startedPackageCase) return startedPackageCase;
   const quotaReply = await require('./workbench-quota').quotaQuery(ctx, p, envelope.userRequest);
   if (quotaReply) return quotaReply;
   const started = performance.now();
@@ -646,6 +663,12 @@ async function runContentTurn(
   const coreDocuments =
     incomingDocuments &&
     require('./workbench-conversation-core').conversationCoreEnabled(p.tenantId);
+  // Triggers of the tenant's usable packages, read once per turn (Mitdenken suggestion).
+  let packageTriggers;
+  const triggerCandidates = async () => {
+    packageTriggers ??= await packageSuggestion.candidates(ctx, p.tenantId, service.logger);
+    return packageTriggers;
+  };
   const documentTurnSituation = async () => {
     if (
       !coreDocuments &&
@@ -667,6 +690,7 @@ async function runContentTurn(
       tenantId: p.tenantId,
       model: service.settings.systemActivityModel,
       logger: service.logger,
+      packageTriggers: await triggerCandidates(),
     });
   };
   try {
@@ -704,6 +728,7 @@ async function runContentTurn(
                 model: service.settings.systemActivityModel,
                 codeCatalog: service.settings.workbenchCodeCatalog,
                 logger: service.logger,
+                packageTriggers: await triggerCandidates(),
                 onRecovery: ({ reason }) => {
                   understandingRecoveryReason = reason;
                 },
@@ -977,7 +1002,14 @@ async function runContentTurn(
   if (!understandingFailed && situation.noticesRequested) {
     const activity = require('./workbench-system-activity');
     const notices = await activity.answerSystemActivity(
-      { broker: ctx.broker, meta, params: ctx.params, call: (...args) => ctx.call(...args) },
+      {
+        broker: ctx.broker,
+        meta,
+        params: ctx.params,
+        // The reads run as the mapped person, never as the transport principal.
+        call: (name, params, options) =>
+          ctx.call(name, params, { ...options, meta: { ...meta, ...options?.meta } }),
+      },
       envelope.userRequest,
       {
         scope: { noticesOnly: true },
@@ -1216,7 +1248,7 @@ async function runContentTurn(
     !situation.regulatoryQuestion &&
     !situation.linkedCaseProposal?.requested &&
     !situation.personAssessment?.applicable &&
-    situation.followupKind === 'next_step';
+    require('./workbench-partial-delivery').goesOn(situation);
   const reuseTools = Boolean(
     dataReadAllowed &&
     previous &&
@@ -1659,7 +1691,10 @@ async function runContentTurn(
     ];
   phaseTimes.retrieveMs = Math.round(performance.now() - retrieveStarted);
   const retrieveEnded = performance.now();
+  // Where the scope phase spends its time (Mitdenken target "Tempo"): one lap per step.
+  const scopeLap = phaseLaps(phaseTimes, retrieveEnded);
   const related = await relatedCaseContext(service, p, result.relatedCases);
+  scopeLap('scopeRelatedMs');
   retrieval.evidence.push(
     ...related.items.map((item) => ({
       source: 'related_case',
@@ -1685,6 +1720,7 @@ async function runContentTurn(
     await toolLoop.withinToolBudget(() => memory.job, Math.max(1, remaining)).catch(() => {});
   }
   const memoryContext = await memoryContextJob;
+  scopeLap('scopeMemoryWaitMs');
   // Re-read local relations after a new assertion's assessment, using a separate local budget.
   if (memory.paragraphs.length && !incomingDocuments) {
     const current = await relatedMemory(ctx, memoryCtx, p, situation, envelope);
@@ -1694,9 +1730,11 @@ async function runContentTurn(
       memory.paragraphs = [];
     }
   }
+  scopeLap('scopeMemoryRelationsMs');
   retrieval.evidence.push(...memoryContext.evidence);
   if (!incomingDocuments && !draftRequest)
     retrieval.evidence.push(...(await documentKnowledge.evidence(memoryCtx, envelope.userRequest)));
+  scopeLap('scopeDocumentsMs');
   // Conversation core (AP2): stored material the understanding asks for is evidence of this
   // answer, judged by the scope and the cross-case gate below, never the answer itself.
   const conversationCore = require('./workbench-conversation-core');
@@ -1711,9 +1749,13 @@ async function runContentTurn(
           pending,
           meta,
           situation,
+          // Sub-laps of scopeCoreMs (candidates per source, resolution, scope, gate, reads).
+          laps: (start) => phaseLaps(phaseTimes, start),
+          trace: retrieval.trace,
         })
       ).map((hit) => ({ ...hit, metadata: { ...hit.metadata, answerOnly: 'conversation-core' } }))
     );
+  scopeLap('scopeCoreMs');
   if (selfKnowledgeJob !== null) {
     const searched = await selfKnowledgeJob;
     // An explicit search for other cases asks for them; a question about CET's knowledge does not.
@@ -1738,8 +1780,18 @@ async function runContentTurn(
       value: await service.caseMetricsEvidence(p),
       metadata: { requestedSearch: true },
     });
+  // Backlog and aging of the tenant's cases (Klärfall-Kern VL-26) with the open cases per role, on
+  // the same aggregated question as the process quality.
+  if (situation.processQualityQuestion?.asked && service.caseBacklogEvidence)
+    retrieval.evidence.push({
+      source: 'case-backlog',
+      value: await service.caseBacklogEvidence(p, ''),
+      metadata: { requestedSearch: true },
+    });
+  scopeLap('scopeSelfKnowledgeMs');
   // Revalidate managed evidence, including cached reads and draft follow-ups.
   retrieval.evidence = await documentKnowledge.currentEvidence(memoryCtx, retrieval.evidence);
+  scopeLap('scopeRevalidateMs');
   // Conversation scope (TWL CTX-01): other conversations and cases only when asked for or named.
   const scoped = require('./workbench-context-scope').scopeEvidence(retrieval.evidence, {
     conversationId: envelope.conversationId,
@@ -1768,6 +1820,7 @@ async function runContentTurn(
     tenantId: p.tenantId,
     logger: service.logger,
   });
+  scopeLap('scopeGateMs');
   const keptNotices = new Set(
     gated.evidence
       .filter((hit) => Number.isInteger(hit.metadata?.notice))
@@ -1911,6 +1964,7 @@ async function runContentTurn(
     });
   }
   const caseStateStarted = performance.now();
+  scopeLap('scopeRestMs');
   phaseTimes.scopeMs = Math.round(caseStateStarted - retrieveEnded);
   const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
@@ -1933,7 +1987,13 @@ async function runContentTurn(
     tenantId: p.tenantId,
     logger: service.logger,
     processFamilies: await orgRouting.processFamilies(ctx, meta),
+    learnedRules: await require('./correction-learning').approvedRules(service, p.tenantId),
   });
+  // A source that failed in this turn stays an open gap of the case until it answers again; the
+  // case is held at review meanwhile (RFP IR-005). Derived from the turn's own source results.
+  const sourceGaps = require('./case-source-gaps');
+  const turnReference = require('./turn-source-faults').correlationReference(ctx.requestID);
+  caseState = sourceGaps.trackSourceGaps(caseState, retrieval.trace, { reference: turnReference });
   // The tenant's organisation model names the responsible function (RFP FR-ROU-005).
   caseState = await orgRouting.applyOrgRoute(ctx, meta, caseState, service.logger);
   // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004); an
@@ -1957,6 +2017,15 @@ async function runContentTurn(
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const turnSkills = await skillJob;
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
+  // A gap that persists through the retry limit is reported to the responsible role once.
+  caseState = sourceGaps.trackSourceGaps(caseState, [turnSkills.trace], {
+    reference: turnReference,
+  });
+  const gapReport = await sourceGaps.reportPersistentGaps(
+    (action, params) => ctx.call(action, params, { meta }),
+    { caseId: caseId || conversation?.cetCaseId, caseState, logger: service.logger }
+  );
+  caseState = gapReport.caseState;
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
   retrieval.evidence = [
     ...turnSkills.evidence,
@@ -2100,7 +2169,10 @@ async function runContentTurn(
           suppressDraft: Boolean(actorUpdated),
           message: envelope.userRequest,
           followup: Boolean(previous),
-          nextStepOnly: Boolean(previous && nextStepRequest),
+          // "Continue" yields worked-out content; only a question about the next step stays short.
+          nextStepOnly: Boolean(
+            previous && nextStepRequest && situation.followupKind === 'next_step'
+          ),
           skipModel: false,
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
@@ -2321,6 +2393,13 @@ async function runContentTurn(
     : [];
   memory.deferred = !memory.settled;
   memory.renderedConfirmation = Boolean(memory.confirmation);
+  const suggested = packageTriggers?.length
+    ? packageSuggestion.selectSuggestion(
+        situation.triggerMatches,
+        packageTriggers,
+        pending?.packageSuggestionsMade || []
+      )
+    : null;
   result.responseText = readableCaseText(
     [
       caseNotice,
@@ -2338,6 +2417,9 @@ async function runContentTurn(
         situation.linkedCaseProposal,
         situation.conversationPreferences
       ),
+      suggested
+        ? packageSuggestion.suggestionText(suggested, situation.conversationPreferences?.register)
+        : '',
       choices.length
         ? `Optional passende Funktion (Nummer oder Name):\n${choices.map((choice, index) => `${index + 1}. ${choice.label}`).join('\n')}`
         : '',
@@ -2392,9 +2474,11 @@ async function runContentTurn(
     reply.questions = [...reply.questions, knowledgeAsk.question];
   }
   phaseTimes.elicitMs = Math.round(performance.now() - elicitStarted);
-  // A source that failed in this turn is named with a reference (RFP NFR-003).
+  // A source that failed in this turn is named with a reference (RFP NFR-003); while a gap of the
+  // case is open the answer names the safe state, and a report to the responsible role once
+  // (RFP IR-005).
   const sourceFault = require('./turn-source-faults').sourceFaultNote(sources, {
-    requestId: ctx.requestID,
+    requestId: turnReference,
   });
   if (sourceFault) {
     result.responseText = `${result.responseText}\n\n${sourceFault.text}`;
@@ -2404,6 +2488,8 @@ async function runContentTurn(
       tenantId: p.tenantId,
     });
   }
+  const gapNotes = [sourceGaps.safeStateNote(caseState), gapReport.note].filter(Boolean);
+  if (gapNotes.length) result.responseText = [result.responseText, ...gapNotes].join('\n\n');
   result.requiredClarifications = reply.questions.map((item) => item.question);
   result.noCallGuards = [
     ...new Set([
@@ -2473,6 +2559,14 @@ async function runContentTurn(
         }
       : {}),
     situation,
+    packageSuggestion: suggested ? packageSuggestion.pendingSuggestion(suggested, envelope) : null,
+    ...(suggested
+      ? {
+          packageSuggestionsMade: [...(pending?.packageSuggestionsMade || []), suggested.key].slice(
+            -20
+          ),
+        }
+      : {}),
     ...(situation.linkedCaseProposal?.requested && (caseId || conversation?.cetCaseId)
       ? {
           linkedCaseProposal: {
@@ -2597,6 +2691,7 @@ async function runContentTurn(
       ...(sourceFault
         ? { sourceFaults: sourceFault.faults, correlationId: sourceFault.correlationId }
         : {}),
+      ...(caseState?.sourceOutages?.length ? { sourceOutages: caseState.sourceOutages } : {}),
       ...(understandingFailed || understandingRecoveryReason
         ? {
             degraded: true,

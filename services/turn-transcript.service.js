@@ -122,6 +122,39 @@ module.exports = {
         return view;
       },
     },
+    // Internal (protected): the structured outcome of the tenant's turns in [from, to), without
+    // message, answer, case, conversation or person; read by the weekly self-diagnosis.
+    diagnostics: {
+      visibility: 'protected',
+      params: {
+        tenantId: { type: 'string', min: 1, max: 200 },
+        from: { type: 'string', max: 40 },
+        to: { type: 'string', max: 40 },
+      },
+      async handler(ctx) {
+        const { tenantId, from, to } = ctx.params;
+        const start = prefix(tenantId);
+        const { rows } = await this.db.allDocs({
+          startkey: `${start}${from}`,
+          endkey: `${start}${to}`,
+          inclusive_end: false,
+          include_docs: true,
+        });
+        return rows
+          .map((row) => row.doc)
+          .filter((doc) => doc?.type === 'turn_transcript' && doc.tenantId === tenantId)
+          .map(transcripts.outcomeOf);
+      },
+    },
+
+    // Internal (protected): the tenants with recorded turns, one key lookup per tenant.
+    tenants: {
+      visibility: 'protected',
+      handler() {
+        return this.recordedTenants();
+      },
+    },
+
     // A short CPU profile of the process (src/cpu-profile.js) while a turn runs: why a turn is slow.
     // Code locations and sampled time only. `start` (seconds) begins one when none is running; read
     // access suffices, as the profile carries no data. Support or platform administration.
@@ -146,6 +179,20 @@ module.exports = {
   },
 
   methods: {
+    async recordedTenants(max = 1000) {
+      const tenants = [];
+      let startkey = 'tt:';
+      while (tenants.length < max) {
+        const { rows } = await this.db.allDocs({ startkey, endkey: 'tt:\uffff', limit: 1 });
+        const id = rows[0]?.id;
+        if (!id) break;
+        const encoded = id.slice(3, id.indexOf(':', 3));
+        tenants.push(decodeURIComponent(encoded));
+        startkey = `tt:${encoded}:\uffff`;
+      }
+      return tenants;
+    },
+
     async removeExpired(now = new Date().toISOString()) {
       const { docs } = await this.db.find({
         selector: { expiresAt: { $lt: now } },

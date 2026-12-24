@@ -19,6 +19,7 @@ const tracing = require('../src/tracing');
 const { mergeObservabilityContext } = require('../src/observability-context');
 const { rolesFromToken, gatewayForbidden } = require('../src/auth/token-policy');
 const { SUPPORTED_MODELS, GOVERNANCE_MODEL } = require('../src/openai-models');
+const { tenantProductModels } = require('../src/package-models');
 const { hasRole } = require('../src/auth/rbac');
 const { validateTenantId, isTenantAllowed } = require('../src/tenant-context');
 const {
@@ -29,6 +30,7 @@ const {
   isKnowledgeGatewayRequest,
   isChatDeliveryRequest,
   isSkillsRegistryReport,
+  requiresAuthenticatedCaller,
 } = require('../src/gateway-request-classifiers');
 const { createMcpHttpHandlers } = require('../src/mcp-transport');
 const { createOAuthHttpHandlers } = require('../src/oauth-server');
@@ -1119,7 +1121,11 @@ async function handleOpenAiModels(req, res) {
     verification?.valid && verification.type === 'gateway'
       ? {
           ...OPENAI_MODEL_CATALOG,
-          data: OPENAI_MODEL_CATALOG.data.filter((model) => model.id === GOVERNANCE_MODEL),
+          data: [
+            ...OPENAI_MODEL_CATALOG.data.filter((model) => model.id === GOVERNANCE_MODEL),
+            // Cernion-Chat products from the package catalog the tenant is offered.
+            ...(await tenantProductModels(this.broker, verification.tenantId)),
+          ],
         }
       : OPENAI_MODEL_CATALOG;
   res.setHeader('X-Cernion-Build', buildInfo().fingerprint);
@@ -3238,6 +3244,13 @@ module.exports = {
             if (tokenManagementAuthRequired) {
               throw new Errors.MoleculerClientError(
                 'Authentication required for token management endpoints.',
+                401,
+                'AUTH_REQUIRED'
+              );
+            }
+            if (requiresAuthenticatedCaller(requestPath)) {
+              throw new Errors.MoleculerClientError(
+                'Authentication required.',
                 401,
                 'AUTH_REQUIRED'
               );
