@@ -145,6 +145,7 @@ async function updateTurnCaseState({
   logger,
   lastAnswer = '',
   processFamilies = [],
+  actorId = null,
   learnedRules = [],
 }) {
   // Unreadable or partly read files of the turn stay open in the case (RFP FR-INT-005).
@@ -164,7 +165,7 @@ async function updateTurnCaseState({
           processFamilies,
           learnedRules,
         },
-        { tenantId }
+        { tenantId, actorId }
       )
     );
   } catch (error) {

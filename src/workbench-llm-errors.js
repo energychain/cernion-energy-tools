@@ -1,10 +1,50 @@
 'use strict';
 
 // Provider errors may echo prompt fragments. Log only known diagnostics, never payloads.
+// The provider's own reason for a rejected request is its leading clause after the SDK prefix
+// and the status (e.g. "The specified schema produces a constraint that has too many states for
+// serving"). Only that clause, and only as plain words: providers echo offending request values
+// after it, in quotes or after a colon, so URLs, quoted text, digits and the rest stay out.
+const PROVIDER_MESSAGE_MAX = 160;
+const QUOTE_PAIRS = new Map([
+  ['"', '"'],
+  ["'", "'"],
+  ['„', '“'],
+]);
+// Each quoted span becomes "…"; one pass, an unclosed quote stays as it is.
+function withoutQuoted(text) {
+  const unclosed = new Set();
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const close = QUOTE_PAIRS.get(text[i]);
+    const end = close && !unclosed.has(text[i]) ? text.indexOf(close, i + 1) : -1;
+    if (close && end < 0) unclosed.add(text[i]);
+    if (end < 0) {
+      out += text[i];
+      i += 1;
+    } else {
+      out += '…';
+      i = end + 1;
+    }
+  }
+  return out;
+}
+function providerMessage(raw) {
+  const unquoted = withoutQuoted(raw.replace(/https?:\/\/\S+/gu, ''));
+  const clause = unquoted
+    .slice(unquoted.lastIndexOf('] ') + 1)
+    .split(/[:;,.(]\s?/u)[0]
+    .replace(/\s+/gu, ' ')
+    .trim();
+  return /^[\p{L} …-]+$/u.test(clause) ? clause.slice(0, PROVIDER_MESSAGE_MAX) : '';
+}
+
 function llmErrorDetails(error) {
   const tenantQuota = error.type === 'LLM_QUOTA_EXCEEDED';
   const status = error.status || error.response?.status || error.code;
   const raw = String(error.message || '');
+  const reason = !tenantQuota && Number(status) >= 400 ? providerMessage(raw) : '';
   const message = tenantQuota
     ? 'CET tenant quota exceeded'
     : Number(status) === 429
@@ -29,6 +69,7 @@ function llmErrorDetails(error) {
       : {}),
     providerStatus: !tenantQuota && Number.isInteger(Number(status)) ? Number(status) : null,
     message,
+    ...(reason ? { providerMessage: reason } : {}),
     ...(error.outputLength !== undefined ? { outputLength: error.outputLength } : {}),
     ...(error.truncated !== undefined ? { truncated: error.truncated } : {}),
   };

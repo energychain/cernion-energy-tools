@@ -175,6 +175,9 @@ function createCaseState() {
     // Envelope values a person set or corrected (RFP FR-INT-003): value, previous value, who, with
     // which roles and when. They win over the model's classification, which stays in workIntent.
     envelopeCorrections: [],
+    // A person's review of one evidence item (RFP FR-EVI-003): confirmed or rejected, with reason,
+    // who, with which roles, when and the fingerprint of the reviewed content. Kept as events.
+    evidenceReviews: [],
     // Inputs CET could not or only partly read (RFP FR-INT-005), open until a readable version
     // of the same file arrives.
     inputIssues: [],
@@ -487,69 +490,122 @@ function applyDecisionUpdate(state, update, { idByRef, evidenceIds, now }) {
     state.decisions.push({ id: nextId('D', state.decisions), ...entry });
 }
 
-/**
- * Apply an LLM-proposed delta to the case state. Pure: returns a new state.
- */
-function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
-  const state = structuredClone(normalizeCaseState(previous));
-  state.turn = Number.isInteger(turn) ? turn : state.turn + 1;
-  const now = state.turn;
-  keepVersions(state, now);
+// The work intent of an update, normalised (one value per field; nothing guessed).
+function workIntentOf(intent, now) {
+  return {
+    object: text(intent.object),
+    task: text(intent.task),
+    requestedOutcome: text(intent.requestedOutcome),
+    role: text(intent.role),
+    consequenceOfMisframing: text(intent.consequenceOfMisframing),
+    ambiguous: intent.ambiguous === true,
+    separatingQuestion: intent.ambiguous === true ? text(intent.separatingQuestion) : '',
+    // Case envelope (RFP FR-INT-003): classification with its confidence and open mandatory
+    // information; a value no source or person gives stays empty, never guessed.
+    organisationRole: text(intent.organisationRole, 200),
+    processFamily: text(intent.processFamily, 200),
+    caseType: text(intent.caseType, 200),
+    urgency: oneOf(intent.urgency, URGENCY, 'offen'),
+    confidence: Number.isFinite(intent.confidence)
+      ? Math.min(1, Math.max(0, intent.confidence))
+      : null,
+    deadline: text(intent.deadline, 200),
+    deadlineDate: calendarDate(intent.deadlineDate),
+    missingMandatory: shortList(intent.missingMandatory, 6),
+    // Route recommendation (RFP FR-ROU-002): primary and alternative routes as named by the
+    // person or a source, the features carrying them and what stays open.
+    primaryRoute: text(intent.primaryRoute, 200),
+    alternativeRoutes: shortList(intent.alternativeRoutes, 4),
+    routeTriggers: shortList(intent.routeTriggers, 6),
+    openUncertainties: shortList(intent.openUncertainties, 6),
+    // Other plausible readings of the case (RFP FR-AI-008), most plausible first, each with
+    // the observed features that carry it.
+    alternativeReadings: (Array.isArray(intent.alternativeReadings)
+      ? intent.alternativeReadings
+      : []
+    )
+      .map((row) => ({ reading: text(row?.reading, 200), signals: shortList(row?.signals, 4) }))
+      .filter((row) => row.reading && row.signals.length)
+      .slice(0, 3),
+    revisedAtTurn: now,
+  };
+}
 
-  if (delta.workIntent && typeof delta.workIntent === 'object') {
-    const intent = delta.workIntent;
-    state.workIntent = {
-      object: text(intent.object),
-      task: text(intent.task),
-      requestedOutcome: text(intent.requestedOutcome),
-      role: text(intent.role),
-      consequenceOfMisframing: text(intent.consequenceOfMisframing),
-      ambiguous: intent.ambiguous === true,
-      separatingQuestion: intent.ambiguous === true ? text(intent.separatingQuestion) : '',
-      // Case envelope (RFP FR-INT-003): classification with its confidence and open mandatory
-      // information; a value no source or person gives stays empty, never guessed.
-      organisationRole: text(intent.organisationRole, 200),
-      processFamily: text(intent.processFamily, 200),
-      caseType: text(intent.caseType, 200),
-      urgency: oneOf(intent.urgency, URGENCY, 'offen'),
-      confidence: Number.isFinite(intent.confidence)
-        ? Math.min(1, Math.max(0, intent.confidence))
-        : null,
-      deadline: text(intent.deadline, 200),
-      deadlineDate: calendarDate(intent.deadlineDate),
-      missingMandatory: shortList(intent.missingMandatory, 6),
-      // Route recommendation (RFP FR-ROU-002): primary and alternative routes as named by the
-      // person or a source, the features carrying them and what stays open.
-      primaryRoute: text(intent.primaryRoute, 200),
-      alternativeRoutes: shortList(intent.alternativeRoutes, 4),
-      routeTriggers: shortList(intent.routeTriggers, 6),
-      openUncertainties: shortList(intent.openUncertainties, 6),
-      // Other plausible readings of the case (RFP FR-AI-008), most plausible first, each with
-      // the observed features that carry it.
-      alternativeReadings: (Array.isArray(intent.alternativeReadings)
-        ? intent.alternativeReadings
-        : []
-      )
-        .map((row) => ({ reading: text(row?.reading, 200), signals: shortList(row?.signals, 4) }))
-        .filter((row) => row.reading && row.signals.length)
-        .slice(0, 3),
-      revisedAtTurn: now,
-    };
+// One claim of an update: the same statement updates the current claim, otherwise it is added.
+function applyClaim(state, claim, { idByRef, evidenceIds, evidenceById, now }) {
+  const ids = resolveRefs(claim.evidenceRefs, idByRef, evidenceIds);
+  const proposed = oneOf(claim.basis, CLAIM_BASES, 'hypothesis');
+  // The same statement repeated in a later turn updates the current claim instead of adding one.
+  const same = state.claims.find(
+    (item) => !item.replacedBy && sameStatement(item.statement, claim.statement)
+  );
+  if (same && !claim.replacesClaimId) {
+    same.evidenceIds = [...new Set([...same.evidenceIds, ...ids])];
+    same.basis = claimBasis(proposed, same.evidenceIds, evidenceById);
+    same.central = same.central || claim.central === true;
+    return;
   }
+  const basis = claimBasis(proposed, ids, evidenceById);
+  const replaces = claim.replacesClaimId
+    ? state.claims.find((item) => item.id === claim.replacesClaimId && !item.replacedBy)
+    : null;
+  if (!replaces && state.claims.length >= LIMITS.claims) return;
+  const id = nextId('C', state.claims);
+  if (replaces) replaces.replacedBy = id;
+  state.claims.push({
+    id,
+    statement: text(claim.statement),
+    basis,
+    evidenceIds: ids,
+    scope: text(claim.scope, 200),
+    timeRef: text(claim.timeRef, 120),
+    central: claim.central === true,
+    // Resolved at view time: the hypothesis may be added later in the same delta.
+    dependsOn: list(claim.dependsOn).map((id) => text(id, 20)),
+    turn: now,
+  });
+}
 
-  if (Array.isArray(delta.routeFit)) {
-    state.routing = {
-      candidates: delta.routeFit.slice(0, 8).map((row) => ({
-        candidateId: text(row.candidateId, 120),
-        fit: oneOf(row.fit, ROUTE_FITS, 'unrelated'),
-        reason: text(row.reason),
-      })),
-      assessedAtTurn: now,
-    };
-  }
+// The route candidates the update assessed for this case.
+function routingOf(rows, now) {
+  return {
+    candidates: rows.slice(0, 8).map((row) => ({
+      candidateId: text(row.candidateId, 120),
+      fit: oneOf(row.fit, ROUTE_FITS, 'unrelated'),
+      reason: text(row.reason),
+    })),
+    assessedAtTurn: now,
+  };
+}
 
+// What the case must not do yet, and until when.
+function boundariesOf(rows) {
+  return rows.slice(0, LIMITS.boundaries).map((row) => ({
+    action: text(row.action, 300),
+    reason: text(row.reason, 300),
+    until: text(row.until, 300),
+  }));
+}
+
+// The result the person asked for (audience, purpose, form, sections, when it is done).
+function deliverableOf(deliverable, now) {
+  return {
+    audience: text(deliverable.audience, 200),
+    purpose: text(deliverable.purpose, 300),
+    format: text(deliverable.format, 200),
+    sections: list(deliverable.sections)
+      .slice(0, LIMITS.sections)
+      .map((row) => text(row, 200))
+      .filter(Boolean),
+    doneWhen: text(deliverable.doneWhen, 300),
+    turn: now,
+  };
+}
+
+// New evidence items of a case update, with the ids their refs resolve to.
+function addEvidence(state, items, { now, at, actorId }) {
   const idByRef = new Map();
-  for (const item of list(delta.evidence)) {
+  for (const item of list(items)) {
     if (state.evidence.length >= LIMITS.evidence) break;
     const id = nextId('E', state.evidence);
     if (item.ref) idByRef.set(String(item.ref), id);
@@ -561,44 +617,101 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
       timeRef: text(item.timeRef, 120),
       scope: text(item.scope, 200),
       turn: now,
+      // When the item entered the case and from whose turn (RFP FR-EVI-003); an item is never
+      // rewritten later, so both stay as first recorded.
+      capturedAt: at || new Date().toISOString(),
+      capturedBy: actorId ? String(actorId) : null,
     });
   }
+  return idByRef;
+}
+
+// One current value per subject; a later correction of the same subject replaces it.
+function applyCorrection(state, row, { idByRef, evidenceIds, now }) {
+  const subject = text(row.subject, 200);
+  const value = text(row.value, 300);
+  if (!subject || !value) return;
+  state.corrections = state.corrections.filter((item) => !sameStatement(item.subject, subject));
+  state.corrections.push({
+    subject,
+    value,
+    replaces: text(row.replaces, 300),
+    correctedBy: text(row.correctedBy, 200),
+    evidenceIds: resolveRefs(row.evidenceRefs, idByRef, evidenceIds),
+    turn: now,
+  });
+  state.corrections = state.corrections.slice(-LIMITS.corrections);
+}
+
+// A contradiction between evidence items, or null when it names too little evidence.
+function contradictionOf(row, { idByRef, evidenceIds, now }) {
+  const ids = resolveRefs([row.leftRef, row.rightRef], idByRef, evidenceIds);
+  const relation = oneOf(row.relation, RELATIONS, 'unresolved');
+  // Two values in one evidence item (a message relaying an own reading and a third party's
+  // report, a document with conflicting figures) are still a contradiction; it was dropped when
+  // both sides named the same evidence (UAT AI-006 reference case, 2026-12-17).
+  const withinOne = ids.length === 1 && WITHIN_ONE.has(relation) && text(row.difference);
+  if (ids.length < 2 && !withinOne) return null;
+  return {
+    evidenceIds: ids,
+    relation,
+    difference: text(row.difference),
+    consequence: text(row.consequence),
+    clarification: text(row.clarification),
+    turn: now,
+  };
+}
+
+// One proposed next action as the case keeps it.
+function nextActionOf(row, hypothesisIds) {
+  return {
+    actionId: text(row.actionId, 20),
+    scopeChangeReason: text(row.scopeChangeReason, 300),
+    reopenReason: text(row.reopenReason, 300),
+    action: text(row.action),
+    input: text(row.input),
+    role: text(row.role, 200),
+    expectedResult: text(row.expectedResult),
+    closureCriterion: text(row.closureCriterion),
+    kind: oneOf(row.kind, ACTION_KINDS, 'recommendation'),
+    dependsOn: list(row.dependsOn)
+      .map((id) => text(id, 20))
+      .filter((id) => hypothesisIds.has(id)),
+    searchSpace: text(row.searchSpace, 300),
+    period: text(row.period, 120),
+    method: text(row.method, 300),
+    returnFormat: text(row.returnFormat, 300),
+    stopCondition: text(row.stopCondition, 300),
+    allowedFollowUps: text(row.allowedFollowUps, 300),
+    blockedFollowUps: text(row.blockedFollowUps, 300),
+    controlDate: text(row.controlDate, 200),
+    controlDay: calendarDate(row.controlDay),
+    // Executed only with a tool result; the case update has none, so it stays a proposal.
+    executionStatus:
+      row.executionStatus === 'requested_by_person' ? 'requested_by_person' : 'proposed',
+  };
+}
+
+/**
+ * Apply an LLM-proposed delta to the case state. Pure: returns a new state.
+ */
+function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
+  const state = structuredClone(normalizeCaseState(previous));
+  state.turn = Number.isInteger(turn) ? turn : state.turn + 1;
+  const now = state.turn;
+  keepVersions(state, now);
+
+  if (delta.workIntent && typeof delta.workIntent === 'object')
+    state.workIntent = workIntentOf(delta.workIntent, now);
+
+  if (Array.isArray(delta.routeFit)) state.routing = routingOf(delta.routeFit, now);
+
+  const idByRef = addEvidence(state, delta.evidence, { now, at, actorId });
   const evidenceById = new Map(state.evidence.map((item) => [item.id, item]));
   const evidenceIds = new Set(evidenceById.keys());
 
-  for (const claim of list(delta.claims)) {
-    const ids = resolveRefs(claim.evidenceRefs, idByRef, evidenceIds);
-    const proposed = oneOf(claim.basis, CLAIM_BASES, 'hypothesis');
-    // The same statement repeated in a later turn updates the current claim instead of adding one.
-    const same = state.claims.find(
-      (item) => !item.replacedBy && sameStatement(item.statement, claim.statement)
-    );
-    if (same && !claim.replacesClaimId) {
-      same.evidenceIds = [...new Set([...same.evidenceIds, ...ids])];
-      same.basis = claimBasis(proposed, same.evidenceIds, evidenceById);
-      same.central = same.central || claim.central === true;
-      continue;
-    }
-    const basis = claimBasis(proposed, ids, evidenceById);
-    const replaces = claim.replacesClaimId
-      ? state.claims.find((item) => item.id === claim.replacesClaimId && !item.replacedBy)
-      : null;
-    if (!replaces && state.claims.length >= LIMITS.claims) continue;
-    const id = nextId('C', state.claims);
-    if (replaces) replaces.replacedBy = id;
-    state.claims.push({
-      id,
-      statement: text(claim.statement),
-      basis,
-      evidenceIds: ids,
-      scope: text(claim.scope, 200),
-      timeRef: text(claim.timeRef, 120),
-      central: claim.central === true,
-      // Resolved at view time: the hypothesis may be added later in the same delta.
-      dependsOn: list(claim.dependsOn).map((id) => text(id, 20)),
-      turn: now,
-    });
-  }
+  for (const claim of list(delta.claims))
+    applyClaim(state, claim, { idByRef, evidenceIds, evidenceById, now });
 
   for (const update of list(delta.hypothesisUpdates))
     applyHypothesisUpdate(state, update, { turn: now, idByRef, evidenceIds });
@@ -611,40 +724,11 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
     applyRoleUpdate(state, update, { idByRef, evidenceIds, now });
   for (const update of list(delta.decisionUpdates))
     applyDecisionUpdate(state, update, { idByRef, evidenceIds, now });
-  if (Array.isArray(delta.boundaries))
-    state.boundaries = delta.boundaries.slice(0, LIMITS.boundaries).map((row) => ({
-      action: text(row.action, 300),
-      reason: text(row.reason, 300),
-      until: text(row.until, 300),
-    }));
-  for (const row of list(delta.corrections)) {
-    const subject = text(row.subject, 200);
-    const value = text(row.value, 300);
-    if (!subject || !value) continue;
-    // One current value per subject; a later correction of the same subject replaces it.
-    state.corrections = state.corrections.filter((item) => !sameStatement(item.subject, subject));
-    state.corrections.push({
-      subject,
-      value,
-      replaces: text(row.replaces, 300),
-      correctedBy: text(row.correctedBy, 200),
-      evidenceIds: resolveRefs(row.evidenceRefs, idByRef, evidenceIds),
-      turn: now,
-    });
-    state.corrections = state.corrections.slice(-LIMITS.corrections);
-  }
+  if (Array.isArray(delta.boundaries)) state.boundaries = boundariesOf(delta.boundaries);
+  for (const row of list(delta.corrections))
+    applyCorrection(state, row, { idByRef, evidenceIds, now });
   if (delta.deliverable?.requested === true)
-    state.deliverable = {
-      audience: text(delta.deliverable.audience, 200),
-      purpose: text(delta.deliverable.purpose, 300),
-      format: text(delta.deliverable.format, 200),
-      sections: list(delta.deliverable.sections)
-        .slice(0, LIMITS.sections)
-        .map((row) => text(row, 200))
-        .filter(Boolean),
-      doneWhen: text(delta.deliverable.doneWhen, 300),
-      turn: now,
-    };
+    state.deliverable = deliverableOf(delta.deliverable, now);
 
   // RFP AI-001: the generated update passes the rules of the case state (cited evidence, card,
   // station that never falls back) before it is kept.
@@ -657,24 +741,10 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
   keepArtifact(state, delta.artifactUpdate, now);
   keepResolution(state, delta.resolutionValue, now);
 
-  for (const row of list(delta.crossEvidence)) {
-    const ids = resolveRefs([row.leftRef, row.rightRef], idByRef, evidenceIds);
-    const relation = oneOf(row.relation, RELATIONS, 'unresolved');
-    // Two values in one evidence item (a message relaying an own reading and a third party's
-    // report, a document with conflicting figures) are still a contradiction; it was dropped when
-    // both sides named the same evidence (UAT AI-006 reference case, 2026-12-17).
-    const withinOne = ids.length === 1 && WITHIN_ONE.has(relation) && text(row.difference);
-    if (ids.length < 2 && !withinOne) continue;
-    state.contradictions.push({
-      evidenceIds: ids,
-      relation,
-      difference: text(row.difference),
-      consequence: text(row.consequence),
-      clarification: text(row.clarification),
-      turn: now,
-    });
-  }
-  state.contradictions = state.contradictions.slice(-LIMITS.contradictions);
+  const contradictions = list(delta.crossEvidence)
+    .map((row) => contradictionOf(row, { idByRef, evidenceIds, now }))
+    .filter(Boolean);
+  state.contradictions = [...state.contradictions, ...contradictions].slice(-LIMITS.contradictions);
 
   if (Array.isArray(delta.openQuestions))
     state.openQuestions = delta.openQuestions.slice(0, LIMITS.openQuestions).map((row) => ({
@@ -686,32 +756,7 @@ function applyCaseUpdate(previous, delta = {}, { turn } = {}) {
   if (Array.isArray(delta.nextActions))
     state.nextActions = keepActionScopes(
       state,
-      delta.nextActions.slice(0, LIMITS.nextActions).map((row) => ({
-        actionId: text(row.actionId, 20),
-        scopeChangeReason: text(row.scopeChangeReason, 300),
-        reopenReason: text(row.reopenReason, 300),
-        action: text(row.action),
-        input: text(row.input),
-        role: text(row.role, 200),
-        expectedResult: text(row.expectedResult),
-        closureCriterion: text(row.closureCriterion),
-        kind: oneOf(row.kind, ACTION_KINDS, 'recommendation'),
-        dependsOn: list(row.dependsOn)
-          .map((id) => text(id, 20))
-          .filter((id) => hypothesisIds.has(id)),
-        searchSpace: text(row.searchSpace, 300),
-        period: text(row.period, 120),
-        method: text(row.method, 300),
-        returnFormat: text(row.returnFormat, 300),
-        stopCondition: text(row.stopCondition, 300),
-        allowedFollowUps: text(row.allowedFollowUps, 300),
-        blockedFollowUps: text(row.blockedFollowUps, 300),
-        controlDate: text(row.controlDate, 200),
-        controlDay: calendarDate(row.controlDay),
-        // Executed only with a tool result; the case update has none, so it stays a proposal.
-        executionStatus:
-          row.executionStatus === 'requested_by_person' ? 'requested_by_person' : 'proposed',
-      })),
+      delta.nextActions.slice(0, LIMITS.nextActions).map((row) => nextActionOf(row, hypothesisIds)),
       now
     );
   syncRecommendations(state, delta, { turn: now });
@@ -1559,7 +1604,7 @@ const UPDATE_INSTRUCTION = [
   'Du führst den Fallzustand eines Arbeitsfalls wie ein erfahrener Kollege. Antworte ausschließlich als JSON nach Schema.',
   'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit und passt eine Familie daraus fachlich zum Gegenstand des Falls, wörtlich diese; passt keine, nie die nächstbeste daraus, sondern die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist des Falls, sonst leer; ein Termin, zu dem ein Auftrag wieder vorgelegt oder nachgehalten werden soll, ist keine Frist des Falls, sondern controlDate dieses Auftrags), deadlineDate (der Kalendertag dieser Frist als JJJJ-MM-TT, nur wenn deadline Tag, Monat und Jahr nennt, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). alternativeReadings: weitere plausible Deutungen des Falls neben caseType und processFamily, wenn Merkmale aus Nachricht oder Quellen in verschiedene Richtungen weisen, die plausibelste zuerst; reading die Deutung, signals die beobachteten Merkmale, die sie stützen; ohne solche Merkmale leer. Was weder Person noch Quelle tragen, bleibt leer oder offen.',
   'routeFit: Bewerte jeden Kandidaten in candidates danach, ob er den Auftrag tatsächlich bearbeitet (fits), nur teilweise (partial) oder einen anderen Auftrag (unrelated). Gemeinsame Begriffe allein sind keine Passung.',
-  'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person; jede Sachangabe in ihrer Nachricht (etwa eine berichtete Zahlung, Mitteilung oder Beobachtung) ist eigene Evidenz mit Quelle Nachricht der Person, auch wenn zugleich ein Dokument geliefert wird, und eine Aussage dazu zitiert diese ref; source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich.',
+  'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person; jede Sachangabe in ihrer Nachricht (etwa eine berichtete Zahlung, Mitteilung oder Beobachtung) ist eigene Evidenz mit Quelle Nachricht der Person, auch wenn zugleich ein Dokument geliefert wird, und eine Aussage dazu zitiert diese ref; source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich. Eine relative Zeitangabe (etwa heute, gestern, letzte Woche) steht in content und timeRef so, wie sie gesagt wurde, und wird nicht in ein Datum umgerechnet; die Erfassungszeit hält capturedAt fest.',
   'claims: Nur neue oder geänderte wesentliche Aussagen dieses Turns (bestehende Aussagen aus caseState nicht wiederholen), je mit basis und evidenceRefs (neue refs oder bestehende E-ids). source_observed oder confirmed nur, wenn genau diese Aussage samt Zeitbezug und Reichweite in der zitierten Evidenz steht; eine Nutzerangabe bleibt user_reported, eine Folgerung derived, Unbelegtes hypothesis. Ersetzt eine Aussage eine frühere, setze replacesClaimId. central für die Kernaussagen.',
   'hypothesisUpdates: Prüfe jede bestehende Hypothese gegen die neue Evidenz. Widerspricht neue Evidenz, setze refuted; löst eine neue Hypothese sie ab, superseded mit supersededBy; Begründung in reason mit evidenceRefs. Eine widerlegte oder ersetzte Hypothese darf nur mit neuer Evidenz wieder open oder supported werden. Neue Hypothesen ohne hypothesisId.',
   'crossEvidence: Vergleiche entscheidungsrelevante Angaben verschiedener Quellen zum selben Objekt (Kennungen, Zeiträume, Status, Bezugsrahmen): agrees, contradicts, not_comparable, outdated oder unresolved, mit dem konkreten Unterschied, seiner fachlichen Auswirkung und der nötigen Klärung. Ähnliche Bezeichnungen nicht vorschnell gleichsetzen.',
@@ -1803,7 +1848,10 @@ async function updateCaseState(previous, input = {}, options = {}) {
     !methodQuoted({ card: artifact.artifact, quote: artifact.quote }, input)
   )
     checked.artifactUpdate = { ...artifact, set: false };
-  return keepRuleRefs(applyCaseUpdate(state, checked, { turn: state.turn + 1 }), applied);
+  return keepRuleRefs(
+    applyCaseUpdate(state, checked, { turn: state.turn + 1, actorId: options.actorId }),
+    applied
+  );
 }
 
 const literal = (value) => statementKey(value);
@@ -3090,6 +3138,7 @@ async function appendCaseSections(answer, state, options = {}) {
     // Closing, a blocked closure and reopening are always reported (src/case-core.js).
     require('./case-core').lifecycleNotice(state),
     require('./case-core').meetingNotice(state),
+    require('./case-core').reviewNotice(state),
     options.envelope ? envelopeSection(state) : '',
     options.ordered ? '' : routeNoteSection(state),
     artifact,
@@ -3118,9 +3167,9 @@ const SOURCE_GAP_BLOCKED = 'bestätigte Einordnung oder Route, solange eine Quel
 const READINESS_RULES_VERSION = 'readiness-2';
 function readinessOf(state) {
   const s = state || {};
-  const observed = list(s.evidence).some((row) =>
-    ['source_observed', 'confirmed'].includes(row.kind)
-  );
+  // RFP FR-EVI-003: an item seen in a source or confirmed supports the case unless a review rejected
+  // it. A missing validity scope is marked in the provenance view, not here (scope fill rate first).
+  const observed = evidenceSupports(s);
   const contested = list(s.contradictions).filter((row) =>
     ['contradicts', 'unresolved'].includes(row.relation)
   );
@@ -3173,6 +3222,15 @@ function readinessOf(state) {
     ruleVersion: READINESS_RULES_VERSION,
     computedAtTurn: Number.isInteger(s.turn) ? s.turn : null,
   };
+}
+
+// Whether one evidence item supports readiness: seen in a source or confirmed, and not rejected by
+// a review.
+function evidenceSupports(state) {
+  const reviews = latestEvidenceReviews(state);
+  return list(state?.evidence).some((row) =>
+    VERIFYING_KINDS.has(reliabilityOf(row, reviewOf(row, reviews)))
+  );
 }
 
 // The readiness of the case as a fixed block after the answer (RFP FR-GAT-005, FR-EVI-004/005):
@@ -3469,20 +3527,91 @@ const contentFingerprint = (content) =>
     .update(String(content ?? ''))
     .digest('hex')
     .slice(0, 16);
+// RFP FR-EVI-003: every evidence item names its source, capture time, validity scope, reliability
+// and responsible role. Reliability follows from what the case records about the item (its kind
+// and a person's review), never from its wording; the role comes from the person who confirmed
+// it or from the case's own route, otherwise it stays empty and is listed as missing.
+const RELIABILITY_KINDS = new Set(EVIDENCE_KINDS);
+const EVIDENCE_REVIEW_DECISIONS = new Set(['confirmed', 'rejected']);
+const EVIDENCE_REVIEW_LIMIT = 120;
+function latestEvidenceReviews(state) {
+  const latest = new Map();
+  for (const row of list(state?.evidenceReviews)) latest.set(row.evidenceId, row);
+  return latest;
+}
+// A review holds only for the content it reviewed.
+function reviewOf(item, reviews) {
+  const review = reviews.get(item.id);
+  return review && review.fingerprint === contentFingerprint(item.content) ? review : null;
+}
+function reliabilityOf(item, review) {
+  if (review) return review.decision;
+  return RELIABILITY_KINDS.has(item?.kind) ? item.kind : 'unknown';
+}
+function responsibleRoleOf(review, route) {
+  const confirmedBy = review?.decision === 'confirmed' && (review.role || list(review.roles)[0]);
+  if (confirmedBy) return { role: confirmedBy, basis: 'confirmation' };
+  if (route?.primary && !route.provisional && !route.ownerGap)
+    return { role: route.primary, basis: 'case_route' };
+  return { role: null, basis: null };
+}
+function evidenceOrigin(item, review, route) {
+  const reliability = reliabilityOf(item, review);
+  const responsible = responsibleRoleOf(review, route);
+  const scope = item.scope || null;
+  const capturedAt = item.capturedAt || null;
+  const missing = [
+    item.source ? '' : 'source',
+    capturedAt ? '' : 'capturedAt',
+    scope ? '' : 'scope',
+    reliability === 'unknown' ? 'reliability' : '',
+    responsible.role ? '' : 'responsibleRole',
+  ].filter(Boolean);
+  return {
+    capturedAt,
+    scope,
+    reliability,
+    responsibleRole: responsible.role,
+    responsibleRoleBasis: responsible.basis,
+    reviewId: review?.id || null,
+    status: missing.length ? 'incomplete' : 'complete',
+    missing,
+    supportsReadiness: VERIFYING_KINDS.has(reliability),
+  };
+}
 function provenanceOf(state, { turn } = {}) {
   const inTurn = (row) => turn === undefined || row.turn === turn;
+  const reviews = latestEvidenceReviews(state);
+  const route = envelopeOf(state).route;
   const evidence = list(state?.evidence)
     .filter(inTurn)
-    .map(({ id, kind, source, content, timeRef, turn: at }) => ({
-      id,
-      kind,
-      layer: PROVENANCE_LAYERS[kind] || 'human_addition',
-      source,
-      content,
-      fingerprint: contentFingerprint(content),
-      timeRef,
-      turn: at,
+    .map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      layer: PROVENANCE_LAYERS[item.kind] || 'human_addition',
+      source: item.source,
+      content: item.content,
+      fingerprint: contentFingerprint(item.content),
+      timeRef: item.timeRef,
+      turn: item.turn,
+      ...evidenceOrigin(item, reviewOf(item, reviews), route),
     }));
+  const evidenceReviews = list(state?.evidenceReviews)
+    .filter(inTurn)
+    .map(
+      ({ id, evidenceId, fingerprint, decision, reason, actorId, roles, role, at, turn: t }) => ({
+        id,
+        evidenceId,
+        fingerprint,
+        decision,
+        reason,
+        actorId,
+        roles: list(roles),
+        role: role || null,
+        at,
+        turn: t,
+      })
+    );
   const claims = list(state?.claims)
     .filter(inTurn)
     .map(({ id, statement, basis, evidenceIds, replacedBy, turn: at }) => ({
@@ -3515,7 +3644,7 @@ function provenanceOf(state, { turn } = {}) {
       evidenceIds: list(evidenceIds),
       turn: at,
     }));
-  return { evidence, claims, corrections };
+  return { evidence, claims, corrections, evidenceReviews };
 }
 
 function envelopeOf(state) {
@@ -3611,17 +3740,22 @@ function correctedIntent(state) {
 
 // The pending turn keeps its own copy of the case state for 30 minutes; corrections and reviews
 // made meanwhile through the case API live in the stored state and are carried over.
+// Evidence reviews (RFP FR-EVI-003) are carried over the same way.
+function mergedById(own, stored) {
+  const byId = new Map(list(own).map((row) => [row.id || row.at, row]));
+  for (const row of stored) byId.set(row.id, { ...byId.get(row.id), ...row });
+  return [...byId.values()].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
 function withStoredCorrections(state, stored) {
   const extra = list(stored?.envelopeCorrections).filter((row) => row.id);
-  if (!state || !extra.length) return state;
-  const byId = new Map(list(state.envelopeCorrections).map((row) => [row.id || row.at, row]));
-  for (const row of extra) byId.set(row.id, { ...byId.get(row.id), ...row });
-  return {
-    ...state,
-    envelopeCorrections: [...byId.values()]
-      .sort((a, b) => String(a.at).localeCompare(String(b.at)))
-      .slice(-50),
-  };
+  const reviews = list(stored?.evidenceReviews).filter((row) => row.id);
+  if (!state || (!extra.length && !reviews.length)) return state;
+  const next = { ...state };
+  if (extra.length)
+    next.envelopeCorrections = mergedById(state.envelopeCorrections, extra).slice(-50);
+  if (reviews.length)
+    next.evidenceReviews = mergedById(state.evidenceReviews, reviews).slice(-EVIDENCE_REVIEW_LIMIT);
+  return next;
 }
 
 // Kinds of reason for a correction (RFP FR-UI-004: structured reason).
@@ -3666,9 +3800,46 @@ function correctionConsequences(before, after) {
   };
 }
 
-function nextCorrectionId(rows) {
-  const numbers = rows.map((row) => Number(String(row.id || '').slice(3)) || 0);
-  return `EC-${Math.max(0, ...numbers) + 1}`;
+function nextCorrectionId(rows, prefix = 'EC-') {
+  const numbers = rows.map((row) => Number(String(row.id || '').slice(prefix.length)) || 0);
+  return `${prefix}${Math.max(0, ...numbers) + 1}`;
+}
+
+// A person confirms or rejects one evidence item (RFP FR-EVI-003), with reason. The review is its
+// own event bound to the fingerprint of the reviewed content; the item itself stays unchanged. The
+// person from whose turn the item entered the case does not review it (four eyes, as for
+// corrections); an item recorded without that person can be reviewed by anyone allowed.
+function reviewEvidenceItem(
+  state,
+  { evidenceId, decision, reason = '', actorId, roles = [], role = '', at }
+) {
+  const s = normalizeCaseState(state);
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+  const item = s.evidence.find((row) => row.id === evidenceId);
+  if (!item) throw fail('EVIDENCE_NOT_FOUND', `Unknown evidence ${evidenceId}`);
+  if (item.separatedTo)
+    throw fail('EVIDENCE_SEPARATED', `Evidence ${evidenceId} was moved to another case`);
+  if (!EVIDENCE_REVIEW_DECISIONS.has(decision))
+    throw fail('EVIDENCE_DECISION_INVALID', 'decision must be confirmed or rejected');
+  if (!text(reason, 500).trim()) throw fail('EVIDENCE_REASON_MISSING', 'A review needs a reason');
+  if (!actorId || (item.capturedBy && String(actorId) === String(item.capturedBy)))
+    throw fail(
+      'EVIDENCE_SAME_REVIEWER',
+      'The review needs another person than the one who added it'
+    );
+  const event = {
+    id: nextCorrectionId(s.evidenceReviews, 'ER-'),
+    evidenceId,
+    fingerprint: contentFingerprint(item.content),
+    decision,
+    reason: text(reason, 500),
+    actorId: String(actorId),
+    roles: list(roles).map(String).slice(0, 10),
+    role: text(role, 200),
+    at: at || new Date().toISOString(),
+    turn: s.turn,
+  };
+  return { ...s, evidenceReviews: [...s.evidenceReviews, event].slice(-EVIDENCE_REVIEW_LIMIT) };
 }
 
 // A second person approves or rejects a correction (four eyes). A rejected correction stops
@@ -3742,6 +3913,7 @@ module.exports = {
   provenanceOf,
   correctEnvelope,
   reviewEnvelopeCorrection,
+  reviewEvidenceItem,
   correctionConsequences,
   correctedIntent,
   withStoredCorrections,
@@ -3768,6 +3940,7 @@ module.exports = {
   CASE_STATE_VERSION,
   CASE_VIEW_RULES,
   CASE_UPDATE_SCHEMA,
+  updateSchema,
   EVIDENCE_KINDS,
   HYPOTHESIS_STATES,
   activeHypotheses,

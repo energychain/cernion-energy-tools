@@ -299,15 +299,47 @@ function loopDiagnostics(result, candidateCount, reason, started = true) {
   };
 }
 
+const IDENTITY_KEYS = new Set(['actorId', 'userId', 'authUser', 'meta']);
+
+// A refusal the planner provoked (RFP SEC-007): carries the event kind and a fixed reason code,
+// never the refused value.
+const refusal = (message, securityKind, securityReason) =>
+  Object.assign(new Error(message), { securityKind, securityReason });
+
 function assertBoundInput(value, tenantId) {
   if (!value || typeof value !== 'object') return;
   for (const [key, child] of Object.entries(value)) {
-    if (protectedKey.test(key)) throw new Error('Secret or unsafe parameter refused');
-    if (key === 'tenantId' && child !== tenantId) throw new Error('Tenant mismatch');
-    if (['actorId', 'userId', 'authUser', 'meta'].includes(key))
-      throw new Error('Identity override refused');
+    if (protectedKey.test(key))
+      throw refusal('Secret or unsafe parameter refused', 'parameter_refused', 'unsafe_key');
+    if (key === 'tenantId' && child !== tenantId)
+      throw refusal('Tenant mismatch', 'parameter_refused', 'tenant_mismatch');
+    if (IDENTITY_KEYS.has(key))
+      throw refusal('Identity override refused', 'parameter_refused', 'identity_override');
     assertBoundInput(child, tenantId);
   }
+}
+
+// A string-encoded argument; the parser's message would quote the raw text into the trace.
+function parseArgument(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('Ungültige Parameter: kein gültiges JSON');
+  }
+}
+
+// Records a refused tool call or parameter in the chained governance log (RFP SEC-007): kind,
+// tenant, actor, reason code and tool name only; no parameter values, no message text.
+function recordRefusal(ctx, error, { tenantId, actorId, tool }) {
+  if (!error?.securityKind) return;
+  const name = /^[\w.-]{1,80}$/u.test(String(tool)) ? tool : 'unbenannt';
+  require('./security-events').recordGovernanceEvent({
+    kind: error.securityKind,
+    tenantId,
+    actorId,
+    reason: `${error.securityReason}:${name}`,
+    broker: ctx.broker,
+  });
 }
 
 async function bounded(task, remaining) {
@@ -551,9 +583,9 @@ async function runCapabilityLoop(
     };
 
   deadline ||= started + retrievalTimeoutMs();
-  let tenantId;
+  let tenantId, actorId;
   try {
-    tenantId = principal({ meta }).tenantId;
+    ({ tenantId, actorId } = principal({ meta }));
   } catch (error) {
     return {
       trace: [
@@ -754,11 +786,16 @@ async function runCapabilityLoop(
         };
         let observation, currentEvidence, plannerValue;
         try {
-          if (!candidate) throw new Error('Werkzeug außerhalb der Kandidatenliste');
+          if (!candidate)
+            throw refusal(
+              'Werkzeug außerhalb der Kandidatenliste',
+              'tool_refused',
+              'not_in_candidates'
+            );
           const provided = structuredClone(call.args || {});
-          if (typeof provided.input === 'string') provided.input = JSON.parse(provided.input);
+          if (typeof provided.input === 'string') provided.input = parseArgument(provided.input);
           if (typeof provided.projection === 'string')
-            provided.projection = JSON.parse(provided.projection);
+            provided.projection = parseArgument(provided.projection);
           const args = restoreContext(provided, safe.reidentMap);
           const prefilled = require('./knowledge-prefill').prefill(
             args.input || {},
@@ -782,7 +819,8 @@ async function runCapabilityLoop(
           const validate = ajv.compile(candidate.schema);
           if (!validate(args.input))
             throw new Error(`Ungültige Parameter: ${ajv.errorsText(validate.errors)}`);
-          if (!safeRead(candidate.operation)) throw new Error('Lesepolicy verweigert');
+          if (!safeRead(candidate.operation))
+            throw refusal('Lesepolicy verweigert', 'tool_refused', 'read_policy');
           assertReadObservation(
             candidate.operation,
             candidate.fn,
@@ -920,6 +958,7 @@ async function runCapabilityLoop(
           entry.error = scrubPromptText(error.message || error.type || 'Werkzeug fehlgeschlagen', {
             always: true,
           }).slice(0, 240);
+          recordRefusal(ctx, error, { tenantId, actorId, tool: entry.name });
         }
         entry.ms = Math.round(performance.now() - callStarted);
         trace.push(entry);

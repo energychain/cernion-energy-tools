@@ -123,6 +123,44 @@ describe('inline context question (#997 step 3)', () => {
     expect(await inlineAsk(ctx(), turn(extra))).toBeNull();
   });
 
+  // COR-004 chat-notes29 (synthetic): a turn that read a named case's record got a question
+  // about a term of a neighbouring function of the person under the case's notes.
+  test('a turn that reads a case record asks only about a need that fits the turn', async () => {
+    const calls = [];
+    const recording = {
+      broker,
+      call: (name, params) => {
+        calls.push([name, params]);
+        return broker.call(name, params, { meta: meta() });
+      },
+    };
+    const record = { source: 'cases', value: 'Fall F-9: Klärung', metadata: { displayRef: 'F-9' } };
+    const caseTurn = (extra = {}, signals = true) => {
+      const base = turn(extra);
+      return {
+        ...base,
+        result: signals ? base.result : { selectedCapabilities: [] },
+        retrieval: { ...(signals ? base.retrieval : { trace: [] }), evidence: [record] },
+      };
+    };
+    // Nothing of the turn fits a need: no question, whatever the person's other functions are.
+    const unrelated = await inlineAsk(
+      recording,
+      caseTurn({ situation: { hypotheses: [] } }, false)
+    );
+    expect(unrelated).toBeNull();
+    expect(calls.at(-1)).toEqual([
+      'knowledge-needs.selectAsk',
+      expect.objectContaining({ currentTaskOnly: true }),
+    ]);
+    // Signals of the turn itself still fit a need, and it is asked.
+    const fit = await inlineAsk(recording, caseTurn());
+    expect(fit.question).toMatchObject({ key: 'need:fit' });
+    // Without a case in the turn the selection is unchanged.
+    await inlineAsk(recording, turn({ envelope: { conversationId: 'chat-2' } }));
+    expect(calls.at(-1)[1]).toMatchObject({ currentTaskOnly: false });
+  });
+
   test('turn signals come from capabilities, called operations and confident functions', () => {
     const { situation, result, retrieval } = turn();
     expect(turnSignals(result, retrieval, situation)).toEqual({
