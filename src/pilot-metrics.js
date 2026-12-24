@@ -133,4 +133,4 @@ function metricsEvidence(docs, roles, { env = process.env } = {}) {
   ].join('\n');
 }
 
-module.exports = { caseFacts, pilotMetrics, mayReadMetrics, metricsEvidence };
+module.exports = { caseFacts, pilotMetrics, mayReadMetrics, metricsEvidence, median };
