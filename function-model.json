@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "77d31c27624d05ff67b21b938e83239c607ee4fa9527d159959131794ad0c499",
+  "sourceHash": "5b12d461e82d256f51e6a51b47cce26a1bdb3f37524ba0507c7e688539297e3f",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -9798,6 +9798,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -13788,6 +13792,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -22483,6 +22491,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -33496,6 +33508,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -37808,6 +37824,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -58248,6 +58268,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -68910,6 +68934,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -74893,6 +74921,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -80689,6 +80721,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -87072,6 +87108,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -90366,6 +90406,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -93390,6 +93434,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -102589,6 +102637,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -116707,6 +116759,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -129851,6 +129907,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -133201,6 +133261,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -138718,6 +138782,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -143572,6 +143640,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -148529,6 +148601,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -153541,6 +153617,10 @@
         {
           "kind": "service",
           "ref": "src/rate-quota/redis-compat-driver.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -168468,6 +168548,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -178640,6 +178724,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/role-labels.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/routing-triage.js"
         },
         {
@@ -186164,6 +186252,10 @@
         {
           "kind": "service",
           "ref": "src/rcs-demo-data.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",
@@ -208888,6 +208980,10 @@
         {
           "kind": "service",
           "ref": "src/redispatch-utils.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/role-labels.js"
         },
         {
           "kind": "service",

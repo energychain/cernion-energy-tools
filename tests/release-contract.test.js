@@ -50,8 +50,9 @@ describe('release contract v1', () => {
     delete cap.evidence.deployed;
     expect(check(c).join('\n')).toMatch(new RegExp(`${cap.id}: no evidence for deployed`));
     const d = contract();
-    const planned = d.capabilities.find((x) => x.reached === null);
-    planned.evidence.code_merged = ['PR #1'];
+    const planned = d.capabilities[0];
+    planned.reached = null;
+    planned.evidence = { code_merged: ['PR #1'] };
     expect(check(d).join('\n')).toMatch(/evidence for code_merged above its reached level/);
   });
 
@@ -100,6 +101,7 @@ describe('release contract v1', () => {
   test('a passed acceptance criterion needs evidence', () => {
     const c = contract();
     c.acceptance[0].status = 'passed';
+    delete c.acceptance[0].evidence;
     expect(check(c).join('\n')).toMatch(/passed without evidence/);
   });
 

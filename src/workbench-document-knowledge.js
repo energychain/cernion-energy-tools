@@ -92,21 +92,56 @@ async function messageAssertions(p, message) {
 }
 const EMPTY_TEXT_REASON =
   'Sie kam ohne lesbaren Text an: Entweder ist ihre Texterkennung noch nicht abgeschlossen (dann in einem Moment erneut senden) oder sie enthält nur gescannte Seiten ohne Texterkennung.';
-// A file without text does not fail the turn (practice T5, chat13: a file sent while Open WebUI was
-// still extracting it ended the turn with "aktiviere OCR"). It goes to the input clarification
-// path (RFP FR-INT-005) and the rest of the message is answered.
+const EMPTY_MAIL_REASON =
+  'Die E-Mail enthält nur Kopfzeilen (Absender, Empfänger, Betreff), aber keinen Nachrichtentext.';
+const isFile = (doc) => Boolean(doc?.original || doc?.id);
+// An e-mail file: headers, a blank line, the body (RFC 5322). Only the body is its content.
+function mailBody(text) {
+  const normalized = String(text).replaceAll('\r\n', '\n');
+  const split = normalized.indexOf('\n\n');
+  return split < 0 ? '' : normalized.slice(split + 2);
+}
+const extension = (name) => {
+  const match = /\.([a-z0-9]{1,10})$/iu.exec(String(name || '').trim());
+  return match ? match[1].toLowerCase() : '';
+};
+// Why a delivered document cannot be used, or '' (format rules only, RFP FR-INT-005). An attached
+// file of a type CET does not process, or an e-mail without body, was read as if it were content
+// (UAT FR-INT-005 on 24.12.: bytes of an unknown type quoted in the answer, a header-only e-mail
+// counted as read).
+function unusableReason(doc) {
+  const text = String(doc?.text || '');
+  if (!text.trim()) return EMPTY_TEXT_REASON;
+  if (!isFile(doc)) return '';
+  // A name without extension says nothing about the type (a document named after its subject).
+  const type = extension(doc.name);
+  if (!type) return '';
+  const unhandled = require('./file-channel-extract').unhandledTypeReason(
+    { name: doc.name, mimeType: doc.original?.mimeType },
+    type
+  );
+  if (unhandled) return unhandled;
+  if (type === 'eml' && !mailBody(text).trim()) return EMPTY_MAIL_REASON;
+  return '';
+}
+// A file without usable text does not fail the turn (practice T5, chat13: a file sent while Open
+// WebUI was still extracting it ended the turn with "aktiviere OCR"). It goes to the input
+// clarification path (RFP FR-INT-005) and the rest of the message is answered.
 function setAsideEmptyDocuments(envelope) {
   const documents = envelope.documents || [];
-  const empty = documents.filter((doc) => !String(doc?.text || '').trim());
-  if (!empty.length) return;
+  const unusable = documents
+    .map((doc) => ({ doc, reason: unusableReason(doc) }))
+    .filter((row) => row.reason);
+  if (!unusable.length) return;
   const inputs = require('./input-clarification');
-  envelope.documents = documents.filter((doc) => !empty.includes(doc));
+  const setAside = new Set(unusable.map((row) => row.doc));
+  envelope.documents = documents.filter((doc) => !setAside.has(doc));
   envelope.inputIssues = [
     ...(envelope.inputIssues || []),
-    ...empty.map((doc) =>
+    ...unusable.map(({ doc, reason }) =>
       inputs.unreadableIssue(
         { name: doc.name, fileId: doc.original?.fileId || doc.id || null },
-        { message: EMPTY_TEXT_REASON }
+        { message: reason }
       )
     ),
   ];

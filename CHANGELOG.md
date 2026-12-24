@@ -3,12 +3,66 @@
 ## Unreleased — Gültigkeitsbereich eines Belegs nennt, wofür er gilt (EVI-003)
 
 - Der Gültigkeitsbereich eines Belegs nennt jetzt Gegenstand, Vorgang, Zeitraum oder Umfang der Angabe statt des Arbeitsschritts, in dem sie fiel (etwa „Fallabfrage“). Ohne engeren Bereich im Gespräch gilt der Gegenstand des Falls.
+## Unreleased — readable role names in triage and decision notes
+
+- The triage note in an answer names the product role instead of the internal role id: "ich
+  habe die Triage an Mandantenverantwortung übergeben" instead of the id of the tenant
+  administrator role. The decision note does the same for the configured fallback role. A
+  decision held by a function of the organisation model is recorded there under that function's
+  name.
+- The labels come from the product roles of the release contract. The Evidence-Readiness
+  result and the notes share one helper; an unknown id becomes "zuständige Funktion".
+
+## Unreleased — a claimed closure after a dispatch stays a closure request
+
+- When a message reports an intermediate step and calls the case done at the same time ("the
+  invoice is out, so the case is done"), the case core treats it as a closure request. Whether
+  closure is allowed is still decided by the closure evidence, so the case stays open with the
+  notice naming the missing evidence.
+- After such an unbacked closure claim the blocker class is never `keiner`: the case still waits
+  on something, for example the payment.
+
+
+## Unreleased — runtime dependency advisories closed
+
+- `axios` moves to 1.23 and the indirect `hono` dependency to 4.13.28. This closes the three
+  open runtime advisories: a redirect around a slash-only `baseURL`, an uncaught exception during
+  fetch signal cleanup, and Host-header path confusion in the AWS Lambda adapter. Cernion does not
+  use that adapter. `npm audit --omit=dev` reports no vulnerabilities.
+
+## Unreleased — v1.0.0 release gates recorded in the release contract
+
+- The release contract records the results of the acceptance gates with their evidence:
+  - CET unit and integration tests, TDD matrix, OpenAPI audit, generated files, security audit,
+    release contract, Evidence-Readiness export and the synthetic scenarios A and B: `passed`,
+    from `release:check` in CI;
+  - the tenant console check: `passed`.
+- Still `open`: the conversation UAT, which needs a deployed release, and zero Sonar findings,
+  because the console's main-branch analysis does not run yet.
+- The capability `evidence_readiness_export` is now recorded at `code_merged`. Three tenant
+  console capabilities are added at `code_merged`: entitlement activation, drift view and guided
+  onboarding. The lock records them; the change is additive.
+- `--release` still fails on version 1.0.0 and the two open gates. The bump to 1.0.0 follows only
+  after both are passed.
+## Unreleased — Synthetic end-to-end scenarios for the v1 Klärfall process
+
+- Two synthetic scenarios run through the Workbench service and read back what a client reads:
+  case state, backlog and the Evidence-Readiness result with its rendering
+  (`tests/v1-e2e-scenarios.test.js`).
+  - **A, "Rechnung versendet ist nicht erledigt":** a sent invoice does not close the case, and
+    payment evidence is reported as missing. The booked payment closes it. A reopen request
+    without a reason is refused; with a reason, the case reopens and keeps the reason.
+  - **B, market communication:** two pieces of evidence contradict each other on the supply
+    start. The scenario checks the gap to the closure criterion, the blocker `datenfehler`, one
+    next action with its function, the internal recommendation `pivot`, and an audit digest.
+- Neither scenario shows an internal role id or a commercial statement. Invented values only.
 
 ## Unreleased — Geschützte Bereiche nur mit eigenem Aufrufer (SEC-001)
 
 - Entscheidungsprotokolle, Freigabewarteschlangen, Betriebsansichten, Sicherungen, Webhook-Abonnements, Mandantenkontingente und die Auswertungen der Persona-Auflösung verlangen jetzt einen geprüften Aufrufer (API-Token oder Sitzung). Das gilt für den sprechenden Pfad und für die allgemeine Dienstroute derselben Aktion. Ein Token, das das Gateway nicht prüfen kann, zählt dabei nicht als Aufrufer.
 - Betriebsansichten (Protokolle, Metriken, Übersicht) und das Lesen von Sicherungen stehen Support und Plattformadministration offen; Sicherungen anlegen, wiederherstellen und löschen nur der Plattformadministration.
 - Neuer Schalter `CET_ANONYMOUS_API_MODE` für alle übrigen Anfragen ohne Aufrufer: `observe` (Standard) antwortet wie bisher und meldet jede so erreichte Aktion einmal im Protokoll; `enforce` antwortet mit 401, außer für die offenen Einstiegspunkte und die in `CET_ANONYMOUS_API_ALLOW` genannten Aktionen.
+
 ## Unreleased — A status passage in an answer to the person never announces a check by Cernion
 
 - The authority rewrite turned an unbacked status passage into "wir prüfen den Vorgang und melden
@@ -16,6 +70,10 @@
   run. The rewrite now learns whether the reply is a letter to a third party (`letter`). Outside a
   letter it names the status as still open, with the function that clarifies it, and announces no
   check, reply or commitment of its own. Inside a letter the interim wording stays as before.
+
+## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
+
+- Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
 
 ## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
 
@@ -47,6 +105,23 @@
 - No internal role id, tenant id or case id appears in the result.
 
 
+## Unreleased — Delivery status instead of a guess after an outlined delivery
+
+- A practice check (synthetic) delivered an outline A–F: part E was short and part F lacked an
+  ordered section. Nothing was missing by heading, so no `pendingParts` were kept. On "Mach bitte
+  weiter." the answer then guessed the status ("E und F noch ausstehend"), although both had been
+  delivered and were only thin.
+- An outlined delivery (two or more ordered parts) now leaves `deliveryRecord` in the case state:
+  per part `delivered` (its title stands as a heading, compared with `sameHeading`), `chars` (size
+  of its section), `missingSections` (ordered sections without a heading) and `thin` (ordered
+  sections missing, or the section below half the median size of the delivered parts). A format
+  comparison of the outline only; the content is not read.
+- On the turn right after it that goes on without an order of its own (`continue` or
+  `next_step`), the answer gets the record as `delivery` in the case view. A new case-view rule
+  says: delivered parts are named delivered, never pending; thin parts are named "knapp – ich
+  vertiefe sie" and are worked out first. Missing parts keep their path (`pendingParts`,
+  `resumePending`) unchanged.
+- `median` from `src/pilot-metrics.js` is exported and reused.
 ## Unreleased — Machine-readable release contract for v1.0.0
 
 - New `config/release/v1.contract.json`. It holds the release scope (Evidence-Readiness and

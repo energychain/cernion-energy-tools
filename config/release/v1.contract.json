@@ -102,7 +102,7 @@
       "label": "Steering core: last secured step, target state, blocker class, one next action with role",
       "reached": "conversation_replay_verified",
       "evidence": {
-        "code_merged": ["PR #343"],
+        "code_merged": ["PR #343", "PR #366", "PR #367"],
         "deployed": ["PR #343 in the production release, checked 2026-12-24"],
         "conversation_replay_verified": ["conversation UAT KF-INV-01, run 2026-12-24-d"]
       }
@@ -112,7 +112,7 @@
       "label": "Proposed review day by blocker class, shown as a notice, never as a deadline",
       "reached": "conversation_replay_verified",
       "evidence": {
-        "code_merged": ["PR #357", "PR #360", "PR #362"],
+        "code_merged": ["PR #357", "PR #360", "PR #362", "PR #366", "PR #367"],
         "deployed": ["PR #362 in the production release, checked 2026-12-24"],
         "conversation_replay_verified": ["conversation UAT KF-INV-01, run 2026-12-24-d"]
       }
@@ -122,7 +122,7 @@
       "label": "Closure only with evidence for every criterion; reopening with a reason",
       "reached": "conversation_replay_verified",
       "evidence": {
-        "code_merged": ["PR #343"],
+        "code_merged": ["PR #343", "PR #366", "PR #367"],
         "deployed": ["PR #343 in the production release, checked 2026-12-24"],
         "conversation_replay_verified": ["conversation UAT KF-INV-01, run 2026-12-24-d"]
       }
@@ -157,15 +157,21 @@
     {
       "id": "evidence_readiness_export",
       "label": "Evidence-Readiness result (JSON and readable) from the case file",
-      "reached": null,
-      "evidence": {}
+      "reached": "code_merged",
+      "evidence": {
+        "code_merged": ["PR #365", "PR #368 (synthetic end-to-end scenarios A and B)"]
+      }
     },
     {
       "id": "console_provisioning_saga",
       "label": "Tenant console: provisioning with readback and isolation test before activation",
       "reached": "code_merged",
       "evidence": {
-        "code_merged": ["cernion-tenant-console main: provisioning saga with its tests"]
+        "code_merged": [
+          "cernion-tenant-console main: provisioning saga with its tests",
+          "cernion-tenant-console #8 (operation intents, lost answer is outcome_unknown)",
+          "cernion-tenant-console #9 (hash-bound receipts)"
+        ]
       }
     },
     {
@@ -173,7 +179,34 @@
       "label": "Tenant console: suspend and reactivate without irreversible deletion",
       "reached": "code_merged",
       "evidence": {
-        "code_merged": ["cernion-tenant-console main: provisioning saga with its tests"]
+        "code_merged": [
+          "cernion-tenant-console main: provisioning saga with its tests",
+          "cernion-tenant-console #10 (reactivation without deletion, product roles from this contract)"
+        ]
+      }
+    },
+    {
+      "id": "console_entitlement_activation",
+      "label": "Tenant console: entitlement activation only after the server reads the endpoints back; revoke without deletion",
+      "reached": "code_merged",
+      "evidence": {
+        "code_merged": ["cernion-tenant-console #11"]
+      }
+    },
+    {
+      "id": "console_drift_inventory",
+      "label": "Tenant console: read-only drift view over desired state, sealed receipts and readback",
+      "reached": "code_merged",
+      "evidence": {
+        "code_merged": ["cernion-tenant-console #12"]
+      }
+    },
+    {
+      "id": "console_guided_onboarding",
+      "label": "Tenant console: guided onboarding in thirteen steps, resumable from persisted state",
+      "reached": "code_merged",
+      "evidence": {
+        "code_merged": ["cernion-tenant-console #14"]
       }
     }
   ],
@@ -346,7 +379,10 @@
         "kind": "npm_script",
         "ref": "test:unit:ci"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "cet_tdd_matrix",
@@ -355,7 +391,10 @@
         "kind": "npm_script",
         "ref": "check:tdd-matrix-coverage"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "cet_openapi",
@@ -364,7 +403,10 @@
         "kind": "npm_script",
         "ref": "audit:openapi"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "cet_generated",
@@ -373,7 +415,10 @@
         "kind": "npm_script",
         "ref": "release:check"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "cet_security",
@@ -382,7 +427,10 @@
         "kind": "npm_script",
         "ref": "audit:security"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "release_contract",
@@ -391,7 +439,10 @@
         "kind": "npm_script",
         "ref": "check:release-contract"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "evidence_readiness_export",
@@ -400,7 +451,10 @@
         "kind": "manual",
         "ref": "synthetic E2E scenarios A and B"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "tests/v1-e2e-scenarios.test.js and tests/evidence-readiness.test.js in Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "synthetic_e2e_a",
@@ -409,7 +463,10 @@
         "kind": "manual",
         "ref": "synthetic E2E scenario A"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "tests/v1-e2e-scenarios.test.js scenario A in Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "synthetic_e2e_b",
@@ -418,7 +475,10 @@
         "kind": "manual",
         "ref": "synthetic E2E scenario B"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "tests/v1-e2e-scenarios.test.js scenario B in Maintenance CI run 51605657410 on 90cb81f9, tree identical to CET main 9d1c36e2 (release:check)"
+      ]
     },
     {
       "id": "conversation_uat",
@@ -427,7 +487,8 @@
         "kind": "manual",
         "ref": "conversation UAT KF-INV-01 and KF-NA-01"
       },
-      "status": "open"
+      "status": "open",
+      "evidence": ["needs a deployed release; not run in this change"]
     },
     {
       "id": "console_check",
@@ -436,7 +497,10 @@
         "kind": "manual",
         "ref": "cernion-tenant-console npm run check and npm test in CI"
       },
-      "status": "open"
+      "status": "passed",
+      "evidence": [
+        "cernion-tenant-console CI on main 251b2297: check, tests, contract sync against CET main, npm run readiness:v1 (14 of 14 items backed)"
+      ]
     },
     {
       "id": "sonar_zero_findings",
@@ -445,7 +509,11 @@
         "kind": "manual",
         "ref": "SonarCloud project status"
       },
-      "status": "open"
+      "status": "open",
+      "evidence": [
+        "CET: quality gate OK on main with 0 open findings; every v1 pull request in both repositories had 0 new findings",
+        "cernion-tenant-console: the main-branch analysis fails in SonarCloud (project setup, not a finding); open until it runs"
+      ]
     }
   ]
 }
