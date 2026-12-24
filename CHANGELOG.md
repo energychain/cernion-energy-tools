@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Version 1.0.0 (held until the conversation UAT has passed)
+
+- The package version becomes 1.0.0. This change is merged only once
+  `node scripts/check-release-contract.js --release` passes: every acceptance gate of the release
+  contract is `passed` with evidence, including the conversation UAT on a deployed release.
+
 ## Unreleased — runtime dependency advisories closed
 
 - `axios` moves to 1.23 and the indirect `hono` dependency to 4.13.28. This closes the three
