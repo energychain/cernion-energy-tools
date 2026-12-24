@@ -330,7 +330,8 @@ const germanDay = (day) => day.split('-').reverse().join('.');
 /**
  * The notice of a review day proposed in this turn, or ''. The answer did not name the proposal in
  * the second UAT run on e19384b0 (and once said a review day was still to be set), so it is
- * appended like the lifecycle notices.
+ * appended like the lifecycle notices. In the third run on c86ff9b6 the answer text still announced
+ * a review day "still to be set" above this notice, so the view rule leaves the review day to it.
  */
 function reviewNotice(state) {
   const action = state?.core?.primaryNextAction;
@@ -341,7 +342,7 @@ function reviewNotice(state) {
 }
 
 const VIEW_RULE =
-  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion, Prüftermin); ist reviewDayProposed true, nenne den Prüftermin als vorgeschlagene Wiedervorlage, die die Person ändern kann, nie als Frist; ist reviewDay gesetzt, sage nicht, ein Prüftermin fehle oder sei noch festzulegen. Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung, Wiederöffnung oder festgehaltene Besprechung wird der Antwort angefügt: nicht selbst formulieren.';
+  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion). Den Prüftermin nennt eine angefügte Notiz (vorgeschlagene Wiedervorlage) oder ein von der Person genannter Termin: im Antworttext keinen Prüftermin als offen, noch festzulegen oder fehlend bezeichnen und keine Wiedervorlage ankündigen; ein genannter Termin wird als solcher wiedergegeben, ein vorgeschlagener nie als Frist. Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung, Wiederöffnung oder festgehaltene Besprechung wird der Antwort angefügt: nicht selbst formulieren.';
 
 module.exports = {
   BLOCKER_CLASSES,

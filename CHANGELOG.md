@@ -3,6 +3,12 @@
 ## Unreleased — Notizliste ohne die gerade gestellte Anfrage
 
 - Wird ein Fall über seine Nummer gezeigt, steht die gerade beantwortete Anfrage nicht mehr als Notiz des eigenen Falls in der Liste. Eine früher wortgleich gestellte Anfrage war im Fall gespeichert und erschien deshalb als Notiz (FR-COR-004). Verglichen wird nur der exakte Wortlaut; alle anderen Notizen bleiben unverändert.
+## Unreleased — The answer leaves the review day to its notice
+
+- In the third conversation UAT run the notice "Wiedervorlage vorgeschlagen: …" was appended in
+  every proposing turn, but twice the answer text above it still announced a review day "still to
+  be set". The view rule now leaves the review day to the notice (or a date the person named): the
+  answer text no longer calls it open, missing or still to be set.
 
 ## Unreleased — Each evidence item names when it entered the case, its scope, reliability and role (FR-EVI-003)
 
@@ -28,6 +34,7 @@
   (`status: incomplete`) but does not change readiness yet: how often live items carry a scope is
   measured first, through this view.
 - Answer prompts are unchanged.
+
 ## Unreleased — Refused tool calls and parameters are security events (SEC-007)
 
 - An instruction inside a document could make the planner ask for a tool outside the turn's
