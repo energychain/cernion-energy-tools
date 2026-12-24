@@ -193,6 +193,9 @@ function createCaseState() {
     pendingAddendumTurn: 0,
     // Ordered parts a partial delivery left out (Mitdenken 1.2): order basis, parts, reason, turn.
     pendingParts: null,
+    // The last outlined delivery (Mitdenken 1.4): per ordered part delivered, section size,
+    // ordered sections it lacks and thin; turn and order basis.
+    deliveryRecord: null,
     // Those parts worked out in the background (Mitdenken 2.1), shown with the next answer unless
     // the chat received them already.
     pendingCompletion: '',
@@ -1320,6 +1323,7 @@ const CASE_VIEW_RULES = [
   'Eine Entscheidung, ein Beschluss oder eine Freigabe, die die Person als getroffen berichtet, erscheint als Angabe der Person mit genau dem Stand, den sie berichtet hat, nicht als Option oder Vorschlag; was sie nicht als getroffen berichtet hat, wird nie als beschlossen wiedergegeben; CET sperrt sie nicht, sondern nennt, welche Belege oder Schritte für die Umsetzung noch fehlen.',
   'Parkstand und Wiedervorlage: den Ausführungsstatus nennen; eine Wiedervorlage, ein Termin, eine Erinnerung oder Nachricht ist ein Vorschlag, solange kein Werkzeugergebnis ihre Einrichtung zeigt. Ohne belegte Frist kein Datum, sondern Kontrolltermin: festzulegen durch die zuständige Funktion, und den nächsten Befassungspunkt; die nötige Autorisierung für jede Folgehandlung nennen.',
   'Steht in evidence das Anlagenverzeichnis des Falls, ist es die vollständige Liste der beigefügten Dateien: nenne Dateien nur mit genau diesen Namen und nie eine andere Datei; eine Statusliste der Anlagen führt jede Datei des Verzeichnisses mit ihrem Lesestand (ganz gelesen, teilweise, nicht gelesen), und für nicht gelesene Teile wird kein Inhalt angenommen, sondern der fehlende Nachweis genannt.',
+  'Steht delivery im caseState, ist es der per Formatvergleich ermittelte Lieferstand der zuletzt gelieferten Gliederung: nenne den Stand in einem Satz genau danach, ohne Schätzung. Teile mit delivered liegen vor und heißen so, nie ausstehend oder offen. Teile mit thin liegen vor, sind aber knapp (deutlich kürzer als die übrigen oder ohne die Unterabschnitte aus missingSections): nenne sie „knapp – ich vertiefe sie“ und arbeite sie zuerst aus, die fehlenden Unterabschnitte eingeschlossen; fragt die Person nur nach dem nächsten Schritt, ist ihre Vertiefung dieser Schritt. Nur Teile ohne delivered sind noch nicht enthalten.',
   'artifact und resolution werden der Antwort als eigene Abschnitte angefügt: arbeite sie nicht selbst aus und wiederhole sie nicht; nenne das Artefakt höchstens beim Namen, wo es in den Text gehört.',
   require('./case-core').VIEW_RULE,
   'readiness nennt die Reife des Falls (level) und die einzige jetzt erlaubte Nächstnutzung (allowedUse); sie ist keine Freigabe. In Übergaben, Abschlüssen und auf die Frage nach dem Stand nenne Reife und erlaubte Nächstnutzung, was für die nächste Stufe fehlt (missing) und was weiterhin gesperrt bleibt (blocked).',

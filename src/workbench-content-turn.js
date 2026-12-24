@@ -2186,7 +2186,16 @@ async function runContentTurn(
           skipModel: false,
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
-          caseView: caseState ? workbenchCaseState.caseStateView(caseState) : null,
+          // Mitdenken 1.4: a turn that goes on right after an outlined delivery gets its record.
+          caseView: caseState
+            ? {
+                ...workbenchCaseState.caseStateView(caseState),
+                ...require('./workbench-partial-delivery').deliveryView(
+                  situation,
+                  pending?.caseState
+                ),
+              }
+            : null,
           skills: restricted ? [] : turnSkills.skills,
           logger: service.logger,
         });
@@ -2263,6 +2272,12 @@ async function runContentTurn(
       ordered: Boolean(situation.requestedOutput?.requested),
     });
     phaseTimes.reviewMs = Math.round(performance.now() - reviewStarted);
+    // Mitdenken 1.4: the delivery record of an outlined artifact, before notes are appended.
+    require('./workbench-partial-delivery').recordDelivery(
+      caseState,
+      situation.requestedOutput,
+      reply?.responseText
+    );
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
     // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
     const knowledgeNote = require('./knowledge-suitability').knowledgeNote(
