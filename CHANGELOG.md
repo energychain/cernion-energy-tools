@@ -57,6 +57,9 @@
   letter it names the status as still open, with the function that clarifies it, and announces no
   check, reply or commitment of its own. Inside a letter the interim wording stays as before.
 
+## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
+
+- Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
 
 ## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
 
