@@ -16,6 +16,19 @@ const QUEUE_TTL_MS = 24 * 60 * 60 * 1000;
 // The same flow with the same values for the same case is not queued twice within this time.
 const DEDUP_MS = 60 * 60 * 1000;
 const MAX_JOB_FILES = 20;
+// A companion that asked for work within this time counts as connected (it asks every 15 s).
+const PRESENCE_MS = 2 * 60 * 1000;
+const PRESENCE_PREFIX = 'cpr:';
+
+/** The presence document of one person's companion on one connection. */
+function presenceId(tenantId, actorId, connectionKey) {
+  const hash = require('crypto')
+    .createHash('sha256')
+    .update([tenantId, actorId, connectionKey].join('\u0000'))
+    .digest('hex')
+    .slice(0, 40);
+  return `${PRESENCE_PREFIX}${hash}`;
+}
 
 function valuesKey(values = {}) {
   return JSON.stringify(
@@ -117,6 +130,8 @@ module.exports = {
   QUEUE_TTL_MS,
   DEDUP_MS,
   MAX_JOB_FILES,
+  PRESENCE_MS,
+  presenceId,
   valuesKey,
   duplicateOf,
   claimable,

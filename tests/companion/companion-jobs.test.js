@@ -14,9 +14,11 @@ const CONN = 'rds.example.test / ||Abrechnung';
 const authed = (tenantId = TENANT, userId = 'user-1') => ({
   meta: { tenantId, authUser: { userId, tenantId, roles: [] } },
 });
+// The CET person of the case conversation; their companion token is issued for the same id.
+const PERSON = 'owui-actor';
 const casePrincipal = {
   tenantId: TENANT,
-  actorId: 'owui-actor',
+  actorId: PERSON,
   roles: ['ROLE_CASE_WORKER'],
   clearance: [],
 };
@@ -158,6 +160,8 @@ describe('companion jobs from a case', () => {
     expect(created).toMatchObject({
       created: true,
       job: { status: 'queued', caseRef: 'F-7', flow: { id: flowId, name: 'Anschlussakte' } },
+      // The person's companion has not asked for work yet.
+      companionConnected: false,
     });
     // The same request again does not queue the flow twice.
     expect(await create()).toMatchObject({ created: false, reason: 'duplicate' });
@@ -166,19 +170,32 @@ describe('companion jobs from a case', () => {
     expect(
       await broker.call('companion.nextJob', { connectionKey: CONN }, authed('other-tenant'))
     ).toEqual({ job: null });
-    expect(await broker.call('companion.nextJob', { connectionKey: 'other' }, authed())).toEqual({
+    expect(
+      await broker.call('companion.nextJob', { connectionKey: 'other' }, authed(TENANT, PERSON))
+    ).toEqual({ job: null });
+    // The companion of another person of the same tenant does not get it.
+    expect(await broker.call('companion.nextJob', { connectionKey: CONN }, authed())).toEqual({
       job: null,
     });
 
-    const { job } = await broker.call('companion.nextJob', { connectionKey: CONN }, authed());
+    const { job } = await broker.call(
+      'companion.nextJob',
+      { connectionKey: CONN },
+      authed(TENANT, PERSON)
+    );
     expect(job).toMatchObject({
       id: created.job.id,
       status: 'claimed',
       values: { MaLo: '50412345678' },
     });
     // Leased: a second companion gets nothing meanwhile.
-    expect(await broker.call('companion.nextJob', { connectionKey: CONN }, authed())).toEqual({
-      job: null,
+    expect(
+      await broker.call('companion.nextJob', { connectionKey: CONN }, authed(TENANT, PERSON))
+    ).toEqual({ job: null });
+    // Asking for work marked the person's companion as connected to this system.
+    expect(await create({ caseId: 'case-2', values: { MaLo: '50412345679' } })).toMatchObject({
+      created: true,
+      companionConnected: true,
     });
 
     const ok = await broker.call(
@@ -236,6 +253,78 @@ describe('companion jobs from a case', () => {
     await expect(
       broker.call('companion.finishJob', { jobId: job.id, status: 'done' }, authed('other-tenant'))
     ).rejects.toMatchObject({ code: 404 });
+  });
+
+  const conn = 'origin-test';
+  test('blocks for the origin test', async () => {
+    const make = (name, start, end, extra = {}) =>
+      broker.call(
+        'companion.createBlock',
+        {
+          connectionKey: conn,
+          name,
+          start: { name: start },
+          end: { name: end },
+          steps: [{ action: { type: 'click' }, target: name }],
+          ...extra,
+        },
+        authed()
+      );
+    await make('Chrome starten', 'Desktop', 'Anmeldung');
+    await make('Anmelden', 'Anmeldung', 'Hauptseite');
+    await make('Akte holen', 'Hauptseite', 'Akte');
+    await make('Zur Hauptseite', 'Akte', 'Hauptseite', { fromAnywhere: true });
+  });
+
+  test('a flow ends on its origin; a run that skips the leading blocks still approves', async () => {
+    const save = (finish) =>
+      broker.call(
+        'companion.createFlow',
+        {
+          connectionKey: conn,
+          name: 'Akte',
+          blocks: ['Chrome starten', 'Anmelden', 'Akte holen'],
+          finish,
+        },
+        authed()
+      );
+    await expect(save('Anmelden')).rejects.toMatchObject({ type: 'FINISH_NOT_RETURN_PATH' });
+    const flow = await save('Zur Hauptseite');
+    expect(flow.finish).toMatchObject({ name: 'Zur Hauptseite', returnPath: true });
+    // States in a flow carry what recognises them, not just their name.
+    expect(flow.blocks[0].start).toMatchObject({ name: 'Desktop', features: [], variants: [] });
+    expect(flow.blocks.map((b) => b.name)).toEqual([
+      'Chrome starten',
+      'Anmelden',
+      'Akte holen',
+      'Zur Hauptseite',
+    ]);
+    const finishRun = async (results, pauses) => {
+      const run = await broker.call(
+        'companion.startFlowRun',
+        { id: flow.id, mode: 'manual' },
+        authed()
+      );
+      return broker.call(
+        'companion.finishFlowRun',
+        { id: flow.id, runId: run.runId, status: 'completed', results, pauses, allConfirmed: true },
+        authed()
+      );
+    };
+    // From the desktop: every block ran.
+    expect(
+      await finishRun(['ok', 'ok', 'ok', 'ok'], [[1000], [2000], [3000], [500]])
+    ).toMatchObject({ approved: true });
+    // The next run began on the main page: the first two blocks were skipped.
+    expect(
+      await finishRun(['skipped', 'skipped', 'ok', 'ok'], [[0], [0], [2500], [400]])
+    ).toMatchObject({ approved: true });
+    const doc = await broker.getLocalService('companion').db.get(`cf:${flow.id}`);
+    // The skipped blocks keep their pauses from the run that did them.
+    expect(doc.approval.pauses).toEqual([[1000], [2000], [2500], [400]]);
+    expect(await finishRun(['ok', 'skipped', 'ok', 'ok'], [[1], [0], [1], [1]])).toMatchObject({
+      approved: false,
+    });
   });
 });
 

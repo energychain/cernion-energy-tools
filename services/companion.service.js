@@ -1103,11 +1103,14 @@ module.exports = {
         },
         // A return path that brings any screen to the first block's start state.
         prepare: { type: 'string', optional: true, max: 120, trim: true },
+        // A return path that runs after the last block and restores the origin (e.g. the main
+        // page), so the next run can start further on.
+        finish: { type: 'string', optional: true, max: 120, trim: true },
       },
       openapi: {
         summary: 'Save a flow: building blocks of one connection in a fixed order',
         description:
-          "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block.",
+          "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block. finish names a return path that runs after the last block and restores the origin (e.g. the main page); a later run whose screen already shows the start of a later block skips the blocks before it (result skipped).",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -1126,6 +1129,7 @@ module.exports = {
                     example: ['Vertragssuche öffnen', 'Zählpunkt suchen', 'Verträge herunterladen'],
                   },
                   prepare: { type: 'string', example: 'Zum Desktop' },
+                  finish: { type: 'string', example: 'Zur Hauptseite' },
                 },
               },
             },
@@ -1151,20 +1155,20 @@ module.exports = {
         const blocks = ctx.params.blocks.map(
           (name) => blockDocs.find((doc) => sameName(doc.name, name)).name
         );
-        let prepare = null;
-        if (ctx.params.prepare) {
-          const doc = blockDocs.find(
-            (d) => d.active !== false && sameName(d.name, ctx.params.prepare)
-          );
+        const returnPathNamed = (name, type) => {
+          if (!name) return null;
+          const doc = blockDocs.find((d) => d.active !== false && sameName(d.name, name));
           if (!doc || doc.fromAnywhere !== true) {
             throw new MoleculerClientError(
-              `“${ctx.params.prepare}” is not a return path of this connection.`,
+              `“${name}” is not a return path of this connection.`,
               422,
-              'PREPARE_NOT_RETURN_PATH'
+              type
             );
           }
-          prepare = doc.name;
-        }
+          return doc.name;
+        };
+        const prepare = returnPathNamed(ctx.params.prepare, 'PREPARE_NOT_RETURN_PATH');
+        const finish = returnPathNamed(ctx.params.finish, 'FINISH_NOT_RETURN_PATH');
         const existing = (await this.findDocs(tenantId, 'flow', connectionKey)).find((doc) =>
           sameName(doc.name, ctx.params.name)
         );
@@ -1173,7 +1177,8 @@ module.exports = {
           existing &&
           existing.blocks.length === blocks.length &&
           existing.blocks.every((name, index) => sameName(name, blocks[index])) &&
-          sameName(existing.prepare || '', prepare || '');
+          sameName(existing.prepare || '', prepare || '') &&
+          sameName(existing.finish || '', finish || '');
         const doc = {
           ...(existing || {
             _id: `${FLOW_PREFIX}${crypto.randomUUID()}`,
@@ -1187,6 +1192,7 @@ module.exports = {
           description: ctx.params.description || '',
           blocks,
           prepare,
+          finish,
           // Another order or other blocks: the manual run has to be repeated.
           approval: sameBlocks ? existing.approval || null : null,
           updatedAt: at,
@@ -1405,13 +1411,20 @@ module.exports = {
         const sameVersions =
           view.blocks.length === run.blocks.length &&
           view.blocks.every((block, index) => block.id === run.blocks[index].id);
+        // Blocks skipped at the start (the screen already showed a later block's start) count as
+        // done; their pauses come from the previous approval of the same block versions.
         const complete =
           status === 'completed' &&
           results.length === run.blocks.length &&
-          results.every((result) => result === 'ok');
+          flows.approvableResults(results);
         let approved = false;
         if (run.mode === 'manual' && complete && allConfirmed === true && sameVersions) {
-          const pauses = flows.normalizePauses(ctx.params.pauses, view.blocks);
+          const pauses = flows.mergeSkippedPauses(
+            flows.normalizePauses(ctx.params.pauses, view.blocks),
+            results,
+            flow.approval,
+            run.blocks
+          );
           if (!pauses) {
             throw new MoleculerClientError(
               'Pauses must list every step of every block.',
@@ -1651,7 +1664,12 @@ module.exports = {
           createdAt: nowIso(),
         };
         await this.db.put(doc);
-        return { created: true, job: jobs.publicJob(doc) };
+        const seen = await this.presentSince(p.tenantId, p.actorId, view.connectionKey);
+        return {
+          created: true,
+          job: jobs.publicJob(doc),
+          companionConnected: Boolean(seen && Date.now() - Date.parse(seen) < jobs.PRESENCE_MS),
+        };
       },
     },
 
@@ -1661,7 +1679,7 @@ module.exports = {
       openapi: {
         summary: 'Claim the next job a case queued for this connection',
         description:
-          'A case conversation in CET may start an approved (automatable) flow of this connection. The companion connected to it claims the oldest open job; the job holds the input values the case named and is leased to this companion for 30 minutes. Answers { job: null } when nothing is waiting.',
+          "A case conversation in CET may start an approved (automatable) flow of this connection. Only the companion of the same person (its token issued for the CET person of the case conversation) claims the job: the oldest open one, holding the input values the case named, leased for 30 minutes. Asking also marks this person's companion as connected to the system, so the case can tell whether the job starts now. Answers { job: null } when nothing is waiting.",
         tags: [OPENAPI_TAG],
         parameters: [
           { name: 'connectionKey', in: 'query', required: true, schema: { type: 'string' } },
@@ -1669,7 +1687,15 @@ module.exports = {
       },
       async handler(ctx) {
         const { tenantId, userId } = guard(ctx);
-        const candidates = await this.findDocs(tenantId, 'companion_job', ctx.params.connectionKey);
+        // Asking for work shows that this person's companion is connected to this system.
+        await this.notePresence(tenantId, userId, ctx.params.connectionKey).catch((err) =>
+          this.logger.warn(`Companion presence not noted: ${err.message}`)
+        );
+        // A job belongs to the person whose case queued it: only their own companion (a token
+        // issued for the same CET person) gets it.
+        const candidates = (
+          await this.findDocs(tenantId, 'companion_job', ctx.params.connectionKey)
+        ).filter((job) => job.principal?.actorId === userId);
         const now = Date.now();
         for (const doc of candidates.filter((job) => jobs.expired(job, now)))
           await this.closeJob(doc, { status: 'expired' }).catch((err) =>
@@ -1804,6 +1830,33 @@ module.exports = {
         }));
     },
 
+    // When a person's companion last asked for work on a connection (presence), as ISO time.
+    async notePresence(tenantId, actorId, connectionKey) {
+      if (!actorId) return;
+      const _id = jobs.presenceId(tenantId, actorId, connectionKey);
+      const existing = await this.db.get(_id).catch((err) => {
+        if (err.status === 404) return null;
+        throw err;
+      });
+      // A write at most every minute: polling every few seconds would churn the database.
+      if (existing && Date.now() - Date.parse(existing.seenAt) < 60 * 1000) return;
+      await this.db
+        .put({
+          ...(existing || { _id, type: 'companion_presence', tenantId, actorId, connectionKey }),
+          seenAt: nowIso(),
+        })
+        .catch((err) => {
+          if (err.status !== 409) throw err;
+        });
+    },
+
+    async presentSince(tenantId, actorId, connectionKey) {
+      const doc = await this.db
+        .get(jobs.presenceId(tenantId, actorId, connectionKey))
+        .catch(() => null);
+      return doc?.seenAt || null;
+    },
+
     async openJob(jobId, tenantId) {
       const job = await this.loadOwned(jobs.JOB_PREFIX, jobId, tenantId);
       if (!job) throw new MoleculerClientError('Job not found.', 404, 'JOB_NOT_FOUND');
@@ -1911,9 +1964,14 @@ module.exports = {
       const nameOf = new Map(
         states.map((state) => [state._id.slice(STATE_PREFIX.length), state.name])
       );
+      const byId = new Map(states.map((state) => [state._id.slice(STATE_PREFIX.length), state]));
       const resolved = flows.resolveFlow(doc, blockDocs, {
         sameName,
         stateName: (id) => nameOf.get(id) || null,
+        stateDetails: (id) => {
+          const doc = byId.get(id);
+          return doc ? { features: doc.features || [], variants: doc.variants || [] } : {};
+        },
         prefix: BLOCK_PREFIX,
       });
       const approval = doc.approval || null;
@@ -1931,6 +1989,7 @@ module.exports = {
         inputs: resolved.inputs,
         missing: resolved.missing,
         prepare: resolved.prepare,
+        finish: resolved.finish,
         automatable: resolved.automatable,
         // An approval for older block versions is shown but no longer allows automatic runs.
         approval: approval ? { runId: approval.runId, at: approval.at, by: approval.by } : null,

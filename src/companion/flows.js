@@ -19,6 +19,8 @@ const BLOCK_RESULTS = Object.freeze([
   'end_mismatch',
   'failed',
   'cancelled',
+  // Not needed: the screen already showed the start of a later block when the run began.
+  'skipped',
 ]);
 const RUN_STATUSES = Object.freeze(['completed', 'stopped', 'failed']);
 
@@ -26,14 +28,20 @@ function blockId(doc, prefix) {
   return doc._id.slice(prefix.length);
 }
 
-function blockView(doc, { prefix, stateName }) {
+// stateDetails (optional) adds what recognises a state (features, variants) to its reference, so
+// a run checks states by how they look, not by their name alone.
+function blockView(doc, { prefix, stateName, stateDetails = () => ({}) }) {
   return {
     name: doc.name,
     id: blockId(doc, prefix),
     version: doc.version || 1,
     fromAnywhere: doc.fromAnywhere === true,
-    start: { id: doc.startStateId, name: stateName(doc.startStateId) },
-    end: { id: doc.endStateId, name: stateName(doc.endStateId) },
+    start: {
+      id: doc.startStateId,
+      name: stateName(doc.startStateId),
+      ...stateDetails(doc.startStateId),
+    },
+    end: { id: doc.endStateId, name: stateName(doc.endStateId), ...stateDetails(doc.endStateId) },
     steps: doc.steps,
     variables: doc.variables || [],
   };
@@ -49,11 +57,13 @@ function blockView(doc, { prefix, stateName }) {
  * in the next block's start state, the gap is bridged: the return path runs in between. The
  * bridged block appears in `blocks` with `bridge: true`, so runs, results and pauses include it.
  */
-function resolveFlow(flow, blockDocs, { sameName, stateName, prefix }) {
+function resolveFlow(flow, blockDocs, { sameName, stateName, stateDetails, prefix }) {
   const activeDocs = blockDocs.filter((doc) => doc.active !== false);
   const named = flow.blocks.map((name) => {
     const active = activeDocs.find((doc) => sameName(doc.name, name));
-    return active ? blockView(active, { prefix, stateName }) : { name, missing: true };
+    return active
+      ? blockView(active, { prefix, stateName, stateDetails })
+      : { name, missing: true };
   });
   const returnPaths = activeDocs
     .filter((doc) => doc.fromAnywhere === true)
@@ -66,7 +76,7 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, prefix }) {
   if (flow.prepare) {
     const doc = activeDocs.find((d) => sameName(d.name, flow.prepare));
     const entry = doc
-      ? { ...blockView(doc, { prefix, stateName }), prepare: true }
+      ? { ...blockView(doc, { prefix, stateName, stateDetails }), prepare: true }
       : { name: flow.prepare, missing: true, prepare: true };
     const first = named[0];
     prepare = {
@@ -101,9 +111,26 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, prefix }) {
         next: block.start,
         bridge: bridge ? { id: blockId(bridge, prefix), name: bridge.name } : null,
       });
-      if (bridge) blocks.push({ ...blockView(bridge, { prefix, stateName }), bridge: true });
+      if (bridge)
+        blocks.push({ ...blockView(bridge, { prefix, stateName, stateDetails }), bridge: true });
     }
     blocks.push(block);
+  }
+  // Finish: a return path after the last block that restores the origin (e.g. the main page), so
+  // the next run can skip the blocks that only lead there.
+  let finish = null;
+  if (flow.finish) {
+    const doc = activeDocs.find((d) => sameName(d.name, flow.finish));
+    const entry = doc
+      ? { ...blockView(doc, { prefix, stateName, stateDetails }), finish: true }
+      : { name: flow.finish, missing: true, finish: true };
+    finish = {
+      name: entry.name,
+      missing: Boolean(entry.missing),
+      returnPath: Boolean(entry.fromAnywhere),
+      ...(entry.end ? { end: entry.end } : {}),
+    };
+    blocks.push(entry);
   }
   const inputs = [...new Set(blocks.flatMap((block) => block.variables || []))];
   const missing = blocks.filter((block) => block.missing).map((block) => block.name);
@@ -115,7 +142,36 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, prefix }) {
     missing.length === 0 &&
     approval.blockIds.length === ids.length &&
     approval.blockIds.every((id, index) => id === ids[index]);
-  return { blocks, gaps, inputs, missing, automatable, prepare };
+  return { blocks, gaps, inputs, missing, automatable, prepare, finish };
+}
+
+/**
+ * A run is complete when every block is ok, except blocks skipped at the very start because the
+ * screen already showed a later block's start (at least one block ran).
+ */
+function approvableResults(results) {
+  let leading = true;
+  for (const result of results) {
+    if (result === 'skipped' && leading) continue;
+    leading = false;
+    if (result !== 'ok') return false;
+  }
+  return !leading;
+}
+
+/**
+ * Pauses of blocks a run skipped are taken from the previous approval where it covered the same
+ * block version at the same position; otherwise they stay 0 (confirmed by hand when needed).
+ */
+function mergeSkippedPauses(pauses, results, previous, runBlocks) {
+  if (!pauses || !previous?.pauses) return pauses;
+  return pauses.map((row, index) =>
+    results[index] === 'skipped' &&
+    previous.blockIds?.[index] === runBlocks[index]?.id &&
+    previous.pauses[index]?.length === row.length
+      ? previous.pauses[index]
+      : row
+  );
 }
 
 /** Pauses of a manual run must fit the steps of the run's blocks; values are clipped. */
@@ -133,6 +189,8 @@ function normalizePauses(pauses, blocks) {
 
 module.exports = {
   BLOCK_RESULTS,
+  approvableResults,
+  mergeSkippedPauses,
   MAX_PAUSE_MS,
   RUN_STATUSES,
   normalizePauses,

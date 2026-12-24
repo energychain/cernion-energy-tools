@@ -103,13 +103,26 @@ when the person's request needs what a flow fetches (e.g. the documents of a mar
 CET queues a job without asking and says so in its answer. Only flows that already run
 automatically are offered; the model chooses by meaning, and every input value must be a
 reference of the case (deterministic check). The same flow with the same values is not queued
-twice for a case within an hour. The connected companion of that system claims the job while it
-is visible and idle, runs the flow automatically with these values, hands the files the run
+twice for a case within an hour. The job belongs to the person of the case conversation: only a companion
+whose CET token is issued for that same person (`userId` = the CET person the Open WebUI user is
+mapped to) gets it. Asking for work marks that person's companion as connected to the system; when
+it did not ask within the last two minutes, the answer says the flow waits for the companion. The
+connected companion of that system claims the job while it is visible and idle, runs the flow automatically with these values, hands the files the run
 saved to the intake drive over into the case and finishes the job. The case chat (Open WebUI)
 then gets a message naming the flow and the files; a job nobody claims within a day expires and
 the chat hears that too. Here the input values are sent by CET, from the case; they stay on the
 job only until it is finished and never reach the run log. `COMPANION_CASE_JOBS=off` switches
 the case side off.
+
+### Origin and skipped blocks
+
+Many flows begin with the same blocks (start the browser, open the application, reach the main
+page). A flow may name a `finish` return path that runs after its last block and restores such an
+origin, e.g. the main page. At the start of a run the companion recognises the screen once against
+the start states of the flow's blocks; when it already shows the start of a later block, the blocks
+before it are skipped (result `skipped`). A manual run with blocks skipped at the start still
+approves the flow; the skipped blocks keep the pauses of the previous approval of the same block
+versions (otherwise 0, i.e. confirmed by hand when they are needed later).
 
 ### Return paths (Rückwege)
 
