@@ -2,17 +2,17 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "5b9d2a2cfe24afb9426ffc4ba19a0c71a85a8b45bf0735a5c6734409d9a119e7",
+  "sourceOpenApiHash": "3f988a11ab1a6f02ef3c16cb28b65361d8d5e68ba7b562eb3373a58c7c9188f8",
   "coverage": {
-    "rawOperationCount": 1385,
-    "operationCount": 1120,
-    "agentableCount": 1118,
+    "rawOperationCount": 1386,
+    "operationCount": 1121,
+    "agentableCount": 1119,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 500,
       "admin": 28,
       "object_store_write": 300,
-      "process_step": 28,
+      "process_step": 29,
       "process_start": 57,
       "advisory_plan": 51,
       "draft_write": 20,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1100,
+    "resolvedActionCount": 1101,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -96724,6 +96724,111 @@
         "negativeCues": [],
         "examples": [
           "Please attach open webui file references as auditable cet evidencerefs"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_cases_reviewEvidence",
+      "method": "POST",
+      "path": "/api/workbench/cases/:caseId/evidence/:evidenceId/review",
+      "service": "workbench",
+      "action": "workbench.cases.reviewEvidence",
+      "summary": "Confirm or reject one evidence item of a visible case with reason; recorded as a review event",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_step",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.cases_review_evidence"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case",
+        "Evidence"
+      ],
+      "requiredScopes": [
+        "workbench:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "advances_process_state"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Check for a companion reject/cancel/rollback operation on the same resource before treating this as final.",
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "decision",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "reason",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "cases",
+          "review",
+          "evidence",
+          "confirm",
+          "or",
+          "reject",
+          "one",
+          "item",
+          "visible",
+          "case",
+          "with",
+          "reason;",
+          "recorded",
+          "as",
+          "event"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please confirm or reject one evidence item of a visible case with reason; recorded as a review event"
         ],
         "synonyms": [
           "agent infrastructure",
