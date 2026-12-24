@@ -112,7 +112,7 @@
     "acorn": "8.19.2",
     "ajv": "^8.20.0",
     "axios": "^1.23.0",
-    "better-sqlite3": "^13.0.3",
+    "better-sqlite3": "^13.2.0",
     "dotenv": "^18.0.10",
     "german-zip-codes": "^1.0.2",
     "graphology": "^0.26.0",
