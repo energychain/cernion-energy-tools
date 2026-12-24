@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
+
+- The blocker class (`core.blockerClass`) now names what the case waits for, not who acts next. A
+  case that waits for an answer, payment or service of a third party after its own step (for
+  example a dispatch or a request) is `rueckmeldung_extern`, also when the next action is to
+  follow it up. `keiner` applies only when nothing is outstanding and the next action can be done
+  at once. In a conversation UAT the case read `keiner` right after an invoice was sent, so the
+  proposed review day came after 3 instead of 7 days.
+- The reopen notice no longer ends in two full stops when the reason already ends in one.
+
+## Unreleased — Evidence-Readiness result of a case
+
+- New `GET /api/workbench/cases/:caseId/evidence-readiness` returns the result of a visible case
+  as JSON (release contract v1 result format) and as readable text. It is built only from the
+  case file:
+  - state;
+  - present and missing evidence, and contradictions;
+  - the blocker;
+  - one next action with a readable function name, and a review day marked as proposed or named;
+  - aging;
+  - meeting decisions and assumptions;
+  - closure readiness per criterion;
+  - lifecycle history with reasons and the case state digest;
+  - an internal Continue/Pivot/Park/Kill recommendation.
+- The commercial boundary is fixed: no legal advice, no process approval, no promise, and price
+  and offer are null.
+- No internal role id, tenant id or case id appears in the result.
+
+
 ## Unreleased — Delivery status instead of a guess after an outlined delivery
 
 - A practice check (synthetic) delivered an outline A–F: part E was short and part F lacked an
@@ -38,6 +67,7 @@
 
   `--release` also requires version 1.0.0 and every criterion passed. `--digest` gives the pin
   for the tenant console.
+
 
 ## Unreleased — Unreadable inputs get a defined clarification path (RFP FR-INT-005)
 
