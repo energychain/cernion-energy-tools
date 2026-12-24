@@ -12,7 +12,8 @@
  */
 
 const { computeContentHash, computeHeaderHash, parseSkillMarkdown } = require('./skill-format');
-const { verify } = require('./skill-signature');
+const { verify, verifyPackage } = require('./skill-signature');
+const { contentHash: packageContentHash } = require('../case-packages/contract');
 
 function registryError(message, status) {
   const error = new Error(message);
@@ -113,11 +114,57 @@ function createRegistryClient({
     return { skill: parsed.text, references };
   }
 
+  /** Verified package catalog: { entries, rejected }. */
+  async function packages() {
+    const data = await request('GET', '/api/registry/packages');
+    const entries = [];
+    const rejected = [];
+    for (const raw of Array.isArray(data?.packages) ? data.packages : []) {
+      const ok =
+        typeof raw?.id === 'string' &&
+        typeof raw?.version === 'string' &&
+        typeof raw?.contentHash === 'string' &&
+        verifyPackage(raw, publicKeys);
+      if (!ok) {
+        rejected.push(String(raw?.id || '?'));
+        continue;
+      }
+      entries.push(raw);
+    }
+    return { entries, rejected };
+  }
+
+  /** Verified file map of one package version (content hash and signature checked). */
+  async function packageFiles(entry) {
+    const data = await request(
+      'GET',
+      `/api/registry/packages/${encodeURIComponent(entry.id)}/${encodeURIComponent(entry.version)}`
+    );
+    const files = data?.files && typeof data.files === 'object' ? data.files : null;
+    const signed = {
+      id: entry.id,
+      version: entry.version,
+      contentHash: entry.contentHash,
+      keyId: data?.keyId,
+      signature: data?.signature,
+    };
+    if (
+      !files ||
+      data.id !== entry.id ||
+      data.version !== entry.version ||
+      packageContentHash(files) !== entry.contentHash ||
+      !verifyPackage(signed, publicKeys)
+    ) {
+      throw registryError(`Package ${entry.id} ${entry.version} failed verification`, 422);
+    }
+    return files;
+  }
+
   async function reportActivations(instanceId, reports) {
     return request('POST', '/api/registry/activations', { instanceId, reports });
   }
 
-  return { catalog, body, reportActivations };
+  return { catalog, body, packages, packageFiles, reportActivations };
 }
 
 module.exports = { createRegistryClient };

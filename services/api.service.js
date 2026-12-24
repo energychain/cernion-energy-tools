@@ -19,6 +19,7 @@ const tracing = require('../src/tracing');
 const { mergeObservabilityContext } = require('../src/observability-context');
 const { rolesFromToken, gatewayForbidden } = require('../src/auth/token-policy');
 const { SUPPORTED_MODELS, GOVERNANCE_MODEL } = require('../src/openai-models');
+const { tenantProductModels } = require('../src/package-models');
 const { hasRole } = require('../src/auth/rbac');
 const { validateTenantId, isTenantAllowed } = require('../src/tenant-context');
 const {
@@ -29,6 +30,10 @@ const {
   isKnowledgeGatewayRequest,
   isChatDeliveryRequest,
   isSkillsRegistryReport,
+  requiresAuthenticatedCaller,
+  operatorRoleMissing,
+  anonymousMode,
+  anonymousAllowed,
 } = require('../src/gateway-request-classifiers');
 const { createMcpHttpHandlers } = require('../src/mcp-transport');
 const { createOAuthHttpHandlers } = require('../src/oauth-server');
@@ -260,6 +265,23 @@ function resolveHttpStatus(err) {
     }
   }
   return 500;
+}
+
+// Inventory for CET_ANONYMOUS_API_MODE (RFP SEC-001): each action reached without a caller is
+// reported once per process, so the log shows what enforce would close without growing per request.
+const anonymousActionsSeen = new Set();
+const ANONYMOUS_REPORT_LIMIT = 500;
+
+function authenticationRequired() {
+  throw new Errors.MoleculerClientError('Authentication required.', 401, 'AUTH_REQUIRED');
+}
+
+function reportAnonymousAction(logger, target) {
+  const key = String(target || '').split('?')[0];
+  if (!key || anonymousActionsSeen.has(key) || anonymousActionsSeen.size >= ANONYMOUS_REPORT_LIMIT)
+    return;
+  anonymousActionsSeen.add(key);
+  logger?.info?.(`Anonymous API request (observe): ${key}`);
 }
 
 function normalizeRequestPath(req) {
@@ -1119,7 +1141,11 @@ async function handleOpenAiModels(req, res) {
     verification?.valid && verification.type === 'gateway'
       ? {
           ...OPENAI_MODEL_CATALOG,
-          data: OPENAI_MODEL_CATALOG.data.filter((model) => model.id === GOVERNANCE_MODEL),
+          data: [
+            ...OPENAI_MODEL_CATALOG.data.filter((model) => model.id === GOVERNANCE_MODEL),
+            // Cernion-Chat products from the package catalog the tenant is offered.
+            ...(await tenantProductModels(this.broker, verification.tenantId)),
+          ],
         }
       : OPENAI_MODEL_CATALOG;
   res.setHeader('X-Cernion-Build', buildInfo().fingerprint);
@@ -3060,6 +3086,8 @@ module.exports = {
 
           const tokenToUse = (paramToken || bearerToken || '').trim();
           const tokenManagementAuthRequired = requiresTokenManagementAuth(method, requestPath);
+          const actionName = req?.$action?.name || '';
+          const callerRequired = requiresAuthenticatedCaller(requestPath, actionName);
 
           // Remove token from incoming params so actions don't need to declare it explicitly.
           // For POST /tokens/verify the token IS the action parameter — do not strip it.
@@ -3107,6 +3135,8 @@ module.exports = {
                 'AUTH_REQUIRED'
               );
             }
+            // A token the gateway cannot verify is no caller of its own (RFP SEC-001).
+            if (callerRequired && !isApiToken && !isSessionToken) authenticationRequired();
 
             if (isApiToken) {
               const verification = await this.broker.call('token-manager.verify', {
@@ -3242,7 +3272,23 @@ module.exports = {
                 'AUTH_REQUIRED'
               );
             }
+            if (callerRequired) authenticationRequired();
+            if (!anonymousAllowed(requestPath, actionName)) {
+              if (anonymousMode() === 'enforce') authenticationRequired();
+              reportAnonymousAction(this.logger, actionName || requestPath);
+            }
             this.logger.debug('No request token provided, will use CERNION_TOKEN from environment');
+          }
+
+          const roleMissing = callerRequired
+            ? operatorRoleMissing(actionName, ctx.meta.authUser?.roles || [])
+            : '';
+          if (roleMissing) {
+            throw new Errors.MoleculerClientError(
+              `Role required: ${roleMissing}.`,
+              403,
+              'ROLE_REQUIRED'
+            );
           }
 
           // ── Fallback tenant resolution for token-less or unscoped requests ──

@@ -96,6 +96,13 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
   ].filter(Boolean);
   const evidence = [],
     trace = [];
+  // A test run may make a source fail on purpose (RFP IR-005, src/fault-injection.js).
+  const injectable = (source, task) => () => {
+    require('./fault-injection').failIfInjected(p.tenantId, source, {
+      requestId: ctx.requestID,
+    });
+    return task();
+  };
   const read = async (source, task) => {
     if (source === 'datasets' && situation.dataQuestion && !situation.dataQuestion.requested) {
       trace.push({ source, called: false, status: 'skipped', hitCount: 0, ms: 0 });
@@ -104,7 +111,7 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
     const started = performance.now();
     try {
       const hits = await require('./workbench-capability-loop').withinToolBudget(
-        task,
+        injectable(source, task),
         source === 'cases' && semanticRequested
           ? require('./workbench-understanding').llmOptions(p.tenantId).timeoutMs + 1000
           : 2000
@@ -122,7 +129,7 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
         source,
         called: true,
         // An exhausted tool budget is a timeout, not an unreachable source (RFP IR-005, NFR-003).
-        status: error?.code === 504 ? 'timeout' : 'unavailable',
+        status: Number(error?.code) === 504 ? 'timeout' : 'unavailable',
         hitCount: 0,
         ms: Math.round(performance.now() - started),
       });
@@ -192,7 +199,8 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
           caseId: item.caseId,
         });
         const record = caseSearch.caseRecord(
-          await service.store.getCaseState?.({ tenantId: p.tenantId, caseId: item.caseId })
+          await service.store.getCaseState?.({ tenantId: p.tenantId, caseId: item.caseId }),
+          { request: scope.request }
         );
         hits.push({
           source: 'cases',

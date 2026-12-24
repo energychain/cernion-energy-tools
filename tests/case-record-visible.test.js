@@ -119,4 +119,33 @@ describe('the case record window', () => {
     };
     expect(caseRecord(state).notes.map((item) => item.id)).toEqual(['E1', 'R11']);
   });
+
+  test('the request being answered is not listed as a note of its own case', () => {
+    const asked = 'Zeig mir alle Notizen von Fall F-362.';
+    const state = {
+      ...createCaseState(),
+      evidence: [
+        { id: 'E1', kind: 'user_reported', source: 'Person', content: 'Reklamation Betrag' },
+        {
+          id: 'E2',
+          kind: 'user_reported',
+          source: 'Telefonat',
+          content: 'Betrag und Gutschrift hängen zusammen',
+        },
+      ],
+    };
+    state.evidence.push({
+      id: 'E3',
+      kind: 'user_reported',
+      source: 'message',
+      content: asked,
+      turn: 5,
+    });
+    const record = caseRecord(state, { request: `  ${asked} ` });
+    expect(record.notes.map((item) => item.content)).toEqual([
+      'Reklamation Betrag',
+      'Betrag und Gutschrift hängen zusammen',
+    ]);
+    expect(caseRecord(state).notes.map((item) => item.content)).toContain(asked);
+  });
 });

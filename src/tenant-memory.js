@@ -1024,6 +1024,8 @@ async function related(
       },
     })),
     text: selection.ambiguous || paragraphs.join('\n\n'),
+    // Sensitivity of each read statement, for callers that pass on that it exists (Mitdenken 3.1).
+    flagsByKey: Object.fromEntries(matched.map((fact) => [fact.id, fact.sensitivityFlags || []])),
     // Separately for the cross-case gate: notices about others' statements, and the open question.
     notices: selection.ambiguous ? [] : paragraphs,
     ambiguous: selection.ambiguous || '',

@@ -22,6 +22,8 @@ const TYPES = Object.freeze({
   jpeg: 'image/jpeg',
   webp: 'image/webp',
 });
+// Types read as UTF-8 text; any other type needs its own reader.
+const TEXT_EXTENSIONS = new Set(['csv', 'txt', 'md', 'eml', 'edi', 'edifact']);
 // Spellings clients send for the same type; the stored type stays the canonical one.
 const MIME_ALIASES = Object.freeze({ md: ['text/plain', 'text/x-markdown'] });
 function fileError(message, status = 422, type = 'FILE_CHANNEL_INVALID') {
@@ -102,7 +104,7 @@ function validateFile(input) {
     fileError('Ungültige Bilddatei.');
   if (['docx', 'xlsx', 'pptx'].includes(extension))
     require('./file-channel-extract').validateOffice(bytes, extension);
-  else if (['csv', 'txt', 'md', 'eml', 'edi', 'edifact'].includes(extension)) {
+  else if (TEXT_EXTENSIONS.has(extension)) {
     try {
       new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch (_error) {
@@ -225,6 +227,7 @@ module.exports = {
   knownChannel,
   processingStatus,
   TYPES,
+  TEXT_EXTENSIONS,
   LINK_SECONDS,
   storeCapability,
   fileError,

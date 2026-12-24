@@ -1,0 +1,451 @@
+{
+  "contractId": "cet-release",
+  "contractVersion": "1.0.0",
+  "releaseVersion": "1.0.0",
+  "status": "candidate",
+  "product": {
+    "name": "Evidence-Readiness and Klärfall core",
+    "scope": "A guided, evidence-based process for operational exception cases (Klärfälle) in energy market communication and comparable back-office processes of a utility.",
+    "primaryProcess": [
+      {
+        "id": "understand_input",
+        "label": "Understand the incoming request or document"
+      },
+      {
+        "id": "structure_case",
+        "label": "Structure it as a case with envelope and target state"
+      },
+      {
+        "id": "record_evidence",
+        "label": "Record evidence with origin, time reference and reliability"
+      },
+      {
+        "id": "detect_blocker",
+        "label": "Name the blocker class that keeps the case open"
+      },
+      {
+        "id": "one_next_action",
+        "label": "Exactly one primary next action with responsible role and proposed review day"
+      },
+      {
+        "id": "steer_backlog",
+        "label": "Steer open cases in a backlog with age and idle time per role"
+      },
+      {
+        "id": "close_with_evidence",
+        "label": "Close only when the closure criteria are backed by evidence"
+      },
+      {
+        "id": "reopen_with_reason",
+        "label": "Reopen traceably when new evidence contradicts the closure"
+      }
+    ],
+    "nonGoals": [
+      "general chatbot or general agent platform",
+      "legal or regulatory advice, binding interpretation of BDEW or legal rules",
+      "automatic approval or execution of a business process",
+      "promise of productive operation, savings or impact",
+      "prices, offers, contracts, invoices",
+      "a third application beside CET and the tenant console"
+    ],
+    "visibleResult": "evidence-readiness-result",
+    "valueLadder": [
+      {
+        "id": "public_proof",
+        "label": "Public proof with synthetic data"
+      },
+      {
+        "id": "evidence_readiness_check",
+        "label": "Paid Evidence Readiness Check"
+      },
+      {
+        "id": "limited_pilot",
+        "label": "Limited pilot"
+      },
+      {
+        "id": "managed_case_desk",
+        "label": "Managed Case Desk"
+      },
+      {
+        "id": "cet_api",
+        "label": "CET platform and API"
+      }
+    ],
+    "commercial": {
+      "pricesIncluded": false,
+      "offersIncluded": false,
+      "contractsIncluded": false,
+      "productiveActivation": false
+    }
+  },
+  "resultFormat": {
+    "id": "evidence-readiness-result",
+    "version": "1.0.0",
+    "schema": "config/release/evidence-readiness-result.v1.schema.json",
+    "renderings": ["json", "markdown"]
+  },
+  "claimLadder": {
+    "levels": [
+      "code_merged",
+      "deployed",
+      "conversation_replay_verified",
+      "repeated_internal_use",
+      "external_test_confirmed",
+      "commercial_confirmation"
+    ],
+    "maxSelfAssertedLevel": "repeated_internal_use",
+    "rule": "A capability is described only at the level it reached. Levels above maxSelfAssertedLevel need a recorded human confirmation and are never set by an automated change."
+  },
+  "capabilities": [
+    {
+      "id": "case_steering_core",
+      "label": "Steering core: last secured step, target state, blocker class, one next action with role",
+      "reached": "conversation_replay_verified",
+      "evidence": {
+        "code_merged": ["PR #343"],
+        "deployed": ["PR #343 in the production release, checked 2026-12-24"],
+        "conversation_replay_verified": ["conversation UAT KF-INV-01, run 2026-12-24-d"]
+      }
+    },
+    {
+      "id": "proposed_review_day",
+      "label": "Proposed review day by blocker class, shown as a notice, never as a deadline",
+      "reached": "conversation_replay_verified",
+      "evidence": {
+        "code_merged": ["PR #357", "PR #360", "PR #362"],
+        "deployed": ["PR #362 in the production release, checked 2026-12-24"],
+        "conversation_replay_verified": ["conversation UAT KF-INV-01, run 2026-12-24-d"]
+      }
+    },
+    {
+      "id": "closure_gate_and_reopen",
+      "label": "Closure only with evidence for every criterion; reopening with a reason",
+      "reached": "conversation_replay_verified",
+      "evidence": {
+        "code_merged": ["PR #343"],
+        "deployed": ["PR #343 in the production release, checked 2026-12-24"],
+        "conversation_replay_verified": ["conversation UAT KF-INV-01, run 2026-12-24-d"]
+      }
+    },
+    {
+      "id": "case_backlog_aging",
+      "label": "Backlog and aging per responsible role, no individual persons",
+      "reached": "deployed",
+      "evidence": {
+        "code_merged": ["PR #346"],
+        "deployed": ["PR #346 in the production release, checked 2026-12-24"]
+      }
+    },
+    {
+      "id": "meeting_decisions",
+      "label": "Meeting decisions and open assumptions kept with the case",
+      "reached": "deployed",
+      "evidence": {
+        "code_merged": ["PR #348"],
+        "deployed": ["PR #348 in the production release, checked 2026-12-24"]
+      }
+    },
+    {
+      "id": "evidence_provenance",
+      "label": "Evidence items with capture time, scope, reliability and responsible role",
+      "reached": "deployed",
+      "evidence": {
+        "code_merged": ["PR #317"],
+        "deployed": ["PR #317 in the production release, checked 2026-12-24"]
+      }
+    },
+    {
+      "id": "evidence_readiness_export",
+      "label": "Evidence-Readiness result (JSON and readable) from the case file",
+      "reached": null,
+      "evidence": {}
+    },
+    {
+      "id": "console_provisioning_saga",
+      "label": "Tenant console: provisioning with readback and isolation test before activation",
+      "reached": "code_merged",
+      "evidence": {
+        "code_merged": ["cernion-tenant-console main: provisioning saga with its tests"]
+      }
+    },
+    {
+      "id": "console_suspend_reactivate",
+      "label": "Tenant console: suspend and reactivate without irreversible deletion",
+      "reached": "code_merged",
+      "evidence": {
+        "code_merged": ["cernion-tenant-console main: provisioning saga with its tests"]
+      }
+    }
+  ],
+  "forbiddenClaims": [
+    "productive use at a customer",
+    "external test or customer confirmation",
+    "legal, regulatory or BDEW-binding statements",
+    "automatic process approval",
+    "savings, impact or time-to-closure promises",
+    "prices, offers or availability for purchase",
+    "a capability above the level recorded in this contract"
+  ],
+  "consoleContract": {
+    "version": "1.0.0",
+    "roles": [
+      {
+        "productRole": "case_worker",
+        "label": "Fachbearbeitung",
+        "internalRoles": ["ROLE_USER"],
+        "management": false
+      },
+      {
+        "productRole": "process_owner",
+        "label": "Prozessverantwortung",
+        "internalRoles": ["ROLE_USER", "ROLE_PROCESS_OWNER"],
+        "management": true
+      },
+      {
+        "productRole": "tenant_admin",
+        "label": "Mandantenverantwortung",
+        "internalRoles": ["ROLE_USER", "ROLE_TENANT_ADMIN"],
+        "management": true
+      }
+    ],
+    "roleRule": "The console shows and accepts only productRole values; it resolves internalRoles on the server and never sends them from or to a browser.",
+    "entitlements": [
+      {
+        "id": "klaerfall_core",
+        "version": 1,
+        "capabilities": [
+          "case_steering_core",
+          "proposed_review_day",
+          "closure_gate_and_reopen",
+          "case_backlog_aging",
+          "meeting_decisions",
+          "evidence_provenance"
+        ],
+        "requiresPackage": null
+      },
+      {
+        "id": "evidence_readiness",
+        "version": 1,
+        "capabilities": ["evidence_readiness_export"],
+        "requiresPackage": null
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "case_list",
+        "service": "workbench",
+        "method": "GET",
+        "path": "/cases",
+        "mount": "/api/workbench",
+        "mutating": false,
+        "status": "available"
+      },
+      {
+        "id": "case_state",
+        "service": "workbench",
+        "method": "GET",
+        "path": "/cases/:caseId/state",
+        "mount": "/api/workbench",
+        "mutating": false,
+        "status": "available"
+      },
+      {
+        "id": "case_backlog",
+        "service": "workbench",
+        "method": "GET",
+        "path": "/backlog",
+        "mount": "/api/workbench",
+        "mutating": false,
+        "status": "available"
+      },
+      {
+        "id": "actor_mappings",
+        "service": "workbench",
+        "method": "GET",
+        "path": "/admin/mappings",
+        "mount": "/api/workbench",
+        "mutating": false,
+        "status": "available"
+      },
+      {
+        "id": "token_list",
+        "service": "token-manager",
+        "method": "GET",
+        "path": "/tokens",
+        "mount": "/api",
+        "mutating": false,
+        "status": "available"
+      },
+      {
+        "id": "package_assignment_read",
+        "service": "packages",
+        "method": "GET",
+        "path": "/packages/assignment",
+        "mount": "/api",
+        "mutating": false,
+        "status": "available"
+      },
+      {
+        "id": "package_assignment_write",
+        "service": "packages",
+        "method": "PUT",
+        "path": "/packages/assignments/:tenantId",
+        "mount": "/api",
+        "mutating": true,
+        "status": "available"
+      },
+      {
+        "id": "connect_usage",
+        "service": "connect",
+        "method": "GET",
+        "path": "/connect/usage",
+        "mount": "/api",
+        "mutating": false,
+        "status": "available"
+      },
+      {
+        "id": "evidence_readiness_export",
+        "service": "workbench",
+        "method": "GET",
+        "path": "/cases/:caseId/evidence-readiness",
+        "mount": "/api/workbench",
+        "mutating": false,
+        "status": "available"
+      }
+    ],
+    "operationStates": {
+      "initial": "intent_persisted",
+      "terminal": ["active_verified", "compensated"],
+      "transitions": {
+        "intent_persisted": ["preflight", "failed"],
+        "preflight": ["provisioning", "failed"],
+        "provisioning": ["readback", "failed", "outcome_unknown"],
+        "readback": ["isolation_verified", "failed", "outcome_unknown"],
+        "isolation_verified": ["active_verified", "failed"],
+        "outcome_unknown": ["readback", "compensated", "failed"],
+        "failed": ["compensated"],
+        "active_verified": [],
+        "compensated": []
+      },
+      "activationState": "active_verified",
+      "rule": "Activation and any billable use happen only in active_verified, which is reachable only through readback and isolation_verified. A lost response is outcome_unknown, never 'not executed'; it is resolved by reading back with the same idempotency key."
+    },
+    "modes": ["dry_run", "inventory_only", "internally_verified", "production_activation_pending"],
+    "secretsRule": "No gateway, support, owner or knowledge secret reaches a browser; receipts are credential-free and bound to the request hash.",
+    "usageRule": "Usage quantities only; prices are null and nothing is offered, invoiced or sent."
+  },
+  "compatibility": {
+    "rule": "Within contract major version 1 every change is additive: no capability, endpoint, role, entitlement or operation state is removed or renamed, and an endpoint keeps its method and path. A planned endpoint may become available. Removal needs a new major version.",
+    "lock": "config/release/v1.contract.lock.json"
+  },
+  "acceptance": [
+    {
+      "id": "cet_unit_ci",
+      "label": "CET unit and integration tests",
+      "gate": {
+        "kind": "npm_script",
+        "ref": "test:unit:ci"
+      },
+      "status": "open"
+    },
+    {
+      "id": "cet_tdd_matrix",
+      "label": "TDD matrix with full matrix coverage",
+      "gate": {
+        "kind": "npm_script",
+        "ref": "check:tdd-matrix-coverage"
+      },
+      "status": "open"
+    },
+    {
+      "id": "cet_openapi",
+      "label": "OpenAPI audit",
+      "gate": {
+        "kind": "npm_script",
+        "ref": "audit:openapi"
+      },
+      "status": "open"
+    },
+    {
+      "id": "cet_generated",
+      "label": "llm.txt, operation capability index and signal catalog in sync",
+      "gate": {
+        "kind": "npm_script",
+        "ref": "release:check"
+      },
+      "status": "open"
+    },
+    {
+      "id": "cet_security",
+      "label": "Security audit",
+      "gate": {
+        "kind": "npm_script",
+        "ref": "audit:security"
+      },
+      "status": "open"
+    },
+    {
+      "id": "release_contract",
+      "label": "This contract validates against its schema, lock and the service routes",
+      "gate": {
+        "kind": "npm_script",
+        "ref": "check:release-contract"
+      },
+      "status": "open"
+    },
+    {
+      "id": "evidence_readiness_export",
+      "label": "Evidence-Readiness export validates against its schema for a real case file",
+      "gate": {
+        "kind": "manual",
+        "ref": "synthetic E2E scenarios A and B"
+      },
+      "status": "open"
+    },
+    {
+      "id": "synthetic_e2e_a",
+      "label": "Scenario A: an invoice sent is not done (dispatch, payment, closure, reversal, reopening)",
+      "gate": {
+        "kind": "manual",
+        "ref": "synthetic E2E scenario A"
+      },
+      "status": "open"
+    },
+    {
+      "id": "synthetic_e2e_b",
+      "label": "Scenario B: MaKo evidence readiness on unclear or contradictory input",
+      "gate": {
+        "kind": "manual",
+        "ref": "synthetic E2E scenario B"
+      },
+      "status": "open"
+    },
+    {
+      "id": "conversation_uat",
+      "label": "Conversation UAT on a synthetic tenant without open findings",
+      "gate": {
+        "kind": "manual",
+        "ref": "conversation UAT KF-INV-01 and KF-NA-01"
+      },
+      "status": "open"
+    },
+    {
+      "id": "console_check",
+      "label": "Tenant console check, tests, contract test against CET, migration and secret-leak tests, CI",
+      "gate": {
+        "kind": "manual",
+        "ref": "cernion-tenant-console npm run check and npm test in CI"
+      },
+      "status": "open"
+    },
+    {
+      "id": "sonar_zero_findings",
+      "label": "SonarCloud quality gate with zero open findings on new code in both repositories",
+      "gate": {
+        "kind": "manual",
+        "ref": "SonarCloud project status"
+      },
+      "status": "open"
+    }
+  ]
+}

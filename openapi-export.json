@@ -61866,6 +61866,268 @@
         }
       }
     },
+    "/api/packages/catalog": {
+      "get": {
+        "operationId": "packages_list",
+        "summary": "Package catalog",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The catalog."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "Every package of this instance (newest version per id): id, version, kind (task|base), title, family, model id, base package, review status, content hash and source (builtin, directory, import)."
+      }
+    },
+    "/api/packages/catalog/:id": {
+      "get": {
+        "operationId": "packages_get",
+        "summary": "One package: manifest after `extends`, case types, rule ids, roles, triggers",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The package."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          },
+          "404": {
+            "description": "Unknown package."
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/packages/import": {
+      "post": {
+        "operationId": "packages_import",
+        "summary": "Import a package version (platform admin)",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "Imported (or unchanged when the same content was imported before)."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          },
+          "409": {
+            "description": "The version exists with other content, or the model id is taken."
+          },
+          "422": {
+            "description": "The package violates the contract; `data.errors` lists why."
+          }
+        },
+        "description": "Body: { files: { \"package.yaml\": \"...\", \"casetypes/x.yaml\": \"...\", ... } }. Only contract files are accepted (package.yaml, handover.yaml, README.md, casetypes/, rules/, triggers/, tests/ YAML). The whole package passes the contract check or nothing is stored; `extends` must name a base package of the same family already in the catalog. A stored version is immutable."
+      }
+    },
+    "/api/packages/assignment": {
+      "get": {
+        "operationId": "packages_assignmentRead",
+        "summary": "Packages assigned to the caller’s tenant",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The assignment."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "`assigned: null` means the tenant has no assignment yet and may use every package whose setup it has completed."
+      }
+    },
+    "/api/packages/assignments/:tenantId": {
+      "put": {
+        "operationId": "packages_assignmentPut",
+        "summary": "Set the packages of a tenant (platform admin)",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored assignment."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          },
+          "422": {
+            "description": "Unknown package or a base package."
+          }
+        },
+        "description": "Replaces the list. Every id must be a task package of the catalog.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "packages_assignmentDelete",
+        "summary": "Remove the assignment of a tenant (platform admin)",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed; the tenant is unassigned again."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/packages/setup/:packageId": {
+      "get": {
+        "operationId": "packages_setupGet",
+        "summary": "Setup of a package for the caller’s tenant",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The setup (enabled=false when not configured)."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "Tenant administration only. enabled, tenantName, knowledgeBaseIds and what the package lets a tenant add: extraChecklist, rules (dated), roles (handover names), params (tenant values). No conversation content.",
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "packages_setupPut",
+        "summary": "Replace the setup of a package for the caller’s tenant",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored setup."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          },
+          "422": {
+            "description": "The setup does not fit the package."
+          }
+        },
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/packages/me/:packageId": {
+      "get": {
+        "operationId": "packages_meGet",
+        "summary": "The caller’s own expertise profile for a package",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "The expertise profile."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "description": "Level (junior, fortgeschritten, experte), answer preference and turn count. Only the user sees it; no case content.",
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "packages_meReset",
+        "summary": "Reset the caller’s own expertise profile for a package",
+        "tags": [
+          "Packages"
+        ],
+        "responses": {
+          "200": {
+            "description": "Reset."
+          },
+          "403": {
+            "description": "Not allowed for the caller."
+          }
+        },
+        "parameters": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/personal-agent/chat": {
       "post": {
         "operationId": "personal-agent_chat",
@@ -68878,6 +69140,48 @@
         "description": "Protected read-only presenter (role_proposal_presenter_contract): { contract, safety, scope: \"own_rows\", notice, rows[] } with the same scalar row vocabulary as the admin list, filtered server-side to the authenticated person. Learned roles are advisory and grant no access rights."
       }
     },
+    "/api/self-diagnosis/latest": {
+      "get": {
+        "operationId": "self-diagnosis_latest",
+        "summary": "Latest self-diagnosis report of the tenant and its development proposal",
+        "tags": [
+          "Self-diagnosis"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/self-diagnosis/run": {
+      "post": {
+        "operationId": "self-diagnosis_run",
+        "summary": "Build the self-diagnosis report of the last 7 days now (administration)",
+        "tags": [
+          "Self-diagnosis"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settlement/redispatch/calculate": {
       "post": {
         "operationId": "settlement_calculateRedispatch",
@@ -69660,6 +69964,50 @@
         }
       }
     },
+    "/api/skill-registry-client/skills/registry/packages": {
+      "get": {
+        "operationId": "skill-registry-client_packageCatalog",
+        "summary": "Verified package catalog of the registry (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Package versions the registry offers whose signature verifies; `rejected` lists ids that failed."
+      }
+    },
+    "/api/skill-registry-client/skills/registry/packages/import": {
+      "post": {
+        "operationId": "skill-registry-client_packageImport",
+        "summary": "Import one registry package version into the local catalog (ROLE_ADMIN)",
+        "tags": [
+          "Skills"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Fetches the file map, checks content hash and signature, then imports it through the platform contract check (packages.import). A base package named in `extends` must be imported first."
+      }
+    },
     "/api/skill-registry-client/skills/registry/sync": {
       "post": {
         "operationId": "skill-registry-client_syncNow",
@@ -69746,6 +70094,67 @@
             "required": true,
             "schema": {
               "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/skill-registry/registry/packages": {
+      "get": {
+        "operationId": "skill-registry_packages",
+        "summary": "Package catalog of the registry (licence token with scope skills-registry)",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every package version with id, kind, family, model id, base package, review status, content hash and Ed25519 signature over id, version and content hash."
+      }
+    },
+    "/api/skill-registry/registry/packages/:id/:version": {
+      "get": {
+        "operationId": "skill-registry_packageVersion",
+        "summary": "File map of one registry package version",
+        "tags": [
+          "Skill Registry"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -75352,6 +75761,67 @@
         "parameters": []
       }
     },
+    "/api/workbench/backlog": {
+      "get": {
+        "operationId": "workbench_caseBacklog",
+        "summary": "Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeClosed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
     "/api/workbench/activities": {
       "get": {
         "operationId": "workbench_activities_list",
@@ -76451,6 +76921,164 @@
         }
       }
     },
+    "/api/workbench/fault-injection": {
+      "post": {
+        "operationId": "workbench_faultInjection_set",
+        "summary": "Make a source of the own tenant fail on purpose for 1-10 turns (source, mode and turns are required; acceptance tests only)",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "knowledge-rag",
+                      "knowledge-rag-federated",
+                      "knowledge-gateway",
+                      "datapoint",
+                      "object-store",
+                      "willi-mako",
+                      "analysis-planner",
+                      "capability-read",
+                      "pipeline",
+                      "skills",
+                      "cases",
+                      "tenant-memory",
+                      "documents",
+                      "datasets",
+                      "knowledge-register",
+                      "self-improvement",
+                      "stored-material"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "timeout",
+                      "unavailable"
+                    ]
+                  },
+                  "turns": {
+                    "type": "number"
+                  }
+                }
+              },
+              "examples": {
+                "minimal": {
+                  "value": {
+                    "source": "tenant-memory",
+                    "mode": "unavailable",
+                    "turns": 3
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "workbench_faultInjection_list",
+        "summary": "Active fault injections of the own tenant (acceptance tests only)",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": []
+      },
+      "delete": {
+        "operationId": "workbench_faultInjection_clear",
+        "summary": "Remove all fault injections of the own tenant (acceptance tests only)",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": []
+      }
+    },
     "/api/workbench/exit/cases": {
       "get": {
         "operationId": "workbench_exit_cases",
@@ -76490,7 +77118,7 @@
     "/api/workbench/cases/:caseId/state": {
       "get": {
         "operationId": "workbench_cases_state",
-        "summary": "Case envelope, readiness, route, corrections, versions and provenance layers of a visible case",
+        "summary": "Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case",
         "tags": [
           "Workbench"
         ],
@@ -76525,6 +77153,59 @@
             "name": "caseId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/workbench/cases/:caseId/evidence-readiness": {
+      "get": {
+        "operationId": "workbench_cases_evidenceReadiness",
+        "summary": "Evidence-Readiness result of a visible case: state, present and missing evidence, contradictions, blocker, one next action with role and review day, aging, meetings, closure readiness, history and audit digest; JSON and readable text",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -76684,6 +77365,201 @@
                 },
                 "required": [
                   "decision"
+                ]
+              },
+              "examples": {
+                "minimal": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workbench/cases/:caseId/evidence/:evidenceId/review": {
+      "post": {
+        "operationId": "workbench_cases_reviewEvidence",
+        "summary": "Confirm or reject one evidence item of a visible case with reason; recorded as a review event",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "decision": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "decision",
+                  "reason"
+                ]
+              },
+              "examples": {
+                "minimal": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workbench/case-rules": {
+      "get": {
+        "operationId": "workbench_caseRules_list",
+        "summary": "Classification rules learned from approved corrections, with status, origin and replay; admin only",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/workbench/case-rules/:ruleId/retire": {
+      "post": {
+        "operationId": "workbench_caseRules_retire",
+        "summary": "Retire a learned classification rule with a reason; it no longer applies to any case; admin only",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
                 ]
               },
               "examples": {
@@ -77293,6 +78169,51 @@
           },
           {
             "name": "evidenceLimit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/api/workbench/input-clarifications": {
+      "get": {
+        "operationId": "workbench_inputClarifications_list",
+        "summary": "Open input clarifications of the visible cases with responsible function, next step, deadline and escalation (read-only)",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "limit",
             "in": "query",
             "required": false,
             "schema": {

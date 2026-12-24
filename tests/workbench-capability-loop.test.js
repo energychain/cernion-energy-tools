@@ -465,6 +465,54 @@ test('a process-quality question runs no read tool even with a data need', async
   }
 });
 
+// Klärfall-Kern VL-26: a backlog question is answered from the stored cases, no read tool runs,
+// and the figures stay with management roles.
+test('a backlog question answers from the stored cases and runs no read tool', async () => {
+  const { createCaseBroker } = require('./helpers/case-linking-broker');
+  const environment = await createCaseBroker();
+  const reads = jest.fn(async () => ({ success: true, data: { results: [] } }));
+  environment.broker.createService({
+    name: 'energy-market',
+    actions: { installations: { requiredRoles: ['ROLE_GRID_OPERATOR'], handler: reads } },
+  });
+  llm.generateStructured.mockResolvedValue({
+    ...situation,
+    processQualityQuestion: { asked: true, basis: 'Was liegt bei der Buchhaltung?' },
+  });
+  llm.generateChat.mockResolvedValue({ toolCalls: [call({ installationType: 'solar' })] });
+  llm.generateText.mockResolvedValue(
+    JSON.stringify({
+      interpretation: [claim('Rückstand der Buchhaltung.')],
+      expectation: [],
+      nextSteps: [],
+      draft: [],
+    })
+  );
+  await environment.broker.start();
+  try {
+    await environment.call(
+      'workbench.chat',
+      {
+        channel: 'open-webui',
+        conversationId: 'synthetic-backlog',
+        message: 'Was liegt bei der Buchhaltung?',
+      },
+      meta
+    );
+    expect(reads).not.toHaveBeenCalled();
+    const prompts = JSON.stringify(llm.generateText.mock.calls);
+    expect(prompts).toContain('Rückstand und Alter der Fälle des Mandanten');
+    await expect(environment.call('workbench.caseBacklog', {}, meta)).rejects.toMatchObject({
+      code: 403,
+    });
+    const admin = { ...meta, authUser: { ...meta.authUser, roles: ['ROLE_PROCESS_OWNER'] } };
+    const out = await environment.call('workbench.caseBacklog', { role: 'Buchhaltung' }, admin);
+    expect(out).toMatchObject({ role: 'Buchhaltung', summary: { total: 0 }, cases: [] });
+  } finally {
+    await environment.cleanup();
+  }
+});
+
 test('combined case continuation, delegated read, document upload and passage followup keep one case and one hint', async () => {
   const { createCaseBroker } = require('./helpers/case-linking-broker');
   const { loadDocuments } = require('../src/workbench-document');

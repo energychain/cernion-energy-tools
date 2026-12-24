@@ -80,6 +80,13 @@ function citableSource(hit) {
   );
 }
 
+// CET's own earlier answers (session evidence of an earlier case, #311) are secondary evidence:
+// the answer is told so wherever they reach it, and that their form sets no standard for this one.
+const PRIOR_ANSWER_RULE =
+  'Frühere CET-Antworten sind nachrangige Belege: Fallakte, Dokumente und in diesem Zug gelesene Quellen gehen vor; bei Widerspruch gilt die vorrangige Quelle. Was eine frühere Antwort über damalige Abfragen, Abbrüche oder fehlende Treffer sagt, beschreibt nur ihren Zeitpunkt und ist kein aktueller Befund. Form und Umfang einer früheren Antwort sind kein Maßstab: Was die Person jetzt verlangt, steht in der Fallakte und den übrigen Quellen.';
+const hasPriorAnswer = (evidence = []) =>
+  evidence.some((entry) => entry?.metadata?.priorAnswer === true);
+
 function prepareAnswerEvidence(evidence, situation, limit = 1500) {
   let remaining = TOTAL_CHARS;
   const wanted = new Set(words([situation.concern, ...(situation.retrievalTerms || [])].join(' ')));
@@ -94,9 +101,22 @@ function prepareAnswerEvidence(evidence, situation, limit = 1500) {
       const overlap = [...wanted].filter((word) => tokens.includes(word)).length;
       const metadata = hit.metadata || {};
       const score = Number(metadata.score ?? hit.score ?? 0);
-      return { hit, value, overlap, score: Number.isFinite(score) ? score : 0, index };
+      return {
+        hit,
+        value,
+        overlap,
+        score: Number.isFinite(score) ? score : 0,
+        index,
+        secondary: Number(metadata.priorAnswer === true),
+      };
     })
-    .sort((a, b) => b.overlap - a.overlap || b.score - a.score || a.index - b.index)
+    // CET's own earlier answers rank after the case record, documents and this turn's reads (#311).
+    // Placed first, an earlier answer to the same request set the form of the new one (COR-004
+    // chat-notes29: F-361 repeated the shape of an answer that had lost its notes).
+    .sort(
+      (a, b) =>
+        a.secondary - b.secondary || b.overlap - a.overlap || b.score - a.score || a.index - b.index
+    )
     .filter(({ hit, value }) => {
       const metadata = hit.metadata || {};
       const document = metadata.sourceId || metadata.hitId || hit.url;
@@ -288,6 +308,8 @@ function sourceLine(evidence) {
 }
 
 module.exports = {
+  PRIOR_ANSWER_RULE,
+  hasPriorAnswer,
   EVIDENCE_CLASSES,
   evidenceClass,
   citableSource,
