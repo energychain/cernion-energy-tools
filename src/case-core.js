@@ -187,7 +187,7 @@ function addDays(day, days) {
 // An open case whose next action has no review day gets a proposed one (UAT KF-INV-01 on
 // 9670dca2: no turn set a review day, so the case never came up as due). A proposal stays until
 // the action changes or a date is named; a closed case gets none.
-function proposeReviewDay(state, today) {
+function proposeReviewDay(state, today, turn) {
   const action = state.core?.primaryNextAction;
   if (!action?.action || state.lifecycle?.state === 'closed') return;
   if (action.reviewDay) return;
@@ -196,6 +196,7 @@ function proposeReviewDay(state, today) {
   const days = PROPOSED_REVIEW_DAYS[state.core.blockerClass] || PROPOSED_REVIEW_DAYS.keiner;
   action.reviewDay = addDays(day, days);
   action.reviewDayProposed = true;
+  action.reviewDayProposedTurn = turn;
 }
 
 function keepClosureEvidence(state, rows, resolve) {
@@ -278,7 +279,7 @@ function applyCoreUpdate(
   violations.push(...meetings.applyMeeting(state, delta?.meeting, { turn, resolve }));
   keepClosureEvidence(state, delta?.closureEvidence, resolve);
   keepLifecycle(state, delta?.lifecycleRequest, turn);
-  proposeReviewDay(state, today);
+  proposeReviewDay(state, today, turn);
   return violations;
 }
 
@@ -324,8 +325,23 @@ function lifecycleNotice(state) {
   return '';
 }
 
+const germanDay = (day) => day.split('-').reverse().join('.');
+
+/**
+ * The notice of a review day proposed in this turn, or ''. The answer did not name the proposal in
+ * the second UAT run on e19384b0 (and once said a review day was still to be set), so it is
+ * appended like the lifecycle notices.
+ */
+function reviewNotice(state) {
+  const action = state?.core?.primaryNextAction;
+  if (!action?.reviewDayProposed || action.reviewDayProposedTurn !== state.turn) return '';
+  if (state.lifecycle?.state === 'closed') return '';
+  const role = action.ownerRole ? ` (${action.ownerRole})` : '';
+  return `Wiedervorlage vorgeschlagen: ${germanDay(action.reviewDay)} für „${action.action}“${role}. Nenne einen anderen Termin, wenn er nicht passt.`;
+}
+
 const VIEW_RULE =
-  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion, Prüftermin); ist reviewDayProposed true, nenne den Prüftermin als vorgeschlagene Wiedervorlage, die die Person ändern kann, nie als Frist. Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung, Wiederöffnung oder festgehaltene Besprechung wird der Antwort angefügt: nicht selbst formulieren.';
+  'core: lastSecuredStep ist der letzte belegte Prozessschritt, targetState der Sollzustand, blockerClass der Grund, warum der Fall steht. primaryNextAction ist die eine nächste Aktion: schließe mit ihr (Aktion, ausführende Funktion, Prüftermin); ist reviewDayProposed true, nenne den Prüftermin als vorgeschlagene Wiedervorlage, die die Person ändern kann, nie als Frist; ist reviewDay gesetzt, sage nicht, ein Prüftermin fehle oder sei noch festzulegen. Ein abgeschlossener Fall (lifecycle.state closed) bekommt keine neuen Aufträge, außer die Person öffnet ihn wieder. Eine Abschlussmeldung, Wiederöffnung oder festgehaltene Besprechung wird der Antwort angefügt: nicht selbst formulieren.';
 
 module.exports = {
   BLOCKER_CLASSES,
@@ -340,5 +356,6 @@ module.exports = {
   emptyLifecycle,
   lifecycleNotice,
   meetingNotice: meetings.meetingNotice,
+  reviewNotice,
   missingClosureEvidence,
 };
