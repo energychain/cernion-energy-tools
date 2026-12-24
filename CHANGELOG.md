@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased — Notizliste ohne die gerade gestellte Anfrage
+
+- Wird ein Fall über seine Nummer gezeigt, steht die gerade beantwortete Anfrage nicht mehr als Notiz des eigenen Falls in der Liste. Eine früher wortgleich gestellte Anfrage war im Fall gespeichert und erschien deshalb als Notiz (FR-COR-004). Verglichen wird nur der exakte Wortlaut; alle anderen Notizen bleiben unverändert.
 ## Unreleased — The answer leaves the review day to its notice
 
 - In the third conversation UAT run the notice "Wiedervorlage vorgeschlagen: …" was appended in

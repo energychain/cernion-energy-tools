@@ -177,11 +177,16 @@ function recordWindow(items) {
   return distinct.filter((item) => kept.has(item));
 }
 
-function caseRecord(caseState) {
+// The request being answered is not listed among the notes: an earlier word-for-word identical
+// request stored in the case appeared as a note of itself (COR-004 chat-notes32, F-361).
+function caseRecord(caseState, { request = '' } = {}) {
   if (!caseState) return null;
   const state = require('./case-state').normalizeCaseState(caseState);
+  const asked = String(request).trim();
   const notes = recordWindow(
-    state.evidence.filter((item) => !item.separatedTo && item.content)
+    state.evidence.filter(
+      (item) => !item.separatedTo && item.content && String(item.content).trim() !== asked
+    )
   ).map((item) => ({
     id: item.id,
     content: item.content,
