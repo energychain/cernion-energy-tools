@@ -10,6 +10,16 @@
 - The labels come from the product roles of the release contract. The Evidence-Readiness
   result and the notes share one helper; an unknown id becomes "zuständige Funktion".
 
+## Unreleased — a claimed closure after a dispatch stays a closure request
+
+- When a message reports an intermediate step and calls the case done at the same time ("the
+  invoice is out, so the case is done"), the case core treats it as a closure request. Whether
+  closure is allowed is still decided by the closure evidence, so the case stays open with the
+  notice naming the missing evidence.
+- After such an unbacked closure claim the blocker class is never `keiner`: the case still waits
+  on something, for example the payment.
+
+
 ## Unreleased — runtime dependency advisories closed
 
 - `axios` moves to 1.23 and the indirect `hono` dependency to 4.13.28. This closes the three
