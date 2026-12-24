@@ -73,8 +73,13 @@ function readableRole(value) {
   return out || null;
 }
 
-const pseudonym = (kind, value) =>
-  `${kind}-${crypto.createHash('sha256').update(`${kind}:${value}`).digest('hex').slice(0, 16)}`;
+function pseudonym(kind, value) {
+  const hash = crypto
+    .createHash('sha256')
+    .update(kind + ':' + value)
+    .digest('hex');
+  return kind + '-' + hash.slice(0, 16);
+}
 
 function daysBetween(fromIso, now) {
   const time = Date.parse(fromIso || '');
@@ -306,7 +311,7 @@ function renderMarkdown(result) {
     '',
     '## Verlauf',
     ...bullets(
-      result.history.map((row) => `${row.event}${row.reason ? ` – ${row.reason}` : ''}`),
+      result.history.map((row) => (row.reason ? `${row.event} – ${row.reason}` : row.event)),
       'keine Statuswechsel'
     ),
     '',
