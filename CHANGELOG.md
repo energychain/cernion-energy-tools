@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Synthetic end-to-end scenarios for the v1 Klärfall process
+
+- Two synthetic scenarios run through the Workbench service and read back what a client reads:
+  case state, backlog and the Evidence-Readiness result with its rendering
+  (`tests/v1-e2e-scenarios.test.js`).
+  - **A, "Rechnung versendet ist nicht erledigt":** a sent invoice does not close the case, and
+    payment evidence is reported as missing. The booked payment closes it. A reopen request
+    without a reason is refused; with a reason, the case reopens and keeps the reason.
+  - **B, market communication:** two pieces of evidence contradict each other on the supply
+    start. The scenario checks the gap to the closure criterion, the blocker `datenfehler`, one
+    next action with its function, the internal recommendation `pivot`, and an audit digest.
+- Neither scenario shows an internal role id or a commercial statement. Invented values only.
 ## Unreleased — Evidence-Readiness result of a case
 
 - New `GET /api/workbench/cases/:caseId/evidence-readiness` returns the result of a visible case
