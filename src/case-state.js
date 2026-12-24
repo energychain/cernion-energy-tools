@@ -564,31 +564,46 @@ function applyClaim(state, claim, { idByRef, evidenceIds, evidenceById, now }) {
   });
 }
 
-/**
- * Apply an LLM-proposed delta to the case state. Pure: returns a new state.
- */
-function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
-  const state = structuredClone(normalizeCaseState(previous));
-  state.turn = Number.isInteger(turn) ? turn : state.turn + 1;
-  const now = state.turn;
-  keepVersions(state, now);
+// The route candidates the update assessed for this case.
+function routingOf(rows, now) {
+  return {
+    candidates: rows.slice(0, 8).map((row) => ({
+      candidateId: text(row.candidateId, 120),
+      fit: oneOf(row.fit, ROUTE_FITS, 'unrelated'),
+      reason: text(row.reason),
+    })),
+    assessedAtTurn: now,
+  };
+}
 
-  if (delta.workIntent && typeof delta.workIntent === 'object')
-    state.workIntent = workIntentOf(delta.workIntent, now);
+// What the case must not do yet, and until when.
+function boundariesOf(rows) {
+  return rows.slice(0, LIMITS.boundaries).map((row) => ({
+    action: text(row.action, 300),
+    reason: text(row.reason, 300),
+    until: text(row.until, 300),
+  }));
+}
 
-  if (Array.isArray(delta.routeFit)) {
-    state.routing = {
-      candidates: delta.routeFit.slice(0, 8).map((row) => ({
-        candidateId: text(row.candidateId, 120),
-        fit: oneOf(row.fit, ROUTE_FITS, 'unrelated'),
-        reason: text(row.reason),
-      })),
-      assessedAtTurn: now,
-    };
-  }
+// The result the person asked for (audience, purpose, form, sections, when it is done).
+function deliverableOf(deliverable, now) {
+  return {
+    audience: text(deliverable.audience, 200),
+    purpose: text(deliverable.purpose, 300),
+    format: text(deliverable.format, 200),
+    sections: list(deliverable.sections)
+      .slice(0, LIMITS.sections)
+      .map((row) => text(row, 200))
+      .filter(Boolean),
+    doneWhen: text(deliverable.doneWhen, 300),
+    turn: now,
+  };
+}
 
+// New evidence items of a case update, with the ids their refs resolve to.
+function addEvidence(state, items, { now, at, actorId }) {
   const idByRef = new Map();
-  for (const item of list(delta.evidence)) {
+  for (const item of list(items)) {
     if (state.evidence.length >= LIMITS.evidence) break;
     const id = nextId('E', state.evidence);
     if (item.ref) idByRef.set(String(item.ref), id);
@@ -606,6 +621,90 @@ function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
       capturedBy: actorId ? String(actorId) : null,
     });
   }
+  return idByRef;
+}
+
+// One current value per subject; a later correction of the same subject replaces it.
+function applyCorrection(state, row, { idByRef, evidenceIds, now }) {
+  const subject = text(row.subject, 200);
+  const value = text(row.value, 300);
+  if (!subject || !value) return;
+  state.corrections = state.corrections.filter((item) => !sameStatement(item.subject, subject));
+  state.corrections.push({
+    subject,
+    value,
+    replaces: text(row.replaces, 300),
+    correctedBy: text(row.correctedBy, 200),
+    evidenceIds: resolveRefs(row.evidenceRefs, idByRef, evidenceIds),
+    turn: now,
+  });
+  state.corrections = state.corrections.slice(-LIMITS.corrections);
+}
+
+// A contradiction between evidence items, or null when it names too little evidence.
+function contradictionOf(row, { idByRef, evidenceIds, now }) {
+  const ids = resolveRefs([row.leftRef, row.rightRef], idByRef, evidenceIds);
+  const relation = oneOf(row.relation, RELATIONS, 'unresolved');
+  // Two values in one evidence item (a message relaying an own reading and a third party's
+  // report, a document with conflicting figures) are still a contradiction; it was dropped when
+  // both sides named the same evidence (UAT AI-006 reference case, 2026-12-17).
+  const withinOne = ids.length === 1 && WITHIN_ONE.has(relation) && text(row.difference);
+  if (ids.length < 2 && !withinOne) return null;
+  return {
+    evidenceIds: ids,
+    relation,
+    difference: text(row.difference),
+    consequence: text(row.consequence),
+    clarification: text(row.clarification),
+    turn: now,
+  };
+}
+
+// One proposed next action as the case keeps it.
+function nextActionOf(row, hypothesisIds) {
+  return {
+    actionId: text(row.actionId, 20),
+    scopeChangeReason: text(row.scopeChangeReason, 300),
+    reopenReason: text(row.reopenReason, 300),
+    action: text(row.action),
+    input: text(row.input),
+    role: text(row.role, 200),
+    expectedResult: text(row.expectedResult),
+    closureCriterion: text(row.closureCriterion),
+    kind: oneOf(row.kind, ACTION_KINDS, 'recommendation'),
+    dependsOn: list(row.dependsOn)
+      .map((id) => text(id, 20))
+      .filter((id) => hypothesisIds.has(id)),
+    searchSpace: text(row.searchSpace, 300),
+    period: text(row.period, 120),
+    method: text(row.method, 300),
+    returnFormat: text(row.returnFormat, 300),
+    stopCondition: text(row.stopCondition, 300),
+    allowedFollowUps: text(row.allowedFollowUps, 300),
+    blockedFollowUps: text(row.blockedFollowUps, 300),
+    controlDate: text(row.controlDate, 200),
+    controlDay: calendarDate(row.controlDay),
+    // Executed only with a tool result; the case update has none, so it stays a proposal.
+    executionStatus:
+      row.executionStatus === 'requested_by_person' ? 'requested_by_person' : 'proposed',
+  };
+}
+
+/**
+ * Apply an LLM-proposed delta to the case state. Pure: returns a new state.
+ */
+function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
+  const state = structuredClone(normalizeCaseState(previous));
+  state.turn = Number.isInteger(turn) ? turn : state.turn + 1;
+  const now = state.turn;
+  keepVersions(state, now);
+
+  if (delta.workIntent && typeof delta.workIntent === 'object')
+    state.workIntent = workIntentOf(delta.workIntent, now);
+
+  if (Array.isArray(delta.routeFit)) state.routing = routingOf(delta.routeFit, now);
+
+  const idByRef = addEvidence(state, delta.evidence, { now, at, actorId });
   const evidenceById = new Map(state.evidence.map((item) => [item.id, item]));
   const evidenceIds = new Set(evidenceById.keys());
 
@@ -623,40 +722,11 @@ function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
     applyRoleUpdate(state, update, { idByRef, evidenceIds, now });
   for (const update of list(delta.decisionUpdates))
     applyDecisionUpdate(state, update, { idByRef, evidenceIds, now });
-  if (Array.isArray(delta.boundaries))
-    state.boundaries = delta.boundaries.slice(0, LIMITS.boundaries).map((row) => ({
-      action: text(row.action, 300),
-      reason: text(row.reason, 300),
-      until: text(row.until, 300),
-    }));
-  for (const row of list(delta.corrections)) {
-    const subject = text(row.subject, 200);
-    const value = text(row.value, 300);
-    if (!subject || !value) continue;
-    // One current value per subject; a later correction of the same subject replaces it.
-    state.corrections = state.corrections.filter((item) => !sameStatement(item.subject, subject));
-    state.corrections.push({
-      subject,
-      value,
-      replaces: text(row.replaces, 300),
-      correctedBy: text(row.correctedBy, 200),
-      evidenceIds: resolveRefs(row.evidenceRefs, idByRef, evidenceIds),
-      turn: now,
-    });
-    state.corrections = state.corrections.slice(-LIMITS.corrections);
-  }
+  if (Array.isArray(delta.boundaries)) state.boundaries = boundariesOf(delta.boundaries);
+  for (const row of list(delta.corrections))
+    applyCorrection(state, row, { idByRef, evidenceIds, now });
   if (delta.deliverable?.requested === true)
-    state.deliverable = {
-      audience: text(delta.deliverable.audience, 200),
-      purpose: text(delta.deliverable.purpose, 300),
-      format: text(delta.deliverable.format, 200),
-      sections: list(delta.deliverable.sections)
-        .slice(0, LIMITS.sections)
-        .map((row) => text(row, 200))
-        .filter(Boolean),
-      doneWhen: text(delta.deliverable.doneWhen, 300),
-      turn: now,
-    };
+    state.deliverable = deliverableOf(delta.deliverable, now);
 
   // RFP AI-001: the generated update passes the rules of the case state (cited evidence, card,
   // station that never falls back) before it is kept.
@@ -669,24 +739,10 @@ function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
   keepArtifact(state, delta.artifactUpdate, now);
   keepResolution(state, delta.resolutionValue, now);
 
-  for (const row of list(delta.crossEvidence)) {
-    const ids = resolveRefs([row.leftRef, row.rightRef], idByRef, evidenceIds);
-    const relation = oneOf(row.relation, RELATIONS, 'unresolved');
-    // Two values in one evidence item (a message relaying an own reading and a third party's
-    // report, a document with conflicting figures) are still a contradiction; it was dropped when
-    // both sides named the same evidence (UAT AI-006 reference case, 2026-12-17).
-    const withinOne = ids.length === 1 && WITHIN_ONE.has(relation) && text(row.difference);
-    if (ids.length < 2 && !withinOne) continue;
-    state.contradictions.push({
-      evidenceIds: ids,
-      relation,
-      difference: text(row.difference),
-      consequence: text(row.consequence),
-      clarification: text(row.clarification),
-      turn: now,
-    });
-  }
-  state.contradictions = state.contradictions.slice(-LIMITS.contradictions);
+  const contradictions = list(delta.crossEvidence)
+    .map((row) => contradictionOf(row, { idByRef, evidenceIds, now }))
+    .filter(Boolean);
+  state.contradictions = [...state.contradictions, ...contradictions].slice(-LIMITS.contradictions);
 
   if (Array.isArray(delta.openQuestions))
     state.openQuestions = delta.openQuestions.slice(0, LIMITS.openQuestions).map((row) => ({
@@ -698,32 +754,7 @@ function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
   if (Array.isArray(delta.nextActions))
     state.nextActions = keepActionScopes(
       state,
-      delta.nextActions.slice(0, LIMITS.nextActions).map((row) => ({
-        actionId: text(row.actionId, 20),
-        scopeChangeReason: text(row.scopeChangeReason, 300),
-        reopenReason: text(row.reopenReason, 300),
-        action: text(row.action),
-        input: text(row.input),
-        role: text(row.role, 200),
-        expectedResult: text(row.expectedResult),
-        closureCriterion: text(row.closureCriterion),
-        kind: oneOf(row.kind, ACTION_KINDS, 'recommendation'),
-        dependsOn: list(row.dependsOn)
-          .map((id) => text(id, 20))
-          .filter((id) => hypothesisIds.has(id)),
-        searchSpace: text(row.searchSpace, 300),
-        period: text(row.period, 120),
-        method: text(row.method, 300),
-        returnFormat: text(row.returnFormat, 300),
-        stopCondition: text(row.stopCondition, 300),
-        allowedFollowUps: text(row.allowedFollowUps, 300),
-        blockedFollowUps: text(row.blockedFollowUps, 300),
-        controlDate: text(row.controlDate, 200),
-        controlDay: calendarDate(row.controlDay),
-        // Executed only with a tool result; the case update has none, so it stays a proposal.
-        executionStatus:
-          row.executionStatus === 'requested_by_person' ? 'requested_by_person' : 'proposed',
-      })),
+      delta.nextActions.slice(0, LIMITS.nextActions).map((row) => nextActionOf(row, hypothesisIds)),
       now
     );
   syncRecommendations(state, delta, { turn: now });
