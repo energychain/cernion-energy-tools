@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Chat über das Fassadenmodell antwortet der Kollege
+
+- Ein normaler Chat-Turn an `cernion-agent-mvp` (und die Kompatibilitätsnamen `cernion-agent`, `gpt-4o-mini`, `gpt-4o`) über `/v1/chat/completions` wird vom Governance-Assistenten beantwortet: mit Fallzustand über das Gespräch hinweg, Belegdisziplin und Prüfgrenzen. Die Antwort nennt `cernion-governance-assistant` als Modell. Der Aufrufer braucht dafür, wie beim Governance-Assistenten, eine Fachrolle.
+- Anfragen mit eigenen OpenAI-Werkzeugen (`tools`) behalten ihren Werkzeugvertrag; Gateway-Tokens bleiben auf den Governance-Assistenten beschränkt.
+- `CET_FACADE_CHAT_REDIRECT=off` stellt den bisherigen Fassadenpfad wieder her.
+
 ## Unreleased — Vermutung zum Sachverhalt ist keine Personenbewertung; keine doppelten Absätze
 
 - Eine eigene Vermutung zum Sachverhalt („Ich vermute, dass kein Zählerstand da ist“) wird als Annahme zum Fall behandelt und erhält nicht mehr den Rahmen für Personenbewertungen (Beobachtung, Hypothese, Wirkung, Führungsfähig).
