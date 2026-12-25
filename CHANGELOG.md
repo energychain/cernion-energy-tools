@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Zuständigkeit einmal nennen statt in jeder Antwort
+
+- Hat eine Antwort im Fall die Zuständigkeit aus dem Organisationsmodell schon genannt, beginnt die nächste Antwort mit derselben Route direkt mit der Sache. Die Funktion wird nur noch kurz genannt, wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft. Eine neue oder geänderte Route, auch eine vorläufige, wird wieder vollständig genannt (FR-ROU-005 bleibt für die erste Nennung erfüllt).
+- Die Fallroute trägt dazu `alreadyNamed`; der Fall merkt sich die Route der letzten Antwort.
+
 ## Unreleased — Eingangsklärung: Eskalationsstelle und nachvollziehbare Nachlieferung
 
 - Eine offene Eingangsklärung nennt jetzt die Eskalationsstelle, die das Organisationsmodell für die zuständige Funktion vorsieht (`escalatesTo`), schon bevor die Frist abläuft. Ohne benannte Stelle oder ohne Zuständigkeit wird keine abgeleitet.
