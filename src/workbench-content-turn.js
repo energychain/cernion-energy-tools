@@ -2278,6 +2278,8 @@ async function runContentTurn(
       situation.requestedOutput,
       reply?.responseText
     );
+    // The responsibility this answer was given with is named once, not in every answer.
+    require('./case-state').recordRouteNamed(caseState, reply?.responseText);
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
     // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
     const knowledgeNote = require('./knowledge-suitability').knowledgeNote(

@@ -124,3 +124,28 @@ test('a model in force without a responsible function leaves the case open (UAT 
     alternatives: ['Netzbetrieb'],
   });
 });
+
+// Mitdenken: a colleague names the responsibility once. The answer after it, with the same route,
+// does not open with it again; a changed route is named again (BK-USL blind test, synthetic).
+test('a route an earlier answer named is marked, a changed one is not', async () => {
+  const { recordRouteNamed, caseStateView } = require('../src/case-state');
+  const state = await applyOrgRoute({ call: async () => resolved }, {}, billingCase());
+  expect(envelopeOf(state).route.alreadyNamed).toBe(false);
+  recordRouteNamed(state, '');
+  expect(envelopeOf(state).route.alreadyNamed).toBe(false);
+  recordRouteNamed(state, 'Antwort mit der Zuständigkeit.');
+  expect(envelopeOf(state).route.alreadyNamed).toBe(true);
+  expect(caseStateView(state).envelope.route.alreadyNamed).toBe(true);
+  const same = await applyOrgRoute({ call: async () => resolved }, {}, state);
+  expect(envelopeOf(same).route.alreadyNamed).toBe(true);
+  const changed = await applyOrgRoute(
+    { call: async () => ({ ...resolved, escalation: 'Teamleitung Abrechnung' }) },
+    {},
+    state
+  );
+  expect(envelopeOf(changed).route.alreadyNamed).toBe(false);
+  // Without a route from the organisation model nothing is marked.
+  const plain = billingCase();
+  recordRouteNamed(plain, 'Antwort.');
+  expect(envelopeOf(plain).route).not.toHaveProperty('alreadyNamed');
+});

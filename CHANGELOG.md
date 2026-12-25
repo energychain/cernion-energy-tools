@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Zuständigkeit einmal nennen statt in jeder Antwort
+
+- Hat eine Antwort im Fall die Zuständigkeit aus dem Organisationsmodell schon genannt, beginnt die nächste Antwort mit derselben Route direkt mit der Sache. Die Funktion wird nur noch kurz genannt, wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft. Eine neue oder geänderte Route, auch eine vorläufige, wird wieder vollständig genannt (FR-ROU-005 bleibt für die erste Nennung erfüllt).
+- Die Fallroute trägt dazu `alreadyNamed`; der Fall merkt sich die Route der letzten Antwort.
+
 ## Unreleased — Chat über das Fassadenmodell antwortet der Kollege
 
 - Ein normaler Chat-Turn an `cernion-agent-mvp` (und die Kompatibilitätsnamen `cernion-agent`, `gpt-4o-mini`, `gpt-4o`) über `/v1/chat/completions` wird vom Governance-Assistenten beantwortet: mit Fallzustand über das Gespräch hinweg, Belegdisziplin und Prüfgrenzen. Die Antwort nennt `cernion-governance-assistant` als Modell. Der Aufrufer braucht dafür, wie beim Governance-Assistenten, eine Fachrolle.
