@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Eingangsklärung: Eskalationsstelle und nachvollziehbare Nachlieferung
+
+- Eine offene Eingangsklärung nennt jetzt die Eskalationsstelle, die das Organisationsmodell für die zuständige Funktion vorsieht (`escalatesTo`), schon bevor die Frist abläuft. Ohne benannte Stelle oder ohne Zuständigkeit wird keine abgeleitet.
+- Eine Nachlieferung ohne gespeichertes Original (Anhang, den der Chat-Client direkt mitschickt) wird mit einem Fingerabdruck ihres Textes (`resolvedBy.textHash`) festgehalten. So bleibt nachvollziehbar, welche Fassung die Klärung geschlossen hat.
+- Die Quellnummer, die ein Chat-Client einem Anhang gibt, gilt nicht mehr als Datei-ID: Sie bezeichnet nur die Position in der Nachricht.
 ## Unreleased — Chat über das Fassadenmodell antwortet der Kollege
 
 - Ein normaler Chat-Turn an `cernion-agent-mvp` (und die Kompatibilitätsnamen `cernion-agent`, `gpt-4o-mini`, `gpt-4o`) über `/v1/chat/completions` wird vom Governance-Assistenten beantwortet: mit Fallzustand über das Gespräch hinweg, Belegdisziplin und Prüfgrenzen. Die Antwort nennt `cernion-governance-assistant` als Modell. Der Aufrufer braucht dafür, wie beim Governance-Assistenten, eine Fachrolle.

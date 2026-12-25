@@ -57,9 +57,9 @@ describe('a file without text does not fail the turn', () => {
       'Gesprächsunterlage.v2',
     ]);
     const [type, mail] = envelope.inputIssues;
-    expect(type).toMatchObject({ name: 'SYN-Anlage.xyz', fileId: '1', status: 'unreadable' });
+    expect(type).toMatchObject({ name: 'SYN-Anlage.xyz', fileId: null, status: 'unreadable' });
     expect(type.reason).toContain('Dateityp „.xyz“ wird nicht verarbeitet');
-    expect(mail).toMatchObject({ name: 'SYN-Mail.eml', fileId: '2', status: 'unreadable' });
+    expect(mail).toMatchObject({ name: 'SYN-Mail.eml', fileId: null, status: 'unreadable' });
     expect(mail.reason).toContain('keinen Nachrichtentext');
   });
 });
