@@ -145,7 +145,22 @@ function caseReferenceLine({
   return opened ? `---\nCET-Referenz (nicht Teil der Ausgabe): Fall ${displayRef}${discard}` : '';
 }
 
+// A paragraph that repeats the one before it word for word is a rendering defect (a rewrite that
+// put the same neutral sentence in place of several passages, Bester-Kollege blind test T4); the
+// repetition is dropped, every other paragraph stays as it is.
+function withoutRepeatedParagraphs(text) {
+  const kept = [];
+  for (const paragraph of String(text || '').split(/\n{2,}/u)) {
+    const previous = kept.at(-1);
+    if (previous !== undefined && paragraph.trim() && paragraph.trim() === previous.trim())
+      continue;
+    kept.push(paragraph);
+  }
+  return kept.join('\n\n');
+}
+
 module.exports = {
+  withoutRepeatedParagraphs,
   caseReferenceLine,
   humanNoticeText,
   needsFunctionChoices,
