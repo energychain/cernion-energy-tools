@@ -5,6 +5,9 @@
 - Eine eigene Vermutung zum Sachverhalt („Ich vermute, dass kein Zählerstand da ist“) wird als Annahme zum Fall behandelt und erhält nicht mehr den Rahmen für Personenbewertungen (Beobachtung, Hypothese, Wirkung, Führungsfähig).
 - Ein Absatz, der den vorhergehenden wörtlich wiederholt, erscheint in der Antwort nur einmal (zuvor stand in einem Antwortentwurf derselbe Satz dreimal).
 
+## Unreleased — Gültigkeitsbereich eines Belegs nennt, wofür er gilt (EVI-003)
+
+- Der Gültigkeitsbereich eines Belegs nennt jetzt Gegenstand, Vorgang, Zeitraum oder Umfang der Angabe statt des Arbeitsschritts, in dem sie fiel (etwa „Fallabfrage“). Ohne engeren Bereich im Gespräch gilt der Gegenstand des Falls.
 ## Unreleased — readable role names in triage and decision notes
 
 - The triage note in an answer names the product role instead of the internal role id: "ich
