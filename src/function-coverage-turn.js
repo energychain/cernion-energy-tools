@@ -240,9 +240,9 @@ async function attachNotices(ctx, result, facts) {
     if (!notice.block) return result;
     if (meta.sharedServiceNoticesDefer) return { ...result, noticeBlock: notice.block };
     if (typeof result.responseText === 'string')
-      return { ...result, responseText: `${notice.block}\n\n${result.responseText}` };
+      return { ...result, responseText: `${result.responseText}\n\n${notice.block}` };
     if (typeof result.reply === 'string')
-      return { ...result, reply: `${notice.block}\n\n${result.reply}` };
+      return { ...result, reply: `${result.reply}\n\n${notice.block}` };
     return { ...result, noticeBlock: notice.block };
   } catch (error) {
     const service = ctx.broker.getLocalService('notices');

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Hinweise stehen hinter der Antwort
+
+- „Hinweise für dich“ (neue Vorschläge, Übergaben, Hinweise zu anderen Fällen) stehen jetzt hinter
+  der Antwort statt davor. Die Person liest zuerst die Antwort auf ihre Frage. Das gilt für den
+  Chat, die OpenAI-kompatible Schnittstelle und das Streaming; dort kommen die Hinweise als
+  eigener letzter Textabschnitt.
+
 ## Unreleased — API for the CET Companion and image reading on its own provider
 
 - A user can now call CET in next to an application window shared in the browser (usually a

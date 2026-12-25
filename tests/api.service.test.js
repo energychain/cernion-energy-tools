@@ -1496,7 +1496,7 @@ describe('API Gateway Service', () => {
                 index: 0,
                 message: {
                   role: 'assistant',
-                  content: 'Hinweise für dich:\nV-1: Neuer Vorschlag.\n\nStreamed answer.',
+                  content: 'Streamed answer.\n\nHinweise für dich:\nV-1: Neuer Vorschlag.',
                 },
                 finish_reason: 'stop',
               },
@@ -1536,21 +1536,22 @@ describe('API Gateway Service', () => {
         return JSON.parse(frame.slice('data: '.length, -2));
       });
 
-      expect(chunkFrames).toHaveLength(3);
+      expect(chunkFrames).toHaveLength(4);
       for (const chunk of chunkFrames) {
         expect(chunk.object).toBe('chat.completion.chunk');
         expect(chunk.id).toBe('chatcmpl_stream_test');
         expect(chunk.model).toBe('cernion-agent-mvp');
       }
-      expect(chunkFrames[0].choices[0].delta).toEqual({
-        role: 'assistant',
-        content: 'Hinweise für dich:\nV-1: Neuer Vorschlag.\n\n',
-      });
+      expect(chunkFrames[0].choices[0].delta).toEqual({ role: 'assistant' });
       expect(chunkFrames[0].choices[0].finish_reason).toBeNull();
       expect(chunkFrames[1].choices[0].delta).toEqual({ content: 'Streamed answer.' });
       expect(chunkFrames[1].choices[0].finish_reason).toBeNull();
-      expect(chunkFrames[2].choices[0].delta).toEqual({});
-      expect(chunkFrames[2].choices[0].finish_reason).toBe('stop');
+      // Notices follow the answer in their own last content delta.
+      expect(chunkFrames[2].choices[0].delta).toEqual({
+        content: '\n\nHinweise für dich:\nV-1: Neuer Vorschlag.',
+      });
+      expect(chunkFrames[3].choices[0].delta).toEqual({});
+      expect(chunkFrames[3].choices[0].finish_reason).toBe('stop');
     });
 
     it('opens the stream before the answer, keeps it alive and ends a failed turn with an error frame', async () => {

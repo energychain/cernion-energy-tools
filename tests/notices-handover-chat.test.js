@@ -213,7 +213,9 @@ describe('handover notice in an ordinary Open WebUI chat turn', () => {
       shape
     );
     expect(first.status).toBe(200);
-    expect(first.text.startsWith('Hinweise für dich:')).toBe(true);
+    // Notices follow the answer.
+    expect(first.text.startsWith('Hinweise für dich:')).toBe(false);
+    expect(first.text).toContain('\n\nHinweise für dich:');
     expect(first.text).toContain('an deine Rolle weitergeleitet (Freigabe der Abschlagsanpassung)');
     expect(first.text).not.toContain('ROLE_');
     // Shown once: the next ordinary turn, also in another conversation, does not repeat it.

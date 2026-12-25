@@ -165,15 +165,17 @@ function noticeDeliveryOptions(ctx) {
   ];
 }
 
-function prependNotice(result, content) {
-  return result.noticeBlock && !content.startsWith(result.noticeBlock)
-    ? `${result.noticeBlock}\n\n${content}`
+// Notices follow the answer: the person reads the reply to their question first, and the
+// notices about other cases after it.
+function appendNotice(result, content) {
+  return result.noticeBlock && !content.endsWith(result.noticeBlock)
+    ? `${content}\n\n${result.noticeBlock}`
     : content;
 }
 
 module.exports = {
   noticeDeliveryOptions,
-  prependNotice,
+  appendNotice,
   noticeKey,
   resolvedNotice,
   noticeText,
