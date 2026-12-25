@@ -107,6 +107,22 @@ describe('(b) clarification path', () => {
     expect(caseStateView(state).eingangsklaerung[0].dueAt).toBe('2026-12-01T10:00:00.000Z');
   });
 
+  test('the path names the escalation point of the organisation model before it is overdue', () => {
+    const state = withIssue(namedCase(), unreadable('scan.pdf', A));
+    const route = { primary: 'Abrechnung', escalation: 'Teamleitung Abrechnung' };
+    expect(inputs.openInputs(state, { route })[0]).toMatchObject({
+      owner: 'Abrechnung',
+      escalatesTo: 'Teamleitung Abrechnung',
+      escalation: null,
+    });
+    // Without a named point, or without a responsible function, none is derived.
+    expect(
+      inputs.openInputs(state, { route: { primary: 'Abrechnung' } })[0].escalatesTo
+    ).toBeNull();
+    const gap = { primary: '', ownerGap: true, escalation: 'Teamleitung Abrechnung' };
+    expect(inputs.openInputs(state, { route: gap })[0].escalatesTo).toBeNull();
+  });
+
   test('without a named responsibility the path names the gap, never an owner', () => {
     const [row] = caseStateView(
       withIssue(ownerlessCase(), unreadable('scan.pdf'))
@@ -273,6 +289,17 @@ describe('(c) resubmission versioning', () => {
       fileId: A,
       resolvedBy: { fileId: B, hash: B },
     });
+  });
+
+  test('an inline resubmission without a stored original is kept with its text fingerprint', () => {
+    const open = withIssue(namedCase(), unreadable('SYN-Rechnung.pdf'));
+    const resolved = inputs.recordInputs(
+      { ...open, turn: 2 },
+      { documents: [{ id: '1', name: 'SYN-Rechnung.pdf', text: 'Rechnung SYN-7: 120 kWh' }] }
+    );
+    const { resolvedBy } = inputs.inputRecord(resolved)[0];
+    expect(resolvedBy.fileId).toBeNull();
+    expect(resolvedBy.textHash).toMatch(/^[0-9a-f]{64}$/u);
   });
 
   test('a readable version under another name resolves the issue by its file id', () => {
