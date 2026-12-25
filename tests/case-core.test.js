@@ -360,3 +360,45 @@ describe('a claimed closure together with an intermediate step', () => {
     );
   });
 });
+
+// UAT 2026-12-24-e / 2026-12-25-f: after a refused closure the blocker class was keiner in 2 of 6
+// runs. A refused closure means the case still waits on its missing evidence.
+describe('the blocker class after a refused closure', () => {
+  const { applyCaseUpdate, createCaseState } = require('../src/case-state');
+  const { coreView } = require('../src/case-core');
+
+  const opened = () =>
+    applyCaseUpdate(createCaseState(), {
+      workIntent: { object: 'Mandat 4711', task: 'abrechnen' },
+      claims: [{ statement: 'Stunden erbracht', evidenceRefs: ['n1'] }],
+      newEvidence: [{ ref: 'n1', source: 'Nachricht', kind: 'user_reported', content: 'SN-11' }],
+      caseCore: { targetState: 'Geld ist da', blockerClass: 'rueckmeldung_extern' },
+      closureCriteria: ['Das Geld ist eingegangen.'],
+    });
+
+  test('keiner after a refused closure keeps the class the case had', () => {
+    const state = applyCaseUpdate(opened(), {
+      caseCore: { blockerClass: 'keiner' },
+      lifecycleRequest: { kind: 'close', basis: 'Damit ist der Fall erledigt.' },
+    });
+    const view = coreView(state);
+    expect(view.lifecycle.state).toBe('open');
+    expect(view.lifecycle.closureBlocked).toBeTruthy();
+    expect(view.blockerClass).toBe('rueckmeldung_extern');
+  });
+
+  test('without an earlier class the missing evidence counts as a missing statement', () => {
+    const base = opened();
+    base.core.blockerClass = 'keiner';
+    const state = applyCaseUpdate(base, {
+      caseCore: { blockerClass: 'keiner' },
+      lifecycleRequest: { kind: 'close', basis: 'erledigt' },
+    });
+    expect(coreView(state).blockerClass).toBe('angabe_fehlt');
+  });
+
+  test('keiner stays when no closure was refused', () => {
+    const state = applyCaseUpdate(opened(), { caseCore: { blockerClass: 'keiner' } });
+    expect(coreView(state).blockerClass).toBe('keiner');
+  });
+});

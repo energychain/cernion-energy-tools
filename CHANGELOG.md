@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — stable case core after a claimed closure
+
+- The case update in a turn runs on a stronger fast model (`gemini-3.5-flash`, thinking `low`,
+  instead of `gemini-3.5-flash-lite`). In repeated runs of the v1 acceptance case, the lighter
+  model left out the closure request of "the invoice is out, so the case is done" in 3 of 8 runs;
+  the stronger one found it in 8 of 8. A case update takes about 5 seconds longer. The
+  `LLM_PHASE_MODELS` override stays available.
+- A closure refused for missing evidence never leaves the blocker class at `keiner`: the case
+  keeps the class it had, and without one the missing evidence counts as a missing statement
+  (`angabe_fehlt`).
+- The model configuration changes its fingerprint; model activation (AI-006) needs a new passed
+  regression run and approval.
+
 ## Unreleased — Eingangsklärung: Eskalationsstelle und nachvollziehbare Nachlieferung
 
 - Eine offene Eingangsklärung nennt jetzt die Eskalationsstelle, die das Organisationsmodell für die zuständige Funktion vorsieht (`escalatesTo`), schon bevor die Frist abläuft. Ohne benannte Stelle oder ohne Zuständigkeit wird keine abgeleitet.
