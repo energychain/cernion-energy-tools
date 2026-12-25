@@ -196,6 +196,8 @@ function createCaseState() {
     // The last outlined delivery (Mitdenken 1.4): per ordered part delivered, section size,
     // ordered sections it lacks and thin; turn and order basis.
     deliveryRecord: null,
+    // The route an earlier answer named (key of its organisation-model route), see routeKey.
+    routeNamed: '',
     // Those parts worked out in the background (Mitdenken 2.1), shown with the next answer unless
     // the chat received them already.
     pendingCompletion: '',
@@ -1299,6 +1301,7 @@ function caseStateView(state) {
 // How an answer uses the case-state view; shared by every answer path that receives the view.
 const CASE_VIEW_RULES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
+  'Trägt envelope.route alreadyNamed, hat eine frühere Antwort dieses Falls genau diese Zuständigkeit schon genannt: wiederhole sie nicht und beginne mit der Antwort auf die Frage; nur wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft, nenne die betroffene Funktion knapp in einem Satz. Ohne alreadyNamed gilt die folgende Regel.',
   'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort (bei einer vorgegebenen Gliederung im Abschnitt für Prüfauftrag oder nächsten Schritt) die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
   'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.',
   'Trägt envelope.route provisional, nenne die Route ausdrücklich als vorläufig, mit der Konfidenz (confidence) als Zahl, bei Konfidenz unter der Schwelle (threshold) mit diesem Grund, bei contestedBy mit den konkurrierenden Deutungen, den sich widersprechenden Merkmalen und offenen Punkten (uncertainties) und dem Hinweis, dass vor der Klärung nichts weitergeleitet oder produktiv bearbeitet wird; nie als feststehende Zuständigkeit.',
@@ -3709,20 +3712,23 @@ function envelopeOf(state) {
     alternativeReadings: list(intent.alternativeReadings),
     // One recommendation object (RFP FR-ROU-002). Without a named route the gap is explicit
     // (FR-ROU-004): CET does not invent a responsibility.
-    route: provisionalRoute(
-      routeWithOrgModel(
-        {
-          primary: intent.primaryRoute || '',
-          alternatives: list(intent.alternativeRoutes),
-          confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
-          triggers: list(intent.routeTriggers),
-          uncertainties: list(intent.openUncertainties),
-          ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
-        },
-        state?.orgRoute
-      ),
-      intent,
-      { sourceGap: list(state?.sourceOutages).length > 0 }
+    route: withNamedMark(
+      state,
+      provisionalRoute(
+        routeWithOrgModel(
+          {
+            primary: intent.primaryRoute || '',
+            alternatives: list(intent.alternativeRoutes),
+            confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
+            triggers: list(intent.routeTriggers),
+            uncertainties: list(intent.openUncertainties),
+            ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
+          },
+          state?.orgRoute
+        ),
+        intent,
+        { sourceGap: list(state?.sourceOutages).length > 0 }
+      )
     ),
     origin: Object.fromEntries(
       ENVELOPE_FIELDS.map((field) => [field, latest.has(field) ? 'human' : 'model'])
@@ -3743,6 +3749,35 @@ function envelopeOf(state) {
       })
     ),
   };
+}
+
+// The route an answer of the case was given with (Mitdenken: say the responsibility once, as a
+// colleague does). Only a route from the organisation model counts; a new or changed route, a
+// provisional one included, is named again (BK-USL blind test: the same responsibility paragraph
+// opened two answers in a row).
+function routeKey(route = {}) {
+  if (!String(route.basis || '').startsWith('Organisationsmodell')) return '';
+  return JSON.stringify([
+    route.basis,
+    route.primary || '',
+    route.actingAs || '',
+    list(route.decisionBy),
+    route.escalation || '',
+    route.provisional === true,
+    route.ownerGap === true,
+  ]);
+}
+
+function withNamedMark(state, route) {
+  const key = routeKey(route);
+  return key ? { ...route, alreadyNamed: state?.routeNamed === key } : route;
+}
+
+// After an answer: the route it was given with, so the next answer does not open with it again.
+function recordRouteNamed(caseState, text) {
+  if (!caseState || !String(text || '').trim()) return;
+  const key = routeKey(envelopeOf(caseState).route);
+  if (key) caseState.routeNamed = key;
 }
 
 // RFP FR-UI-004: a correction is used for learning only after a second person reviewed it.
@@ -3935,6 +3970,7 @@ module.exports = {
   evidenceOverview,
   evidenceNote,
   envelopeOf,
+  recordRouteNamed,
   provenanceOf,
   correctEnvelope,
   reviewEnvelopeCorrection,
