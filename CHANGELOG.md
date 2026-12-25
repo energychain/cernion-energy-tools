@@ -5,6 +5,16 @@
 - Eine offene Eingangsklärung nennt jetzt die Eskalationsstelle, die das Organisationsmodell für die zuständige Funktion vorsieht (`escalatesTo`), schon bevor die Frist abläuft. Ohne benannte Stelle oder ohne Zuständigkeit wird keine abgeleitet.
 - Eine Nachlieferung ohne gespeichertes Original (Anhang, den der Chat-Client direkt mitschickt) wird mit einem Fingerabdruck ihres Textes (`resolvedBy.textHash`) festgehalten. So bleibt nachvollziehbar, welche Fassung die Klärung geschlossen hat.
 - Die Quellnummer, die ein Chat-Client einem Anhang gibt, gilt nicht mehr als Datei-ID: Sie bezeichnet nur die Position in der Nachricht.
+## Unreleased — Chat über das Fassadenmodell antwortet der Kollege
+
+- Ein normaler Chat-Turn an `cernion-agent-mvp` (und die Kompatibilitätsnamen `cernion-agent`, `gpt-4o-mini`, `gpt-4o`) über `/v1/chat/completions` wird vom Governance-Assistenten beantwortet: mit Fallzustand über das Gespräch hinweg, Belegdisziplin und Prüfgrenzen. Die Antwort nennt `cernion-governance-assistant` als Modell. Der Aufrufer braucht dafür, wie beim Governance-Assistenten, eine Fachrolle.
+- Anfragen mit eigenen OpenAI-Werkzeugen (`tools`) behalten ihren Werkzeugvertrag; Gateway-Tokens bleiben auf den Governance-Assistenten beschränkt.
+- `CET_FACADE_CHAT_REDIRECT=off` stellt den bisherigen Fassadenpfad wieder her.
+
+## Unreleased — Vermutung zum Sachverhalt ist keine Personenbewertung; keine doppelten Absätze
+
+- Eine eigene Vermutung zum Sachverhalt („Ich vermute, dass kein Zählerstand da ist“) wird als Annahme zum Fall behandelt und erhält nicht mehr den Rahmen für Personenbewertungen (Beobachtung, Hypothese, Wirkung, Führungsfähig).
+- Ein Absatz, der den vorhergehenden wörtlich wiederholt, erscheint in der Antwort nur einmal (zuvor stand in einem Antwortentwurf derselbe Satz dreimal).
 
 ## Unreleased — Gültigkeitsbereich eines Belegs nennt, wofür er gilt (EVI-003)
 

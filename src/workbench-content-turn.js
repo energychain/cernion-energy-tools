@@ -2482,7 +2482,9 @@ async function runContentTurn(
           reply.questions,
           assignment?.question || memory.ambiguous || ''
         );
-  result.responseText = guarded.responseText;
+  result.responseText = require('./workbench-chat-presentation').withoutRepeatedParagraphs(
+    guarded.responseText
+  );
   reply.questions = guarded.questions;
   // The cold-start question (#997) belongs to orientation, not to running case work, where it read
   // as an unrelated aside ("Was gilt bei euch für Sparte?").
