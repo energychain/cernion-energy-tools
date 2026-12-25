@@ -1,5 +1,106 @@
 # Changelog
 
+## Unreleased — API for the CET Companion and image reading on its own provider
+
+- A user can now call CET in next to an application window shared in the browser (usually a
+  RemoteApp over RDP, such as Schleupen, SAP or Wilken). The companion client lives in its own
+  repository; CET adds only the API, behind `COMPANION_ENABLED` (default off).
+- `POST /api/companion/screen/analyze` reads a screenshot: describe the screen, locate a described
+  element, name the element under a click (to record blocks), or propose exactly one next step
+  toward a goal. CET never sends input itself. Every proposed step is confirmed by the user in the
+  companion; typing, Enter and anything the model does not rate as read-only is marked for caution.
+  The model's own read-only rating is only a hint: in tests it missed a "Speichern" button.
+- Building blocks (Bausteine) the user records are stored per tenant and connection as steps with
+  target descriptions, not screen positions (`/api/companion/blocks`). The user marks start and
+  end with a button or in the chat; at both marks the model captures the state of the view
+  (`task: capture_state`: application, mask, tab, dialogs, without data values or status texts).
+  The end state of one block is the start state of the next, so blocks can later be chained. A
+  view seen before is recognised and its state reused (`/api/companion/states`). Running a block
+  checks the start state first and the end state afterwards. Typed values are literal text or a
+  named variable asked for at replay. A recorded click keeps the element's own text (a position
+  only adds to it), and a state names what sets the view apart from other masks of the same
+  application, not only the shared frame.
+- Blocks are not edited but recorded again. Saving under an existing name adds a version; the
+  active version stays active until the user has compared both and chosen
+  (`POST /api/companion/blocks/compare`, `POST /api/companion/blocks/:id/activate`). The
+  comparison shows per step whether both recordings agree (stable) or differ in description,
+  position, typed value or key (unsharp), and whether start and end state are the same; the
+  language model judges whether two descriptions mean the same element.
+- "Nächster Baustein" (button or chat, `block_next`) ends a block and begins the next one where it
+  ends, so a chain is recorded in one go from a fixed start.
+- When recognising a state, the model now first notes what it sees and compares it with the
+  closest known state; an extra or missing dialog is a different state. Before, a dialog opened
+  over the start page was taken for the start page.
+- "Scroll until X is visible" is one step: `instruct` returns `until` with the scroll step, and
+  `locate`/`describe_point` take `purpose: scroll` (a point inside the scrollable content, or a
+  description of the scrolled area). Scrolling is never marked for caution.
+- Flows (Abläufe, `/api/companion/flows`) run blocks of one connection in a fixed order, always
+  their active versions; saving lists gaps where one block ends in another state than the next
+  starts in. A flow has to be run once by hand with every step confirmed; that run records how
+  long the user looked at each step before confirming. Only then may it run automatically, with
+  these pauses (at most 10 minutes each), and only while the same block versions are active. Input
+  values such as a market location id are asked for once per run and never stored, not even in
+  the run log.
+- A block can be marked as return path (Rückweg, `fromAnywhere`, `POST /api/companion/blocks/:id/return-path`),
+  e.g. back to the main page: it works from any screen, so its start state is not checked; it is
+  skipped when its end state is already on screen and repeated (at most three rounds) until it is
+  reached. A flow bridges a gap with it where it ends in the next block's start state, and a
+  stuck flow can go back with it and run that part again. New versions keep the mark.
+- A flow can name a preparation (`prepare`): a return path that brings any screen to the first
+  block's start state, e.g. the desktop. It runs first and is part of runs, pauses and approval;
+  a step of it that did not come up in the manual run is not confirmed automatically later.
+- A state the user confirms although it was not recognised is remembered in the way it looks now
+  (`POST /api/companion/states/:id/variants`, at most three variants, features only, no values);
+  `capture_state` recognises the state by its variants as well, and a merged duplicate state
+  becomes a variant of the target. `…/variants/forget` removes one or all of them.
+- State names are compared without quote marks, punctuation and extra spaces, so a stray quote
+  mark no longer splits one screen state into two. `POST /api/companion/states/:id/merge` merges a
+  duplicate state into another: block versions that start or end in it use the other state, the
+  steps stay unchanged. A step journal records proposed, confirmed, rejected, executed and taken-over
+  steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
+- Chat messages in the companion are sorted by the model into instruction, goal or question
+  (`task: instruct`). This is a model decision, not a keyword rule.
+  - An instruction ("Klicke auf Vertrag", "Fülle das Feld Zählpunkt mit 12345 aus", "Schließe den
+    Dialog und öffne dann …") becomes exactly the named steps. Each step carries a target
+    description, is located right before it runs, and is confirmed on its own. Filling a field is
+    one step that replaces the field's content (`replace`). Previously the value was appended and
+    the model still reported success.
+  - After typing, `task: verify` checks what the field really shows and reports a mismatch.
+  - A question about the screen is answered directly. An open goal still goes step by step.
+  - `locate` with `purpose: type` looks for the input field itself, not its label.
+  - Explicitly instructed steps are flagged for caution only for data changes, input, Enter and
+    Delete.
+  - Test application, three runs of seven instructions: all 21 were correct. Before, "Drücke
+    Enter" looped and a re-fill appended.
+- A recorded step also keeps where it was clicked (`hint`). Replay passes that position to `locate`
+  as `near`, scaled to the current screen. The description still decides. Without it, the model
+  sometimes picked the menu entry one row below the recorded one.
+- Image reading can use a provider other than the text provider: `LLM_VISION_PROVIDER`,
+  `LLM_VISION_BASE_URL`, `LLM_VISION_API_KEY`, `LLM_VISION_MODEL`. The OpenAI-compatible adapter
+  reads images when `LLM_VISION_MODEL` is set. Unset, nothing changes. Set, screenshots from the
+  OWUI file channel and the personal agent go to that provider too.
+  `LLM_VISION_TIMEOUT_MS` lengthens the HTTP timeout for image calls only. A full screen
+  description took 25–35 s, which hit the 30 s default.
+- Checked on a synthetic screen (1280x800, ten elements) with `Qwen2.5-VL-72B-Instruct` on an
+  OpenAI-compatible endpoint: ten of ten elements found in three runs, about 1.5 s to locate one
+  element and 6 s for a next-step proposal. End to end against an RDP test application (recorded
+  routine with a variable, replayed with another value), five runs: all five replays hit every step.
+- A case conversation can start an approved companion flow by itself (`COMPANION_CASE_JOBS`,
+  on with the companion). When a request needs what a flow fetches, for example the documents of
+  a market location, CET queues a job and says so in its answer. Only flows that already run
+  automatically are offered. The model chooses the flow; every input value must be a reference of
+  the case. The connected companion claims the job (`GET /api/companion/jobs/next`), runs the flow,
+  hands the downloaded files into the case as readable documents
+  (`POST /api/companion/jobs/:jobId/files`) and finishes it (`POST /api/companion/jobs/:jobId/finish`).
+  The Open WebUI chat of the case then gets a message naming the flow and the files. The values
+  stay on the job only until it is finished.
+  A job belongs to the person of the case conversation: only a companion whose CET token is
+  issued for that person gets it. When that companion is not connected, the answer says the flow
+  waits for it.
+- A flow may end with a return path to its origin (`finish`, e.g. the main page). A later run
+  whose screen already shows that origin begins with the first block starting there and skips the
+  blocks before it (result `skipped`), so the browser start and login are not repeated. A manual
+  run that skips leading blocks still approves the flow.
 ## Unreleased — stable case core after a claimed closure
 
 - The case update in a turn runs on a stronger fast model (`gemini-3.5-flash`, thinking `low`,
