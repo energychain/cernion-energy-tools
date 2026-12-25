@@ -5,8 +5,8 @@ const { phaseSettings, withPhase } = require('../src/llm-phases');
 test('phases default to fast in-turn models and a premium reflection model', () => {
   const env = { LLM_PROVIDER: 'gemini' };
   expect(phaseSettings('case_update', env)).toEqual({
-    model: 'gemini-3.5-flash-lite',
-    thinking: 'minimal',
+    model: 'gemini-3.5-flash',
+    thinking: 'low',
   });
   expect(phaseSettings('case_reflection', env)).toEqual({
     model: 'gemini-4-argon',
@@ -30,8 +30,8 @@ test('LLM_PHASE_MODELS overrides per phase; an empty model keeps the provider de
   });
   expect(phaseSettings('case_review', env)).toEqual({ model: undefined, thinking: 'low' });
   expect(phaseSettings('case_update', env)).toEqual({
-    model: 'gemini-3.5-flash-lite',
-    thinking: 'minimal',
+    model: 'gemini-3.5-flash',
+    thinking: 'low',
   });
 });
 
@@ -40,8 +40,8 @@ test('explicit options win over the phase; calls without a phase are unchanged',
   expect(withPhase({ phase: 'case_update', tenantId: 't' }, env)).toEqual({
     phase: 'case_update',
     tenantId: 't',
-    model: 'gemini-3.5-flash-lite',
-    thinking: 'minimal',
+    model: 'gemini-3.5-flash',
+    thinking: 'low',
   });
   expect(withPhase({ phase: 'case_update', model: 'x', thinking: 'low' }, env)).toEqual({
     phase: 'case_update',
