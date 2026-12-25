@@ -8,8 +8,10 @@
 
 const DEFAULTS = Object.freeze({
   gemini: Object.freeze({
-    // In-turn: work model, evidence kinds and route fit (benchmark: ~3 s vs ~21 s).
-    case_update: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
+    // In-turn: work model, evidence kinds, route fit and the case core. flash-lite left out the
+    // closure request of "the invoice is out, so the case is done" in 3 of 8 runs of the v1 UAT
+    // case (2026-12-25); flash found it in 8 of 8, at about 5 s more per update.
+    case_update: { model: 'gemini-3.5-flash', thinking: 'low' },
     // In-turn: pre-output check of the drafted answer against the case state.
     case_review: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
     // Background, after the turn: hypothesis lifecycle, source comparison, closure.

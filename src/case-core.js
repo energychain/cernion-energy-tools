@@ -225,6 +225,18 @@ function missingClosureEvidence(state) {
     .map((row) => row.criterion);
 }
 
+// A closure refused for missing evidence means the case still waits on that evidence, so its
+// blocker class is never keiner (UAT 2026-12-24-e/2026-12-25-f: "the invoice is out, so the case
+// is done" left keiner in 2 of 6 runs). The class it had before stays; without one the missing
+// evidence is a missing statement.
+function keepWaitingAfterRefusedClosure(state, blockerBefore, turn) {
+  if (state.lifecycle?.closureBlocked?.turn !== turn || state.core?.blockerClass !== 'keiner')
+    return;
+  const restored = blockerBefore && blockerBefore !== 'keiner' ? blockerBefore : 'angabe_fehlt';
+  recordHistory(state, { turn, kind: 'blocker', from: 'keiner', to: restored });
+  state.core.blockerClass = restored;
+}
+
 function keepLifecycle(state, request, turn) {
   state.lifecycle = { ...emptyLifecycle(), ...state.lifecycle };
   const kind = oneOf(request?.kind, LIFECYCLE_REQUESTS, 'none');
@@ -275,10 +287,12 @@ function applyCoreUpdate(
   { turn, resolve, today = new Date().toISOString().slice(0, 10) }
 ) {
   const violations = [];
+  const blockerBefore = state.core?.blockerClass;
   keepCore(state, delta?.caseCore, { turn, resolve, violations });
   violations.push(...meetings.applyMeeting(state, delta?.meeting, { turn, resolve }));
   keepClosureEvidence(state, delta?.closureEvidence, resolve);
   keepLifecycle(state, delta?.lifecycleRequest, turn);
+  keepWaitingAfterRefusedClosure(state, blockerBefore, turn);
   proposeReviewDay(state, today, turn);
   return violations;
 }
