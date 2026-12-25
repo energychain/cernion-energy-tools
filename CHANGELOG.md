@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Eingangsklärung: Eskalationsstelle und nachvollziehbare Nachlieferung
+
+- Eine offene Eingangsklärung nennt jetzt die Eskalationsstelle, die das Organisationsmodell für die zuständige Funktion vorsieht (`escalatesTo`), schon bevor die Frist abläuft. Ohne benannte Stelle oder ohne Zuständigkeit wird keine abgeleitet.
+- Eine Nachlieferung ohne gespeichertes Original (Anhang, den der Chat-Client direkt mitschickt) wird mit einem Fingerabdruck ihres Textes (`resolvedBy.textHash`) festgehalten. So bleibt nachvollziehbar, welche Fassung die Klärung geschlossen hat.
+- Die Quellnummer, die ein Chat-Client einem Anhang gibt, gilt nicht mehr als Datei-ID: Sie bezeichnet nur die Position in der Nachricht.
+
 ## Unreleased — Gültigkeitsbereich eines Belegs nennt, wofür er gilt (EVI-003)
 
 - Der Gültigkeitsbereich eines Belegs nennt jetzt Gegenstand, Vorgang, Zeitraum oder Umfang der Angabe statt des Arbeitsschritts, in dem sie fiel (etwa „Fallabfrage“). Ohne engeren Bereich im Gespräch gilt der Gegenstand des Falls.

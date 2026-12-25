@@ -69,6 +69,11 @@ function inputNote(issues = []) {
 const list = (value) => (Array.isArray(value) ? value : []);
 const isOpen = (issue) => issue?.status !== 'resolved';
 
+// Fingerprint of the text of a version without a stored original (an attachment a chat client
+// sends inline): the resolving version stays identifiable without a file id.
+const textHash = (text) =>
+  text ? require('crypto').createHash('sha256').update(String(text)).digest('hex') : null;
+
 // The readable versions of the turn, by file id and by name: the reference that resolves an open
 // issue is kept with it, so the resubmission and its resumption stay traceable.
 function readableVersions(documents) {
@@ -79,7 +84,12 @@ function readableVersions(documents) {
     const ref = doc.reference || {};
     const fileId = ref.fileId || doc.original?.fileId || null;
     const hash = ref.hash || doc.original?.hash || null;
-    const version = hash ? { fileId, hash } : { fileId };
+    const fingerprint = hash || fileId ? null : textHash(doc.text);
+    const version = hash
+      ? { fileId, hash }
+      : fingerprint
+        ? { fileId, textHash: fingerprint }
+        : { fileId };
     byName.set(fileName({ name: doc.name || ref.name }), version);
     if (fileId) byId.set(fileId, version);
   }
@@ -150,8 +160,9 @@ function dueAtOf(issue, env = process.env) {
 }
 
 // The clarification path of an open input (RFP FR-INT-005): who clarifies it, what is needed, by
-// when, and its escalation. Processing facts only; without a named responsibility the path names
-// the gap instead of an owner.
+// when, where it escalates, and its escalation once made. Processing facts only; without a named
+// responsibility the path names the gap instead of an owner. The escalation point is the one the
+// organisation model names for the responsible function; none is derived without it.
 function clarificationPath(issue, { route, env = process.env } = {}) {
   const owner = ownerOf(route);
   return {
@@ -159,6 +170,7 @@ function clarificationPath(issue, { route, env = process.env } = {}) {
     ownerGap: !owner,
     nextStep: NEEDED[issue?.status] || '',
     dueAt: dueAtOf(issue, env),
+    escalatesTo: (owner && String(route?.escalation || '').trim()) || null,
     escalation: issue?.escalation || null,
   };
 }

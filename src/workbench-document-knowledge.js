@@ -139,8 +139,10 @@ function setAsideEmptyDocuments(envelope) {
   envelope.inputIssues = [
     ...(envelope.inputIssues || []),
     ...unusable.map(({ doc, reason }) =>
+      // Only a stored original has a file id; the source number a chat client gives an inline
+      // attachment is its position in the message, not a reference to the file.
       inputs.unreadableIssue(
-        { name: doc.name, fileId: doc.original?.fileId || doc.id || null },
+        { name: doc.name, fileId: doc.original?.fileId || null },
         { message: reason }
       )
     ),
