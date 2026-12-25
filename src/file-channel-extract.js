@@ -183,13 +183,18 @@ function extensionOf(file) {
     : '';
   return String(file.extension || named).toLowerCase();
 }
-function assertReadableType(file, extension) {
-  if (String(file.mimeType || '').startsWith('image/')) return;
-  if (READER_EXTENSIONS.has(extension) || TEXT_EXTENSIONS.has(extension)) return;
+// The reason a file type is not processed, or '' when CET reads it (also for files whose text
+// another client already extracted, src/workbench-document-knowledge.js).
+function unhandledTypeReason(file, extension = extensionOf(file)) {
+  if (String(file.mimeType || '').startsWith('image/')) return '';
+  if (READER_EXTENSIONS.has(extension) || TEXT_EXTENSIONS.has(extension) || TYPES[extension])
+    return '';
   const type = extension ? `„.${extension}“` : 'ohne Endung';
-  fileError(
-    `Dateityp ${type} wird nicht verarbeitet. Bitte in einem lesbaren Format senden (${Object.keys(TYPES).join(', ')}).`
-  );
+  return `Dateityp ${type} wird nicht verarbeitet. Bitte in einem lesbaren Format senden (${Object.keys(TYPES).join(', ')}).`;
+}
+function assertReadableType(file, extension) {
+  const reason = unhandledTypeReason(file, extension);
+  if (reason) fileError(reason);
 }
 async function extractOriginal(file) {
   const bytes = Buffer.from(file.contentBase64, 'base64');
@@ -268,4 +273,10 @@ async function extractOriginal(file) {
     sensitivityLevel: file.sensitivityLevel,
   };
 }
-module.exports = { officeEntries, validateOffice, extractOriginal, createPdfParser };
+module.exports = {
+  officeEntries,
+  validateOffice,
+  extractOriginal,
+  createPdfParser,
+  unhandledTypeReason,
+};

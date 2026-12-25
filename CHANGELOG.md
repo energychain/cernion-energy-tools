@@ -101,6 +101,49 @@
   whose screen already shows that origin begins with the first block starting there and skips the
   blocks before it (result `skipped`), so the browser start and login are not repeated. A manual
   run that skips leading blocks still approves the flow.
+## Unreleased — Zuständigkeit einmal nennen statt in jeder Antwort
+
+- Hat eine Antwort im Fall die Zuständigkeit aus dem Organisationsmodell schon genannt, beginnt die nächste Antwort mit derselben Route direkt mit der Sache. Die Funktion wird nur noch kurz genannt, wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft. Eine neue oder geänderte Route, auch eine vorläufige, wird wieder vollständig genannt (FR-ROU-005 bleibt für die erste Nennung erfüllt).
+- Die Fallroute trägt dazu `alreadyNamed`; der Fall merkt sich die Route der letzten Antwort.
+
+## Unreleased — Eingangsklärung: Eskalationsstelle und nachvollziehbare Nachlieferung
+
+- Eine offene Eingangsklärung nennt jetzt die Eskalationsstelle, die das Organisationsmodell für die zuständige Funktion vorsieht (`escalatesTo`), schon bevor die Frist abläuft. Ohne benannte Stelle oder ohne Zuständigkeit wird keine abgeleitet.
+- Eine Nachlieferung ohne gespeichertes Original (Anhang, den der Chat-Client direkt mitschickt) wird mit einem Fingerabdruck ihres Textes (`resolvedBy.textHash`) festgehalten. So bleibt nachvollziehbar, welche Fassung die Klärung geschlossen hat.
+- Die Quellnummer, die ein Chat-Client einem Anhang gibt, gilt nicht mehr als Datei-ID: Sie bezeichnet nur die Position in der Nachricht.
+## Unreleased — Chat über das Fassadenmodell antwortet der Kollege
+
+- Ein normaler Chat-Turn an `cernion-agent-mvp` (und die Kompatibilitätsnamen `cernion-agent`, `gpt-4o-mini`, `gpt-4o`) über `/v1/chat/completions` wird vom Governance-Assistenten beantwortet: mit Fallzustand über das Gespräch hinweg, Belegdisziplin und Prüfgrenzen. Die Antwort nennt `cernion-governance-assistant` als Modell. Der Aufrufer braucht dafür, wie beim Governance-Assistenten, eine Fachrolle.
+- Anfragen mit eigenen OpenAI-Werkzeugen (`tools`) behalten ihren Werkzeugvertrag; Gateway-Tokens bleiben auf den Governance-Assistenten beschränkt.
+- `CET_FACADE_CHAT_REDIRECT=off` stellt den bisherigen Fassadenpfad wieder her.
+
+## Unreleased — Vermutung zum Sachverhalt ist keine Personenbewertung; keine doppelten Absätze
+
+- Eine eigene Vermutung zum Sachverhalt („Ich vermute, dass kein Zählerstand da ist“) wird als Annahme zum Fall behandelt und erhält nicht mehr den Rahmen für Personenbewertungen (Beobachtung, Hypothese, Wirkung, Führungsfähig).
+- Ein Absatz, der den vorhergehenden wörtlich wiederholt, erscheint in der Antwort nur einmal (zuvor stand in einem Antwortentwurf derselbe Satz dreimal).
+
+## Unreleased — Gültigkeitsbereich eines Belegs nennt, wofür er gilt (EVI-003)
+
+- Der Gültigkeitsbereich eines Belegs nennt jetzt Gegenstand, Vorgang, Zeitraum oder Umfang der Angabe statt des Arbeitsschritts, in dem sie fiel (etwa „Fallabfrage“). Ohne engeren Bereich im Gespräch gilt der Gegenstand des Falls.
+## Unreleased — readable role names in triage and decision notes
+
+- The triage note in an answer names the product role instead of the internal role id: "ich
+  habe die Triage an Mandantenverantwortung übergeben" instead of the id of the tenant
+  administrator role. The decision note does the same for the configured fallback role. A
+  decision held by a function of the organisation model is recorded there under that function's
+  name.
+- The labels come from the product roles of the release contract. The Evidence-Readiness
+  result and the notes share one helper; an unknown id becomes "zuständige Funktion".
+
+## Unreleased — a claimed closure after a dispatch stays a closure request
+
+- When a message reports an intermediate step and calls the case done at the same time ("the
+  invoice is out, so the case is done"), the case core treats it as a closure request. Whether
+  closure is allowed is still decided by the closure evidence, so the case stays open with the
+  notice naming the missing evidence.
+- After such an unbacked closure claim the blocker class is never `keiner`: the case still waits
+  on something, for example the payment.
+
 
 ## Unreleased — runtime dependency advisories closed
 
@@ -150,6 +193,9 @@
   letter it names the status as still open, with the function that clarifies it, and announces no
   check, reply or commitment of its own. Inside a letter the interim wording stays as before.
 
+## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
+
+- Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
 
 ## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
 
@@ -181,6 +227,23 @@
 - No internal role id, tenant id or case id appears in the result.
 
 
+## Unreleased — Delivery status instead of a guess after an outlined delivery
+
+- A practice check (synthetic) delivered an outline A–F: part E was short and part F lacked an
+  ordered section. Nothing was missing by heading, so no `pendingParts` were kept. On "Mach bitte
+  weiter." the answer then guessed the status ("E und F noch ausstehend"), although both had been
+  delivered and were only thin.
+- An outlined delivery (two or more ordered parts) now leaves `deliveryRecord` in the case state:
+  per part `delivered` (its title stands as a heading, compared with `sameHeading`), `chars` (size
+  of its section), `missingSections` (ordered sections without a heading) and `thin` (ordered
+  sections missing, or the section below half the median size of the delivered parts). A format
+  comparison of the outline only; the content is not read.
+- On the turn right after it that goes on without an order of its own (`continue` or
+  `next_step`), the answer gets the record as `delivery` in the case view. A new case-view rule
+  says: delivered parts are named delivered, never pending; thin parts are named "knapp – ich
+  vertiefe sie" and are worked out first. Missing parts keep their path (`pendingParts`,
+  `resumePending`) unchanged.
+- `median` from `src/pilot-metrics.js` is exported and reused.
 ## Unreleased — Machine-readable release contract for v1.0.0
 
 - New `config/release/v1.contract.json`. It holds the release scope (Evidence-Readiness and

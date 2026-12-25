@@ -193,6 +193,11 @@ function createCaseState() {
     pendingAddendumTurn: 0,
     // Ordered parts a partial delivery left out (Mitdenken 1.2): order basis, parts, reason, turn.
     pendingParts: null,
+    // The last outlined delivery (Mitdenken 1.4): per ordered part delivered, section size,
+    // ordered sections it lacks and thin; turn and order basis.
+    deliveryRecord: null,
+    // The route an earlier answer named (key of its organisation-model route), see routeKey.
+    routeNamed: '',
     // Those parts worked out in the background (Mitdenken 2.1), shown with the next answer unless
     // the chat received them already.
     pendingCompletion: '',
@@ -1296,6 +1301,7 @@ function caseStateView(state) {
 // How an answer uses the case-state view; shared by every answer path that receives the view.
 const CASE_VIEW_RULES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
+  'Trägt envelope.route alreadyNamed, hat eine frühere Antwort dieses Falls genau diese Zuständigkeit schon genannt: wiederhole sie nicht und beginne mit der Antwort auf die Frage; nur wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft, nenne die betroffene Funktion knapp in einem Satz. Ohne alreadyNamed gilt die folgende Regel.',
   'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort (bei einer vorgegebenen Gliederung im Abschnitt für Prüfauftrag oder nächsten Schritt) die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
   'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.',
   'Trägt envelope.route provisional, nenne die Route ausdrücklich als vorläufig, mit der Konfidenz (confidence) als Zahl, bei Konfidenz unter der Schwelle (threshold) mit diesem Grund, bei contestedBy mit den konkurrierenden Deutungen, den sich widersprechenden Merkmalen und offenen Punkten (uncertainties) und dem Hinweis, dass vor der Klärung nichts weitergeleitet oder produktiv bearbeitet wird; nie als feststehende Zuständigkeit.',
@@ -1320,6 +1326,7 @@ const CASE_VIEW_RULES = [
   'Eine Entscheidung, ein Beschluss oder eine Freigabe, die die Person als getroffen berichtet, erscheint als Angabe der Person mit genau dem Stand, den sie berichtet hat, nicht als Option oder Vorschlag; was sie nicht als getroffen berichtet hat, wird nie als beschlossen wiedergegeben; CET sperrt sie nicht, sondern nennt, welche Belege oder Schritte für die Umsetzung noch fehlen.',
   'Parkstand und Wiedervorlage: den Ausführungsstatus nennen; eine Wiedervorlage, ein Termin, eine Erinnerung oder Nachricht ist ein Vorschlag, solange kein Werkzeugergebnis ihre Einrichtung zeigt. Ohne belegte Frist kein Datum, sondern Kontrolltermin: festzulegen durch die zuständige Funktion, und den nächsten Befassungspunkt; die nötige Autorisierung für jede Folgehandlung nennen.',
   'Steht in evidence das Anlagenverzeichnis des Falls, ist es die vollständige Liste der beigefügten Dateien: nenne Dateien nur mit genau diesen Namen und nie eine andere Datei; eine Statusliste der Anlagen führt jede Datei des Verzeichnisses mit ihrem Lesestand (ganz gelesen, teilweise, nicht gelesen), und für nicht gelesene Teile wird kein Inhalt angenommen, sondern der fehlende Nachweis genannt.',
+  'Steht delivery im caseState, ist es der per Formatvergleich ermittelte Lieferstand der zuletzt gelieferten Gliederung: nenne den Stand in einem Satz genau danach, ohne Schätzung. Teile mit delivered liegen vor und heißen so, nie ausstehend oder offen. Teile mit thin liegen vor, sind aber knapp (deutlich kürzer als die übrigen oder ohne die Unterabschnitte aus missingSections): nenne sie „knapp – ich vertiefe sie“ und arbeite sie zuerst aus, die fehlenden Unterabschnitte eingeschlossen; fragt die Person nur nach dem nächsten Schritt, ist ihre Vertiefung dieser Schritt. Nur Teile ohne delivered sind noch nicht enthalten.',
   'artifact und resolution werden der Antwort als eigene Abschnitte angefügt: arbeite sie nicht selbst aus und wiederhole sie nicht; nenne das Artefakt höchstens beim Namen, wo es in den Text gehört.',
   require('./case-core').VIEW_RULE,
   'readiness nennt die Reife des Falls (level) und die einzige jetzt erlaubte Nächstnutzung (allowedUse); sie ist keine Freigabe. In Übergaben, Abschlüssen und auf die Frage nach dem Stand nenne Reife und erlaubte Nächstnutzung, was für die nächste Stufe fehlt (missing) und was weiterhin gesperrt bleibt (blocked).',
@@ -1606,7 +1613,7 @@ const UPDATE_INSTRUCTION = [
   'Du führst den Fallzustand eines Arbeitsfalls wie ein erfahrener Kollege. Antworte ausschließlich als JSON nach Schema.',
   'workIntent: Bestimme vor jeder fachlichen Einordnung, woran gearbeitet wird (object), was getan werden soll (task), welches Ergebnis erwartet wird (requestedOutcome), für welche Rolle (role) und was eine falsche Einordnung zur Folge hätte. Weitergeleitete Mails, Signaturen, Fußzeilen und Zitate sind Material, nicht der Auftrag. Ist der Auftrag echt mehrdeutig, setze ambiguous und formuliere eine einzige trennende Rückfrage. Ordne den Fall außerdem ein: organisationRole (die Rolle des Unternehmens in diesem Vorgang, wie Person oder Quelle sie nennen), processFamily (steht processFamilies bereit und passt eine Familie daraus fachlich zum Gegenstand des Falls, wörtlich diese; passt keine, nie die nächstbeste daraus, sondern die Prozessfamilie oder Prozesskarte aus den Grundlagen, sonst der fachliche Prozess in eigenen Worten), caseType (die Art des Falls), urgency (niedrig, normal, hoch, kritisch; offen, wenn weder Frist noch Wirkung bekannt sind), confidence (0 bis 1, wie sicher diese Einordnung ist), deadline (nur eine von der Person oder einer Quelle genannte Frist des Falls, sonst leer; ein Termin, zu dem ein Auftrag wieder vorgelegt oder nachgehalten werden soll, ist keine Frist des Falls, sondern controlDate dieses Auftrags), deadlineDate (der Kalendertag dieser Frist als JJJJ-MM-TT, nur wenn deadline Tag, Monat und Jahr nennt, sonst leer) und missingMandatory (Angaben, ohne die der Fall nicht bearbeitet werden kann und die noch fehlen). Empfiehl die Route: primaryRoute (die Stelle, Rolle oder der Prozess, die den Fall bearbeiten sollen, nur wie Person oder Quelle sie benennen; ohne solche Grundlage leer, das ist eine offene Zuständigkeit), alternativeRoutes (weitere in Frage kommende, ebenso belegt), routeTriggers (die Merkmale aus Nachricht oder Quellen, die die Empfehlung tragen, knapp in eigenen Worten) und openUncertainties (was die Empfehlung noch offen lässt). alternativeReadings: weitere plausible Deutungen des Falls neben caseType und processFamily, wenn Merkmale aus Nachricht oder Quellen in verschiedene Richtungen weisen, die plausibelste zuerst; reading die Deutung, signals die beobachteten Merkmale, die sie stützen; ohne solche Merkmale leer. Was weder Person noch Quelle tragen, bleibt leer oder offen.',
   'routeFit: Bewerte jeden Kandidaten in candidates danach, ob er den Auftrag tatsächlich bearbeitet (fits), nur teilweise (partial) oder einen anderen Auftrag (unrelated). Gemeinsame Begriffe allein sind keine Passung.',
-  'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person; jede Sachangabe in ihrer Nachricht (etwa eine berichtete Zahlung, Mitteilung oder Beobachtung) ist eigene Evidenz mit Quelle Nachricht der Person, auch wenn zugleich ein Dokument geliefert wird, und eine Aussage dazu zitiert diese ref; source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich. Eine relative Zeitangabe (etwa heute, gestern, letzte Woche) steht in content und timeRef so, wie sie gesagt wurde, und wird nicht in ein Datum umgerechnet; die Erfassungszeit hält capturedAt fest.',
+  'evidence: Erfasse nur neue Evidenz dieses Turns mit eigener ref (z. B. n1). Eine Quelle, die mit Allgemeines Fachwissen beginnt, ist keine Evidenz dieses Falls: nicht als Fallevidenz erfassen. kind: user_reported für Angaben der Person; jede Sachangabe in ihrer Nachricht (etwa eine berichtete Zahlung, Mitteilung oder Beobachtung) ist eigene Evidenz mit Quelle Nachricht der Person, auch wenn zugleich ein Dokument geliefert wird, und eine Aussage dazu zitiert diese ref; source_observed für in einer gelieferten Quelle (Anlage, Bildabschrift, Werkzeugergebnis) direkt Sichtbares, derived für Ableitungen aus Quellen, confirmed nur bei unabhängiger Bestätigung. Nenne die konkrete Quelle, Zeitbezug und Gültigkeitsbereich. scope nennt, wofür die Angabe gilt (Gegenstand, Vorgang, Zeitraum oder Umfang, soweit genannt), nicht den Arbeitsschritt, in dem sie fiel (etwa Fallanlage, Abfrage oder Anfrage); nennt das Gespräch keinen engeren Geltungsbereich, gilt sie für den Gegenstand des Falls und scope nennt diesen. Eine relative Zeitangabe (etwa heute, gestern, letzte Woche) steht in content und timeRef so, wie sie gesagt wurde, und wird nicht in ein Datum umgerechnet; die Erfassungszeit hält capturedAt fest.',
   'claims: Nur neue oder geänderte wesentliche Aussagen dieses Turns (bestehende Aussagen aus caseState nicht wiederholen), je mit basis und evidenceRefs (neue refs oder bestehende E-ids). source_observed oder confirmed nur, wenn genau diese Aussage samt Zeitbezug und Reichweite in der zitierten Evidenz steht; eine Nutzerangabe bleibt user_reported, eine Folgerung derived, Unbelegtes hypothesis. Ersetzt eine Aussage eine frühere, setze replacesClaimId. central für die Kernaussagen.',
   'hypothesisUpdates: Prüfe jede bestehende Hypothese gegen die neue Evidenz. Widerspricht neue Evidenz, setze refuted; löst eine neue Hypothese sie ab, superseded mit supersededBy; Begründung in reason mit evidenceRefs. Eine widerlegte oder ersetzte Hypothese darf nur mit neuer Evidenz wieder open oder supported werden. Neue Hypothesen ohne hypothesisId.',
   'crossEvidence: Vergleiche entscheidungsrelevante Angaben verschiedener Quellen zum selben Objekt (Kennungen, Zeiträume, Status, Bezugsrahmen): agrees, contradicts, not_comparable, outdated oder unresolved, mit dem konkreten Unterschied, seiner fachlichen Auswirkung und der nötigen Klärung. Ähnliche Bezeichnungen nicht vorschnell gleichsetzen.',
@@ -3705,20 +3712,23 @@ function envelopeOf(state) {
     alternativeReadings: list(intent.alternativeReadings),
     // One recommendation object (RFP FR-ROU-002). Without a named route the gap is explicit
     // (FR-ROU-004): CET does not invent a responsibility.
-    route: provisionalRoute(
-      routeWithOrgModel(
-        {
-          primary: intent.primaryRoute || '',
-          alternatives: list(intent.alternativeRoutes),
-          confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
-          triggers: list(intent.routeTriggers),
-          uncertainties: list(intent.openUncertainties),
-          ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
-        },
-        state?.orgRoute
-      ),
-      intent,
-      { sourceGap: list(state?.sourceOutages).length > 0 }
+    route: withNamedMark(
+      state,
+      provisionalRoute(
+        routeWithOrgModel(
+          {
+            primary: intent.primaryRoute || '',
+            alternatives: list(intent.alternativeRoutes),
+            confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
+            triggers: list(intent.routeTriggers),
+            uncertainties: list(intent.openUncertainties),
+            ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
+          },
+          state?.orgRoute
+        ),
+        intent,
+        { sourceGap: list(state?.sourceOutages).length > 0 }
+      )
     ),
     origin: Object.fromEntries(
       ENVELOPE_FIELDS.map((field) => [field, latest.has(field) ? 'human' : 'model'])
@@ -3739,6 +3749,35 @@ function envelopeOf(state) {
       })
     ),
   };
+}
+
+// The route an answer of the case was given with (Mitdenken: say the responsibility once, as a
+// colleague does). Only a route from the organisation model counts; a new or changed route, a
+// provisional one included, is named again (BK-USL blind test: the same responsibility paragraph
+// opened two answers in a row).
+function routeKey(route = {}) {
+  if (!String(route.basis || '').startsWith('Organisationsmodell')) return '';
+  return JSON.stringify([
+    route.basis,
+    route.primary || '',
+    route.actingAs || '',
+    list(route.decisionBy),
+    route.escalation || '',
+    route.provisional === true,
+    route.ownerGap === true,
+  ]);
+}
+
+function withNamedMark(state, route) {
+  const key = routeKey(route);
+  return key ? { ...route, alreadyNamed: state?.routeNamed === key } : route;
+}
+
+// After an answer: the route it was given with, so the next answer does not open with it again.
+function recordRouteNamed(caseState, text) {
+  if (!caseState || !String(text || '').trim()) return;
+  const key = routeKey(envelopeOf(caseState).route);
+  if (key) caseState.routeNamed = key;
 }
 
 // RFP FR-UI-004: a correction is used for learning only after a second person reviewed it.
@@ -3931,6 +3970,7 @@ module.exports = {
   evidenceOverview,
   evidenceNote,
   envelopeOf,
+  recordRouteNamed,
   provenanceOf,
   correctEnvelope,
   reviewEnvelopeCorrection,

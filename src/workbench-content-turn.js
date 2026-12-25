@@ -2199,7 +2199,16 @@ async function runContentTurn(
           skipModel: false,
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
-          caseView: caseState ? workbenchCaseState.caseStateView(caseState) : null,
+          // Mitdenken 1.4: a turn that goes on right after an outlined delivery gets its record.
+          caseView: caseState
+            ? {
+                ...workbenchCaseState.caseStateView(caseState),
+                ...require('./workbench-partial-delivery').deliveryView(
+                  situation,
+                  pending?.caseState
+                ),
+              }
+            : null,
           skills: restricted ? [] : turnSkills.skills,
           logger: service.logger,
         });
@@ -2276,6 +2285,14 @@ async function runContentTurn(
       ordered: Boolean(situation.requestedOutput?.requested),
     });
     phaseTimes.reviewMs = Math.round(performance.now() - reviewStarted);
+    // Mitdenken 1.4: the delivery record of an outlined artifact, before notes are appended.
+    require('./workbench-partial-delivery').recordDelivery(
+      caseState,
+      situation.requestedOutput,
+      reply?.responseText
+    );
+    // The responsibility this answer was given with is named once, not in every answer.
+    require('./case-state').recordRouteNamed(caseState, reply?.responseText);
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
     // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
     const knowledgeNote = require('./knowledge-suitability').knowledgeNote(
@@ -2483,7 +2500,9 @@ async function runContentTurn(
           reply.questions,
           assignment?.question || memory.ambiguous || ''
         );
-  result.responseText = guarded.responseText;
+  result.responseText = require('./workbench-chat-presentation').withoutRepeatedParagraphs(
+    guarded.responseText
+  );
   reply.questions = guarded.questions;
   // The cold-start question (#997) belongs to orientation, not to running case work, where it read
   // as an unrelated aside ("Was gilt bei euch für Sparte?").
