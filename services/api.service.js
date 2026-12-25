@@ -862,10 +862,9 @@ function buildOpenAiStreamChunks(response) {
 
   // Notices follow the answer; they get their own last content delta.
   const noticeBlock = response?.cernion?.result?.noticeBlock;
-  const suffix =
-    typeof noticeBlock === 'string' && noticeBlock && content.endsWith(noticeBlock)
-      ? (content.endsWith(`\n\n${noticeBlock}`) ? '\n\n' : '') + noticeBlock
-      : '';
+  let suffix = '';
+  if (typeof noticeBlock === 'string' && noticeBlock && content.endsWith(noticeBlock))
+    suffix = content.endsWith(`\n\n${noticeBlock}`) ? `\n\n${noticeBlock}` : noticeBlock;
   const text = content.slice(0, content.length - suffix.length);
   const delta = (value) => ({
     ...base,
