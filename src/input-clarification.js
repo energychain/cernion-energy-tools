@@ -72,7 +72,7 @@ const isOpen = (issue) => issue?.status !== 'resolved';
 // Fingerprint of the text of a version without a stored original (an attachment a chat client
 // sends inline): the resolving version stays identifiable without a file id.
 const textHash = (text) =>
-  text ? require('crypto').createHash('sha256').update(String(text)).digest('hex') : null;
+  text ? require('node:crypto').createHash('sha256').update(String(text)).digest('hex') : null;
 
 // The readable versions of the turn, by file id and by name: the reference that resolves an open
 // issue is kept with it, so the resubmission and its resumption stay traceable.
@@ -84,12 +84,9 @@ function readableVersions(documents) {
     const ref = doc.reference || {};
     const fileId = ref.fileId || doc.original?.fileId || null;
     const hash = ref.hash || doc.original?.hash || null;
-    const fingerprint = hash || fileId ? null : textHash(doc.text);
-    const version = hash
-      ? { fileId, hash }
-      : fingerprint
-        ? { fileId, textHash: fingerprint }
-        : { fileId };
+    let version = { fileId };
+    if (hash) version = { fileId, hash };
+    else if (!fileId && doc.text) version = { fileId, textHash: textHash(doc.text) };
     byName.set(fileName({ name: doc.name || ref.name }), version);
     if (fileId) byId.set(fileId, version);
   }
