@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const coverageTurn = require('../src/function-coverage-turn');
-const { noticeDeliveryOptions, prependNotice } = require('../src/shared-service-notices');
+const { noticeDeliveryOptions, appendNotice } = require('../src/shared-service-notices');
 const { Errors } = require('moleculer');
 const { CHAT_MODES } = require('../src/personal-agent-routing');
 const llmClient = require('../src/llm-client');
@@ -702,7 +702,7 @@ module.exports = {
             renderWorkbenchResponse(workbench, intentMode, followup),
             workbench.documentReview ? 1000000 : workbenchOutputLimit()
           );
-          const content = prependNotice(workbench, rendered);
+          const content = appendNotice(workbench, rendered);
           const promptTokens = estimateTokens(question);
           const completionTokens = estimateTokens(content);
           return {
