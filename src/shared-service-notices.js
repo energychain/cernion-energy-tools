@@ -67,26 +67,42 @@ function handoverText(item, row) {
   return `${head}${reasonText}${dueText}. Du kannst sie bei deinen offenen Freigaben entscheiden.`;
 }
 
-// What an open HITL item is about: the latest redirect reason, else its own stated reason.
+// What an open HITL item is about: the latest redirect reason, else what is to be decided (its
+// title, summary or decision scope), and only then its stated reason. A reason that every item of
+// a kind carries alike (why it lies with the role) does not tell items apart.
 function openApprovalReason(row) {
   const redirect = (
     Array.isArray(row?.agent_interventions) ? row.agent_interventions : []
   ).findLast((entry) => entry?.action === 'redirected');
   const payload = row?.payload || {};
   return (
-    [redirect?.comment, payload.reason, payload.title, payload.summary]
+    [
+      redirect?.comment,
+      payload.title,
+      payload.summary,
+      payload.scope && questionExcerpt(payload.scope),
+      payload.reason,
+    ]
       .map(readableReason)
       .find(Boolean) || ''
   );
 }
 
-// One open HITL item in the short wording of the handover notices.
-function openApprovalLine(row) {
+// The case an open HITL item belongs to, as stored on the item.
+function openApprovalCaseId(row) {
+  const caseId = row?.payload?.caseId || row?.caseId;
+  return typeof caseId === 'string' && caseId.trim() ? caseId.trim() : '';
+}
+
+// One open HITL item in the short wording of the handover notices; with the display reference
+// of its case (F-…) when one is known.
+function openApprovalLine(row, caseRef = '') {
   const reason = openApprovalReason(row);
   const due = dueDateText(row?.dueAt);
   const reasonText = reason ? ` (${reason})` : '';
   const dueText = due ? `, Frist ${due}` : '';
-  return `- Freigabe${reasonText}${dueText}`;
+  const caseText = /^F-\d+$/u.test(String(caseRef)) ? `Fall ${caseRef}: ` : '';
+  return `- ${caseText}Freigabe${reasonText}${dueText}`;
 }
 
 // Items still open for the person, whether or not a notice about them was delivered before.
@@ -181,6 +197,7 @@ module.exports = {
   eligibleNotices,
   handoverText,
   dueDateText,
+  openApprovalCaseId,
   openApprovalLine,
   renderOpenApprovalsBlock,
   questionExcerpt,
