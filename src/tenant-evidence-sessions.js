@@ -255,20 +255,40 @@ async function sessionEntries(ctx, service, p, kind) {
   ).map((fact) => fact.id);
 }
 
-async function sessionCandidates(ctx, question, kind) {
+// One session as a candidate; the row read and the descriptor upkeep lap separately.
+async function sessionCandidate(service, ctx, p, { kind, id, refs, question, laps }) {
+  const { stepLapName, timedStep } = require('./tenant-evidence-sources');
+  const row = await timedStep(laps, stepLapName(kind, 'Rows'), () =>
+    kind === 'case'
+      ? loadCaseRow(service, ctx, p, id, refs)
+      : loadMemoryRow(service, ctx, p, id, refs)
+  );
+  if (!row || isCurrent(row, ctx, refs)) return null;
+  if (descriptor.needsDescriptor(kind, row, question, p.actorId))
+    await timedStep(laps, stepLapName(kind, 'Descriptor'), () =>
+      storeDescriptor(service, ctx, p, kind, row)
+    );
+  return descriptor.evidenceCandidate(kind, row, p.actorId);
+}
+
+// `laps` (optional) splits the source into index, row reads and descriptor upkeep (phaseTimes).
+async function sessionCandidates(ctx, question, kind, { laps } = {}) {
   const service = serviceFor(ctx);
   if (
     !service?.store?.conversationsDb ||
     typeof ctx.broker.getLocalService('domain-router')?.loadCase !== 'function'
   )
     return [];
+  const { stepLapName, timedStep } = require('./tenant-evidence-sources');
   const p = principal(ctx),
     result = [];
   let refs, entries;
   // An optional source must never prevent the turn's answer.
   try {
-    refs = await conversationRefs(service, p);
-    entries = await sessionEntries(ctx, service, p, kind);
+    await timedStep(laps, stepLapName(kind, 'Index'), async () => {
+      refs = await conversationRefs(service, p);
+      entries = await sessionEntries(ctx, service, p, kind);
+    });
   } catch (error) {
     service.logger?.debug('Session evidence unavailable', {
       errorClass: error.type || error.name,
@@ -277,14 +297,8 @@ async function sessionCandidates(ctx, question, kind) {
   }
   for (const id of entries) {
     try {
-      const row =
-        kind === 'case'
-          ? await loadCaseRow(service, ctx, p, id, refs)
-          : await loadMemoryRow(service, ctx, p, id, refs);
-      if (!row || isCurrent(row, ctx, refs)) continue;
-      if (descriptor.needsDescriptor(kind, row, question, p.actorId))
-        await storeDescriptor(service, ctx, p, kind, row);
-      result.push(descriptor.evidenceCandidate(kind, row, p.actorId));
+      const candidate = await sessionCandidate(service, ctx, p, { kind, id, refs, question, laps });
+      if (candidate) result.push(candidate);
     } catch (error) {
       service.logger?.debug('Session evidence unavailable', {
         errorClass: error.type || error.name,

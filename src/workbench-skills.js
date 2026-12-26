@@ -53,7 +53,7 @@ const SELECTION_SCHEMA = {
 };
 
 const SELECTION_INSTRUCTION =
-  'Wähle aus candidates die Skills (Vorgehensbeschreibungen), die für die Bearbeitung des Anliegens der Person tatsächlich anzuwenden sind. Ein Skill passt nur, wenn seine Beschreibung die Situation der Person trifft; gemeinsame Wörter genügen nicht. Wähle keinen, wenn keiner passt, und höchstens maxSelected. Antworte mit den Namen aus candidates.';
+  'Wähle aus candidates die Skills (Vorgehensbeschreibungen), die für die Bearbeitung des Anliegens der Person tatsächlich anzuwenden sind. Ein Skill passt nur, wenn seine Beschreibung die Situation der Person trifft; gemeinsame Wörter genügen nicht. Rolle, Team und Prozess der Beschreibung müssen zu Anliegen und concern passen; ein Skill für ein anderes Team oder einen anderen Ablauf passt nicht, auch wenn er ähnliche Vorgänge nennt. Wähle zuerst den einen am besten passenden Skill und weitere nur, wenn sie einen anderen Teil derselben Arbeit abdecken. Wähle keinen, wenn keiner passt, und höchstens maxSelected. Antworte mit den Namen aus candidates.';
 
 function settings(env = process.env) {
   const number = (value, fallback) => {
@@ -283,6 +283,25 @@ async function chooseFresh({
   }
 }
 
+// The model decides again over the carried skills the search still returns and the fresh ones; if it
+// fails, the carried skills stay as before and nothing new is added.
+async function recheckCarried({ recheck, fresh, room, message, situation, tenantId, ctx, llm }) {
+  try {
+    const chosen = await chooseWithModel({
+      candidates: [...recheck, ...fresh].slice(0, CANDIDATES + MAX_ACTIVE),
+      message,
+      concern: situation.concern,
+      tenantId,
+      broker: ctx.broker,
+      llm,
+    });
+    return { chosen: chosen.slice(0, room), decidedBy: 'model_recheck' };
+  } catch (error) {
+    ctx.broker?.logger?.warn?.(`Skill selection failed: ${error.message}`);
+    return { chosen: recheck.slice(0, room), decidedBy: 'model_failed' };
+  }
+}
+
 /**
  * Selects and loads the skills for one turn.
  *
@@ -337,19 +356,37 @@ async function selectTurnSkills({
   const candidates = applyOverrides(result?.candidates || [], visible);
   const ranked = result?.mode === 'lexical';
   const eligible = ranked ? candidates : candidates.filter((c) => c.score >= config.minScore);
-  const kept = keptSkills(previous, visible, candidates, situation);
-  const keptKeys = new Set(kept.map(keyOf));
-  const { chosen, decidedBy } = await chooseFresh({
-    fresh: eligible.filter((c) => !keptKeys.has(keyOf(c))),
-    room: MAX_ACTIVE - kept.length,
-    ranked,
-    config,
-    message,
-    situation,
-    tenantId,
-    ctx,
-    llm,
-  });
+  const carried = keptSkills(previous, visible, candidates, situation);
+  const carriedKeys = new Set(carried.map(keyOf));
+  // K9: a carried skill the search returns again is chosen anew together with the fresh
+  // candidates, so a loose pick of an earlier turn does not stay for the whole case. A carried skill
+  // the search does not return ("und jetzt?") stays with its procedure.
+  const recheck = candidates.filter((c) => carriedKeys.has(keyOf(c)));
+  const recheckKeys = new Set(recheck.map(keyOf));
+  const kept = carried.filter((skill) => !recheckKeys.has(keyOf(skill)));
+  const fresh = eligible.filter((c) => !carriedKeys.has(keyOf(c)));
+  const { chosen, decidedBy } = recheck.length
+    ? await recheckCarried({
+        recheck,
+        fresh,
+        room: MAX_ACTIVE - kept.length,
+        message,
+        situation,
+        tenantId,
+        ctx,
+        llm,
+      })
+    : await chooseFresh({
+        fresh,
+        room: MAX_ACTIVE - kept.length,
+        ranked,
+        config,
+        message,
+        situation,
+        tenantId,
+        ctx,
+        llm,
+      });
 
   const loaded = (
     await Promise.all(
@@ -363,7 +400,7 @@ async function selectTurnSkills({
       )
     )
   ).filter(Boolean);
-  const newKeys = new Set(chosen.map(keyOf));
+  const newKeys = new Set(chosen.map(keyOf).filter((key) => !carriedKeys.has(key)));
   return {
     skills: loaded.map(promptView),
     evidence: skillEvidence(loaded),
@@ -376,7 +413,7 @@ async function selectTurnSkills({
       ms: Date.now() - started,
       mode: result?.mode || 'none',
       decidedBy,
-      kept: kept.length,
+      kept: kept.length + chosen.filter((c) => carriedKeys.has(keyOf(c))).length,
       candidates: candidates.map((c) => ({ id: keyOf(c), score: c.score })),
     },
   };

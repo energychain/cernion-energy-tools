@@ -91,11 +91,17 @@ module.exports = {
       return tenantCasePolicy(p.tenantId, this.settings.tenantRegistryFile);
     },
     async resolveCaseTeam(p) {
-      // Coverage adds a team relation, never roles or sensitivity clearance.
-      const coverage = this.broker.getLocalService('function-coverage');
       p.caseVisibility = this.casePolicy(p).caseVisibility;
       p.teamActorIds = [];
-      if (!coverage) return;
+      // The team relation only matters for a 'team' policy; visible() decides on tenant and
+      // sensitivity clearance alone. Paging through every coverage document of the tenant on
+      // each case load cost seconds per turn (candidate collection) for a result nobody read.
+      if (p.caseVisibility === 'team') p.teamActorIds = await this.caseTeamActorIds(p);
+    },
+    async caseTeamActorIds(p) {
+      // Coverage adds a team relation, never roles or sensitivity clearance.
+      const coverage = this.broker.getLocalService('function-coverage');
+      if (!coverage) return [];
       const model = coverage.settings.model || modelApi.getFunctionModel();
       const groups = new Map();
       for (const doc of resolvedTouches(await coverage.documents(p.tenantId), model)) {
@@ -111,9 +117,7 @@ module.exports = {
       const functions = new Set(
         rows.filter((row) => row.actorId === p.actorId).map((row) => row.functionId)
       );
-      p.teamActorIds = rows
-        .filter((row) => functions.has(row.functionId))
-        .map((row) => row.actorId);
+      return rows.filter((row) => functions.has(row.functionId)).map((row) => row.actorId);
     },
     async auditCaseAccess(
       p,

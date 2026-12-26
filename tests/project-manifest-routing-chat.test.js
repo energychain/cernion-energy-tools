@@ -105,6 +105,7 @@ beforeEach(async () => {
         ...router.settings,
         dbPath: path.join(dir, 'router'),
         eventsDbPath: path.join(dir, 'events'),
+        caseAuditDbPath: path.join(dir, 'case-audit'),
         knowledgeTimeoutMs: 10,
       },
     });

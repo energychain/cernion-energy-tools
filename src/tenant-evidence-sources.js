@@ -13,8 +13,21 @@ function registerEvidenceSource(source) {
   if (sources.has(source.type)) throw new Error('Duplicate evidence source adapter');
   sources.set(source.type, Object.freeze({ ...source }));
 }
+function stepLapName(type, step) {
+  return 'scopeCore' + type.charAt(0).toUpperCase() + type.slice(1) + step + 'Ms';
+}
 function sourceLapName(type) {
-  return 'scopeCore' + type.charAt(0).toUpperCase() + type.slice(1) + 'SourceMs';
+  return stepLapName(type, 'Source');
+}
+// One timed step of candidate collection. The lap carries its name from the start, so a step
+// still running when the stored-material budget ends is written with its time up to then.
+async function timedStep(laps, name, step) {
+  const lap = laps?.(performance.now(), name);
+  try {
+    return await step();
+  } finally {
+    lap?.(name);
+  }
 }
 // The sources are independent reads: they run side by side; the result keeps the source order.
 // `laps` (optional) starts a phase lap per source, so a slow source shows in the turn's phaseTimes.
@@ -24,12 +37,9 @@ async function evidenceCandidates(ctx, question, { laps } = {}) {
     return service && (!source.action || service.schema?.actions?.[source.action]);
   });
   const perSource = await Promise.all(
-    available.map(async (source) => {
-      const lap = laps?.(performance.now());
-      const found = await source.candidates(ctx, question);
-      lap?.(sourceLapName(source.type));
-      return found;
-    })
+    available.map((source) =>
+      timedStep(laps, sourceLapName(source.type), () => source.candidates(ctx, question, { laps }))
+    )
   );
   const candidates = perSource.flat();
   // Legacy sessions lack derivation metadata: suppress duplicate candidates for their uploads.
@@ -89,8 +99,8 @@ for (const type of ['case', 'memory'])
     type,
     service: 'workbench',
     correctionAction: 'workbench.evidenceCorrect',
-    candidates: (ctx, question) =>
-      require('./tenant-evidence-sessions').sessionCandidates(ctx, question, type),
+    candidates: (ctx, question, options) =>
+      require('./tenant-evidence-sessions').sessionCandidates(ctx, question, type, options),
     read: (ctx, selected) =>
       require('./tenant-evidence-sessions').readSessionEvidence(ctx, selected),
   });
@@ -99,4 +109,6 @@ module.exports = {
   evidenceCandidates,
   readEvidenceSource,
   evidenceCorrectionAction,
+  stepLapName,
+  timedStep,
 };

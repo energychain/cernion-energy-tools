@@ -64,7 +64,9 @@ describe('self-diagnosis report', () => {
       period,
       turns,
       previousTurns,
-      signals: [{ at: day(3), kind: 'unanswered', reason: 'understanding_timeout', sources: [] }],
+      signals: [
+        { at: day(3), kind: 'unanswered', reason: 'understanding_timeout', turn: 1, sources: [] },
+      ],
       previousSignals: [],
       generatedAt: NOW.toISOString(),
     });
@@ -103,10 +105,138 @@ describe('self-diagnosis report', () => {
     });
     expect(byReason['rule:unanswered:understanding_timeout']).toMatchObject({
       group: 'check_rule',
+      unit: 'turns',
       count: 1,
       share: 0.2,
+      perTurn: 0.2,
     });
+    expect(report.totals.baselineComplete).toBe(true);
     expect(report.reasons[0].reason).toBe('source:willi-mako:timeout');
+  });
+
+  const turnsFrom = (count, start, extra = () => ({})) =>
+    Array.from({ length: count }, (_, index) =>
+      turn(new Date(Date.parse(start) + index * 3600000).toISOString(), extra(index))
+    );
+  const timeouts = (count, at) =>
+    Array.from({ length: count }, (_, index) => ({
+      at,
+      kind: 'source_timeout',
+      turn: index + 1,
+      sources: ['capability-read'],
+    }));
+
+  test('several signals of one turn count the turn once; signals without a turn get no share', () => {
+    const report = diagnosis.buildReport({
+      tenantId: 'tenant-a',
+      period,
+      turns: turnsFrom(4, period.from),
+      signals: [
+        { at: day(5), kind: 'source_timeout', turn: 1, sources: ['capability-read'] },
+        { at: day(5), kind: 'source_timeout', turn: 1, sources: ['tenant-memory'] },
+        { at: day(4), kind: 'source_timeout', turn: 2, sources: ['capability-read'] },
+        ...Array.from({ length: 6 }, () => ({
+          at: day(3),
+          kind: 'user_correction',
+          reason: 'reject',
+        })),
+      ],
+    });
+    const byReason = Object.fromEntries(report.reasons.map((row) => [row.reason, row]));
+    expect(byReason['rule:source_timeout']).toMatchObject({
+      unit: 'turns',
+      count: 2,
+      share: 0.5,
+      perTurn: 0.75,
+    });
+    expect(byReason['rule:user_correction:reject']).toMatchObject({
+      unit: 'signals',
+      count: 6,
+      share: null,
+      perTurn: 1.5,
+    });
+    expect(report.totals.signalTurns).toBe(2);
+    for (const row of report.reasons) {
+      if (row.share !== null) expect(row.share).toBeLessThanOrEqual(1);
+      if (row.previousShare !== null) expect(row.previousShare).toBeLessThanOrEqual(1);
+    }
+    expect(report.notes.join(' ')).toContain('perTurn');
+    // A turn count from signals above the recorded turns gives no share either.
+    const sparse = diagnosis.buildReport({
+      tenantId: 'tenant-a',
+      period,
+      turns: turnsFrom(2, period.from),
+      signals: timeouts(3, day(3)),
+    });
+    expect(sparse.reasons[0]).toMatchObject({ count: 3, share: null, perTurn: 1.5 });
+  });
+
+  test('a partly recorded previous week is no baseline', () => {
+    // Oldest previous turn two days after the start of the previous week (transcripts expired).
+    const late = diagnosis.buildReport({
+      tenantId: 'tenant-a',
+      period,
+      turns: turnsFrom(20, period.from),
+      previousTurns: turnsFrom(8, day(12)),
+      signals: timeouts(9, day(3)),
+      previousSignals: timeouts(3, day(11)),
+    });
+    expect(late.totals.baselineComplete).toBe(false);
+    expect(late.reasons[0]).toMatchObject({
+      reason: 'rule:source_timeout',
+      count: 9,
+      previousCount: 3,
+      previousShare: null,
+      previousPerTurn: null,
+      trend: 'no_baseline',
+    });
+    expect(late.notes.join(' ')).toContain('baselineComplete');
+    // Previous week recorded from its start, but its signals name more turns than were recorded.
+    const short = diagnosis.buildReport({
+      tenantId: 'tenant-a',
+      period,
+      turns: turnsFrom(20, period.from),
+      previousTurns: turnsFrom(8, period.previousFrom),
+      signals: timeouts(9, day(3)),
+      previousSignals: timeouts(11, day(11)),
+    });
+    expect(short.totals).toMatchObject({ baselineComplete: false, previousSignalTurns: 11 });
+    expect(short.reasons[0]).toMatchObject({ trend: 'no_baseline', previousShare: null });
+    expect(diagnosis.proposalInput(short)).toMatchObject({
+      baselineComplete: false,
+      reasons: [{ reason: 'rule:source_timeout', share: 0.45, trend: 'no_baseline' }],
+    });
+  });
+
+  test('with comparable recorded weeks a rising count is a rising trend', () => {
+    const report = diagnosis.buildReport({
+      tenantId: 'tenant-a',
+      period,
+      turns: turnsFrom(20, period.from, (index) => (index < 6 ? timeout : {})),
+      previousTurns: turnsFrom(18, period.previousFrom, (index) => (index < 2 ? timeout : {})),
+      signals: timeouts(8, day(3)),
+      previousSignals: timeouts(2, day(10)),
+    });
+    expect(report.totals.baselineComplete).toBe(true);
+    const byReason = Object.fromEntries(report.reasons.map((row) => [row.reason, row]));
+    expect(byReason['rule:source_timeout']).toMatchObject({
+      count: 8,
+      previousCount: 2,
+      share: 0.4,
+      previousShare: 0.111,
+      trend: 'up',
+    });
+    expect(byReason['source:willi-mako:timeout']).toMatchObject({ count: 6, trend: 'up' });
+    // Very different turn counts: the trend follows the rate per turn, not the bare count.
+    const grown = diagnosis.buildReport({
+      tenantId: 'tenant-a',
+      period,
+      turns: turnsFrom(40, period.from),
+      previousTurns: turnsFrom(10, period.previousFrom),
+      signals: timeouts(8, day(3)),
+      previousSignals: timeouts(5, day(10)),
+    });
+    expect(grown.reasons[0]).toMatchObject({ count: 8, previousCount: 5, trend: 'down' });
   });
 
   test('without a previous period the trend says so; expected degradation is no failure', () => {

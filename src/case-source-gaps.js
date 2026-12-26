@@ -10,12 +10,18 @@
 // Everything here follows from the turn's own source results, never from the model.
 
 const { FAULTS, sourceLabel } = require('./turn-source-faults');
+const { roleLabel } = require('./role-labels');
 
 const ANSWERED = new Set(['available', 'missing']);
 const DEFAULT_RETRY_LIMIT = 3;
 const DEFAULT_ROLE = 'ROLE_TENANT_ADMIN';
 const MAX_ENTRIES = 20;
 const DUE_MS = 24 * 60 * 60 * 1000;
+// While a gap is open, the confidence a case reports is capped (UAT IR-005 recheck: 0.95 and 1.0
+// with a required source down). 0.6 is the lowest value of the band "mittel" (niedrig below 0.6,
+// mittel below 0.8, hoch from 0.8; src/model-regression.js), so such a case never reads "hoch".
+const SOURCE_GAP_CONFIDENCE_CAP = 0.6;
+const CAP_TEXT = SOURCE_GAP_CONFIDENCE_CAP.toLocaleString('de-DE');
 
 const list = (value) => (Array.isArray(value) ? value : []);
 
@@ -76,15 +82,28 @@ function joined(names) {
   return `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`;
 }
 
+// "<Quelle> nicht erreichbar ist" / "<A> und <B> nicht erreichbar sind".
+const unreachableText = (names) =>
+  `${joined(names)} nicht erreichbar ${names.length > 1 ? 'sind' : 'ist'}`;
+
 const labelsOf = (rows) => [...new Set(rows.map((row) => sourceLabel(row.source)))];
+
+// The confidence cap of a case: the cap and the German labels of the sources it rests on, or null
+// without an open gap. Applied by the case envelope (src/case-state.js envelopeOf).
+function confidenceCap(state) {
+  const sources = labelsOf(list(state?.sourceOutages));
+  return sources.length ? { max: SOURCE_GAP_CONFIDENCE_CAP, sources } : null;
+}
 
 // The fixed note of a turn while a gap is open.
 function safeStateNote(state) {
   const names = labelsOf(list(state?.sourceOutages));
   if (!names.length) return '';
   return (
-    `Sicherer Zustand: Solange ${joined(names)} nicht erreichbar ${names.length > 1 ? 'sind' : 'ist'}, ` +
-    'bleiben Einordnung und Route vorläufig; nichts wird freigegeben oder versendet.'
+    `Sicherer Zustand: Die Einschätzung ist vorläufig, weil ${unreachableText(names)}. ` +
+    `Bis dahin ist ihre Konfidenz auf höchstens ${CAP_TEXT} ` +
+    '(mittel) begrenzt, Einordnung und Route bleiben vorläufig, und nichts wird freigegeben oder ' +
+    'versendet.'
   );
 }
 
@@ -142,14 +161,17 @@ async function reportPersistentGaps(
     },
     note:
       `${joined(names)} ${names.length > 1 ? 'sind' : 'ist'} nach wiederholten Versuchen weiterhin nicht ` +
-      `erreichbar; ich habe das an die zuständige Rolle (${role}) gemeldet.`,
+      `erreichbar; ich habe das an die zuständige Rolle (${roleLabel(role)}) gemeldet.`,
   };
 }
 
 module.exports = {
   DEFAULT_RETRY_LIMIT,
+  SOURCE_GAP_CONFIDENCE_CAP,
+  confidenceCap,
   reportPersistentGaps,
   retryLimit,
   safeStateNote,
   trackSourceGaps,
+  unreachableText,
 };

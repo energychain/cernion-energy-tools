@@ -36,6 +36,32 @@ function storedEvidenceBudgetMs(service, env = process.env) {
 }
 
 /**
+ * Laps of a budgeted step. A lap started with a name (`laps(start, name)`) that is still running
+ * when the budget ends is written once with its time up to then, so the turn shows which step
+ * held the budget; after that, a step still running writes no laps of this turn any more.
+ */
+function budgetLaps(laps) {
+  let expired = false;
+  const running = new Map();
+  const bounded = (start, pendingName) => {
+    const lap = laps(start);
+    const token = {};
+    if (pendingName) running.set(token, () => lap(pendingName));
+    return (name) => {
+      running.delete(token);
+      if (!expired) lap(name);
+    };
+  };
+  bounded.expire = () => {
+    if (expired) return;
+    for (const flush of running.values()) flush();
+    running.clear();
+    expired = true;
+  };
+  return bounded;
+}
+
+/**
  * Stored tenant material as evidence for the content turn. Material of another conversation is
  * labelled with its origin, so the cross-case gate judges it like every other foreign item.
  * `laps` (optional) starts sub-laps in the turn's phaseTimes; `trace` (optional) receives the
@@ -49,16 +75,7 @@ async function storedEvidence(service, ctx, { envelope, pending, meta, situation
       ctx.call(name, params, { ...options, meta: { ...meta, ...options?.meta } }),
   });
   const started = performance.now();
-  // A step still running after the budget no longer writes laps of this turn.
-  let expired = false;
-  const boundedLaps =
-    laps &&
-    ((start) => {
-      const lap = laps(start);
-      return (name) => {
-        if (!expired) lap(name);
-      };
-    });
+  const boundedLaps = laps && budgetLaps(laps);
   let result = null;
   try {
     result = await require('./workbench-capability-loop').withinToolBudget(
@@ -75,7 +92,7 @@ async function storedEvidence(service, ctx, { envelope, pending, meta, situation
       storedEvidenceBudgetMs(service)
     );
   } catch (error) {
-    expired = true;
+    boundedLaps?.expire();
     if (error?.code === 504) {
       trace?.push({
         source: 'stored-material',
@@ -104,4 +121,5 @@ module.exports = {
   storedEvidence,
   storedEvidenceBudgetMs,
   wantsStoredMaterial,
+  budgetLaps,
 };

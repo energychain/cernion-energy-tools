@@ -473,8 +473,9 @@ async function readSelectedSources(ctx, selected, question, options) {
 async function projectManifestAnswer(ctx, question, options = {}) {
   const settings = ctx.broker?.getLocalService?.('project-manifest')?.settings || {};
   options = { catalog: settings.catalog, operations: settings.operations, ...options };
-  // Sub-laps of the stored-material step (turn phaseTimes), one per step below.
-  const lap = options.laps?.(performance.now()) || (() => {});
+  // Sub-laps of the stored-material step (turn phaseTimes), one per step below. The first is
+  // named from the start: a candidate collection still running at the budget end is written too.
+  const lap = options.laps?.(performance.now(), 'scopeCoreCandidatesMs') || (() => {});
   let candidates = await require('./evidence-endpoint-catalog').projectEvidenceCandidates(
     ctx,
     question,

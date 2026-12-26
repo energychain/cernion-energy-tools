@@ -5,6 +5,8 @@ const {
   followUpNotices,
   caseNotices,
   calendarDay,
+  deadlineStatus,
+  withDeadlineStatus,
 } = require('../src/workbench-deadline-notice');
 const { applyCaseUpdate, createCaseState } = require('../src/case-state');
 
@@ -129,4 +131,50 @@ describe('Mitdenken 2.2: follow-ups of open tasks', () => {
     expect(rows('2026-13-01')).toBe('');
     expect(createCaseState().followUpNoticesFor).toEqual([]);
   });
+});
+
+// K5 (practice test): once a deadline has passed, no answer part may set it as a target to meet.
+describe('deadline status for every prompt that sees the case', () => {
+  test('a passed, due and open deadline on the calendar day of now', () => {
+    expect(deadlineStatus('2026-12-18', NOW)).toEqual({
+      today: '2026-12-20',
+      deadlineStatus: 'abgelaufen',
+      daysOverdue: 2,
+    });
+    expect(deadlineStatus('2026-12-20', NOW).deadlineStatus).toBe('heute fällig');
+    expect(deadlineStatus('2026-12-21', NOW).deadlineStatus).toBe('morgen fällig');
+    expect(deadlineStatus('2027-01-15', NOW)).toEqual({
+      today: '2026-12-20',
+      deadlineStatus: 'offen',
+    });
+    expect(deadlineStatus('', NOW)).toBeNull();
+  });
+
+  test('the work intent carries it only when it knows a deadline day', () => {
+    const intent = { task: 'Antwort', deadlineDate: '2026-12-18' };
+    expect(withDeadlineStatus(intent, NOW)).toMatchObject({
+      task: 'Antwort',
+      deadlineDate: '2026-12-18',
+      deadlineStatus: 'abgelaufen',
+    });
+    expect(withDeadlineStatus({ task: 'Antwort' }, NOW)).toEqual({ task: 'Antwort' });
+    expect(withDeadlineStatus(null, NOW)).toBeNull();
+  });
+
+  test('the case view and the case update prompt see today and the status', () => {
+    const { caseStateView, CASE_VIEW_RULES } = require('../src/case-state');
+    const view = caseStateView(stateWith('2020-01-01'));
+    expect(view.workIntent.deadlineStatus).toBe('abgelaufen');
+    expect(view.workIntent.today).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+    expect(CASE_VIEW_RULES.join(' ')).toContain('nie als noch einzuhaltendes Ziel');
+  });
+});
+
+test('the case update knows today, so a deadline named in this turn is read as passed', async () => {
+  const { updateCaseState, createCaseState } = require('../src/case-state');
+  const llm = { generateStructured: jest.fn().mockResolvedValue({}) };
+  await updateCaseState(createCaseState(), { message: 'Frist 18.12.2026' }, { llm, now: NOW });
+  const payload = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+  expect(payload.today).toBe('2026-12-20');
+  expect(payload.instruction).toContain('liegt deadlineDate vor today');
 });

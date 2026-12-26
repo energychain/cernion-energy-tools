@@ -57,6 +57,7 @@ beforeEach(async () => {
       ...Router.settings,
       dbPath: path.join(directory, 'router'),
       eventsDbPath: path.join(directory, 'events'),
+      caseAuditDbPath: path.join(directory, 'case-audit'),
     },
   });
   retrieval = jest.fn(() => ({ evidence: [], trace: [] }));

@@ -15,6 +15,7 @@ const {
 } = require('../src/workbench-intent-router');
 const caseLinking = require('../src/workbench-case-linking');
 const { rawContentAllowed } = require('../src/case-linking');
+const { presentCaseCoreStatus, restrictedCaseCoreStatus } = require('../src/case-core-status');
 const contentTurn = require('../src/workbench-content-turn');
 const conversationAssistance = require('../src/workbench-conversation');
 const { Errors } = require('moleculer');
@@ -37,6 +38,7 @@ const {
 } = require('../src/workbench-case-presenter');
 const { presentEvent } = require('../src/workbench-event-presenter');
 const { normalizeEvidenceInput, safeEvidenceRef } = require('../src/workbench-evidence');
+const caseAudit = require('../src/workbench-case-audit');
 const {
   INSPECTOR_VIEW,
   INSPECTOR_SCHEMA_VERSION,
@@ -791,6 +793,14 @@ module.exports = {
         if (ctx.params.preview === true)
           return { caseId: ctx.params.caseId, preview: true, saved: false, consequences };
         const next = caseState.correctEnvelope(state, { ...input, consequences });
+        // Journaled before the correction is stored (RFP FR-AUD-001).
+        await caseAudit.journalCorrection(
+          this,
+          p,
+          ctx.params.caseId,
+          next,
+          next.envelopeCorrections.at(-1)
+        );
         await saveCorrectedState(this, p, ctx.params.caseId, {
           ...next,
           orgRoute: corrected.orgRoute ?? next.orgRoute,
@@ -840,6 +850,14 @@ module.exports = {
             error.code || 'WORKBENCH_CONFLICT'
           );
         }
+        await caseAudit.journalCorrectionReview(
+          this,
+          p,
+          ctx.params.caseId,
+          next,
+          ctx.params.correctionId,
+          ctx.params.decision
+        );
         // A rejected correction no longer applies: the route follows the classification in force.
         const routed =
           ctx.params.decision === 'rejected'
@@ -863,6 +881,33 @@ module.exports = {
         decision: { type: 'enum', values: ['approved', 'rejected'] },
         note: { type: 'string', optional: true, max: 500 },
       }
+    ),
+    // The case audit journal (RFP FR-AUD-001): ordered entries and their verification (chain,
+    // categories, references); the same access as the case state.
+    'cases.audit': action(
+      'GET /cases/:caseId/audit',
+      'Ordered, hash-chained audit journal of a visible case with chain and reference verification',
+      async function (ctx) {
+        return caseAudit.caseAuditView(this, ctx);
+      },
+      { caseId: 'string' }
+    ),
+    // Closing a case with a reason (RFP FR-AUD-001): rejected and journaled while a decision or
+    // triage gate is open or a correction awaits its review.
+    'cases.close': action(
+      'POST /cases/:caseId/close',
+      'Close a visible case with reason; 409 while a gate is open or a correction is unreviewed',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        if (!allowedRole(p, 'CET_CASE_CLOSE_ROLES'))
+          throw new Errors.MoleculerClientError(
+            'This role may not close the case',
+            403,
+            'WORKBENCH_CLOSE_FORBIDDEN'
+          );
+        return caseAudit.closeCase(this, ctx, p);
+      },
+      { caseId: 'string', reason: { type: 'string', min: 3, max: 500 } }
     ),
     // A person confirms or rejects one evidence item of a case (RFP FR-EVI-003), with reason; the
     // review is its own event (who, roles, when, fingerprint of the content) in the case record.
@@ -1078,15 +1123,29 @@ module.exports = {
           taskSummary: (state) => taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary(),
         });
         const router = this.broker.getLocalService('domain-router');
+        // Core status per row (RFP FR-UI-002): the stored case states of the page's visible
+        // cases in one read; a summary-only row gets the restricted block and no state is read.
+        const caseStates = await this.store.getCaseStates({
+          tenantId: p.tenantId,
+          caseIds: page.filter((state) => rawContentAllowed(p, state)).map((s) => s.cetCaseId),
+        });
+        lap('coreStatesMs');
         const items = await Promise.all(
           page.map(async (state) => {
-            if (!rawContentAllowed(p, state)) return router.readCaseSummary(p, state);
+            if (!rawContentAllowed(p, state))
+              return {
+                ...(await router.readCaseSummary(p, state)),
+                core: restrictedCaseCoreStatus(),
+              };
             if (state.actorId !== p.actorId) await router.auditCaseAccess(p, state);
-            return presentCaseListItem(
-              state,
-              summaries.get(state.cetCaseId) || this.emptyEventSummary(),
-              taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary()
-            );
+            return {
+              ...presentCaseListItem(
+                state,
+                summaries.get(state.cetCaseId) || this.emptyEventSummary(),
+                taskSummaries.get(state.cetCaseId) || this.emptyTaskSummary()
+              ),
+              core: presentCaseCoreStatus(caseStates.get(state.cetCaseId) || null),
+            };
           })
         );
         lap('pageMs');
@@ -2508,6 +2567,13 @@ module.exports = {
           caseId: ctx.params.caseId,
           clearance: p.clearance,
         });
+        await caseAudit.journalEvidence(
+          this,
+          p,
+          ctx.params.caseId,
+          evidence,
+          ctx.params.forceNewVersion === true
+        );
         const saved = await this.store.saveEvidence({
           ...evidence,
           tenantId: p.tenantId,
@@ -2585,19 +2651,28 @@ module.exports = {
   },
   events: {
     'hitl.item.resolved': {
+      // The handler receives the event context; the resolved item is its params.
       async handler(ctx) {
+        const event = ctx.params;
         // A decision on a learned project check (RFP FR-AUD-003): only on the item requested for
         // that check, by the approving role, in its tenant.
         try {
-          await require('../src/project-skill-learning').decideApproval(this, ctx.params);
+          await require('../src/project-skill-learning').decideApproval(this, event);
         } catch (error) {
           this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
         }
         // A decision on a rule learned from corrections (Mitdenken 3.2).
         try {
-          await require('../src/correction-learning').decideApproval(this, ctx.params);
+          await require('../src/correction-learning').decideApproval(this, event);
         } catch (error) {
           this.logger?.warn?.(`Case rule approval decision failed: ${error.message}`);
+        }
+        // A gate decision on a case (decision or triage item) enters the case journal and the case.
+        try {
+          await caseAudit.gateWriteBack(this, event);
+        } catch (error) {
+          // The gate stays open in the case, so closing remains blocked until it is reconciled.
+          this.logger?.error?.(`Case gate write-back failed: ${error.message}`);
         }
       },
     },

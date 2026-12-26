@@ -183,6 +183,59 @@ describe('skill selection in a turn', () => {
     expect(dropped.active).toEqual([]);
   });
 
+  // K9 (practice test): a loose pick of the first turn must not stay for the whole case.
+  test('a carried skill the search returns again is chosen anew; the model can drop it', async () => {
+    const llm = llmPicking(['demo-b']);
+    const ctx = stubCtx({
+      search: {
+        mode: 'memory',
+        candidates: [
+          { ...B, score: 0.8 },
+          { ...A, score: 0.7 },
+        ],
+      },
+      visible: [A, B],
+    });
+    const result = await selectTurnSkills({
+      ctx,
+      meta: {},
+      tenantId: 't',
+      message: 'What do I answer?',
+      situation: { followupKind: 'next_step', concern: 'Synthetic case' },
+      previous: {
+        activeSkills: [
+          { scope: 'global', tenantId: null, name: 'demo-a', version: 1 },
+          { scope: 'global', tenantId: null, name: 'demo-b', version: 1 },
+        ],
+      },
+      llm,
+    });
+    expect(result.active.map((s) => s.name)).toEqual(['demo-b']);
+    expect(result.newlyActivated).toEqual([]);
+    expect(result.trace.decidedBy).toBe('model_recheck');
+    const [, prompt] = llm.generateStructured.mock.calls[0];
+    expect(JSON.parse(prompt).candidates.map((c) => c.name)).toEqual(['demo-b', 'demo-a']);
+  });
+
+  test('if the re-check fails, the carried skills stay', async () => {
+    const llm = { generateStructured: jest.fn().mockRejectedValue(new Error('timeout')) };
+    const ctx = stubCtx({
+      search: { mode: 'memory', candidates: [{ ...A, score: 0.7 }] },
+      visible: [A],
+    });
+    const result = await selectTurnSkills({
+      ctx,
+      meta: {},
+      tenantId: 't',
+      message: 'next',
+      situation: { followupKind: 'next_step' },
+      previous: { activeSkills: [{ scope: 'global', tenantId: null, name: 'demo-a', version: 1 }] },
+      llm,
+    });
+    expect(result.active.map((s) => s.name)).toEqual(['demo-a']);
+    expect(result.newlyActivated).toEqual([]);
+  });
+
   test('a retired or no longer visible skill does not stay active', async () => {
     const ctx = stubCtx({ search: { mode: 'memory', candidates: [] }, visible: [B] });
     const result = await selectTurnSkills({
