@@ -16,6 +16,16 @@ function namedDisplayRefs(text) {
   return new Set((String(text || '').match(DISPLAY_REF) || []).map((ref) => ref.toUpperCase()));
 }
 
+// The hits of the cases a text names by their number: the record the person asked to see.
+function namedCaseHits(evidence, text) {
+  const named = namedDisplayRefs(text);
+  if (!named.size) return [];
+  return (Array.isArray(evidence) ? evidence : []).filter(
+    (hit) =>
+      hit?.source === 'cases' && named.has(String(hit.metadata?.displayRef || '').toUpperCase())
+  );
+}
+
 async function selectSemanticCases(query, candidates, tenantId) {
   if (!candidates.length) return [];
   // A case named by its number is bound directly. A number no visible case carries finds nothing:
@@ -167,11 +177,16 @@ function recordWindow(items) {
   return distinct.filter((item) => kept.has(item));
 }
 
-function caseRecord(caseState) {
+// The request being answered is not listed among the notes: an earlier word-for-word identical
+// request stored in the case appeared as a note of itself (COR-004 chat-notes32, F-361).
+function caseRecord(caseState, { request = '' } = {}) {
   if (!caseState) return null;
   const state = require('./case-state').normalizeCaseState(caseState);
+  const asked = String(request).trim();
   const notes = recordWindow(
-    state.evidence.filter((item) => !item.separatedTo && item.content)
+    state.evidence.filter(
+      (item) => !item.separatedTo && item.content && String(item.content).trim() !== asked
+    )
   ).map((item) => ({
     id: item.id,
     content: item.content,
@@ -189,10 +204,19 @@ function caseRecord(caseState) {
   return notes.length || tasks.length ? { notes, tasks } : null;
 }
 
+// CET's own names for where a note came from are shown in words: a note shown or quoted word for
+// word carries no internal identifier (COR-004 chat-notes29: "Quelle: workbench.turnMemory").
+const RECORD_SOURCES = new Map([
+  ['message', 'Nachricht im Gespräch'],
+  ['workbench.turnMemory', 'frühere CET-Antwort'],
+  ['tenant-memory.statement', 'festgehaltene Aussage'],
+]);
+const recordSource = (value) => RECORD_SOURCES.get(value) ?? value;
+
 function recordLines(record, safeText) {
   if (!record) return [];
   const origin = (item) => (item.copiedFrom ? ` (übernommen aus ${item.copiedFrom})` : '');
-  const source = (item) => (item.source ? ` — Quelle: ${safeText(item.source)}` : '');
+  const source = (item) => (item.source ? ` — Quelle: ${safeText(recordSource(item.source))}` : '');
   const notes = (record.notes || []).map(
     (item) => `- ${safeText(item.content)}${source(item)}${origin(item)}`
   );
@@ -267,6 +291,7 @@ function renderCaseMemory(candidate, displayRef, part, preferences = {}) {
 module.exports = {
   SERVER_CASE_HINT,
   namedDisplayRefs,
+  namedCaseHits,
   selectSemanticCases,
   renderCaseMemory,
   caseRecord,

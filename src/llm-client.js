@@ -163,6 +163,44 @@ function getAdapter() {
 }
 
 /**
+ * Adapter for image reading. LLM_VISION_PROVIDER routes vision calls to another provider than
+ * LLM_PROVIDER (e.g. screenshots to a self-hosted or EU OpenAI-compatible vision model while
+ * text stays with Gemini). Unset → the text provider reads images too.
+ * @returns {object}
+ */
+function getVisionAdapter() {
+  const providerId = String(process.env.LLM_VISION_PROVIDER || '')
+    .trim()
+    .toLowerCase();
+  if (!providerId) return getAdapter();
+  const providers = {
+    gemini: geminiAdapter,
+    openai: openAiCompatAdapter,
+    'openai-compat': openAiCompatAdapter,
+    ollama: ollamaAdapter,
+  };
+  const adapter = providers[providerId];
+  if (!adapter) {
+    throw new MoleculerError(
+      `Unbekannter Vision-Provider: ${providerId}`,
+      503,
+      'LLM_PROVIDER_NOT_SUPPORTED'
+    );
+  }
+  return adapter;
+}
+
+function visionAvailable() {
+  try {
+    const adapter = getVisionAdapter();
+    const caps = typeof adapter.capabilities === 'function' ? adapter.capabilities() : {};
+    return !!caps.vision && typeof adapter.describeImage === 'function';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Parse JSON from text with permissive extraction.
  * @param {string|object} raw
  * @returns {object}
@@ -526,7 +564,8 @@ const MAX_VISION_BYTES = Number(process.env.LLM_VISION_MAX_BYTES || 10 * 1024 * 
 /**
  * Read an image (e.g. a screenshot) together with a text instruction.
  * The instruction is PII-scrubbed like every prompt. The image itself cannot be scrubbed and
- * reaches the provider unchanged (operator decision for screenshots, 2026-11-06).
+ * reaches the provider unchanged (operator decision for screenshots, 2026-11-06). With
+ * LLM_VISION_PROVIDER set, images go to that provider instead of LLM_PROVIDER.
  *
  * @param {{data: Buffer|string, mimeType: string}} image  Raw bytes or base64.
  * @param {string} prompt  The instruction (may contain PII).
@@ -536,7 +575,10 @@ const MAX_VISION_BYTES = Number(process.env.LLM_VISION_MAX_BYTES || 10 * 1024 * 
  */
 async function describeImage(image, prompt, options = {}) {
   options = withPhase(options);
-  const adapter = getAdapter();
+  const adapter = getVisionAdapter();
+  if (!options.model && adapter.getVisionModelName?.()) {
+    options = { ...options, model: adapter.getVisionModelName() };
+  }
   const caps = typeof adapter.capabilities === 'function' ? adapter.capabilities() : {};
   if (!caps.vision || typeof adapter.describeImage !== 'function') {
     throw new MoleculerError(
@@ -639,7 +681,7 @@ function capabilities() {
     provider: adapter.id || getProviderId(),
     structured: !!caps.structured,
     embeddings: !!caps.embeddings,
-    vision: !!caps.vision,
+    vision: visionAvailable(),
     imageGeneration: !!caps.imageGeneration,
     toolCalling: !!caps.toolCalling,
     contextWindow: caps.contextWindow ?? null,

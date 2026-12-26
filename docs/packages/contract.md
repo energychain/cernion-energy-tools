@@ -140,3 +140,16 @@ The chat (`packages.chat`) refuses a package the assignment excludes (403
 stored per tenant, package, user and conversation, expertise per tenant, package and user;
 `GET|DELETE /api/packages/me/:packageId` shows a user their own level or resets it. The setup
 holds no conversation content.
+
+## Offer in the main chat (Mitdenken)
+
+The triggers of a package (`triggers/*.yaml`) also serve the main chat. `packages.triggers`
+lists the triggers of the chat packages a tenant may use (assignment admits it, setup enabled).
+With such candidates, the central understanding of a main chat turn grades every one of them
+(`triggerMatches`: score 0..1 from the trigger's `description`, plus a short verbatim basis) in
+the same model call; without candidates schema and prompt are unchanged. The best candidate at or
+above `PACKAGE_TRIGGER_THRESHOLD` (default 0.7) is offered below the answer, once per conversation
+and trigger: continue the input as a case of the package. Only the explicit answer
+"Als Fall bearbeiten" accepts it; the package turn (`packages.chatFor`, local services only, same
+assignment and setup checks) then starts the case with the input the offer was made on, and the
+conversation continues under the package's model id (`src/workbench-package-suggestion.js`).

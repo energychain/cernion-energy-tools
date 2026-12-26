@@ -4,11 +4,7 @@ const crypto = require('crypto');
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { MoleculerClientError } = require('moleculer').Errors;
 const { getTenantId } = require('../src/tenant-context');
-const {
-  hasFullAccessPrincipal,
-  callerHasAnyRole,
-  extractCallerRoles,
-} = require('../src/auth-role-helpers');
+const { callerHasAnyRole, extractCallerRoles } = require('../src/auth-role-helpers');
 const {
   evaluateWorkflowCompletionPlausibility,
 } = require('../src/workflow-completion-plausibility');
@@ -1118,8 +1114,8 @@ module.exports = {
       return item;
     },
 
-    // Resolver-role enforcement (#288): only when the item declares a requirement; full-access
-    // and cross-tenant admins bypass, as in personal-agent.service.js.
+    // Resolver-role enforcement (#288): only when the item declares a requirement. A named role
+    // is a professional right: full access to the API is no substitute for it (RFP SEC-001).
     // Returns the authority check for the decision record (RFP FR-GAT-004, FR-ORG-004).
     assertResolver(item, ctx) {
       const requiredRoles = [
@@ -1152,11 +1148,7 @@ module.exports = {
           );
         return authority('governance_role');
       }
-      if (
-        requiredRoles.length > 0 &&
-        !hasFullAccessPrincipal(ctx) &&
-        !callerHasAnyRole(ctx, requiredRoles)
-      ) {
+      if (requiredRoles.length > 0 && !callerHasAnyRole(ctx, requiredRoles)) {
         throw new MoleculerClientError(
           `Caller is not authorized to resolve this item — requires one of: ${requiredRoles.join(', ')}`,
           403,
@@ -1165,7 +1157,7 @@ module.exports = {
         );
       }
       if (!requiredRoles.length) return authority('open');
-      return authority(callerHasAnyRole(ctx, requiredRoles) ? 'role' : 'full_access');
+      return authority('role');
     },
 
     // What a decision covers and what follows from it (FR-GAT-004): the item's scope, or its kind.
@@ -1477,9 +1469,8 @@ module.exports = {
       // requiredResolverRoles/responsibleRole were previously recorded but never
       // checked against the caller. Only enforced when the item actually declares
       // a requirement (empty/absent → unchanged permissive behavior, no breaking
-      // change for existing items without role metadata). full-access/cross-tenant-
-      // admin always bypasses, consistent with personal-agent.service.js's
-      // hasFullAccessPrincipal bypass convention.
+      // change for existing items without role metadata). Full access does not
+      // replace a named role (RFP SEC-001).
       const authority = this.assertResolver(item, ctx);
       if (
         item.governance === true &&

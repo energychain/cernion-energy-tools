@@ -10,6 +10,16 @@ const { CHAT_MODES } = require('../src/personal-agent-routing');
 const llmClient = require('../src/llm-client');
 
 describe('OpenAI Compatible Service', () => {
+  // These cases describe the legacy facade path, reachable only with CET_FACADE_CHAT_REDIRECT=off.
+  const previousRedirect = process.env.CET_FACADE_CHAT_REDIRECT;
+  beforeAll(() => {
+    process.env.CET_FACADE_CHAT_REDIRECT = 'off';
+  });
+  afterAll(() => {
+    if (previousRedirect === undefined) delete process.env.CET_FACADE_CHAT_REDIRECT;
+    else process.env.CET_FACADE_CHAT_REDIRECT = previousRedirect;
+  });
+
   const handler = OpenAICompatibleService.actions.chatCompletions.handler;
 
   it('refuses a training or retention opt-in before anything is sent and records it (SEC-006)', async () => {
@@ -480,6 +490,54 @@ describe('OpenAI Compatible Service', () => {
       },
     });
     expect(ctx.call).not.toHaveBeenCalled();
+  });
+});
+
+describe('OpenAI Compatible Service — facade chat goes to the colleague', () => {
+  const handler = OpenAICompatibleService.actions.chatCompletions.handler;
+  const apiCaller = {
+    tenantId: 'tenant-c',
+    apiToken: { tenantId: 'tenant-c', id: 'token-c', type: 'api' },
+    authUser: { userId: 'tester', tenantId: 'tenant-c', roles: ['ROLE_CUSTOMER_SERVICE'] },
+  };
+  const workbenchReply = { cetCaseId: 'case-c', caseStateVersion: 1, responseText: 'Kollege.' };
+
+  it.each(['cernion-agent-mvp', 'cernion-agent', 'gpt-4o-mini'])(
+    'answers a plain %s turn on the governance assistant',
+    async (model) => {
+      const ctx = {
+        params: { model, messages: [{ role: 'user', content: 'Was soll ich prüfen?' }] },
+        meta: apiCaller,
+        call: jest.fn().mockResolvedValue(workbenchReply),
+      };
+      const result = await handler(ctx);
+      expect(ctx.call).toHaveBeenCalledWith(
+        'workbench.chat',
+        expect.objectContaining({ message: 'Was soll ich prüfen?' })
+      );
+      expect(ctx.call).not.toHaveBeenCalledWith('personal-agent.chat', expect.anything());
+      expect(result.model).toBe('cernion-governance-assistant');
+      expect(result.choices[0].message.content).toBe('Kollege.');
+    }
+  );
+
+  it('keeps the legacy facade with CET_FACADE_CHAT_REDIRECT=off', async () => {
+    process.env.CET_FACADE_CHAT_REDIRECT = 'off';
+    try {
+      const ctx = {
+        params: {
+          model: 'cernion-agent-mvp',
+          messages: [{ role: 'user', content: 'Was soll ich prüfen?' }],
+        },
+        meta: apiCaller,
+        call: jest.fn().mockResolvedValue({ success: true, reply: 'Alt.' }),
+      };
+      await handler(ctx);
+      expect(ctx.call).toHaveBeenCalledWith('personal-agent.chat', expect.anything());
+      expect(ctx.call).not.toHaveBeenCalledWith('workbench.chat', expect.anything());
+    } finally {
+      delete process.env.CET_FACADE_CHAT_REDIRECT;
+    }
   });
 });
 

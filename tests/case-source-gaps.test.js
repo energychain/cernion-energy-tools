@@ -121,7 +121,7 @@ describe('readiness while a gap is open', () => {
     const state = gaps.trackSourceGaps(readyCase(), [read('tenant-memory', 'unavailable')]);
     const readiness = readinessOf(state);
     expect(readiness.level).toBe('review');
-    expect(readiness.ruleVersion).toBe('readiness-2');
+    expect(readiness.ruleVersion).toBe('readiness-3');
     expect(readiness.missing[0]).toBe('Tenant-Gedächtnis wieder erreichbar');
     expect(readiness.blocked).toContain(
       'bestätigte Einordnung oder Route, solange eine Quelle fehlt'

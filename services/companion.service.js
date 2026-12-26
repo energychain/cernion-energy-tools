@@ -1,0 +1,2050 @@
+'use strict';
+
+/**
+ * CET Companion Service
+ *
+ * Server side of the CET Companion, a supervised assistant that runs next to an application
+ * window the user shares in the browser (usually a RemoteApp over RDP). The companion client
+ * (separate repository) owns the RDP session, shows every proposed step to the user and only
+ * sends input after the user confirms it. This service never touches the remote application:
+ * it reads screenshots through the LLM facade, stores the building blocks the user taught
+ * together with the screen states they start and end in, and keeps a step journal.
+ *
+ * A block (Baustein) is a short sequence of steps that starts in one named screen state and
+ * ends in another. Blocks fit together where one block's end state is the next one's start
+ * state. States and blocks belong to one connection (connectionKey), because a block for one
+ * system is not valid for another. A state is stored as a name plus visible, stable features,
+ * never as a screenshot and without the data shown on screen.
+ *
+ * Off unless COMPANION_ENABLED=true. Screenshots go to the vision provider
+ * (LLM_VISION_PROVIDER, otherwise LLM_PROVIDER) and are not stored.
+ *
+ * A flow (Ablauf) runs blocks of one connection in a fixed order, always their active versions.
+ * It must be run once with every step confirmed by hand; that run records the user's pauses,
+ * and only then may it run automatically with these pauses. Input values are never stored.
+ *
+ * A case conversation may start an approved flow without asking (createJob, called by the case
+ * turn): the person's companion claims the job, runs the flow automatically and hands the
+ * downloaded files into the case; the case chat then hears how it went. The input values the
+ * case named stay on the job only until it is finished.
+ *
+ * Persistence: PouchDB at data/companion/ (doc prefixes cb: blocks, cs: states, cf: flows,
+ * cr: flow runs, cj: journal, cjb: jobs).
+ *
+ * Actions:
+ *   analyze         POST   /api/companion/screen/analyze
+ *   createBlock     POST   /api/companion/blocks
+ *   listBlocks      GET    /api/companion/blocks
+ *   getBlock        GET    /api/companion/blocks/:id
+ *   deleteBlock     DELETE /api/companion/blocks/:id
+ *   activateBlock   POST   /api/companion/blocks/:id/activate
+ *   markReturnPath  POST   /api/companion/blocks/:id/return-path
+ *   mergeState      POST   /api/companion/states/:id/merge
+ *   addStateVariant POST   /api/companion/states/:id/variants
+ *   forgetVariants  POST   /api/companion/states/:id/variants/forget
+ *   compareBlocks   POST   /api/companion/blocks/compare
+ *   listStates      GET    /api/companion/states
+ *   deleteState     DELETE /api/companion/states/:id
+ *   createFlow      POST   /api/companion/flows
+ *   listFlows       GET    /api/companion/flows
+ *   getFlow         GET    /api/companion/flows/:id
+ *   deleteFlow      DELETE /api/companion/flows/:id
+ *   startFlowRun    POST   /api/companion/flows/:id/runs
+ *   finishFlowRun   POST   /api/companion/flows/:id/runs/:runId/finish
+ *   listFlowRuns    GET    /api/companion/flows/:id/runs
+ *   recordStep      POST   /api/companion/sessions/:sessionId/steps
+ *   listSteps       GET    /api/companion/sessions/:sessionId/steps
+ *   createJob       (internal: a case turn queues an approved flow)
+ *   nextJob         GET    /api/companion/jobs/next
+ *   addJobFile      POST   /api/companion/jobs/:jobId/files
+ *   finishJob       POST   /api/companion/jobs/:jobId/finish
+ */
+
+const crypto = require('node:crypto');
+const { MoleculerClientError, MoleculerError } = require('moleculer').Errors;
+const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
+const { getTenantId } = require('../src/tenant-context');
+const llm = require('../src/llm-client');
+const screen = require('../src/companion/screen');
+const compare = require('../src/companion/compare');
+const flows = require('../src/companion/flows');
+const jobs = require('../src/companion/jobs');
+
+// What each analyze task needs besides the image; [task, missing(params), message, code].
+const ANALYZE_NEEDS = [
+  ['next_step', (p) => !p.goal, 'next_step needs a goal.', 'GOAL_REQUIRED'],
+  ['locate', (p) => !p.target, 'locate needs a target.', 'TARGET_REQUIRED'],
+  ['instruct', (p) => !p.instruction, 'instruct needs the instruction.', 'INSTRUCTION_REQUIRED'],
+  ['verify', (p) => !p.expectation, 'verify needs an expectation.', 'EXPECTATION_REQUIRED'],
+  [
+    'describe_point',
+    (p) => !p.point || p.point.x >= p.screen.width || p.point.y >= p.screen.height,
+    'describe_point needs a point on the screen.',
+    'POINT_REQUIRED',
+  ],
+];
+
+function checkAnalyzeParams(p) {
+  for (const [task, missing, message, code] of ANALYZE_NEEDS) {
+    if (p.task === task && missing(p)) throw new MoleculerClientError(message, 422, code);
+  }
+}
+
+const OPENAPI_TAG = 'Companion';
+const BLOCK_PREFIX = 'cb:';
+const STATE_PREFIX = 'cs:';
+const JOURNAL_PREFIX = 'cj:';
+const FLOW_PREFIX = 'cf:';
+const RUN_PREFIX = 'cr:';
+const MAX_FLOW_BLOCKS = 30;
+const MAX_RUNS_LISTED = 50;
+// PouchDB find returns 25 documents unless a limit is given.
+const FIND_LIMIT = 10000;
+const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
+const MAX_STEPS = 100;
+const STEP_KINDS = Object.freeze([
+  'proposed',
+  'confirmed',
+  'rejected',
+  'executed',
+  'user_took_over',
+  'failed',
+  'note',
+]);
+const SESSION_ID = { type: 'string', pattern: /^[A-Za-z0-9_-]{8,64}$/ };
+const CONNECTION_KEY = { type: 'string', min: 1, max: 300, trim: true };
+const MAX_FEATURES = 8;
+// Further ways a state was seen (e.g. a main page with or without its task list): learned when
+// the user confirms a state that was not recognised. Only view features, never data values.
+const MAX_VARIANTS = 3;
+const FEATURE_LIST = {
+  type: 'array',
+  max: MAX_FEATURES,
+  items: { type: 'string', max: 200 },
+};
+const STATE_FIELDS = {
+  name: { type: 'string', min: 1, max: 120, trim: true },
+  features: {
+    type: 'array',
+    optional: true,
+    max: MAX_FEATURES,
+    items: { type: 'string', max: 200 },
+  },
+  description: { type: 'string', optional: true, max: 500 },
+};
+// A block's start or end: an existing state (id) or a new one (name, features, description).
+const STATE_REF = {
+  type: 'object',
+  props: {
+    id: { type: 'uuid', optional: true },
+    name: { ...STATE_FIELDS.name, optional: true },
+    features: STATE_FIELDS.features,
+    description: STATE_FIELDS.description,
+  },
+};
+
+function enabled() {
+  return String(process.env.COMPANION_ENABLED || '').toLowerCase() === 'true';
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function actorOf(ctx) {
+  const userId = ctx.meta?.authUser?.userId || ctx.meta?.apiToken?.userId || null;
+  if (!ctx.meta?.authUser && !ctx.meta?.apiToken) {
+    throw new MoleculerClientError('Authentication required.', 401, 'AUTH_REQUIRED');
+  }
+  return userId;
+}
+
+function guard(ctx) {
+  if (!enabled()) {
+    throw new MoleculerClientError('Companion is not enabled.', 404, 'COMPANION_DISABLED');
+  }
+  return { tenantId: getTenantId(ctx), userId: actorOf(ctx) };
+}
+
+const BLOCK_STEP = {
+  type: 'object',
+  props: {
+    action: {
+      type: 'object',
+      props: {
+        type: { type: 'enum', values: screen.ACTION_TYPES.filter((t) => t !== 'none') },
+        key: { type: 'string', optional: true, max: 40 },
+        text: { type: 'string', optional: true, max: 500 },
+        replace: { type: 'boolean', optional: true },
+        variable: { type: 'string', optional: true, pattern: /^[A-Za-z]\w{0,39}$/ },
+        direction: { type: 'enum', values: ['up', 'down'], optional: true },
+        // scroll: the element to scroll to; replay scrolls until it is visible.
+        until: { type: 'string', optional: true, max: 300 },
+      },
+    },
+    target: { type: 'string', optional: true, max: 300 },
+    // Position and screen size when the step was recorded; replay passes it to locate as `near`.
+    hint: {
+      type: 'object',
+      optional: true,
+      props: {
+        x: { type: 'number', integer: true, min: 0, convert: true },
+        y: { type: 'number', integer: true, min: 0, convert: true },
+        width: { type: 'number', integer: true, min: 1, convert: true },
+        height: { type: 'number', integer: true, min: 1, convert: true },
+      },
+    },
+    note: { type: 'string', optional: true, max: 500 },
+  },
+};
+
+function publicState(doc) {
+  return {
+    id: doc._id.slice(STATE_PREFIX.length),
+    connectionKey: doc.connectionKey,
+    name: doc.name,
+    features: doc.features || [],
+    variants: doc.variants || [],
+    description: doc.description || '',
+  };
+}
+
+function cleanFeatures(features) {
+  return (features || []).map((feature) => feature.trim()).filter(Boolean);
+}
+
+// Same features regardless of order and case: the same way of seeing a state.
+function featureKey(features) {
+  return cleanFeatures(features)
+    .map((feature) => feature.toLowerCase())
+    .sort()
+    .join('\n');
+}
+
+// Adds feature lists to a state's variants: no duplicates (also not of its own features),
+// the newest MAX_VARIANTS are kept.
+function withVariants(doc, lists) {
+  const seen = new Set([featureKey(doc.features)]);
+  const variants = [];
+  for (const list of [...(doc.variants || []), ...lists]) {
+    const clean = cleanFeatures(list);
+    const key = featureKey(clean);
+    if (!clean.length || seen.has(key)) continue;
+    seen.add(key);
+    variants.push(clean);
+  }
+  return variants.slice(-MAX_VARIANTS);
+}
+
+function publicBlock(doc, states = new Map()) {
+  const stateOf = (id) => {
+    const state = states.get(id);
+    return state ? publicState(state) : { id, name: null, features: [], description: '' };
+  };
+  return {
+    id: doc._id.slice(BLOCK_PREFIX.length),
+    connectionKey: doc.connectionKey,
+    name: doc.name,
+    description: doc.description || '',
+    start: stateOf(doc.startStateId),
+    end: stateOf(doc.endStateId),
+    steps: doc.steps,
+    variables: doc.variables || [],
+    // Blocks recorded before versions existed are version 1 and active.
+    version: doc.version || 1,
+    active: doc.active !== false,
+    // A return path (Rückweg) works from any screen of the connection and ends in its end state.
+    fromAnywhere: doc.fromAnywhere === true,
+    createdBy: doc.createdBy || null,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+// Names are compared without case, quote marks, punctuation and extra spaces: a stray quote
+// mark typed into a state name must not split one screen state into two.
+function nameKey(name) {
+  return String(name)
+    .toLocaleLowerCase('de')
+    .replace(/[\p{P}\p{S}]+/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
+
+function sameName(a, b) {
+  return nameKey(a) === nameKey(b);
+}
+
+// Versions of one block: same connection, same name (case-insensitive).
+function versionsOf(blocks, name) {
+  return blocks
+    .filter((doc) => sameName(doc.name, name))
+    .sort((a, b) => (b.version || 1) - (a.version || 1));
+}
+
+function validateBlockSteps(steps) {
+  const variables = new Set();
+  for (const [index, step] of steps.entries()) {
+    const { action } = step;
+    const needsTarget = ['click', 'double_click', 'right_click'].includes(action.type);
+    if (needsTarget && !String(step.target || '').trim()) {
+      throw new MoleculerClientError(
+        `Step ${index + 1}: a click needs a target description.`,
+        422,
+        'INVALID_BLOCK'
+      );
+    }
+    if (action.type === 'key' && !screen.normalizeKey(action.key)) {
+      throw new MoleculerClientError(`Step ${index + 1}: key not allowed.`, 422, 'INVALID_BLOCK');
+    }
+    if (action.type === 'type') {
+      if (Boolean(action.text) === Boolean(action.variable)) {
+        throw new MoleculerClientError(
+          `Step ${index + 1}: typing needs either text or a variable.`,
+          422,
+          'INVALID_BLOCK'
+        );
+      }
+      if (action.variable) variables.add(action.variable);
+    }
+  }
+  return [...variables];
+}
+
+module.exports = {
+  name: 'companion',
+
+  // REST paths below are relative to /api/companion (without this, the gateway would prefix
+  // the service name a second time).
+  settings: { rest: '/companion' },
+
+  mixins: [
+    createPouchDbLifecycleMixin({
+      dbPathEnvVar: 'COMPANION_DB_PATH',
+      defaultDbPath: './data/companion',
+      indexes: [
+        ['tenantId', 'type'],
+        ['tenantId', 'sessionId'],
+      ],
+    }),
+  ],
+
+  actions: {
+    analyze: {
+      rest: 'POST /screen/analyze',
+      params: {
+        task: { type: 'enum', values: screen.TASKS },
+        image: { type: 'string', min: 16, max: MAX_IMAGE_BASE64 },
+        mimeType: { type: 'enum', values: ['image/png', 'image/jpeg', 'image/webp'] },
+        screen: {
+          type: 'object',
+          props: {
+            width: { type: 'number', integer: true, min: 16, max: 8192, convert: true },
+            height: { type: 'number', integer: true, min: 16, max: 8192, convert: true },
+          },
+        },
+        goal: { type: 'string', optional: true, max: 1000 },
+        target: { type: 'string', optional: true, max: 300 },
+        instruction: { type: 'string', optional: true, max: 1000 },
+        expectation: { type: 'string', optional: true, max: 1500 },
+        purpose: { type: 'enum', values: ['click', 'type', 'scroll'], optional: true },
+        point: {
+          type: 'object',
+          optional: true,
+          props: {
+            x: { type: 'number', integer: true, min: 0, convert: true },
+            y: { type: 'number', integer: true, min: 0, convert: true },
+          },
+        },
+        near: {
+          type: 'object',
+          optional: true,
+          props: {
+            x: { type: 'number', integer: true, min: 0, convert: true },
+            y: { type: 'number', integer: true, min: 0, convert: true },
+          },
+        },
+        history: { type: 'array', optional: true, max: 50, items: { type: 'string', max: 300 } },
+        // capture_state: the connection's known states, so a screen seen before is recognised.
+        knownStates: {
+          type: 'array',
+          optional: true,
+          max: 60,
+          items: {
+            type: 'object',
+            props: {
+              id: { type: 'string', max: 64 },
+              name: { type: 'string', max: 120 },
+              features: { ...FEATURE_LIST, optional: true },
+              variants: { type: 'array', optional: true, max: MAX_VARIANTS, items: FEATURE_LIST },
+            },
+          },
+        },
+        // instruct: a block is being recorded, so "fertig" can mean ending it.
+        blockOpen: { type: 'boolean', optional: true },
+      },
+      openapi: {
+        summary: 'Read a shared application screen and propose one step (CET Companion)',
+        description:
+          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['task', 'image', 'mimeType', 'screen'],
+                properties: {
+                  task: { type: 'string', enum: screen.TASKS, example: 'locate' },
+                  image: { type: 'string', format: 'byte', description: 'Base64 screenshot' },
+                  mimeType: {
+                    type: 'string',
+                    enum: ['image/png', 'image/jpeg', 'image/webp'],
+                    example: 'image/png',
+                  },
+                  screen: {
+                    type: 'object',
+                    properties: {
+                      width: { type: 'integer', example: 1280 },
+                      height: { type: 'integer', example: 800 },
+                    },
+                  },
+                  goal: { type: 'string', example: 'Öffne die Vertragssuche.' },
+                  target: { type: 'string', example: "Menüpunkt 'Vertrag' in der Menüleiste" },
+                  instruction: {
+                    type: 'string',
+                    description: 'describe: question; instruct: the chat message',
+                    example: 'Fülle das Feld Zählpunkt mit 12345 aus',
+                  },
+                  purpose: {
+                    type: 'string',
+                    enum: ['click', 'type', 'scroll'],
+                    description:
+                      'locate: type = find the input field itself, not its label; scroll = a point inside the scrollable content. describe_point: scroll = describe the scrolled area, not the entry under the point.',
+                  },
+                  expectation: {
+                    type: 'string',
+                    description: 'verify only: what should be visible',
+                    example: 'Im Feld „Zählpunkt“ steht genau „12345“.',
+                  },
+                  point: {
+                    type: 'object',
+                    properties: { x: { type: 'integer' }, y: { type: 'integer' } },
+                  },
+                  near: {
+                    type: 'object',
+                    description: 'locate only: where the element was when recorded (a hint)',
+                    properties: { x: { type: 'integer' }, y: { type: 'integer' } },
+                  },
+                  history: { type: 'array', items: { type: 'string' } },
+                  knownStates: {
+                    type: 'array',
+                    description: 'capture_state only: known states of the connection',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        name: { type: 'string', example: 'Abrechnung: Vertragssuche' },
+                        features: { type: 'array', items: { type: 'string' } },
+                        variants: {
+                          type: 'array',
+                          description: 'further feature lists the state was seen with',
+                          items: { type: 'array', items: { type: 'string' } },
+                        },
+                      },
+                    },
+                  },
+                  blockOpen: {
+                    type: 'boolean',
+                    description: 'instruct only: a block is currently being recorded',
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const p = ctx.params;
+        checkAnalyzeParams(p);
+        const bytes = Buffer.from(p.image, 'base64');
+        const size = screen.pngSize(bytes);
+        if (size && (size.width !== p.screen.width || size.height !== p.screen.height)) {
+          throw new MoleculerClientError(
+            'screen size does not match the image.',
+            422,
+            'SCREEN_SIZE_MISMATCH'
+          );
+        }
+        const mode = screen.coordinateMode();
+        const prompt = screen.buildPrompt(p.task, p, p.screen, mode);
+        const startedAt = Date.now();
+        let raw;
+        try {
+          raw = await llm.describeImage({ data: bytes, mimeType: p.mimeType }, prompt, {
+            tenantId,
+            logger: this.logger,
+            maxTokens: 2000,
+          });
+        } catch (err) {
+          if (err instanceof MoleculerError) throw err;
+          this.logger.warn('companion: vision provider failed', {
+            task: p.task,
+            status: err.response?.status ?? err.status ?? null,
+            code: err.code ?? null,
+            message: String(err.message || '').slice(0, 200),
+          });
+          throw new MoleculerError('Vision provider failed.', 502, 'VISION_FAILED');
+        }
+        const result = screen.interpret(p.task, raw, p.screen, mode, p);
+        if (!result.ok) {
+          throw new MoleculerError('Vision model answer was unreadable.', 502, result.error);
+        }
+        const { ok: _ok, ...body } = result;
+        return { task: p.task, ...body, ms: Date.now() - startedAt };
+      },
+    },
+
+    createBlock: {
+      rest: 'POST /blocks',
+      params: {
+        connectionKey: CONNECTION_KEY,
+        name: { type: 'string', min: 1, max: 120, trim: true },
+        description: { type: 'string', optional: true, max: 2000 },
+        start: STATE_REF,
+        end: STATE_REF,
+        steps: { type: 'array', min: 1, max: MAX_STEPS, items: BLOCK_STEP },
+        fromAnywhere: { type: 'boolean', optional: true },
+      },
+      openapi: {
+        summary: 'Save a building block the user taught the CET Companion',
+        description:
+          'A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored. Blocks are not edited: saving under an existing name of the connection adds a new, inactive version (previousId names the active one to compare with); POST /blocks/compare compares two versions and POST /blocks/:id/activate makes one active. fromAnywhere marks a return path (Rückweg) that works from any screen, e.g. back to the main page; a new version keeps the mark of the previous one unless fromAnywhere is given.',
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['connectionKey', 'name', 'start', 'end', 'steps'],
+                properties: {
+                  connectionKey: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+                  name: { type: 'string', example: 'Vertragssuche öffnen' },
+                  description: {
+                    type: 'string',
+                    example: 'Öffnet die Vertragssuche über das Menü Vertrag.',
+                  },
+                  start: {
+                    type: 'object',
+                    example: { name: 'Abrechnung: Startseite', features: ['Menüleiste'] },
+                  },
+                  end: { type: 'object', example: { id: '0f9c2a1e-3b7d-4c55-9d1e-2a6b8c4d5e6f' } },
+                  steps: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['action'],
+                      properties: {
+                        action: { type: 'object', example: { type: 'click' } },
+                        target: { type: 'string', example: "Menü 'Vertrag'" },
+                        hint: {
+                          type: 'object',
+                          example: { x: 350, y: 160, width: 1280, height: 800 },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const { connectionKey } = ctx.params;
+        const steps = ctx.params.steps.map((step) => ({
+          ...step,
+          action: {
+            ...step.action,
+            ...(step.action.key ? { key: screen.normalizeKey(step.action.key) } : {}),
+          },
+        }));
+        const variables = validateBlockSteps(steps);
+        const start = await this.resolveState(ctx.params.start, {
+          tenantId,
+          connectionKey,
+          userId,
+        });
+        const end = await this.resolveState(ctx.params.end, { tenantId, connectionKey, userId });
+        // Recording a block again under its name adds a version instead of a second block. The
+        // active version stays active until the user has compared and chosen.
+        const versions = versionsOf(
+          await this.findDocs(tenantId, 'block', connectionKey),
+          ctx.params.name
+        );
+        const previous = versions.find((doc) => doc.active !== false) || versions[0] || null;
+        const at = nowIso();
+        const doc = {
+          _id: `${BLOCK_PREFIX}${crypto.randomUUID()}`,
+          type: 'block',
+          tenantId,
+          connectionKey,
+          name: ctx.params.name,
+          description: ctx.params.description || '',
+          startStateId: start._id.slice(STATE_PREFIX.length),
+          endStateId: end._id.slice(STATE_PREFIX.length),
+          steps,
+          variables,
+          version: versions.length ? (versions[0].version || 1) + 1 : 1,
+          active: versions.length === 0,
+          fromAnywhere: ctx.params.fromAnywhere ?? previous?.fromAnywhere === true,
+          createdBy: userId,
+          createdAt: at,
+          updatedAt: at,
+        };
+        await this.db.put(doc);
+        return {
+          ...publicBlock(
+            doc,
+            new Map([
+              [doc.startStateId, start],
+              [doc.endStateId, end],
+            ])
+          ),
+          previousId: previous ? previous._id.slice(BLOCK_PREFIX.length) : null,
+        };
+      },
+    },
+
+    listBlocks: {
+      rest: 'GET /blocks',
+      params: { connectionKey: { ...CONNECTION_KEY, optional: true } },
+      openapi: {
+        summary: "List the tenant's CET Companion blocks, optionally of one connection",
+        description:
+          'Every version is listed with version, active and the number of versions of its name; a companion shows the active ones.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          {
+            name: 'connectionKey',
+            in: 'query',
+            required: false,
+            schema: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+          },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const { connectionKey } = ctx.params;
+        const [blocks, states] = await Promise.all([
+          this.findDocs(tenantId, 'block', connectionKey),
+          this.findDocs(tenantId, 'state', connectionKey),
+        ]);
+        const byId = new Map(states.map((doc) => [doc._id.slice(STATE_PREFIX.length), doc]));
+        return {
+          blocks: blocks
+            .map((doc) => ({
+              ...publicBlock(doc, byId),
+              versions: blocks.filter(
+                (other) =>
+                  other.connectionKey === doc.connectionKey && sameName(other.name, doc.name)
+              ).length,
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name, 'de') || b.version - a.version),
+        };
+      },
+    },
+
+    getBlock: {
+      rest: 'GET /blocks/:id',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Get one CET Companion block with its start and end state',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(BLOCK_PREFIX, ctx.params.id, tenantId);
+        const states = await this.findDocs(tenantId, 'state', doc.connectionKey);
+        return publicBlock(
+          doc,
+          new Map(states.map((state) => [state._id.slice(STATE_PREFIX.length), state]))
+        );
+      },
+    },
+
+    deleteBlock: {
+      rest: 'DELETE /blocks/:id',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Delete a CET Companion block (its states stay for other blocks)',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(BLOCK_PREFIX, ctx.params.id, tenantId);
+        await this.db.remove(doc);
+        // Deleting the active version makes the newest remaining one active.
+        let activated = null;
+        if (doc.active !== false) {
+          const [next] = versionsOf(
+            await this.findDocs(tenantId, 'block', doc.connectionKey),
+            doc.name
+          );
+          if (next) {
+            await this.db.put({ ...next, active: true, updatedAt: nowIso() });
+            activated = next._id.slice(BLOCK_PREFIX.length);
+          }
+        }
+        return { deleted: true, id: ctx.params.id, activated };
+      },
+    },
+
+    activateBlock: {
+      rest: 'POST /blocks/:id/activate',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Make one version of a CET Companion block the active one',
+        description:
+          'The other versions with the same name in the connection become inactive; they stay for later comparisons.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(BLOCK_PREFIX, ctx.params.id, tenantId);
+        const at = nowIso();
+        const versions = versionsOf(
+          await this.findDocs(tenantId, 'block', doc.connectionKey),
+          doc.name
+        );
+        for (const other of versions) {
+          const active = other._id === doc._id;
+          if ((other.active !== false) !== active) {
+            await this.db.put({ ...other, active, updatedAt: at });
+          }
+        }
+        return { activated: ctx.params.id, version: doc.version || 1 };
+      },
+    },
+
+    markReturnPath: {
+      rest: 'POST /blocks/:id/return-path',
+      params: { id: { type: 'uuid' }, enabled: { type: 'boolean' } },
+      openapi: {
+        summary: 'Mark a CET Companion block as return path (Rückweg) or unmark it',
+        description:
+          "A return path works from any screen of the connection and ends in its end state, e.g. the main page. Its start state is not checked; it is skipped when the end state is already on screen and repeated (at most three rounds) until the end state is reached. Flows bridge a gap with it where it ends in the next block's start state, and a stuck flow can return with it. The mark applies to all versions of the block.",
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['enabled'],
+                properties: { enabled: { type: 'boolean' } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(BLOCK_PREFIX, ctx.params.id, tenantId);
+        const { enabled } = ctx.params;
+        const versions = versionsOf(
+          await this.findDocs(tenantId, 'block', doc.connectionKey),
+          doc.name
+        );
+        const at = nowIso();
+        for (const version of versions) {
+          if ((version.fromAnywhere === true) !== enabled) {
+            await this.db.put({ ...version, fromAnywhere: enabled, updatedAt: at });
+          }
+        }
+        return {
+          id: ctx.params.id,
+          name: doc.name,
+          fromAnywhere: enabled,
+          versions: versions.length,
+        };
+      },
+    },
+
+    compareBlocks: {
+      rest: 'POST /blocks/compare',
+      params: { baseId: { type: 'uuid' }, candidateId: { type: 'uuid' } },
+      openapi: {
+        summary: 'Compare two recordings of a CET Companion block',
+        description:
+          'Shows where a block is imprecise: steps both recordings agree on are stable; a step whose target is described differently, sits elsewhere or types something else is unsharp; steps only one recording has are missing or added. Steps are aligned by action and recorded position; whether two different target descriptions mean the same element is judged by the language model. Also reports whether start and end state are the same.',
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['baseId', 'candidateId'],
+                properties: {
+                  baseId: { type: 'string', format: 'uuid' },
+                  candidateId: { type: 'string', format: 'uuid' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const base = await this.loadOwned(BLOCK_PREFIX, ctx.params.baseId, tenantId);
+        const candidate = await this.loadOwned(BLOCK_PREFIX, ctx.params.candidateId, tenantId);
+        if (base.connectionKey !== candidate.connectionKey) {
+          throw new MoleculerClientError(
+            'Blocks belong to different connections.',
+            422,
+            'BLOCK_CONNECTION_MISMATCH'
+          );
+        }
+        const states = await this.findDocs(tenantId, 'state', base.connectionKey);
+        const nameOf = new Map(states.map((doc) => [doc._id.slice(STATE_PREFIX.length), doc.name]));
+        const rows = compare.alignSteps(base.steps, candidate.steps);
+        const pairs = compare.pairsToJudge(rows, base.steps, candidate.steps);
+        let judged = true;
+        let judgements = new Map();
+        if (pairs.length) {
+          try {
+            const data = await llm.generateStructured(
+              compare.JUDGE_SCHEMA,
+              compare.buildJudgePrompt(pairs),
+              { tenantId, logger: this.logger }
+            );
+            judgements = compare.readJudgements(data, pairs);
+          } catch (err) {
+            if (err.type === 'LLM_QUOTA_EXCEEDED' || err.code === 429) throw err;
+            this.logger.warn('companion: block comparison judgement failed', {
+              message: String(err.message || '').slice(0, 200),
+            });
+            judged = false;
+          }
+        }
+        const steps = compare.compareSteps(base.steps, candidate.steps, rows, judgements);
+        const stateOf = (id) => ({ id, name: nameOf.get(id) || null });
+        return {
+          base: { id: ctx.params.baseId, version: base.version || 1, name: base.name },
+          candidate: {
+            id: ctx.params.candidateId,
+            version: candidate.version || 1,
+            name: candidate.name,
+          },
+          start: {
+            same: base.startStateId === candidate.startStateId,
+            base: stateOf(base.startStateId),
+            candidate: stateOf(candidate.startStateId),
+          },
+          end: {
+            same: base.endStateId === candidate.endStateId,
+            base: stateOf(base.endStateId),
+            candidate: stateOf(candidate.endStateId),
+          },
+          steps,
+          summary: compare.summarize(steps),
+          // false: descriptions that differ could not be judged and count as unclear.
+          judged,
+        };
+      },
+    },
+
+    listStates: {
+      rest: 'GET /states',
+      params: { connectionKey: CONNECTION_KEY },
+      openapi: {
+        summary: 'List the known screen states of one connection',
+        description:
+          'States are what blocks start and end in. The companion passes them to capture_state so a screen that was seen before is recognised as the same state.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          {
+            name: 'connectionKey',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+          },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const states = await this.findDocs(tenantId, 'state', ctx.params.connectionKey);
+        return {
+          states: states.map(publicState).sort((a, b) => a.name.localeCompare(b.name, 'de')),
+        };
+      },
+    },
+
+    deleteState: {
+      rest: 'DELETE /states/:id',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Delete a screen state that no block uses any more',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(STATE_PREFIX, ctx.params.id, tenantId);
+        const blocks = await this.findDocs(tenantId, 'block', doc.connectionKey);
+        const users = blocks.filter(
+          (block) => block.startStateId === ctx.params.id || block.endStateId === ctx.params.id
+        );
+        if (users.length) {
+          throw new MoleculerClientError(
+            `State is used by ${users.length} block(s).`,
+            409,
+            'STATE_IN_USE',
+            { blocks: users.map((block) => block.name) }
+          );
+        }
+        await this.db.remove(doc);
+        return { deleted: true, id: ctx.params.id };
+      },
+    },
+
+    mergeState: {
+      rest: 'POST /states/:id/merge',
+      params: { id: { type: 'uuid' }, into: { type: 'uuid' } },
+      openapi: {
+        summary: 'Merge a duplicate screen state into another one of the same connection',
+        description:
+          'For two states that describe the same screen (e.g. recorded twice under slightly different names). Every block version that starts or ends in the duplicate now uses the other state; the duplicate is deleted. Steps of the blocks are not changed.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['into'],
+                properties: { into: { type: 'string', format: 'uuid' } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const { id, into } = ctx.params;
+        if (id === into) {
+          throw new MoleculerClientError(
+            'A state cannot be merged into itself.',
+            422,
+            'SAME_STATE'
+          );
+        }
+        const duplicate = await this.loadOwned(STATE_PREFIX, id, tenantId);
+        const target = await this.loadOwned(STATE_PREFIX, into, tenantId);
+        if (duplicate.connectionKey !== target.connectionKey) {
+          throw new MoleculerClientError(
+            'States belong to different connections.',
+            422,
+            'STATE_CONNECTION_MISMATCH'
+          );
+        }
+        const at = nowIso();
+        const blocks = await this.findDocs(tenantId, 'block', duplicate.connectionKey);
+        let changed = 0;
+        for (const block of blocks) {
+          if (block.startStateId !== id && block.endStateId !== id) continue;
+          await this.db.put({
+            ...block,
+            startStateId: block.startStateId === id ? into : block.startStateId,
+            endStateId: block.endStateId === id ? into : block.endStateId,
+            updatedAt: at,
+          });
+          changed += 1;
+        }
+        // The duplicate described the same screen: how it was seen is kept as a variant.
+        const variants = withVariants(target, [duplicate.features, ...(duplicate.variants || [])]);
+        if (variants.length !== (target.variants || []).length) {
+          await this.db.put({ ...target, variants, updatedAt: at });
+        }
+        await this.db.remove(duplicate);
+        return { merged: id, into, name: target.name, blocks: changed };
+      },
+    },
+
+    addStateVariant: {
+      rest: 'POST /states/:id/variants',
+      params: { id: { type: 'uuid' }, features: { ...FEATURE_LIST, min: 1 } },
+      openapi: {
+        summary: 'Remember a further way a screen state looks',
+        description:
+          'For a state the user confirmed although it was not recognised (e.g. a main page that sometimes shows a task list and sometimes not). The features of the screen as seen now are kept as a variant; capture_state then also recognises the state by them. At most 3 variants are kept (the newest); features only, no data values.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['features'],
+                properties: {
+                  features: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    example: ['Kopfzeile Hauptseite', 'Menü Vertrag', 'Reiter Start'],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(STATE_PREFIX, ctx.params.id, tenantId);
+        if (!cleanFeatures(ctx.params.features).length) {
+          throw new MoleculerClientError('A variant needs features.', 422, 'FEATURES_REQUIRED');
+        }
+        const key = featureKey(ctx.params.features);
+        const known = [doc.features, ...(doc.variants || [])].some(
+          (list) => featureKey(list) === key
+        );
+        if (known) return { added: false, state: publicState(doc) };
+        const updated = {
+          ...doc,
+          variants: withVariants(doc, [ctx.params.features]),
+          updatedAt: nowIso(),
+        };
+        await this.db.put(updated);
+        return { added: true, state: publicState(updated) };
+      },
+    },
+
+    forgetVariants: {
+      rest: 'POST /states/:id/variants/forget',
+      params: { id: { type: 'uuid' }, features: { ...FEATURE_LIST, optional: true } },
+      openapi: {
+        summary: 'Forget a learned variant of a screen state, or all of them',
+        description:
+          'With features: forgets that variant (e.g. one remembered by mistake). Without: forgets all variants; the state is then recognised by its own features only.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { features: { type: 'array', items: { type: 'string' } } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(STATE_PREFIX, ctx.params.id, tenantId);
+        const drop = ctx.params.features ? featureKey(ctx.params.features) : null;
+        const variants = drop
+          ? (doc.variants || []).filter((list) => featureKey(list) !== drop)
+          : [];
+        const forgotten = (doc.variants || []).length - variants.length;
+        if (!forgotten) return { forgotten: 0, state: publicState(doc) };
+        const updated = { ...doc, variants, updatedAt: nowIso() };
+        await this.db.put(updated);
+        return { forgotten, state: publicState(updated) };
+      },
+    },
+
+    createFlow: {
+      rest: 'POST /flows',
+      params: {
+        connectionKey: CONNECTION_KEY,
+        name: { type: 'string', min: 1, max: 120, trim: true },
+        description: { type: 'string', optional: true, max: 2000 },
+        blocks: {
+          type: 'array',
+          min: 1,
+          max: MAX_FLOW_BLOCKS,
+          items: { type: 'string', min: 1, max: 120, trim: true },
+        },
+        // A return path that brings any screen to the first block's start state.
+        prepare: { type: 'string', optional: true, max: 120, trim: true },
+        // A return path that runs after the last block and restores the origin (e.g. the main
+        // page), so the next run can start further on.
+        finish: { type: 'string', optional: true, max: 120, trim: true },
+      },
+      openapi: {
+        summary: 'Save a flow: building blocks of one connection in a fixed order',
+        description:
+          "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block. finish names a return path that runs after the last block and restores the origin (e.g. the main page); a later run whose screen already shows the start of a later block skips the blocks before it (result skipped).",
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['connectionKey', 'name', 'blocks'],
+                properties: {
+                  connectionKey: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+                  name: { type: 'string', example: 'Verträge eines Anschlusses herunterladen' },
+                  description: { type: 'string' },
+                  blocks: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    example: ['Vertragssuche öffnen', 'Zählpunkt suchen', 'Verträge herunterladen'],
+                  },
+                  prepare: { type: 'string', example: 'Zum Desktop' },
+                  finish: { type: 'string', example: 'Zur Hauptseite' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const { connectionKey } = ctx.params;
+        const blockDocs = await this.findDocs(tenantId, 'block', connectionKey);
+        const unknown = ctx.params.blocks.filter(
+          (name) => !blockDocs.some((doc) => sameName(doc.name, name))
+        );
+        if (unknown.length) {
+          throw new MoleculerClientError(
+            `Unknown block(s): ${unknown.join(', ')}.`,
+            422,
+            'UNKNOWN_BLOCK',
+            { blocks: unknown }
+          );
+        }
+        // Store the names as the blocks are named, not as typed.
+        const blocks = ctx.params.blocks.map(
+          (name) => blockDocs.find((doc) => sameName(doc.name, name)).name
+        );
+        const returnPathNamed = (name, type) => {
+          if (!name) return null;
+          const doc = blockDocs.find((d) => d.active !== false && sameName(d.name, name));
+          if (doc?.fromAnywhere !== true) {
+            throw new MoleculerClientError(
+              `“${name}” is not a return path of this connection.`,
+              422,
+              type
+            );
+          }
+          return doc.name;
+        };
+        const prepare = returnPathNamed(ctx.params.prepare, 'PREPARE_NOT_RETURN_PATH');
+        const finish = returnPathNamed(ctx.params.finish, 'FINISH_NOT_RETURN_PATH');
+        const existing = (await this.findDocs(tenantId, 'flow', connectionKey)).find((doc) =>
+          sameName(doc.name, ctx.params.name)
+        );
+        const at = nowIso();
+        const sameBlocks =
+          existing &&
+          existing.blocks.length === blocks.length &&
+          existing.blocks.every((name, index) => sameName(name, blocks[index])) &&
+          sameName(existing.prepare || '', prepare || '') &&
+          sameName(existing.finish || '', finish || '');
+        const doc = {
+          ...(existing || {
+            _id: `${FLOW_PREFIX}${crypto.randomUUID()}`,
+            type: 'flow',
+            tenantId,
+            connectionKey,
+            createdBy: userId,
+            createdAt: at,
+          }),
+          name: ctx.params.name,
+          description: ctx.params.description || '',
+          blocks,
+          prepare,
+          finish,
+          // Another order or other blocks: the manual run has to be repeated.
+          approval: sameBlocks ? existing.approval || null : null,
+          updatedAt: at,
+        };
+        await this.db.put(doc);
+        return { ...(await this.flowView(doc, tenantId)), replaced: Boolean(existing) };
+      },
+    },
+
+    listFlows: {
+      rest: 'GET /flows',
+      params: { connectionKey: CONNECTION_KEY },
+      openapi: {
+        summary: 'List the flows of one connection',
+        description:
+          'Each flow with its blocks (active versions), gaps, inputs and whether it may run automatically.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          {
+            name: 'connectionKey',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+          },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const flows = await this.findDocs(tenantId, 'flow', ctx.params.connectionKey);
+        const views = [];
+        for (const doc of flows) views.push(await this.flowView(doc, tenantId, { steps: false }));
+        views.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+        return { flows: views };
+      },
+    },
+
+    getFlow: {
+      rest: 'GET /flows/:id',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Get one flow with the steps of its active block versions',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        return this.flowView(doc, tenantId);
+      },
+    },
+
+    deleteFlow: {
+      rest: 'DELETE /flows/:id',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Delete a flow and its run log (its blocks stay)',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const runs = await this.findDocs(tenantId, 'flow_run', null, { flowId: ctx.params.id });
+        for (const run of runs) await this.db.remove(run);
+        await this.db.remove(doc);
+        return { deleted: true, id: ctx.params.id, runs: runs.length };
+      },
+    },
+
+    startFlowRun: {
+      rest: 'POST /flows/:id/runs',
+      params: { id: { type: 'uuid' }, mode: { type: 'enum', values: ['manual', 'auto'] } },
+      openapi: {
+        summary: 'Start a run of a flow, by hand or automatically',
+        description:
+          'manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only after such a complete manual run of the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['mode'],
+                properties: { mode: { type: 'string', enum: ['manual', 'auto'] } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const flow = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const view = await this.flowView(flow, tenantId);
+        if (view.missing.length) {
+          throw new MoleculerClientError(
+            `Block(s) no longer available: ${view.missing.join(', ')}.`,
+            409,
+            'FLOW_BLOCK_MISSING',
+            { blocks: view.missing }
+          );
+        }
+        const { mode } = ctx.params;
+        if (mode === 'auto' && !view.automatable) {
+          throw new MoleculerClientError(
+            'This flow (with these block versions) has not been run by hand completely yet.',
+            409,
+            'FLOW_NOT_APPROVED'
+          );
+        }
+        const at = nowIso();
+        const run = {
+          _id: `${RUN_PREFIX}${crypto.randomUUID()}`,
+          type: 'flow_run',
+          tenantId,
+          flowId: ctx.params.id,
+          connectionKey: flow.connectionKey,
+          mode,
+          status: 'running',
+          blocks: view.blocks.map(({ id, name, version }) => ({ id, name, version })),
+          startedBy: userId,
+          startedAt: at,
+        };
+        await this.db.put(run);
+        return {
+          runId: run._id.slice(RUN_PREFIX.length),
+          mode,
+          flow: view,
+          ...(mode === 'auto' ? { pauses: flow.approval.pauses } : {}),
+        };
+      },
+    },
+
+    finishFlowRun: {
+      rest: 'POST /flows/:id/runs/:runId/finish',
+      params: {
+        id: { type: 'uuid' },
+        runId: { type: 'uuid' },
+        status: { type: 'enum', values: flows.RUN_STATUSES },
+        results: {
+          type: 'array',
+          max: MAX_FLOW_BLOCKS,
+          items: { type: 'enum', values: flows.BLOCK_RESULTS },
+        },
+        // manual runs: per block, per step the milliseconds between showing and confirming.
+        pauses: {
+          type: 'array',
+          optional: true,
+          max: MAX_FLOW_BLOCKS,
+          items: {
+            type: 'array',
+            max: MAX_STEPS,
+            items: { type: 'number', min: 0, convert: true },
+          },
+        },
+        // manual runs: true only if every step was confirmed by the user, none taken over.
+        allConfirmed: { type: 'boolean', optional: true },
+        note: { type: 'string', optional: true, max: 500 },
+      },
+      openapi: {
+        summary: 'Finish a flow run and record its outcome',
+        description:
+          'Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, allows automatic runs with the recorded pauses (each at most 10 minutes). The run log never contains input values.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'runId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status', 'results'],
+                properties: {
+                  status: { type: 'string', enum: flows.RUN_STATUSES },
+                  results: {
+                    type: 'array',
+                    items: { type: 'string', enum: flows.BLOCK_RESULTS },
+                    example: ['ok', 'ok', 'ok'],
+                  },
+                  pauses: {
+                    type: 'array',
+                    items: { type: 'array', items: { type: 'number' } },
+                    example: [[1200, 3400], [800], [5200, 900]],
+                  },
+                  allConfirmed: { type: 'boolean' },
+                  note: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const { id, runId, status, results, allConfirmed, note } = ctx.params;
+        const flow = await this.loadOwned(FLOW_PREFIX, id, tenantId);
+        const run = await this.loadOwned(RUN_PREFIX, runId, tenantId);
+        if (run.flowId !== id) throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+        if (run.status !== 'running') {
+          throw new MoleculerClientError('Run is already finished.', 409, 'RUN_FINISHED');
+        }
+        if (results.length > run.blocks.length) {
+          throw new MoleculerClientError('More results than blocks.', 422, 'INVALID_RUN');
+        }
+        const at = nowIso();
+        const view = await this.flowView(flow, tenantId);
+        const sameVersions =
+          view.blocks.length === run.blocks.length &&
+          view.blocks.every((block, index) => block.id === run.blocks[index].id);
+        // Blocks skipped at the start (the screen already showed a later block's start) count as
+        // done; their pauses come from the previous approval of the same block versions.
+        const complete =
+          status === 'completed' &&
+          results.length === run.blocks.length &&
+          flows.approvableResults(results);
+        let approved = false;
+        if (run.mode === 'manual' && complete && allConfirmed === true && sameVersions) {
+          const pauses = flows.mergeSkippedPauses(
+            flows.normalizePauses(ctx.params.pauses, view.blocks),
+            results,
+            flow.approval,
+            run.blocks
+          );
+          if (!pauses) {
+            throw new MoleculerClientError(
+              'Pauses must list every step of every block.',
+              422,
+              'INVALID_PAUSES'
+            );
+          }
+          await this.db.put({
+            ...flow,
+            approval: {
+              runId,
+              at,
+              by: userId,
+              blockIds: run.blocks.map((block) => block.id),
+              pauses,
+            },
+            updatedAt: at,
+          });
+          approved = true;
+        }
+        await this.db.put({
+          ...run,
+          status,
+          results,
+          ...(note ? { note } : {}),
+          ...(run.mode === 'manual' ? { allConfirmed: allConfirmed === true } : {}),
+          approved,
+          finishedBy: userId,
+          finishedAt: at,
+        });
+        return { runId, status, approved, automatable: approved || view.automatable };
+      },
+    },
+
+    listFlowRuns: {
+      rest: 'GET /flows/:id/runs',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Run log of a flow (newest first, without input values)',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const runs = await this.findDocs(tenantId, 'flow_run', null, { flowId: ctx.params.id });
+        return {
+          runs: runs
+            .map((run) => ({
+              id: run._id.slice(RUN_PREFIX.length),
+              mode: run.mode,
+              status: run.status,
+              blocks: run.blocks.map((block, index) => ({
+                ...block,
+                result: (run.results || [])[index] || null,
+              })),
+              approved: Boolean(run.approved),
+              note: run.note || '',
+              startedBy: run.startedBy || null,
+              startedAt: run.startedAt,
+              finishedAt: run.finishedAt || null,
+            }))
+            .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+            .slice(0, MAX_RUNS_LISTED),
+        };
+      },
+    },
+
+    recordStep: {
+      rest: 'POST /sessions/:sessionId/steps',
+      params: {
+        sessionId: SESSION_ID,
+        kind: { type: 'enum', values: STEP_KINDS },
+        action: {
+          type: 'object',
+          optional: true,
+          props: {
+            type: { type: 'enum', values: screen.ACTION_TYPES },
+            key: { type: 'string', optional: true, max: 40 },
+            direction: { type: 'enum', values: ['up', 'down'], optional: true },
+          },
+        },
+        target: { type: 'string', optional: true, max: 300 },
+        goal: { type: 'string', optional: true, max: 1000 },
+        blockId: { type: 'uuid', optional: true },
+        note: { type: 'string', optional: true, max: 1000 },
+      },
+      openapi: {
+        summary: 'Record a step in the CET Companion journal',
+        description:
+          'Journal of what was proposed, confirmed, rejected, executed or taken over by the user. Typed text and screenshots are never recorded.',
+        tags: [OPENAPI_TAG],
+        parameters: [{ name: 'sessionId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['kind'],
+                properties: {
+                  kind: { type: 'string', enum: STEP_KINDS, example: 'confirmed' },
+                  action: { type: 'object', example: { type: 'click' } },
+                  target: { type: 'string' },
+                  goal: { type: 'string' },
+                  blockId: { type: 'string', format: 'uuid' },
+                  note: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const { sessionId, kind, action, target, goal, blockId, note } = ctx.params;
+        const at = nowIso();
+        // Steps recorded within the same millisecond keep the order they were recorded in.
+        this.journalSeq = (this.journalSeq || 0) + 1;
+        const doc = {
+          _id: `${JOURNAL_PREFIX}${sessionId}:${at}:${crypto.randomBytes(4).toString('hex')}`,
+          type: 'journal',
+          seq: this.journalSeq,
+          tenantId,
+          sessionId,
+          userId,
+          kind,
+          ...(action ? { action } : {}),
+          ...(target ? { target } : {}),
+          ...(goal ? { goal } : {}),
+          ...(blockId ? { blockId } : {}),
+          ...(note ? { note } : {}),
+          at,
+        };
+        await this.db.put(doc);
+        return { recorded: true, at };
+      },
+    },
+
+    listSteps: {
+      rest: 'GET /sessions/:sessionId/steps',
+      params: { sessionId: SESSION_ID },
+      openapi: {
+        summary: 'Read the CET Companion journal of one session',
+        tags: [OPENAPI_TAG],
+        parameters: [{ name: 'sessionId', in: 'path', required: true, schema: { type: 'string' } }],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const result = await this.db.find({
+          selector: { tenantId, sessionId: ctx.params.sessionId, type: 'journal' },
+          limit: FIND_LIMIT,
+        });
+        return {
+          steps: result.docs
+            .sort((a, b) => a.at.localeCompare(b.at) || (a.seq || 0) - (b.seq || 0))
+            .map(({ _id: _i, _rev: _r, type: _k, tenantId: _t, seq: _s, ...rest }) => rest),
+        };
+      },
+    },
+
+    // ─── Jobs from a case ──────────────────────────────────────────────────────
+    // A case turn queues an approved flow (createJob, internal); the person's companion claims
+    // it (nextJob), hands the downloaded files into the case (addJobFile) and finishes it
+    // (finishJob), which tells the case chat.
+
+    createJob: {
+      visibility: 'protected',
+      params: {
+        caseId: { type: 'string', min: 1, max: 120 },
+        caseRef: { type: 'string', optional: true, max: 40 },
+        flowId: { type: 'uuid' },
+        values: { type: 'object', optional: true },
+        principal: {
+          type: 'object',
+          props: {
+            tenantId: { type: 'string', min: 1 },
+            actorId: { type: 'string', min: 1 },
+            roles: { type: 'array', items: 'string', optional: true },
+            clearance: { type: 'array', items: 'string', optional: true },
+          },
+        },
+        delivery: { type: 'object', optional: true },
+      },
+      async handler(ctx) {
+        if (!enabled()) return { created: false, reason: 'disabled' };
+        const p = ctx.params.principal;
+        const flow = await this.loadOwned(FLOW_PREFIX, ctx.params.flowId, p.tenantId);
+        if (!flow) return { created: false, reason: 'flow_not_found' };
+        const view = await this.flowView(flow, p.tenantId, { steps: false });
+        // Only flows that already run automatically are started from a case.
+        if (!view.automatable || view.missing.length)
+          return { created: false, reason: 'flow_not_automatable' };
+        const values = {};
+        for (const input of view.inputs) {
+          const value = String(ctx.params.values?.[input] ?? '').trim();
+          if (!value) return { created: false, reason: 'value_missing', input };
+          values[input] = value.slice(0, 200);
+        }
+        const open = await this.findDocs(p.tenantId, 'companion_job', null, {
+          caseId: ctx.params.caseId,
+        });
+        const duplicate = jobs.duplicateOf(open, {
+          caseId: ctx.params.caseId,
+          flowId: ctx.params.flowId,
+          values,
+        });
+        if (duplicate)
+          return { created: false, reason: 'duplicate', job: jobs.publicJob(duplicate) };
+        const delivery = ctx.params.delivery || {};
+        const doc = {
+          _id: `${jobs.JOB_PREFIX}${crypto.randomUUID()}`,
+          type: 'companion_job',
+          tenantId: p.tenantId,
+          caseId: ctx.params.caseId,
+          caseRef: ctx.params.caseRef || null,
+          flowId: ctx.params.flowId,
+          flowName: view.name,
+          connectionKey: view.connectionKey,
+          values,
+          valuesKey: jobs.valuesKey(values),
+          // The case's principal: files are attached to the case under it.
+          principal: {
+            tenantId: p.tenantId,
+            actorId: p.actorId,
+            roles: p.roles || [],
+            clearance: p.clearance || [],
+          },
+          delivery: {
+            channel: delivery.channel || null,
+            conversationId: delivery.conversationId || null,
+            openWebuiOrgId: delivery.openWebuiOrgId || null,
+            openWebuiUserId: delivery.openWebuiUserId || null,
+            openWebuiUserEmail: delivery.openWebuiUserEmail || null,
+          },
+          status: 'queued',
+          files: [],
+          createdAt: nowIso(),
+        };
+        await this.db.put(doc);
+        const seen = await this.presentSince(p.tenantId, p.actorId, view.connectionKey);
+        return {
+          created: true,
+          job: jobs.publicJob(doc),
+          companionConnected: Boolean(seen && Date.now() - Date.parse(seen) < jobs.PRESENCE_MS),
+        };
+      },
+    },
+
+    nextJob: {
+      rest: 'GET /jobs/next',
+      params: { connectionKey: CONNECTION_KEY },
+      openapi: {
+        summary: 'Claim the next job a case queued for this connection',
+        description:
+          "A case conversation in CET may start an approved (automatable) flow of this connection. Only the companion of the same person (its token issued for the CET person of the case conversation) claims the job: the oldest open one, holding the input values the case named, leased for 30 minutes. Asking also marks this person's companion as connected to the system, so the case can tell whether the job starts now. Answers { job: null } when nothing is waiting.",
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'connectionKey', in: 'query', required: true, schema: { type: 'string' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        // Asking for work shows that this person's companion is connected to this system.
+        await this.notePresence(tenantId, userId, ctx.params.connectionKey).catch((err) =>
+          this.logger.warn(`Companion presence not noted: ${err.message}`)
+        );
+        // A job belongs to the person whose case queued it: only their own companion (a token
+        // issued for the same CET person) gets it.
+        const candidates = (
+          await this.findDocs(tenantId, 'companion_job', ctx.params.connectionKey)
+        ).filter((job) => job.principal?.actorId === userId);
+        const now = Date.now();
+        for (const doc of candidates.filter((job) => jobs.expired(job, now)))
+          await this.closeJob(doc, { status: 'expired' }).catch((err) =>
+            this.logger.warn(`Companion job not expired: ${err.message}`)
+          );
+        const next = candidates
+          .filter((job) => jobs.claimable(job, now))
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+        if (!next) return { job: null };
+        const claimed = {
+          ...next,
+          status: 'claimed',
+          claimedBy: userId,
+          claimedAt: nowIso(),
+          leaseUntil: new Date(now + jobs.LEASE_MS).toISOString(),
+        };
+        try {
+          const saved = await this.db.put(claimed);
+          claimed._rev = saved.rev;
+        } catch (err) {
+          // Another companion claimed it at the same moment.
+          if (err.status === 409) return { job: null };
+          throw err;
+        }
+        return { job: jobs.publicJob(claimed) };
+      },
+    },
+
+    addJobFile: {
+      rest: 'POST /jobs/:jobId/files',
+      params: {
+        jobId: { type: 'uuid' },
+        name: { type: 'string', min: 1, max: 200 },
+        mimeType: { type: 'string', optional: true, max: 120 },
+        contentBase64: { type: 'string', min: 1 },
+      },
+      openapi: {
+        summary: 'Hand a file the job downloaded over into its case',
+        description:
+          'The file is stored as an original of the tenant (same checks as the file channel: type, size, signature) and attached to the case as a readable document. A refused file is recorded with its reason; the job goes on. The answer says whether it was accepted.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'contentBase64'],
+                properties: {
+                  name: { type: 'string', example: 'Marktmeldungen.xlsx' },
+                  mimeType: { type: 'string' },
+                  contentBase64: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const job = await this.openJob(ctx.params.jobId, tenantId);
+        if ((job.files || []).length >= jobs.MAX_JOB_FILES) {
+          throw new MoleculerClientError('Too many files for one job.', 413, 'JOB_FILE_LIMIT');
+        }
+        const entry = await this.attachJobFile(ctx, job, ctx.params);
+        await this.updateJob(job._id, (doc) => ({ ...doc, files: [...(doc.files || []), entry] }));
+        return entry;
+      },
+    },
+
+    finishJob: {
+      rest: 'POST /jobs/:jobId/finish',
+      params: {
+        jobId: { type: 'uuid' },
+        status: { type: 'enum', values: ['done', 'failed'] },
+        note: { type: 'string', optional: true, max: 300 },
+      },
+      openapi: {
+        summary: 'Finish a job: the case chat hears how it went',
+        description:
+          'done: the flow ran; failed: it stopped (note says where, without input values). The input values are removed from the job, and the case conversation gets a message naming the flow and the files handed over.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: { type: 'string', enum: ['done', 'failed'] },
+                  note: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const job = await this.openJob(ctx.params.jobId, tenantId);
+        const closed = await this.closeJob(job, {
+          status: ctx.params.status,
+          note: ctx.params.note || '',
+        });
+        return { job: jobs.publicJob(closed) };
+      },
+    },
+  },
+
+  methods: {
+    // The approved flows of a tenant a case may start, with what they need.
+    async automatableFlows(tenantId) {
+      const docs = await this.findDocs(tenantId, 'flow');
+      const views = await Promise.all(
+        docs.map((doc) => this.flowView(doc, tenantId, { steps: false }))
+      );
+      return views
+        .filter((view) => view.automatable && !view.missing.length)
+        .map(({ id, name, description, inputs, connectionKey }) => ({
+          id,
+          name,
+          description,
+          inputs,
+          connectionKey,
+        }));
+    },
+
+    // When a person's companion last asked for work on a connection (presence), as ISO time.
+    async notePresence(tenantId, actorId, connectionKey) {
+      if (!actorId) return;
+      const _id = jobs.presenceId(tenantId, actorId, connectionKey);
+      const existing = await this.db.get(_id).catch((err) => {
+        if (err.status === 404) return null;
+        throw err;
+      });
+      // A write at most every minute: polling every few seconds would churn the database.
+      if (existing && Date.now() - Date.parse(existing.seenAt) < 60 * 1000) return;
+      await this.db
+        .put({
+          ...(existing || { _id, type: 'companion_presence', tenantId, actorId, connectionKey }),
+          seenAt: nowIso(),
+        })
+        .catch((err) => {
+          if (err.status !== 409) throw err;
+        });
+    },
+
+    async presentSince(tenantId, actorId, connectionKey) {
+      const doc = await this.db
+        .get(jobs.presenceId(tenantId, actorId, connectionKey))
+        .catch(() => null);
+      return doc?.seenAt || null;
+    },
+
+    async openJob(jobId, tenantId) {
+      const job = await this.loadOwned(jobs.JOB_PREFIX, jobId, tenantId);
+      if (!job) throw new MoleculerClientError('Job not found.', 404, 'JOB_NOT_FOUND');
+      if (!['queued', 'claimed'].includes(job.status)) {
+        throw new MoleculerClientError('Job is already finished.', 409, 'JOB_FINISHED');
+      }
+      return job;
+    },
+
+    async updateJob(id, change) {
+      for (let attempt = 0; ; attempt += 1) {
+        const doc = await this.db.get(id);
+        try {
+          const next = change(doc);
+          const saved = await this.db.put(next);
+          return { ...next, _rev: saved.rev };
+        } catch (err) {
+          if (err.status !== 409 || attempt >= 4) throw err;
+        }
+      }
+    },
+
+    // Stores the file as an original of the tenant and attaches it to the case as a document,
+    // under the case's principal. A refused file is reported, not thrown.
+    async attachJobFile(ctx, job, input) {
+      const p = job.principal;
+      const files = this.broker.getLocalService('files');
+      const workbench = this.broker.getLocalService('workbench');
+      const base = {
+        name: String(input.name),
+        size: Math.floor((input.contentBase64.length * 3) / 4),
+      };
+      if (!files || !workbench)
+        return { ...base, accepted: false, reason: 'Fallakte nicht erreichbar' };
+      try {
+        const ref = await files.storeFile(ctx, p, {
+          name: input.name,
+          mimeType: input.mimeType,
+          contentBase64: input.contentBase64,
+          channel: 'api',
+          sourceRef: `companion:${job.flowName}`,
+        });
+        const original = await files.readFile(ctx, p, ref.fileId);
+        const document = await require('../src/file-channel-extract').extractOriginal(original);
+        await require('../src/workbench-document').attachDocuments(
+          workbench.store,
+          {
+            tenantId: p.tenantId,
+            actorId: p.actorId,
+            caseId: job.caseId,
+            clearance: p.clearance || [],
+          },
+          [document],
+          { logger: this.logger }
+        );
+        return { ...base, size: ref.size ?? base.size, accepted: true };
+      } catch (err) {
+        this.logger.warn(`Companion job file not attached: ${err.type || err.message}`);
+        return { ...base, accepted: false, reason: jobs.refusalText(err) };
+      }
+    },
+
+    // Ends a job: drops its values and tells the case chat.
+    async closeJob(job, { status, note = '' }) {
+      const closed = await this.updateJob(job._id, (doc) => ({
+        ...doc,
+        status,
+        note: note.slice(0, 300),
+        values: {},
+        finishedAt: nowIso(),
+      }));
+      await this.tellCase(closed);
+      return closed;
+    },
+
+    async tellCase(job) {
+      const delivery = require('../src/chat-delivery');
+      const envelope = job.delivery || {};
+      if (!delivery.deliverable(this, envelope)) return;
+      try {
+        await this.broker.call('chat-deliveries.enqueue', {
+          tenantId: job.tenantId,
+          actorId: job.principal.actorId,
+          externalOrgId: envelope.openWebuiOrgId,
+          ...(envelope.openWebuiUserId ? { externalUserId: envelope.openWebuiUserId } : {}),
+          ...(envelope.openWebuiUserEmail
+            ? { externalUserEmail: envelope.openWebuiUserEmail }
+            : {}),
+          conversationId: envelope.conversationId,
+          kind: 'companion_result',
+          text: jobs.resultText(job),
+          dedupKey: `companion:${job._id}`,
+        });
+      } catch (err) {
+        this.logger.warn(`Companion job result not delivered: ${err.message}`);
+      }
+    },
+
+    // The flow with its blocks resolved to their active versions, gaps, inputs, approval.
+    async flowView(doc, tenantId, { steps = true } = {}) {
+      const [blockDocs, states] = await Promise.all([
+        this.findDocs(tenantId, 'block', doc.connectionKey),
+        this.findDocs(tenantId, 'state', doc.connectionKey),
+      ]);
+      const nameOf = new Map(
+        states.map((state) => [state._id.slice(STATE_PREFIX.length), state.name])
+      );
+      const byId = new Map(states.map((state) => [state._id.slice(STATE_PREFIX.length), state]));
+      const resolved = flows.resolveFlow(doc, blockDocs, {
+        sameName,
+        stateName: (id) => nameOf.get(id) || null,
+        stateDetails: (id) => {
+          const doc = byId.get(id);
+          return doc ? { features: doc.features || [], variants: doc.variants || [] } : {};
+        },
+        prefix: BLOCK_PREFIX,
+      });
+      const approval = doc.approval || null;
+      return {
+        id: doc._id.slice(FLOW_PREFIX.length),
+        connectionKey: doc.connectionKey,
+        name: doc.name,
+        description: doc.description || '',
+        blocks: resolved.blocks.map((block) => {
+          if (steps || block.missing) return block;
+          const { steps: _s, ...rest } = block;
+          return { ...rest, stepCount: block.steps.length };
+        }),
+        gaps: resolved.gaps,
+        inputs: resolved.inputs,
+        missing: resolved.missing,
+        prepare: resolved.prepare,
+        finish: resolved.finish,
+        automatable: resolved.automatable,
+        // An approval for older block versions is shown but no longer allows automatic runs.
+        approval: approval ? { runId: approval.runId, at: approval.at, by: approval.by } : null,
+        createdAt: doc.createdAt,
+        updatedAt: doc.updatedAt,
+      };
+    },
+
+    async loadOwned(prefix, id, tenantId) {
+      try {
+        const doc = await this.db.get(`${prefix}${id}`);
+        if (doc.tenantId === tenantId) return doc;
+      } catch (err) {
+        if (err.status !== 404) throw err;
+      }
+      throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+    },
+
+    async findDocs(tenantId, type, connectionKey, extra = {}) {
+      const result = await this.db.find({
+        selector: { tenantId, type, ...(connectionKey ? { connectionKey } : {}), ...extra },
+        limit: FIND_LIMIT,
+      });
+      return result.docs;
+    },
+
+    // An existing state of the same connection, or a new one; a new state with the name of an
+    // existing one is that state, so blocks recorded at different times still fit together.
+    async resolveState(ref, { tenantId, connectionKey, userId }) {
+      if (ref.id) {
+        const doc = await this.loadOwned(STATE_PREFIX, ref.id, tenantId);
+        if (doc.connectionKey !== connectionKey) {
+          throw new MoleculerClientError(
+            'State belongs to another connection.',
+            422,
+            'STATE_CONNECTION_MISMATCH'
+          );
+        }
+        return doc;
+      }
+      if (!ref.name) {
+        throw new MoleculerClientError('A state needs an id or a name.', 422, 'STATE_REQUIRED');
+      }
+      const known = await this.findDocs(tenantId, 'state', connectionKey);
+      const existing = known.find((doc) => sameName(doc.name, ref.name));
+      if (existing) return existing;
+      const doc = {
+        _id: `${STATE_PREFIX}${crypto.randomUUID()}`,
+        type: 'state',
+        tenantId,
+        connectionKey,
+        name: ref.name,
+        features: cleanFeatures(ref.features),
+        description: ref.description || '',
+        createdBy: userId,
+        createdAt: nowIso(),
+      };
+      await this.db.put(doc);
+      return doc;
+    },
+  },
+};
