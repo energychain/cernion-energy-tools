@@ -17,6 +17,7 @@ const { provisionToken } = require('../scripts/provision-token');
 const { provisionMapping } = require('../scripts/provision-workbench-mapping');
 const llm = require('../src/llm-client');
 const { complete, validate } = require('./helpers/workbench-schema-stub');
+const { TURN_SCOPED_FIELDS } = require('../src/workbench-turn-scope');
 
 describe('handover notice in an ordinary Open WebUI chat turn', () => {
   let app, env, base, gateway;
@@ -50,7 +51,12 @@ describe('handover notice in an ordinary Open WebUI chat turn', () => {
     });
     app.broker.createService({ ...Api, settings: { ...Api.settings, port: 0 } });
     app.broker.createService(OpenAI);
-    app.broker.createService(require('../services/hitl.service'));
+    // The mixin reads HITL_DB_PATH once at require time: each test gets its own HITL store.
+    const Hitl = require('../services/hitl.service');
+    app.broker.createService({
+      ...Hitl,
+      settings: { ...Hitl.settings, dbPath: path.join(app.dir, 'hitl') },
+    });
     llm.generateStructured.mockImplementation(async (schema, prompt) => {
       const input = JSON.parse(prompt);
       if (input.currentUserMessage)
@@ -247,6 +253,67 @@ describe('handover notice in an ordinary Open WebUI chat turn', () => {
       expect(asked.text).not.toContain('wartet nichts');
       expect(asked.text).not.toContain('ROLE_');
     }
+  });
+
+  // Mitdenken handover: a first turn about the person's own pending work, with no unread notice
+  // at all (the items came to the role directly, not by redirect or escalation).
+  test('first turn about own pending work, no unread notices: the open approvals are listed', async () => {
+    process.env.WORKBENCH_CONVERSATION_CORE = 'all';
+    const lead = {
+      meta: {
+        tenantId: 'public',
+        authUser: { tenantId: 'public', id: 'synthetic-lead', roles: ['ROLE_SYNTH_TEAM'] },
+      },
+    };
+    for (const [reason, dueAt] of [
+      ['Freigabe der Abschlagsanpassung', '2026-12-29T10:00:00.000Z'],
+      ['Freigabe des Netzentgeltbescheids', '2026-12-29T11:00:00.000Z'],
+      ['Freigabe der Lieferantenrechnung', '2026-12-29T09:00:00.000Z'],
+    ])
+      await app.broker.call(
+        'hitl.create',
+        {
+          kind: 'decision-escalation',
+          governance: true,
+          responsibleRole: 'ROLE_MANAGEMENT_READ',
+          originService: 'synthetic',
+          originAction: 'test',
+          dueAt,
+          payload: { reason },
+        },
+        lead
+      );
+    await app.broker.getLocalService('notices').settle();
+    const understand = llm.generateStructured.getMockImplementation();
+    llm.generateStructured.mockImplementation(async (schema, prompt) => {
+      const value = await understand(schema, prompt);
+      return JSON.parse(prompt).currentUserMessage ? value : { ...value, noticesRequested: true };
+    });
+    const first = await chat('Guten Morgen. Was steht heute für mich an?', 'chat-first');
+    expect(first.status).toBe(200);
+    expect(first.text).not.toContain('Hinweise für dich:');
+    expect(first.text.startsWith('Derzeit gibt es keine neuen Hinweise für dich.')).toBe(true);
+    expect(first.text).toContain('Noch offen für dich:');
+    expect(first.text.match(/^- Freigabe/gm)).toHaveLength(3);
+    for (const reason of ['Lieferantenrechnung', 'Abschlagsanpassung', 'Netzentgeltbescheids'])
+      expect(first.text).toContain(`${reason}), Frist 29.12.2026`);
+    expect(first.text.indexOf('Lieferantenrechnung')).toBeLessThan(
+      first.text.indexOf('Abschlagsanpassung')
+    );
+    expect(first.text).toContain('bei deinen offenen Freigaben entscheiden');
+    expect(first.text).not.toContain('wartet nichts');
+    expect(first.text).not.toContain('ROLE_');
+  });
+
+  test('the understanding is asked to treat own pending work as the request for what waits', () => {
+    const { SITUATION_SCHEMA } = require('../src/workbench-understanding');
+    const { description } = SITUATION_SCHEMA.properties.noticesRequested;
+    // The answer lists what is still open, so the field covers it also without new notices.
+    expect(description).toContain('was für sie selbst ansteht, auf sie wartet');
+    expect(description).toContain('auch ohne neue Hinweise');
+    // The next step of a named case stays a content turn.
+    expect(description).toContain('nächsten Schritt in einem bestimmten Fall');
+    expect(TURN_SCOPED_FIELDS).toContain('noticesRequested');
   });
 
   test('a request asking for a structured reply still gets no prepended block', async () => {

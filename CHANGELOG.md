@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Open items also in the first turn about one's own pending work
+
+- A person with three open approvals (deadline 29.12.) and no unread notice asked "Guten Morgen.
+  Was steht heute für mich an?" as the first turn. The understanding did not mark it as a request
+  for what waits (`noticesRequested`): the field described only new notices, news or messages, so
+  the turn went into the ordinary content turn ("which case are you working on?") and the open
+  approvals were not named. The follow-up "Gibt es sonst noch etwas, das auf mich wartet?" was
+  marked and listed them.
+- `noticesRequested` now also covers questions about what is on for the person, waits for them or
+  is still open for them (e.g. their own open approvals or handovers), also when there are no new
+  notices; not the next step of a named case, a work order or a general news search. Its answer
+  is unchanged: new notices, then the items still open with deadline, and "nothing waits" only
+  when both are empty. A semantic field of the understanding, no wording rule in code.
 ## Unreleased — Klärfälle: Antwortentwurf, Abschluss, Fristlage, Skill-Auswahl und UTILMD-Codes
 
 Aus einem Praxistest mit einem bilateralen Klärfall der Marktkommunikation:
