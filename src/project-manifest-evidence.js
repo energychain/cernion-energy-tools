@@ -667,8 +667,12 @@ async function projectManifestAnswer(ctx, question, options = {}) {
       ].join('\n\n'),
     };
   }
+  // Primary sources first; CET's own earlier answers keep their place behind them.
   const evidence = results
     .flatMap((result) => result.evidence)
+    .sort(
+      (a, b) => Number(Boolean(a.metadata?.priorAnswer)) - Number(Boolean(b.metadata?.priorAnswer))
+    )
     .map((entry) => ({
       ...entry,
       metadata: {

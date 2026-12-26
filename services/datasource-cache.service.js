@@ -397,13 +397,17 @@ module.exports = {
   },
 
   events: {
-    async 'datasource.cache.refresh.requested'(payload) {
-      if (!payload?.sourceId) return;
-      try {
-        await this.broker.call('datasource-cache.refresh', { sourceId: payload.sourceId });
-      } catch (error) {
-        this.logger.warn(`Refresh request failed for ${payload.sourceId}: ${error.message}`);
-      }
+    // Moleculer 0.15 hands every event handler a Context; the event data is ctx.params.
+    'datasource.cache.refresh.requested': {
+      async handler(ctx) {
+        const payload = ctx.params;
+        if (!payload?.sourceId) return;
+        try {
+          await this.broker.call('datasource-cache.refresh', { sourceId: payload.sourceId });
+        } catch (error) {
+          this.logger.warn(`Refresh request failed for ${payload.sourceId}: ${error.message}`);
+        }
+      },
     },
   },
 

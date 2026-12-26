@@ -439,35 +439,50 @@ test('a learned check waits for approval; the approver decides, a rejection reti
   const waiting = { ...skill(), lifecycle: 'awaiting_approval' };
   await save(ctx, waiting, 'decided', 'automatic_validation_passed');
   const requested = [];
-  await learning.requestApproval(
-    service,
-    { call: async (name, params) => requested.push([name, params]) },
-    waiting
-  );
+  const call = ctx.call.getMockImplementation();
+  ctx.call.mockImplementation(async (name, params, options) => {
+    if (name !== 'hitl.create') return call(name, params, options);
+    requested.push([name, params, options]);
+    return { item: { id: 'item-1' } };
+  });
+  expect(await learning.requestApproval(service, ctx, waiting)).toBe('item-1');
   expect(requested[0][0]).toBe('hitl.create');
   expect(requested[0][1]).toMatchObject({
     kind: 'project-skill-approval',
     responsibleRole: 'ROLE_TENANT_ADMIN',
     payload: { skillId: 'sample', projectId: 'p1' },
   });
-  // A waiting check is no active check.
-  expect((await projectSkills(ctx, 'p1')).filter((row) => row.lifecycle === 'active')).toEqual([]);
+  expect(requested[0][2]).toEqual({ meta: { tenantId: 't1' } });
+  // The requested item is kept on the check; a waiting check is no active check.
+  expect((await projectSkills(ctx, 'p1'))[0]).toMatchObject({
+    lifecycle: 'awaiting_approval',
+    hitlItemId: 'item-1',
+  });
   const broker = {
     ...ctx.broker,
     call: (name, params, options) => ctx.call(name, params, options),
   };
+  const approver = { ...service, broker };
   const event = {
     kind: 'project-skill-approval',
     status: 'rejected',
+    itemId: 'item-1',
     tenantId: 't1',
     resolvedBy: 'u1',
     resolverRoles: ['ROLE_TENANT_ADMIN'],
     payload: { skillId: 'sample', projectId: 'p1' },
   };
-  // Another kind or an unknown approver changes nothing.
-  expect(await learning.decideApproval(broker, { ...event, kind: 'other' })).toBeNull();
-  expect(await learning.decideApproval(broker, { ...event, resolvedBy: null })).toBeNull();
-  await learning.decideApproval(broker, event);
+  // Another kind, an unknown approver, another role or another item changes nothing.
+  for (const forged of [
+    { kind: 'other' },
+    { resolvedBy: null },
+    { resolverRoles: ['ROLE_ALPHA'] },
+    { itemId: 'self-made' },
+    { itemId: undefined },
+  ])
+    expect(await learning.decideApproval(approver, { ...event, ...forged })).toBeNull();
+  expect((await projectSkills(ctx, 'p1'))[0].lifecycle).toBe('awaiting_approval');
+  await learning.decideApproval(approver, event);
   expect((await projectSkills(ctx, 'p1'))[0]).toMatchObject({
     lifecycle: 'retired',
     reason: 'approval_rejected',

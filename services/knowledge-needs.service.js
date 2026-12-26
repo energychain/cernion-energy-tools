@@ -145,6 +145,10 @@ module.exports = {
         capabilities: { type: 'array', items: 'string', optional: true, default: [] },
         operations: { type: 'array', items: 'string', optional: true, default: [] },
         functionIds: { type: 'array', items: 'string', optional: true, default: [] },
+        // Only a need that fits the current task: a turn about a case gets no question about a
+        // neighbouring function of the person (COR-004 chat-notes29: an unrelated term under
+        // the notes of a named case).
+        currentTaskOnly: { type: 'boolean', optional: true, default: false },
       },
       async handler(ctx) {
         const p = principal(ctx, ctx.params);
@@ -198,7 +202,12 @@ module.exports = {
               score: fit + doc.priority * 0.4,
             };
           })
-          .filter((entry) => entry.overlap > 0 && entry.score >= ASK_MIN_SCORE)
+          .filter(
+            (entry) =>
+              entry.overlap > 0 &&
+              entry.score >= ASK_MIN_SCORE &&
+              (!ctx.params.currentTaskOnly || entry.reason === 'current_task')
+          )
           .sort((a, b) => b.score - a.score || a.doc.key.localeCompare(b.doc.key));
         const chosen = scored[0]?.doc;
         if (!chosen) return null;

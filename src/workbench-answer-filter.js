@@ -170,9 +170,16 @@ function filterAnswer(
     // A lenient internal deliverable: a rejected paragraph removes only itself.
     partialContent = false,
     register = 'du',
+    // Evidence the person asked to see as it stands (the record of a case named by its number):
+    // quoting it word for word is the answer, not a copy (COR-004 chat-notes29: the verbatim
+    // notes and references of F-361 were removed and only the limits paragraph was left).
+    quotable = [],
   }
 ) {
   const ids = new Set(answerEvidence.map((entry) => entry.evidenceId));
+  const copySources = quotable.length
+    ? evidence.filter((hit) => !quotable.includes(hit))
+    : evidence;
   const seenClaims = new Set();
   const reject = (field, rule) => {
     const key = `${field}:${rule}`;
@@ -260,7 +267,8 @@ function filterAnswer(
         rules.push('binding_draft');
       if (/Quellen:|https?:\/\//iu.test(claim.text)) rules.push('source_in_text');
       const identity = `${field === 'draft' ? 'draft:' + conditionOf(claim, normalizeCondition) : ''}:${normalizePhrase(claim.text)}`;
-      if (!requestedOutput && copiesEvidence(claim.text, evidence)) rules.push('copies_evidence');
+      if (!requestedOutput && copiesEvidence(claim.text, copySources))
+        rules.push('copies_evidence');
       if (seenClaims.has(identity)) rules.push('duplicate');
       if (!claim.text.trim()) rules.push('empty_text');
       if (field !== 'draft' && unsupportedEarlierDate(claim.text, [message, ...userFacts]))

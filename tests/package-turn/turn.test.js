@@ -280,6 +280,52 @@ describe('packages service conversation', () => {
     await broker.call('packages.assignmentDelete', { tenantId: 't1' }, { meta: platform });
   });
 
+  it('lists triggers only for assigned and enabled packages', async () => {
+    const triggers = (tenantId) => broker.call('packages.triggers', { tenantId });
+    // t1 enabled the package in an earlier test; t-new did not.
+    await expect(triggers('t-new')).resolves.toEqual([]);
+    const list = await triggers('t1');
+    expect(list).toEqual([
+      expect.objectContaining({
+        packageId: PACKAGE_ID,
+        modelId: 'cernion-netzanschluss-lotse',
+        id: 'anmeldung_anlage',
+        casetype: 'netzanschlussbegehren',
+        casetypeLabel: expect.any(String),
+        description: expect.stringMatching(/\S/),
+      }),
+    ]);
+    await broker.call(
+      'packages.assignmentPut',
+      { tenantId: 't1', packages: [] },
+      { meta: platform }
+    );
+    await expect(triggers('t1')).resolves.toEqual([]);
+    await broker.call('packages.assignmentDelete', { tenantId: 't1' }, { meta: platform });
+  });
+
+  it('starts a case for a resolved principal with the same checks', async () => {
+    const result = await broker.call('packages.chatFor', {
+      packageId: PACKAGE_ID,
+      tenantId: 't1',
+      actorId: 'u5',
+      conversationId: 'c5',
+      message: 'PV-Anlage 8 kWp anmelden',
+    });
+    expect(result).toMatchObject({ tenantId: 't1', metadata: { package: PACKAGE_ID } });
+    expect(
+      (await broker.call('packages.meGet', { packageId: PACKAGE_ID }, { meta: clerk('u5') })).turns
+    ).toBe(1);
+    await expect(
+      broker.call('packages.chatFor', {
+        packageId: PACKAGE_ID,
+        tenantId: 't-new',
+        actorId: 'u5',
+        message: 'Hallo',
+      })
+    ).rejects.toMatchObject({ code: 403, type: 'PACKAGE_NOT_ENABLED' });
+  });
+
   it('answers through the OpenAI-compatible completion shape', async () => {
     const ctx = { call: (action, params) => broker.call(action, params, { meta: clerk('u3') }) };
     const completion = await packageCompletion(

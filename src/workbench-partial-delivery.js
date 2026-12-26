@@ -78,7 +78,104 @@ function pendingOutput(pending, own = null) {
   };
 }
 
+// Mitdenken 1.4 ("Lieferstand statt Schätzung"): an outlined delivery leaves a record per ordered
+// part: delivered (its title stands as a heading), the size of its section and the ordered
+// sections it lacks. A part is thin when it lacks ordered sections or its section is well below
+// the median of the delivered ones. Format comparison of the outline only, no reading of content.
+const THIN_SHARE = 0.5;
+
+// Heading lines of a text with their line index and Markdown level.
+function headingRows(lines) {
+  return lines.flatMap((line, index) => {
+    const title = headingsOf(line)[0];
+    return title ? [{ index, title, level: line.length - line.replace(/^#+/u, '').length }] : [];
+  });
+}
+
+// Each ordered part's section: from its title heading to the next heading of the same or a
+// higher level, searched in outline order.
+function partSections(parts, text) {
+  const lines = String(text || '').split('\n');
+  const rows = headingRows(lines);
+  let from = 0;
+  return parts.map((part) => {
+    const start = rows.find((row) => row.index >= from && sameHeading(row.title, part.title));
+    if (!start) return { part, delivered: false, chars: 0, headings: [] };
+    const end = rows.find((row) => row.index > start.index && row.level <= start.level);
+    const stop = end ? end.index : lines.length;
+    from = stop;
+    return {
+      part,
+      delivered: true,
+      chars: lines
+        .slice(start.index + 1, stop)
+        .join('\n')
+        .trim().length,
+      headings: rows
+        .filter((row) => row.index > start.index && row.index < stop)
+        .map((row) => row.title),
+    };
+  });
+}
+
+function deliveryRecord(request, text, { turn } = {}) {
+  const parts = request?.requested && !request.resumed ? request.parts || [] : [];
+  if (parts.length < 2) return null;
+  const sections = partSections(parts, text);
+  const sizes = sections.filter((item) => item.delivered).map((item) => item.chars);
+  if (!sizes.length) return null;
+  const floor = require('./pilot-metrics').median(sizes) * THIN_SHARE;
+  return {
+    turn: Number(turn) || 0,
+    basis: String(request.basis || '').slice(0, 2000),
+    parts: sections.map(({ part, delivered, chars, headings }) => {
+      const missingSections = delivered
+        ? (part.sections || []).filter(
+            (section) => !headings.some((heading) => sameHeading(heading, section))
+          )
+        : [];
+      return {
+        title: part.title || '',
+        delivered,
+        chars,
+        missingSections,
+        thin: delivered && (missingSections.length > 0 || chars < floor),
+      };
+    }),
+  };
+}
+
+// Keeps the record of an outlined delivery in the case state; other turns leave it as it is.
+function recordDelivery(caseState, request, text) {
+  if (!caseState || !text) return;
+  const record = deliveryRecord(request, text, { turn: caseState.turn });
+  if (record) caseState.deliveryRecord = record;
+}
+
+// The turn right after an outlined delivery goes on without an order of its own (goesOn): the
+// answer gets the record as delivery in the case view, so its status sentence states facts.
+// Missing parts keep their own path (resumePending), which sets an ordered output.
+function deliveryView(situation = {}, previous = null) {
+  const record = previous?.deliveryRecord;
+  if (!record?.parts?.length || record.turn !== previous.turn) return {};
+  if (!goesOn(situation) || situation.requestedOutput?.requested) return {};
+  return {
+    delivery: {
+      parts: record.parts.map(({ title, delivered, thin, chars, missingSections }) => ({
+        title,
+        delivered,
+        thin,
+        chars,
+        missingSections,
+      })),
+    },
+  };
+}
+
 module.exports = {
+  deliveryRecord,
+  recordDelivery,
+  deliveryView,
   goesOn,
   stillMissing,
   partialNote,

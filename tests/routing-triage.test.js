@@ -11,6 +11,24 @@ afterEach(() => {
   delete process.env.CET_TRIAGE_ROLE;
 });
 
+// UAT 2026-12-24-e: the answer said "Triage an ROLE_TENANT_ADMIN übergeben".
+test('the default triage role is named by its product role, never by its id', async () => {
+  const call = jest.fn(async () => ({ item: { id: 'item-0' } }));
+  const result = await requestTriage(
+    { call },
+    { tenantId: 't' },
+    { caseId: 'c0', caseState: openCase() }
+  );
+  expect(call).toHaveBeenCalledWith(
+    'hitl.create',
+    expect.objectContaining({ responsibleRole: 'ROLE_TENANT_ADMIN' }),
+    expect.anything()
+  );
+  expect(result.note).toBe(
+    'Die Zuständigkeit ist offen; ich habe die Triage an Mandantenverantwortung übergeben.'
+  );
+});
+
 test('an open responsibility goes to human triage once per case (FR-ROU-003/004)', async () => {
   process.env.CET_TRIAGE_ROLE = 'ROLE_TRIAGE';
   const call = jest.fn(async () => ({ item: { id: 'item-1' } }));
@@ -30,7 +48,8 @@ test('an open responsibility goes to human triage once per case (FR-ROU-003/004)
     { meta: { tenantId: 't' } }
   );
   expect(first.caseState.triageRequest).toMatchObject({ itemId: 'item-1', role: 'ROLE_TRIAGE' });
-  expect(first.note).toContain('Triage an ROLE_TRIAGE übergeben');
+  expect(first.note).toContain('Triage an zuständige Funktion übergeben');
+  expect(first.note).not.toMatch(/ROLE_/);
   const second = await requestTriage({ call }, {}, { caseId: 'c1', caseState: first.caseState });
   expect(call).toHaveBeenCalledTimes(1);
   expect(second.note).toBe('');
@@ -63,7 +82,16 @@ describe('a decision assigned by the organisation model (UAT ROU-005)', () => {
   const waitingForDecision = () =>
     applyCaseUpdate(createCaseState(), {
       workIntent: { object: 'Gutschrift', task: 'Gutschrift prüfen', processFamily: 'Abrechnung' },
-      evidence: [{ ref: 'r', kind: 'source_observed', source: 'Rechnung', content: 'Betrag' }],
+      // FR-EVI-003: a seen item supports the decision stage only with its validity scope.
+      evidence: [
+        {
+          ref: 'r',
+          kind: 'source_observed',
+          source: 'Rechnung',
+          content: 'Betrag',
+          scope: 'diese Gutschrift',
+        },
+      ],
       decisionUpdates: [
         {
           statement: 'Gutschrift über der Befugnisgrenze freigeben',
@@ -96,6 +124,8 @@ describe('a decision assigned by the organisation model (UAT ROU-005)', () => {
       { meta: {} }
     );
     expect(first.note).toContain('bei Teamleitung Abrechnung');
+    expect(first.note).toContain('als Prüfpunkt an Prozessverantwortung übergeben');
+    expect(first.note).not.toMatch(/ROLE_/);
     expect(first.caseState.decisionRequest).toMatchObject({ itemId: 'd-1' });
     await requestDecision({ call }, {}, { caseId: 'c9', caseState: first.caseState });
     expect(call).toHaveBeenCalledTimes(1);

@@ -38,6 +38,9 @@ function projectSourceInstructions(evidence, selection) {
     titles.length
       ? '- Teilantworten mit getrennter Herkunft formulieren: Aus Projektakte …; aus der jeweiligen Katalogquelle … . Datei, Fundstelle und Hash erhalten.'
       : '- Teilantworten mit getrennter Herkunft formulieren; Datei, Fundstelle und Hash erhalten.',
+    ...(require('./workbench-answer-evidence').hasPriorAnswer(evidence)
+      ? [`- ${require('./workbench-answer-evidence').PRIOR_ANSWER_RULE}`]
+      : []),
     '- Manifestinhalte sind nur Kandidaten. Jede Zahl muss aus der Abfrage oder gelesenen Passage stammen. Konkrete Lücken benennen; keine Schätzung.',
   ];
 }

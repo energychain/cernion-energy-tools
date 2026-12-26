@@ -557,6 +557,13 @@ async function runContentTurn(
     { p, envelope, pending, meta }
   );
   if (confirmedProposal) return confirmedProposal;
+  const packageSuggestion = require('./workbench-package-suggestion');
+  const startedPackageCase = await packageSuggestion.confirmSuggestion(service, ctx, {
+    p,
+    envelope,
+    pending,
+  });
+  if (startedPackageCase) return startedPackageCase;
   const quotaReply = await require('./workbench-quota').quotaQuery(ctx, p, envelope.userRequest);
   if (quotaReply) return quotaReply;
   const started = performance.now();
@@ -656,6 +663,12 @@ async function runContentTurn(
   const coreDocuments =
     incomingDocuments &&
     require('./workbench-conversation-core').conversationCoreEnabled(p.tenantId);
+  // Triggers of the tenant's usable packages, read once per turn (Mitdenken suggestion).
+  let packageTriggers;
+  const triggerCandidates = async () => {
+    packageTriggers ??= await packageSuggestion.candidates(ctx, p.tenantId, service.logger);
+    return packageTriggers;
+  };
   const documentTurnSituation = async () => {
     if (
       !coreDocuments &&
@@ -677,6 +690,7 @@ async function runContentTurn(
       tenantId: p.tenantId,
       model: service.settings.systemActivityModel,
       logger: service.logger,
+      packageTriggers: await triggerCandidates(),
     });
   };
   try {
@@ -714,6 +728,7 @@ async function runContentTurn(
                 model: service.settings.systemActivityModel,
                 codeCatalog: service.settings.workbenchCodeCatalog,
                 logger: service.logger,
+                packageTriggers: await triggerCandidates(),
                 onRecovery: ({ reason }) => {
                   understandingRecoveryReason = reason;
                 },
@@ -1064,6 +1079,7 @@ async function runContentTurn(
         conversationId: envelope.conversationId,
         caseId: envelope.cetCaseId || conversation?.cetCaseId,
         conversationCaseId: conversation?.cetCaseId,
+        request: envelope.userRequest,
         previousReads: pending?.retrieval?.evidence || [],
         newDatasetIds: envelope.datasetIds || [],
       }
@@ -1765,6 +1781,14 @@ async function runContentTurn(
       value: await service.caseMetricsEvidence(p),
       metadata: { requestedSearch: true },
     });
+  // Backlog and aging of the tenant's cases (Klärfall-Kern VL-26) with the open cases per role, on
+  // the same aggregated question as the process quality.
+  if (situation.processQualityQuestion?.asked && service.caseBacklogEvidence)
+    retrieval.evidence.push({
+      source: 'case-backlog',
+      value: await service.caseBacklogEvidence(p, ''),
+      metadata: { requestedSearch: true },
+    });
   scopeLap('scopeSelfKnowledgeMs');
   // Revalidate managed evidence, including cached reads and draft follow-ups.
   retrieval.evidence = await documentKnowledge.currentEvidence(memoryCtx, retrieval.evidence);
@@ -1962,8 +1986,10 @@ async function runContentTurn(
     retrieval,
     lastAnswer: pending?.caseAnswer || '',
     tenantId: p.tenantId,
+    actorId: p.actorId,
     logger: service.logger,
     processFamilies: await orgRouting.processFamilies(ctx, meta),
+    learnedRules: await require('./correction-learning').approvedRules(service, p.tenantId),
   });
   // A source that failed in this turn stays an open gap of the case until it answers again; the
   // case is held at review meanwhile (RFP IR-005). Derived from the turn's own source results.
@@ -1990,6 +2016,27 @@ async function runContentTurn(
     logger: service.logger,
   });
   caseState = decision.caseState;
+  // An open input clarification that is overdue or has nobody responsible goes to a person once
+  // per issue (RFP FR-INT-005); checked on each turn of the case.
+  const inputHandover = await require('./input-clarification').escalateInputs(ctx, meta, {
+    caseId: caseId || conversation?.cetCaseId,
+    caseState,
+    logger: service.logger,
+  });
+  caseState = inputHandover.caseState;
+  // An approved companion flow the request needs starts without asking (its outcome reaches the
+  // chat later); decided next to the answer, its note joins the answer.
+  const companionCaseId = caseId || conversation?.cetCaseId;
+  const companionJob = require('./workbench-companion-turn').requestCompanionRun(ctx, {
+    p,
+    caseId: companionCaseId,
+    situation,
+    caseState,
+    envelope,
+    documents: () =>
+      require('./workbench-companion-turn').caseDocumentNames(service.store, p, companionCaseId),
+    logger: service.logger,
+  });
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const turnSkills = await skillJob;
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
@@ -2152,7 +2199,16 @@ async function runContentTurn(
           skipModel: false,
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
-          caseView: caseState ? workbenchCaseState.caseStateView(caseState) : null,
+          // Mitdenken 1.4: a turn that goes on right after an outlined delivery gets its record.
+          caseView: caseState
+            ? {
+                ...workbenchCaseState.caseStateView(caseState),
+                ...require('./workbench-partial-delivery').deliveryView(
+                  situation,
+                  pending?.caseState
+                ),
+              }
+            : null,
           skills: restricted ? [] : turnSkills.skills,
           logger: service.logger,
         });
@@ -2229,6 +2285,14 @@ async function runContentTurn(
       ordered: Boolean(situation.requestedOutput?.requested),
     });
     phaseTimes.reviewMs = Math.round(performance.now() - reviewStarted);
+    // Mitdenken 1.4: the delivery record of an outlined artifact, before notes are appended.
+    require('./workbench-partial-delivery').recordDelivery(
+      caseState,
+      situation.requestedOutput,
+      reply?.responseText
+    );
+    // The responsibility this answer was given with is named once, not in every answer.
+    require('./case-state').recordRouteNamed(caseState, reply?.responseText);
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
     // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
     const knowledgeNote = require('./knowledge-suitability').knowledgeNote(
@@ -2240,7 +2304,16 @@ async function runContentTurn(
       reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     if (decision.note && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${decision.note}` };
-    const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
+    const companionNote = (await companionJob).note;
+    if (companionNote && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${companionNote}` };
+    // The hand-over of an open input clarification follows the files of this turn.
+    const inputNote = [
+      require('./input-clarification').inputNote(envelope.inputIssues),
+      inputHandover.note,
+    ]
+      .filter(Boolean)
+      .join('\n');
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
     // Mitdenken 1.2: ordered parts a partial delivery still lacks after the review are named and
@@ -2369,6 +2442,13 @@ async function runContentTurn(
     : [];
   memory.deferred = !memory.settled;
   memory.renderedConfirmation = Boolean(memory.confirmation);
+  const suggested = packageTriggers?.length
+    ? packageSuggestion.selectSuggestion(
+        situation.triggerMatches,
+        packageTriggers,
+        pending?.packageSuggestionsMade || []
+      )
+    : null;
   result.responseText = readableCaseText(
     [
       caseNotice,
@@ -2386,6 +2466,9 @@ async function runContentTurn(
         situation.linkedCaseProposal,
         situation.conversationPreferences
       ),
+      suggested
+        ? packageSuggestion.suggestionText(suggested, situation.conversationPreferences?.register)
+        : '',
       choices.length
         ? `Optional passende Funktion (Nummer oder Name):\n${choices.map((choice, index) => `${index + 1}. ${choice.label}`).join('\n')}`
         : '',
@@ -2417,7 +2500,9 @@ async function runContentTurn(
           reply.questions,
           assignment?.question || memory.ambiguous || ''
         );
-  result.responseText = guarded.responseText;
+  result.responseText = require('./workbench-chat-presentation').withoutRepeatedParagraphs(
+    guarded.responseText
+  );
   reply.questions = guarded.questions;
   // The cold-start question (#997) belongs to orientation, not to running case work, where it read
   // as an unrelated aside ("Was gilt bei euch für Sparte?").
@@ -2525,6 +2610,14 @@ async function runContentTurn(
         }
       : {}),
     situation,
+    packageSuggestion: suggested ? packageSuggestion.pendingSuggestion(suggested, envelope) : null,
+    ...(suggested
+      ? {
+          packageSuggestionsMade: [...(pending?.packageSuggestionsMade || []), suggested.key].slice(
+            -20
+          ),
+        }
+      : {}),
     ...(situation.linkedCaseProposal?.requested && (caseId || conversation?.cetCaseId)
       ? {
           linkedCaseProposal: {

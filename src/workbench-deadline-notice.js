@@ -7,6 +7,8 @@
 // stay in the case's own conversation (CTX-01) and are only given for dates known before this
 // turn, never as an echo of what the person just said.
 
+const { roleLabel } = require('./role-labels');
+
 const DAY_MS = 86400000;
 const ZONE = 'Europe/Berlin';
 const MAX_FOLLOW_UPS = 3;
@@ -78,7 +80,7 @@ function followUpNotices(caseState, { previous = null, now = new Date() } = {}) 
     if (!stage) continue;
     const key = `${row.actionId}:${row.controlDay}:${stage.stage}`;
     if (said.has(key)) continue;
-    const who = row.role ? ` (${row.role})` : '';
+    const who = row.role ? ` (${roleLabel(row.role)})` : '';
     const when = dueText(row.controlDay, stage.days, { soon: 'fällig', passed: 'war fällig' });
     notices.push({ key, text: `Wiedervorlage: ${row.action}${who}, ${when}.` });
   }

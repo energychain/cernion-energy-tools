@@ -643,6 +643,25 @@ test('terminal punctuation shares the same reversible code reference across cont
   expect(compound.value.message).toContain('12345.67890');
 });
 
+test('a guess about the case is no person assessment (blind test T1)', async () => {
+  const { extractConversationPreferences } = require('../src/workbench-preference-extraction');
+  llm.generateStructured.mockResolvedValueOnce({
+    basis: '',
+    register: 'unchanged',
+    concise: 'unchanged',
+    questions: 'unchanged',
+    wording: [],
+    forbiddenTerms: [],
+    preferenceOnly: false,
+  });
+  await extractConversationPreferences('Ich vermute, dass zum Stichtag kein Wert vorliegt.', {
+    timeoutMs: 1000,
+  });
+  const prompt = llm.generateStructured.mock.calls.at(-1)[1];
+  expect(prompt).toMatch(/eigene Vermutung der Person über einen Sachverhalt/u);
+  expect(prompt).toMatch(/keine Personen-\/Rollenbewertung/u);
+});
+
 test('explicit question mode is retained when the next message has no new preference', async () => {
   const { extractConversationPreferences } = require('../src/workbench-preference-extraction');
   const mode = fixture.scenarios[5].turns[0].message;

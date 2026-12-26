@@ -217,7 +217,7 @@ test('understanding provider schema retains description as a field and omits met
   await call(fixtures.R1);
   const schema = llm.generateStructured.mock.calls[0][0];
   expect(schema.properties.requestedAction.properties.description.type).toBe('string');
-  expect(schema.properties.timeline.maxItems).toBeUndefined();
+  expect(schema.properties.missingInformation.maxItems).toBeUndefined();
 });
 
 test('next-step followup reuses fresh evidence while rechecking the tenant response boundary', async () => {

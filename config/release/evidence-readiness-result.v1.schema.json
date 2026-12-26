@@ -1,0 +1,206 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cernion.de/schemas/evidence-readiness-result.v1.json",
+  "title": "Evidence-Readiness and Klärfall result",
+  "description": "Result of one case built from its case file. It describes what is known and missing; it is no legal advice, no process approval and no offer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "formatVersion",
+    "generatedAt",
+    "mode",
+    "reference",
+    "purpose",
+    "state",
+    "evidence",
+    "blocker",
+    "nextAction",
+    "aging",
+    "meetings",
+    "closure",
+    "recommendation",
+    "history",
+    "audit",
+    "commercialBoundary"
+  ],
+  "definitions": {
+    "nullableString": { "type": ["string", "null"] },
+    "nullableDate": {
+      "type": ["string", "null"],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+    },
+    "evidenceItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "summary", "origin", "reliability", "capturedAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "summary": { "type": "string" },
+        "origin": { "type": "string" },
+        "reliability": { "type": "string" },
+        "capturedAt": { "$ref": "#/definitions/nullableString" },
+        "turn": { "type": ["integer", "null"] }
+      }
+    }
+  },
+  "properties": {
+    "format": { "const": "evidence-readiness-result" },
+    "formatVersion": { "type": "string", "pattern": "^1\\.\\d+\\.\\d+$" },
+    "generatedAt": { "type": "string" },
+    "mode": { "enum": ["synthetic", "internal_test", "pilot"] },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tenantRef", "caseRef"],
+      "properties": {
+        "tenantRef": { "type": "string", "description": "Anonymous digest, never the tenant id" },
+        "caseRef": { "type": "string", "description": "Anonymous digest, never the case id" }
+      }
+    },
+    "purpose": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "scope"],
+      "properties": {
+        "summary": { "type": "string" },
+        "scope": { "$ref": "#/definitions/nullableString" }
+      }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lifecycle", "lastSecuredStep", "targetState"],
+      "properties": {
+        "lifecycle": { "enum": ["open", "closed", "reopened"] },
+        "lastSecuredStep": { "$ref": "#/definitions/nullableString" },
+        "targetState": { "$ref": "#/definitions/nullableString" }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["present", "missing", "contradictions"],
+      "properties": {
+        "present": { "type": "array", "items": { "$ref": "#/definitions/evidenceItem" } },
+        "missing": { "type": "array", "items": { "type": "string" } },
+        "contradictions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "blocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class", "label"],
+      "properties": {
+        "class": { "$ref": "#/definitions/nullableString" },
+        "label": { "$ref": "#/definitions/nullableString" }
+      }
+    },
+    "nextAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "role", "reviewDay", "reviewDayKind"],
+      "properties": {
+        "action": { "$ref": "#/definitions/nullableString" },
+        "role": {
+          "$ref": "#/definitions/nullableString",
+          "description": "Readable function name, never an internal role identifier"
+        },
+        "reviewDay": { "$ref": "#/definitions/nullableDate" },
+        "reviewDayKind": { "enum": ["proposed", "named", "none"] }
+      }
+    },
+    "aging": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["openDays", "idleDays", "overdue"],
+      "properties": {
+        "openDays": { "type": ["integer", "null"], "minimum": 0 },
+        "idleDays": { "type": ["integer", "null"], "minimum": 0 },
+        "overdue": { "type": "boolean" }
+      }
+    },
+    "meetings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decisions", "openAssumptions"],
+      "properties": {
+        "decisions": { "type": "array", "items": { "type": "string" } },
+        "openAssumptions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "closure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ready", "criteria"],
+      "properties": {
+        "ready": { "type": "boolean" },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["criterion", "evidenced"],
+            "properties": {
+              "criterion": { "type": "string" },
+              "evidenced": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["internal", "value", "reason"],
+      "properties": {
+        "internal": { "const": true },
+        "value": { "enum": ["continue", "pivot", "park", "kill"] },
+        "reason": { "type": "string" }
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["turn", "event"],
+        "properties": {
+          "turn": { "type": ["integer", "null"] },
+          "event": { "type": "string" },
+          "reason": { "$ref": "#/definitions/nullableString" }
+        }
+      }
+    },
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stateTurn", "digest"],
+      "properties": {
+        "stateTurn": { "type": ["integer", "null"] },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "receiptRefs": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "commercialBoundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "legalAdvice",
+        "processApproval",
+        "productionPromise",
+        "impactPromise",
+        "price",
+        "offer"
+      ],
+      "properties": {
+        "legalAdvice": { "const": false },
+        "processApproval": { "const": false },
+        "productionPromise": { "const": false },
+        "impactPromise": { "const": false },
+        "price": { "const": null },
+        "offer": { "const": null }
+      }
+    }
+  }
+}

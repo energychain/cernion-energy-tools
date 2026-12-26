@@ -1,0 +1,188 @@
+'use strict';
+
+const turn = require('../src/workbench-companion-turn');
+
+const flows = [
+  {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'Anschlussakte',
+    description: 'Lädt Marktmeldungen und Verträge einer MaLo herunter.',
+    inputs: ['MaLo'],
+    connectionKey: 'rds / ||App',
+  },
+];
+const p = { tenantId: 't1', actorId: 'a1', roles: ['ROLE_CASE_WORKER'], clearance: [] };
+const situation = {
+  concern: 'Anschlussakte prüfen',
+  identifiers: [{ kind: 'MaLo', value: '50412345678' }],
+};
+const envelope = {
+  userRequest: 'Hol bitte die Anschlussakte zur MaLo 50412345678 und prüf die Marktmeldungen.',
+  channel: 'open-webui',
+  conversationId: 'conv-1',
+  openWebuiOrgId: 'org-1',
+  openWebuiUserId: 'u-1',
+};
+
+function context({ available = flows, createJob } = {}) {
+  const calls = [];
+  return {
+    calls,
+    ctx: {
+      broker: {
+        getLocalService: (name) =>
+          name === 'companion' ? { automatableFlows: async () => available } : null,
+      },
+      call: async (action, params) => {
+        calls.push({ action, params });
+        return createJob ? createJob(params) : { created: true, job: { id: 'j1' } };
+      },
+    },
+  };
+}
+const answer = (raw) => ({ generateStructured: jest.fn().mockResolvedValue(raw) });
+
+describe('companion flows started from a case', () => {
+  const previous = { ...process.env };
+  beforeEach(() => {
+    process.env.COMPANION_ENABLED = 'true';
+    delete process.env.COMPANION_CASE_JOBS;
+  });
+  afterAll(() => {
+    process.env = previous;
+  });
+
+  test('the chosen approved flow is queued with values taken from the case', async () => {
+    const { ctx, calls } = context();
+    const client = answer({
+      run: true,
+      flowId: flows[0].id,
+      values: [{ input: 'MaLo', value: '50412345678' }],
+      basis: 'Hol bitte die Anschlussakte',
+    });
+    const result = await turn.requestCompanionRun(
+      ctx,
+      {
+        p,
+        caseId: 'case-1',
+        situation,
+        caseState: null,
+        envelope,
+        documents: async () => ['Alt.pdf'],
+      },
+      client
+    );
+    expect(result.note).toBe(
+      'Ich habe im Companion den Ablauf „Anschlussakte“ für 50412345678 gestartet; sobald er durchgelaufen ist, liegen seine Unterlagen in diesem Fall und ich melde mich hier.'
+    );
+    expect(calls).toEqual([
+      {
+        action: 'companion.createJob',
+        params: expect.objectContaining({
+          caseId: 'case-1',
+          flowId: flows[0].id,
+          values: { MaLo: '50412345678' },
+          principal: p,
+          delivery: expect.objectContaining({ channel: 'open-webui', conversationId: 'conv-1' }),
+        }),
+      },
+    ]);
+    const [schema, prompt, options] = client.generateStructured.mock.calls[0];
+    expect(schema.properties.flowId.enum).toEqual(['', flows[0].id]);
+    const sent = JSON.parse(prompt);
+    expect(sent.references).toEqual(['50412345678']);
+    expect(sent.caseDocuments).toEqual(['Alt.pdf']);
+    expect(options).toMatchObject({ phase: 'companion_job', tenantId: 't1' });
+  });
+
+  test('a value that is no reference of the case starts nothing', async () => {
+    const { ctx, calls } = context();
+    const result = await turn.requestCompanionRun(
+      ctx,
+      {
+        p,
+        caseId: 'case-1',
+        situation,
+        envelope,
+      },
+      answer({
+        run: true,
+        flowId: flows[0].id,
+        values: [{ input: 'MaLo', value: '50499999999' }],
+        basis: 'x',
+      })
+    );
+    expect(result).toEqual({ note: '' });
+    expect(calls).toEqual([]);
+  });
+
+  test('without approved flows, without the switch or without a case no model call is made', async () => {
+    const client = answer({ run: false, flowId: '', values: [], basis: '' });
+    const none = context({ available: [] });
+    expect(
+      await turn.requestCompanionRun(none.ctx, { p, caseId: 'c', situation, envelope }, client)
+    ).toEqual({ note: '' });
+    process.env.COMPANION_CASE_JOBS = 'off';
+    const off = context();
+    expect(
+      await turn.requestCompanionRun(off.ctx, { p, caseId: 'c', situation, envelope }, client)
+    ).toEqual({ note: '' });
+    delete process.env.COMPANION_CASE_JOBS;
+    expect(
+      await turn.requestCompanionRun(
+        context().ctx,
+        { p, caseId: null, situation, envelope },
+        client
+      )
+    ).toEqual({ note: '' });
+    // A flow needing a value, but the case names no reference.
+    expect(
+      await turn.requestCompanionRun(
+        context().ctx,
+        { p, caseId: 'c', situation: { identifiers: [] }, envelope },
+        client
+      )
+    ).toEqual({ note: '' });
+    expect(client.generateStructured).not.toHaveBeenCalled();
+  });
+
+  test('the model may decide against a run; a repeated request is named, not queued again', async () => {
+    const { ctx, calls } = context();
+    expect(
+      await turn.requestCompanionRun(
+        ctx,
+        { p, caseId: 'c', situation, envelope },
+        answer({ run: false, flowId: '', values: [], basis: '' })
+      )
+    ).toEqual({ note: '' });
+    expect(calls).toEqual([]);
+    const repeated = context({
+      createJob: () => ({ created: false, reason: 'duplicate', job: {} }),
+    });
+    const result = await turn.requestCompanionRun(
+      repeated.ctx,
+      { p, caseId: 'c', situation, envelope },
+      answer({
+        run: true,
+        flowId: flows[0].id,
+        values: [{ input: 'MaLo', value: '50412345678' }],
+        basis: 'x',
+      })
+    );
+    expect(result.note).toMatch(/läuft bereits oder ist gerade gelaufen/);
+  });
+
+  test('masked or sensitive values never count as references', () => {
+    expect(
+      turn.caseReferences(
+        {
+          identifiers: [
+            { kind: 'MaLo', value: '[MASKED-1]' },
+            { kind: 'MaLo', value: '504' },
+          ],
+        },
+        { identifiers: [{ observedValue: 'DE0001' }] }
+      )
+    ).toEqual(['504', 'DE0001']);
+  });
+});
