@@ -44,6 +44,7 @@ test('a ranking of individual persons is refused before any lookup; aggregation 
       ...Router.settings,
       dbPath: path.join(directory, 'router'),
       eventsDbPath: path.join(directory, 'events'),
+      caseAuditDbPath: path.join(directory, 'case-audit'),
     },
   });
   const retrieval = jest.fn(() => ({ evidence: [], trace: [] }));

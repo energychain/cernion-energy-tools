@@ -29,6 +29,7 @@ describe('Personal Agent shadow hooks use real router and outbox', () => {
         ...Router.settings,
         dbPath: path.join(dir, 'state'),
         eventsDbPath: path.join(dir, 'events'),
+        caseAuditDbPath: path.join(dir, 'case-audit'),
       },
     });
     broker.createService({ name: 'capability-broker', actions: { recommend: () => ({}) } });

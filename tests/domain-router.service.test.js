@@ -34,6 +34,7 @@ describe('Domain Router #595 (real Moleculer + PouchDB)', () => {
         ...Router.settings,
         dbPath: path.join(dir, 'state'),
         eventsDbPath: path.join(dir, 'events'),
+        caseAuditDbPath: path.join(dir, 'case-audit'),
         knowledgeTimeoutMs: 25,
       },
     });
@@ -518,6 +519,7 @@ describe('Domain Router using production broker and receipt engines', () => {
         ...Router.settings,
         dbPath: path.join(dir, 'state'),
         eventsDbPath: path.join(dir, 'events'),
+        caseAuditDbPath: path.join(dir, 'case-audit'),
       },
     });
     broker.createService(require('../services/capability-broker.service'));

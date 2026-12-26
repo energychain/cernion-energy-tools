@@ -1,6 +1,7 @@
 'use strict';
 
 const { principal } = require('./domain-router-policy');
+const { rawContentAllowed } = require('./case-linking');
 
 async function readChatEvidence(ctx, selected, question, options = {}) {
   const p = principal(ctx);
@@ -23,7 +24,7 @@ async function readChatEvidence(ctx, selected, question, options = {}) {
       );
       if (!row || row.tenantId !== p.tenantId || row.hash !== selected.provenance.hash)
         throw new Error('Evidence changed');
-      origin = await chatEvidenceOrigin(ctx, row);
+      origin = await chatEvidenceOrigin(ctx, row, { audited: true });
       assertSelection(row, selected, p, origin);
       const result = await ctx.call('dataset.query', {
         id: row.id,
@@ -85,7 +86,7 @@ async function readChatEvidence(ctx, selected, question, options = {}) {
         row.hash !== selected.provenance.hash
       )
         throw new Error('Evidence changed');
-      origin = await chatEvidenceOrigin(ctx, row);
+      origin = await chatEvidenceOrigin(ctx, row, { audited: true });
       assertSelection(row, selected, p, origin);
       const parts = require('./tenant-document-knowledge').sections(row);
       const { normalizePhrase } = require('./function-resolver');
@@ -140,7 +141,45 @@ function assertSelection(row, selected, p, origin) {
     throw new Error('Evidence selection changed');
 }
 
-async function chatEvidenceOrigin(ctx, row) {
+// The origin case of an evidence row: its id and display reference. Candidate collection and
+// corrections need only this metadata, so another person's case is read summary-only without a
+// case-audit entry; a content read for an answer (readChatEvidence) passes audited and is
+// journaled once per read like any other read of another person's case.
+async function originCase(ctx, workbench, p, caseId, audited) {
+  if (audited) return workbench.loadVisibleCase(ctx, p, caseId);
+  const router = ctx.broker.getLocalService('domain-router');
+  if (!router) throw new Error('Domain Router unavailable');
+  const state = await router.loadCase(p, caseId, { summaryOnly: true });
+  if (!rawContentAllowed(p, state)) throw new Error('Case content not accessible');
+  return state;
+}
+
+// The cases a stored evidence reference points to: its own case, or the case of its conversation.
+async function caseIdsOfRef(workbench, p, ref) {
+  if (ref.caseId) return [ref.caseId];
+  if (!ref.conversationId) return [];
+  if (ref.channel) {
+    const conversation = await workbench.store.resolveConversation(
+      { tenantId: p.tenantId, client: ref.channel, conversationId: ref.conversationId },
+      { optional: true }
+    );
+    return [conversation?.cetCaseId].filter(Boolean);
+  }
+  // Older records did not retain the client; resolve only this tenant's conversation refs.
+  const prefix = `conversation:${encodeURIComponent(p.tenantId)}:`;
+  const page = await workbench.store.conversationsDb.allDocs({
+    startkey: prefix,
+    endkey: `${prefix}\uffff`,
+    include_docs: true,
+  });
+  return page.rows
+    .map(({ doc }) => doc)
+    .filter((doc) => doc.conversationId === ref.conversationId)
+    .map((doc) => doc.cetCaseId)
+    .filter(Boolean);
+}
+
+async function chatEvidenceOrigin(ctx, row, { audited = false } = {}) {
   const p = principal(ctx);
   const workbench = ctx.broker?.getLocalService?.('workbench');
   if (!workbench?.store) return {};
@@ -148,31 +187,8 @@ async function chatEvidenceOrigin(ctx, row) {
   let origin = { conversationId: refs.find((ref) => ref.conversationId)?.conversationId };
   for (const ref of refs) {
     try {
-      let caseIds = ref.caseId ? [ref.caseId] : [];
-      if (!caseIds.length && ref.conversationId) {
-        if (ref.channel) {
-          const conversation = await workbench.store.resolveConversation(
-            { tenantId: p.tenantId, client: ref.channel, conversationId: ref.conversationId },
-            { optional: true }
-          );
-          caseIds = [conversation?.cetCaseId].filter(Boolean);
-        } else {
-          // Older records did not retain the client; resolve only this tenant's conversation refs.
-          const prefix = `conversation:${encodeURIComponent(p.tenantId)}:`;
-          const page = await workbench.store.conversationsDb.allDocs({
-            startkey: prefix,
-            endkey: `${prefix}\uffff`,
-            include_docs: true,
-          });
-          caseIds = page.rows
-            .map(({ doc }) => doc)
-            .filter((doc) => doc.conversationId === ref.conversationId)
-            .map((doc) => doc.cetCaseId)
-            .filter(Boolean);
-        }
-      }
-      for (const caseId of new Set(caseIds)) {
-        const state = await workbench.loadVisibleCase(ctx, p, caseId);
+      for (const caseId of new Set(await caseIdsOfRef(workbench, p, ref))) {
+        const state = await originCase(ctx, workbench, p, caseId, audited);
         if (state.disposition === 'discarded') continue;
         const displayRef = await workbench.store.caseDisplayRef({ tenantId: p.tenantId, caseId });
         if (!origin.caseId) origin = { caseId, displayRef, conversationId: ref.conversationId };

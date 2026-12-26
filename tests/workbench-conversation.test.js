@@ -67,6 +67,7 @@ describe('Workbench understands, answers with evidence, and keeps the case in th
         ...Router.settings,
         dbPath: path.join(dir, 'state'),
         eventsDbPath: path.join(dir, 'events'),
+        caseAuditDbPath: path.join(dir, 'case-audit'),
         knowledgeTimeoutMs: 10,
       },
     });

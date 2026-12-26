@@ -531,6 +531,37 @@ test('origin-case visibility gates discovery and revalidates a previously visibl
   ).toHaveLength(1);
 });
 
+test("collecting evidence candidates from another person's case writes no case-audit entry; reading its content writes one", async () => {
+  await twoChats();
+  const colleague = meta('tenant-a', [], 'actor-b');
+  const observed = async () =>
+    (await app.router.eventsDb.allDocs({ include_docs: true })).rows.filter(
+      ({ doc }) => doc.kind === 'observed' && doc.actorId === 'actor-b'
+    ).length;
+  // The document came from a chat with a case; its origin is that case of actor-a.
+  const [selected] = await app.call(
+    'knowledge-rag.documentEvidenceCandidates',
+    { question: queries[1] },
+    colleague
+  );
+  await app.call('dataset.evidenceCandidates', { question: queries[1] }, colleague);
+  await app.call('knowledge-rag.documentEvidenceCandidates', { question: queries[1] }, colleague);
+  expect(selected?.sourceId).toBeTruthy();
+  expect(await observed()).toBe(0);
+  const read = await require('../src/tenant-evidence-read').readChatEvidence(
+    {
+      broker: app.broker,
+      meta: colleague,
+      params: { conversationId: 'colleague-chat' },
+      call: (name, input) => app.call(name, input, colleague),
+    },
+    selected,
+    queries[1]
+  );
+  expect(read.evidence).toHaveLength(1);
+  expect(await observed()).toBe(1);
+});
+
 test('a missing descriptor with no relevant source retains the empty-tenant response', async () => {
   mode = 'knowledge';
   const query = 'Welche Temperatur wurde im Depot West beobachtet?';
