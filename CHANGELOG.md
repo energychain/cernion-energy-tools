@@ -10,6 +10,24 @@ Aus einem Praxistest mit einem bilateralen Klärfall der Marktkommunikation:
 - **Skill-Auswahl im Fallverlauf.** Ein aus einem früheren Turn übernommener Skill, den die Suche erneut findet, wird zusammen mit den neuen Kandidaten noch einmal gegen das Anliegen geprüft. Ein lose passender Skill bleibt so nicht für den ganzen Fall stehen. Die Auswahlanweisung verlangt, dass Rolle, Team und Ablauf des Skills zum Anliegen passen.
 - **UTILMD-Codes lesbar.** Ein Codeverzeichnis nach dem BDEW-Anwendungshandbuch UTILMD Strom deutet die gängigen Qualifier einer UTILMD-Nachricht: Kategorie (BGM), Datumsarten (DTM), Absender und Empfänger (NAD), Lokationsarten (LOC) und Transaktionsgründe der Abmeldung (STS). Die Zusammenfassung einer UTILMD-Nachricht nennt damit Vorgang, Vertragsende, Transaktionsgrund und Marktlokation statt „Gesamtbetrag ungeklärt“. Die Quelle wird angegeben, mit dem Hinweis, die Fassung der Nachricht abzugleichen. Codes, die das Verzeichnis nicht nennt, bleiben ausdrücklich ungeklärt. Sie werden in der Marktkommunikations-Wissensbasis nachgeschlagen, jetzt parallel und mit einem Zeitrahmen, der für eine Antwort reicht.
 
+## Unreleased — Candidate collection without a coverage scan per case load
+
+- Prod turns on a tenant with a few hundred cases spent the whole stored-material budget (20 s,
+  fault `stored-material:timeout`) collecting candidates; `scopeCoreCandidatesMs` was never
+  written. Every case load (`domain-router` `loadCase`/`visibleStates`) paged through all
+  function-coverage documents of the tenant to compute a team relation (`teamActorIds`) that no
+  code reads: case visibility is decided by tenant and sensitivity clearance alone, and the
+  registry resolves every configured `caseVisibility` to `tenant`. The candidate sources load a
+  case per session row and per document/dataset origin, so the scan ran dozens to hundreds of
+  times per turn (about 33 ms CPU per load at 5,000 coverage documents, before PouchDB paging).
+- The team relation is now computed only for a `team` case visibility policy. The visibility
+  decision is unchanged for `own`, `team` and `tenant` (test compares every load, summary load and
+  listing against `visible()` and against the formerly computed team relation).
+- Candidate collection shows its parts in `phaseTimes` even when the budget ends: each source
+  (`scopeCore<Source>SourceMs`), the session sources' index, row reads and descriptor upkeep
+  (`scopeCoreCaseIndexMs`, `scopeCoreCaseRowsMs`, `scopeCoreCaseDescriptorMs`, same for memory)
+  and `scopeCoreCandidatesMs`. A named step still running at the budget end is written once with
+  its time up to then; later laps of that turn stay dropped as before.
 ## Unreleased — Confidence during a source outage and readable role names (RFP IR-005)
 
 - A practice check of the IR-005 safe state found two side findings: the case reported a
