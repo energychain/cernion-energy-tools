@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Antwortentwurf auch, wenn die Frage im laufenden Fall als Wissensfrage gelesen wird
+
+Nachspiel des Praxisfalls nach dem Klärfall-Paket: Das Verständnis las „Was soll ich nun antworten?“ einmal als Wissensfrage, und der Entwurf blieb aus. Ist ein Schreiben an das Gegenüber das Ergebnis und läuft ein Arbeitsfall, dessen Fallstand eine Aufgabe nennt, liefert CET den Entwurf jetzt trotzdem. Das Verständnis ist zudem angewiesen, eine solche Frage als Arbeitsaufgabe zu lesen. Die Fallfortschreibung kennt das heutige Datum, damit eine erst in diesem Turn genannte Frist schon als verstrichen gilt, etwa unter „Wert der Klärung“.
+
 ## Unreleased — Klärfälle: Antwortentwurf, Abschluss, Fristlage, Skill-Auswahl und UTILMD-Codes
 
 Aus einem Praxistest mit einem bilateralen Klärfall der Marktkommunikation:

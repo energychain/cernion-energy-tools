@@ -103,3 +103,35 @@ test('the due reply reading is the understanding’s, not the wording of the que
   expect(dueReplyDraft(dueSituation())).toBe(true);
   expect(dueReplyDraft(dueSituation(), 'bereits geliefert')).toBe(false);
 });
+
+// Practice replay 3: in a running case the understanding read "Was soll ich nun antworten?" as a
+// knowledge question; the running case keeps the due reply.
+test('in a running work case a question what to answer gets the draft even when read as knowledge', async () => {
+  llm.generateText.mockResolvedValue(JSON.stringify(reply));
+  const result = await answer({
+    situation: dueSituation({
+      turnKind: 'knowledge',
+      conversationShape: 'knowledge',
+      requestedAction: { description: '', draftRequested: false, externalEffect: false },
+    }),
+    message: 'Was soll ich nun antworten?',
+    followup: true,
+    nextStepOnly: true,
+    caseView: { workIntent: { task: 'Klärungsanfrage beantworten' } },
+    retrieval: { evidence: [] },
+    tenantId: 'synthetic',
+  });
+  const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
+  expect(prompt.turnInstruction).toContain('vollständigen Antwortentwurf an das Gegenüber');
+  expect(result.draft).toContain('bestätigen die Abmeldung');
+});
+
+test('without a running case a knowledge reading stays without draft', () => {
+  const knowledge = dueSituation({ turnKind: 'knowledge', conversationShape: 'knowledge' });
+  expect(dueReplyDraft(knowledge)).toBe(false);
+  expect(dueReplyDraft(knowledge, '', { workCase: true })).toBe(true);
+  expect(dueReplyDraft({ ...knowledge, turnKind: 'review' }, '', { workCase: true })).toBe(false);
+  expect(dueReplyDraft({ ...knowledge, outputKind: 'analysis' }, '', { workCase: true })).toBe(
+    false
+  );
+});

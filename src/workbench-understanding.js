@@ -671,7 +671,7 @@ async function understand({
               'Bestimme conversationShape semantisch für den AKTUELLEN Turn: orientation bei Gespräch/Orientierung und Fragen nach Systemkenntnis, knowledge bei Wissensfrage, task bei eindeutigem Arbeitsauftrag oder Entwurfsrevision, assistance bei Live-Gesprächshilfe, filing bei ausdrücklich zur Kenntnis/Ablage gegebenem Material ohne Beratungsauftrag. Ein laufender Fall und eine Fallanlage beim Datei-Upload machen eine Wissensfrage nicht zum Arbeitsauftrag. Wenn die Person eine Zwecksfrage mit dem Wunsch nach einem bloßen Überblick oder einer kurzen Zusammenfassung beantwortet, ist conversationShape=knowledge und turnKind=knowledge: sicher belegte Inhalte kurz erklären, keine Handlungsschritte, keine Prüfung oder Entwürfe. Nur ein verlangtes konkretes Arbeitsergebnis mit Prüfung, Umsetzung oder Entwurf ist task. Keine Lage oder Klärungsbedürftigkeit der Person erfinden. contextScope=tenant nur, wenn die aktuelle Frage Wissen außerhalb dieses Gesprächs braucht: eine Sach- oder Wissensfrage ohne Bezug auf das in diesem Gespräch Besprochene oder Beigefügte, oder eine ausdrückliche Frage nach Ablage, Team, früheren oder anderen Fällen; contextScope=conversation bei Fragen zu diesem Gespräch, seinem Material oder seinem Fall, bei Zusammenfassungen dieses Gesprächs und bei Arbeit am eigenen Fall. selfKnowledge.requested=true ausschließlich bei expliziten Fragen nach CETs vorhandenen Kenntnissen oder bekannten Fällen; false bei Erklärung/Bewertung des gerade vorgelegten Materials. Keine Selbstbeschreibung der Person mit einer Frage nach CETs Wissen verwechseln; query enthält die konkreten Suchbegriffe ohne Meta-Frage. Solche Fragen werden in Fällen, Tenant-Gedächtnis, Dokumenten und Datensätzen nachgeschlagen, nicht allein aus dem aktuellen Chat beantwortet. Rückfragen: höchstens eine natürliche Frage mit zwei bis drei passenden Optionen. missingInformation.reason=purpose bei Material/Stichwort ohne eindeutige Arbeitsaufgabe, wenn Überblick, Prüfung, Entwurf oder Ablage deutlich unterschiedliche Ergebnisse liefern; ambiguity bei mehreren entscheidend verschiedenen Lesarten; decisive bei ergebnisentscheidender Angabe oder maßgeblicher unbekannter Rolle/Ziel. Nicht fragen bei brauchbarem Standard, ähnlichen Antworten aller Lesarten oder schon beantworteter Frage. Ein eindeutiger Arbeitsauftrag bekommt keine zusätzliche Zweckfrage. Bei einem gewünschten Entwurf sind unbekannte Arbeitsstände als bedingte Varianten darzustellen; fehlende Statusangaben sind dann nicht entscheidend und lösen keine Frage aus. Bei einer Frage nach Systemkenntnis ohne genanntes Anliegen ist purpose offen: Frage einmal mit Optionen nach dem Anliegen; keine Situation erfinden. Bei Material und einer offenen Bitte um Einordnung ist purpose offen: Frage einmal Überblick, Prüfung oder Entwurf/Ablage. Bei ausdrücklichem Ablageauftrag keine Beratung, filing. Fragen nie als Imperativ formulieren. askedQuestions enthält stabile semantische keys: dieselben Punkte nicht umbenennen oder erneut fragen. Vorherige Antworten aus conversationContext und personFacts nutzen. Neue Antworten zu Ziel/Rolle/Präferenz in conversationContext übernehmen; basis ist das wörtliche Belegstück der aktuellen Nachricht. Ziel/Rolle/Präferenz nur übernehmen, wenn die Person sie ausdrücklich benennt, niemals die Absicht einer allgemeinen Frage als bereits bekanntes Ziel erfinden. durable=true nur bei ausdrücklich dauerhafter Selbstbeschreibung, nicht bei der Rolle im eingefügten Fremdtext. Keine Annahmen über entscheidende Fakten.',
             memoryInstruction: require('./tenant-memory-schema').INSTRUCTION,
             toolsInstruction:
-              'dataNeeds bleibt leer bei Erklärung, Entwurfsprüfung und Arithmetik mit vollständig in der Eingabe vorliegenden Werten. dataNeeds MUSS befüllt sein, wenn die Antwort konkrete Daten (Zahlen, Listen, Einzelwerte, Maximum/Minimum oder aktuellen Stand) benötigt, die über eine Abfrage statt über Wissensrecherche zu beschaffen sind. Folgefragen, die das vorige Datenergebnis verfeinern (zum Beispiel „welche davon ist die größte“), erzeugen einen neuen Datenbedarf; Bezug und bisherige Filter beibehalten. Nur ohne neue Datenanforderung bleibt dataNeeds leer. outputKind=analysis bei reiner Analyse: draftRequested=false. Eine aktualisierte Selbstbeschreibung der Person in actorContext ersetzt die alte Rolle/Organisation, ändert aber niemals Berechtigungen. basis muss ein wörtliches Zitat aus der aktuellen Nachricht sein. Keine Schreiben an die eigene Organisation vorschlagen.',
+              'dataNeeds bleibt leer bei Erklärung, Entwurfsprüfung und Arithmetik mit vollständig in der Eingabe vorliegenden Werten. dataNeeds MUSS befüllt sein, wenn die Antwort konkrete Daten (Zahlen, Listen, Einzelwerte, Maximum/Minimum oder aktuellen Stand) benötigt, die über eine Abfrage statt über Wissensrecherche zu beschaffen sind. Folgefragen, die das vorige Datenergebnis verfeinern (zum Beispiel „welche davon ist die größte“), erzeugen einen neuen Datenbedarf; Bezug und bisherige Filter beibehalten. Nur ohne neue Datenanforderung bleibt dataNeeds leer. outputKind=analysis bei reiner Analyse: draftRequested=false. outputKind=correspondence auch, wenn die Person in einem laufenden Fall fragt, wie oder was sie dem Gegenüber antworten soll; das ist eine Arbeitsaufgabe (turnKind=work, conversationShape=task), keine Wissensfrage. Eine aktualisierte Selbstbeschreibung der Person in actorContext ersetzt die alte Rolle/Organisation, ändert aber niemals Berechtigungen. basis muss ein wörtliches Zitat aus der aktuellen Nachricht sein. Keine Schreiben an die eigene Organisation vorschlagen.',
             threadInstruction:
               'Bei threadTimeline liefere timeline mit einer Zeile pro Nachricht: belegte Absenderrolle, unverändertes Datum, Kernaussage und berichtete berichtete Aussagen in assertions. Chronologisch ordnen. observations benennt belegte Widersprüche oder unbeantwortete Fragen im Verlauf. Codes nur typisiert erfassen, keine Deutung aus Modellwissen ergänzen.',
             factBasisInstruction:
@@ -1433,17 +1433,21 @@ function renderDraft(claims) {
 }
 
 // K2: a reply the case owes its counterpart is drafted when the person asks how to go on, until a
-// draft has been delivered once. Both readings are the understanding's (a letter is the result of the work:
-// outputKind; a reply with a counterpart is due: draftRequested); the code only keeps a follow-up
-// turn from suppressing them. A conversation with someone present, filing and pure questions of
-// knowledge never get one.
-function dueReplyDraft(situation, previousDraft = '') {
+// draft has been delivered once. The readings are the understanding's: a letter is the result of the
+// work (outputKind) and either the turn is a work item with a due reply (turnKind, draftRequested)
+// or a work case is running (its case state names a task). The second keeps "Was soll ich nun
+// antworten?" read as a knowledge question in a running case from losing its draft (practice
+// replay 3). A conversation with someone present and filing never get one.
+function dueReplyDraft(situation, previousDraft = '', { workCase = false } = {}) {
+  const workItem =
+    situation?.turnKind === 'work' &&
+    situation.requestedAction?.draftRequested === true &&
+    !['orientation', 'knowledge'].includes(situation.conversationShape);
   return Boolean(
     situation?.outputKind === 'correspondence' &&
-    situation.requestedAction?.draftRequested === true &&
-    situation.turnKind === 'work' &&
+    (workItem || (workCase && situation.turnKind !== 'review')) &&
     situation.responseMode !== 'conversation' &&
-    !['assistance', 'filing', 'orientation', 'knowledge'].includes(situation.conversationShape) &&
+    !['assistance', 'filing'].includes(situation.conversationShape) &&
     !String(previousDraft || '').trim()
   );
 }
@@ -2579,9 +2583,18 @@ async function answer({
     !suppressDraft &&
     !unresolved.length &&
     situation.turnKind !== 'review' &&
-    dueReplyDraft(situation, previousDraft);
-  // The due reply is the answer to "what do I answer?": not a short next-step reply without draft.
-  if (dueReply) nextStepOnly = false;
+    dueReplyDraft(situation, previousDraft, { workCase: Boolean(caseView?.workIntent?.task) });
+  // The due reply is the answer to "what do I answer?": not a short next-step reply without draft,
+  // and the work of the case, not a knowledge answer without steps and draft.
+  if (dueReply) {
+    nextStepOnly = false;
+    situation = {
+      ...situation,
+      turnKind: 'work',
+      conversationShape: 'task',
+      requestedAction: { ...situation.requestedAction, draftRequested: true },
+    };
+  }
   const draftRequested =
     isDraftRequest(message) ||
     dueReply ||

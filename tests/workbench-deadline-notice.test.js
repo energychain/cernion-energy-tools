@@ -169,3 +169,12 @@ describe('deadline status for every prompt that sees the case', () => {
     expect(CASE_VIEW_RULES.join(' ')).toContain('nie als noch einzuhaltendes Ziel');
   });
 });
+
+test('the case update knows today, so a deadline named in this turn is read as passed', async () => {
+  const { updateCaseState, createCaseState } = require('../src/case-state');
+  const llm = { generateStructured: jest.fn().mockResolvedValue({}) };
+  await updateCaseState(createCaseState(), { message: 'Frist 18.12.2026' }, { llm, now: NOW });
+  const payload = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+  expect(payload.today).toBe('2026-12-20');
+  expect(payload.instruction).toContain('liegt deadlineDate vor today');
+});
