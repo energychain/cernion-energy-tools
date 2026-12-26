@@ -124,6 +124,36 @@ describe('turn transcripts', () => {
     });
   });
 
+  test('a checks fallback names the rejecting rules as counts, never text', () => {
+    const doc = transcripts.transcriptOf({
+      p,
+      envelope,
+      response: {
+        ...response,
+        metadata: {
+          degraded: true,
+          degradedReason: 'artifact_filtered',
+          filterRules: {
+            'draft:salutation': 2,
+            'draft:completed_action': 4,
+            'Synthetischer Satz mit Inhalt': 1,
+            'draft:copies_evidence': 'viele',
+          },
+        },
+      },
+      build: 'cet-test',
+      at: '2026-12-10T10:00:00.000Z',
+      id: 'tt:tenant-a:f',
+      retentionDays: 14,
+    });
+    expect(doc.degraded).toEqual({
+      reason: 'artifact_filtered',
+      phase: '',
+      filters: { 'draft:salutation': 2, 'draft:completed_action': 4 },
+    });
+    expect(JSON.stringify(doc)).not.toContain('Synthetischer Satz');
+  });
+
   test('a partial delivery is kept as counts in the transcript and its summary', () => {
     const doc = transcripts.transcriptOf({
       p,

@@ -860,20 +860,21 @@ function buildOpenAiStreamChunks(response) {
     system_fingerprint: buildInfo().fingerprint,
   };
 
+  // Notices follow the answer; they get their own last content delta.
   const noticeBlock = response?.cernion?.result?.noticeBlock;
-  const prefix =
-    typeof noticeBlock === 'string' && noticeBlock && content.startsWith(noticeBlock)
-      ? noticeBlock + (content.startsWith(`${noticeBlock}\n\n`) ? '\n\n' : '')
-      : '';
-  const text = content.slice(prefix.length);
+  let suffix = '';
+  if (typeof noticeBlock === 'string' && noticeBlock && content.endsWith(noticeBlock))
+    suffix = content.endsWith(`\n\n${noticeBlock}`) ? `\n\n${noticeBlock}` : noticeBlock;
+  const text = content.slice(0, content.length - suffix.length);
   const delta = (value) => ({
     ...base,
     choices: [{ index: 0, delta: value, finish_reason: null }],
   });
   return [
-    delta({ role: 'assistant', ...(prefix ? { content: prefix } : {}) }),
+    delta({ role: 'assistant' }),
     // A pure tool-call answer gets no empty content delta; text keeps its frame before the calls.
     ...(text || !toolCalls.length ? [delta({ content: text })] : []),
+    ...(suffix ? [delta({ content: suffix })] : []),
     // One delta per call with its zero-based index; arguments stay the JSON string they are.
     ...toolCalls.map((call, index) =>
       delta({

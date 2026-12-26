@@ -10,6 +10,112 @@
   Grund bleibt nur, wenn sonst nichts vorliegt.
 - Die F-Nummern der gezeigten Einträge werden in einem Schritt aufgelöst; schlägt die Auflösung
   fehl, steht der Eintrag ohne F-Nummer da.
+## Unreleased — Hinweise stehen hinter der Antwort
+
+- „Hinweise für dich“ (neue Vorschläge, Übergaben, Hinweise zu anderen Fällen) stehen jetzt hinter
+  der Antwort statt davor. Die Person liest zuerst die Antwort auf ihre Frage. Das gilt für den
+  Chat, die OpenAI-kompatible Schnittstelle und das Streaming; dort kommen die Hinweise als
+  eigener letzter Textabschnitt.
+## Unreleased — Case audit journal: append-only, hash-chained trail per case (RFP FR-AUD-001)
+
+- New `src/case-audit-journal.js`: one append-only journal per case on the existing
+  `DecisionEvidenceAuditTrail` hash chain (no new hashing), in its own PouchDB
+  (`CET_CASE_AUDIT_DB_PATH`, default `./data/cet_case_audit_journal`) owned by the domain-router.
+  Each entry carries seq, time, case, tenant, category, actor, roles, object reference and
+  version, the versions in force and the readiness rule version at that moment, the outcome and
+  the previous and own hash. Categories: signal, classification, routing, evidence, correction,
+  correction_review, gate_decision, closing, closing_rejected.
+- Workbench changes are journaled before they are stored, a routed turn right after its state is
+  stored; a failed journal write fails the operation with 503 `CASE_AUDIT_UNAVAILABLE` (as the
+  case access audit does), it never passes silently. A routed turn journals the signal (first turn, a digest of the request, not its
+  text), the classification and the routing; evidence, corrections and their review are
+  journaled by the workbench actions.
+- Gate write-back: a resolved HITL item that names a case is journaled as gate_decision, and the
+  case's decision or triage request receives status, actor, time and reason; an approved or
+  rejected decision gate settles the decisions it named, so the readiness no longer stays at
+  decision. The workbench `hitl.item.resolved` handler now reads the event from its context
+  (it received the context, not the item, so project skill approvals were not applied either).
+- New `POST /api/workbench/cases/:caseId/close` (reason required, optional
+  `CET_CASE_CLOSE_ROLES`): 409 `WORKBENCH_CLOSE_BLOCKED` with the blockers and a closing_rejected
+  entry while a gate is open or a correction is unreviewed; otherwise a closing entry and the
+  case disposition `closed` (with actor, time, reason; discard is unchanged). A gate resolved
+  while its event was missed is reconciled from the HITL item at closing. Closed cases show the
+  status `closed`.
+- New `GET /api/workbench/cases/:caseId/audit` (same access as the case state): the ordered
+  entries and `verify` with `chainIntact`, `categoriesPresent`, `missingCategories`,
+  `referencesResolvable` and `unresolvedReferences`.
+- Evidence candidate collection reads the origin case of another person summary-only, without a
+  case-access audit entry per row and pass; reading that evidence for an answer still writes one.
+## Unreleased — Turn-Protokoll nennt die Prüfregeln hinter einer verworfenen Antwort
+
+- Scheiterte eine Antwort an den Antwortprüfungen (etwa ein verlangter Antwortbrief nach vier
+  Anläufen), stand im Turn-Protokoll nur „artifact_filtered“. Welche Prüfung den Entwurf verworfen
+  hatte, war nicht mehr nachvollziehbar. Das Turn-Protokoll führt jetzt unter `degraded.filters`
+  die auslösenden Regeln als „Feld:Regel“ mit Anzahl, höchstens 20 Einträge, ohne Antworttext.
+
+## Unreleased — Nächster Schritt im laufenden Fall bleibt beim Fall; Antwortvarianten mit Ergebnis und Begründung; Kollegen-Ton
+
+- In einem laufenden Fall bekam die Frage „Muss ich irgend etwas machen?“ die Antwort „Derzeit
+  wartet nichts auf dich“: Das Verständnis las sie auch als Frage, was auf die Person wartet, und
+  der Turn ging in den reinen Hinweis-Pfad. Eine Frage nach dem nächsten Schritt (followupKind
+  next_step) in einem Gespräch mit laufendem Fall wird jetzt als Fallturn beantwortet; neue
+  Hinweise kommen weiter mit. Ohne laufenden Fall bleibt die Antwort zu dem, was ansteht.
+- Ein fälliger Antwortentwurf mit bedingten Varianten bestand aus zwei fast gleichen
+  Zwischenbescheiden („befindet sich in Klärung“). Jede Variante teilt dem Gegenüber jetzt ein
+  Ergebnis mit und begründet es mit den belegten Angaben aus den Fallunterlagen; die Varianten
+  unterscheiden sich im Ergebnis, die besser gestützte steht zuerst. Ein Zwischenbescheid nur,
+  wenn die Unterlagen keine Einordnung erlauben, und dann mit dem, was schon feststeht.
+- Kollegen-Ton: Antworten lasen sich wie ein Prüfbericht (Hauptwortketten, Infinitiv-Schritte,
+  die wiederholte Frage vorneweg, Sätze über „vorliegende Abschnitte“, Kennungen in jedem Satz).
+  Die Antwortanweisung verlangt jetzt zuerst das Ergebnis oder die Einschätzung in einem Satz,
+  dann kurz warum, dann den Schritt der Person; kurze, aktive Sätze; Schritte als Sätze an die
+  Person; Kennungen im Chat nur, wo sie gebraucht werden. Entwürfe an Externe bleiben förmlich und
+  vollständig. Die Annahme steht als natürlicher Satz statt als feste Formel. Antworten aus
+  Dokumenten beginnen mit der Antwort und sprechen über den Inhalt, nicht über die Abschnitte.
+- „Wert der Klärung“ steht nur noch, wenn sich die Wirkung der Klärung tatsächlich ändert, nicht
+  bei jeder neuen Formulierung.
+- Die Eingangsbestätigung einer EDIFACT-Datei ohne Befunde sagt es in einfachen Worten: „Formal
+  ist die Datei in Ordnung: Aufbau, Pflichtsegmente und Summen passen. Eine vollständige fachliche
+  Prüfung ist das nicht.“
+## Unreleased — Companion: large files and screenshots get through, downloads outside a flow reach a case
+
+- A proxy in front of CET may refuse requests of 1 MB or more (HTTP 413). A companion flow then
+  stopped with "CET 413: Payload Too Large" as soon as a screenshot or a downloaded file was
+  larger. Files now reach a job in parts (`POST /api/companion/jobs/{jobId}/parts`, at most
+  700 KB base64 each). `POST /api/companion/jobs/{jobId}/files` puts them together with `uploadId`
+  and `parts`; small files can still go in the body. Parts are kept only until the file is together
+  or the job ends.
+- Files the person downloads in the companion outside a flow can now go into a case.
+  `GET /api/companion/cases` lists the person's own cases that are not discarded.
+  `POST /api/companion/cases/{caseId}/hand-overs` opens a hand-over job for one of them. The
+  companion sends the files with it and finishes it, and the case chat hears which files arrived.
+  A hand-over job is never offered to a companion as work. A colleague's case cannot be chosen;
+  the companion token needs no energy role for its own cases.
+
+## Unreleased — The case list shows the core status of each case (FR-UI-002)
+
+- `GET /api/workbench/cases` returned per case only title, domain, a status code
+  (active/waiting/discarded), severity, open events/tasks and time. Route, responsible function,
+  deadline, evidence gaps, next step and review boundary were only in the detail view
+  `GET /api/workbench/cases/:caseId/state`; an unknown deadline or an open responsibility did not
+  show in the list at all.
+- Each list item now carries a `core` block with seven facts and a short German `line`: status as
+  purpose-bound readiness ("bereit für …", level, allowed use, rule version), primary route and
+  responsible function (or "Owner Gap: Zuständigkeit ungeklärt"), deadline (or "ungeklärt", with
+  days left for a dated deadline), evidence gaps (count and up to three short labels), next step
+  (first open task with its function, else the first thing readiness needs) and review boundary
+  (pending human review and the actions blocked without approval). Unknown facts are named, never
+  left out.
+- The facts come from the same helpers as the detail view (`readinessOf`, `envelopeOf`,
+  `caseStateView`) and the priority list (`daysLeftOf`, `deadlineReason`, `hitlOf`), in the new
+  `src/case-core-status.js`; nothing is derived a second time.
+- The case states of a list page are read in one `allDocs` call (`WorkbenchStore.getCaseStates`),
+  not per row; the list timings log gets `coreStatesMs`. A row a viewer may only see as a summary
+  gets every fact as "nicht einsehbar" and its case state is not read.
+- All existing list fields stay unchanged; the OpenAPI list item schema gains `core`.
+## Unreleased — Antwortentwurf auch, wenn die Frage im laufenden Fall als Wissensfrage gelesen wird
+
+Nachspiel des Praxisfalls nach dem Klärfall-Paket: Das Verständnis las „Was soll ich nun antworten?“ einmal als Wissensfrage, und der Entwurf blieb aus. Ist ein Schreiben an das Gegenüber das Ergebnis und läuft ein Arbeitsfall, dessen Fallstand eine Aufgabe nennt, liefert CET den Entwurf jetzt trotzdem. Das Verständnis ist zudem angewiesen, eine solche Frage als Arbeitsaufgabe zu lesen. Die Fallfortschreibung kennt das heutige Datum, damit eine erst in diesem Turn genannte Frist schon als verstrichen gilt, etwa unter „Wert der Klärung“.
 
 ## Unreleased — Self-diagnosis: honest shares and trend
 

@@ -309,6 +309,56 @@ const caseSummarySchema = objectSchema({
   updatedAt: stringSchema('ISO timestamp'),
 });
 
+// The core status of a list row (RFP FR-UI-002): seven facts, each with a readable label; an
+// unknown fact reads "ungeklärt", a fact the viewer may not see reads "nicht einsehbar".
+const labelled = (description, properties = {}) =>
+  objectSchema({ label: stringSchema('Readable German label'), ...properties }, [], description);
+const caseCoreStatusSchema = objectSchema(
+  {
+    version: stringSchema('Core status schema version'),
+    contentVisible: booleanSchema('Whether the viewer may see the case content'),
+    caseStateAvailable: booleanSchema('Whether a stored case state backs the facts'),
+    status: labelled('Purpose-bound readiness', {
+      level: stringSchema('Readiness level'),
+      allowedUse: stringSchema('Use the case is ready for'),
+      ruleVersion: stringSchema('Readiness rules version'),
+    }),
+    route: labelled('Primary route and responsible function', {
+      primary: stringSchema('Primary route (responsible function)'),
+      responsibleFunction: stringSchema('Responsible function or explicit owner gap'),
+      ownerGap: booleanSchema('No responsible function named'),
+      provisional: booleanSchema('Route is provisional'),
+      decisionBy: arrayOf(stringSchema('Deciding function')),
+    }),
+    deadline: labelled('Deadline', {
+      known: booleanSchema('Whether a deadline is named'),
+      value: stringSchema('Deadline as named in the case'),
+      daysLeft: numberSchema('Calendar days left for a dated deadline'),
+    }),
+    evidenceGaps: labelled('Evidence gaps', {
+      count: numberSchema('Number of gaps'),
+      labels: arrayOf(stringSchema('Short gap label')),
+    }),
+    nextStep: labelled('Next step', {
+      source: stringSchema('task, readiness, none or restricted'),
+      role: stringSchema('Function needed for the step'),
+    }),
+    reviewBoundary: labelled('Review boundary', {
+      pending: arrayOf(
+        objectSchema({
+          kind: stringSchema('Pending human review kind'),
+          role: stringSchema('Role the review went to'),
+          label: stringSchema('Readable label'),
+        })
+      ),
+      blocked: arrayOf(stringSchema('Action blocked without human approval')),
+    }),
+    line: stringSchema('Short readable German core status line'),
+  },
+  [],
+  'Core status of the case (RFP FR-UI-002)'
+);
+
 const caseListItemSchema = objectSchema({
   caseId: stringSchema('CET case id'),
   title: stringSchema('UI title'),
@@ -318,6 +368,7 @@ const caseListItemSchema = objectSchema({
   pendingEvents: numberSchema('Unacknowledged event count'),
   severity: stringSchema('Highest UI severity'),
   updatedAt: stringSchema('ISO timestamp'),
+  core: caseCoreStatusSchema,
 });
 
 const schemas = {

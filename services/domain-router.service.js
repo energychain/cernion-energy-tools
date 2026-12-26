@@ -58,6 +58,7 @@ module.exports = {
     require('../src/shared-service-case-context'),
     require('../src/case-linking-mixin'),
     require('../src/case-continuation-mixin'),
+    require('../src/case-audit-journal').mixin,
     createPouchDbLifecycleMixin({
       defaultDbPath: './data/cet_case_state',
       dbPathEnvVar: 'CET_CASE_STATE_DB_PATH',
@@ -188,6 +189,26 @@ module.exports = {
         state.eventIntents = [];
         await this.saveState(p, state);
         return { discarded: true };
+      },
+    },
+    // The closing of a case (RFP FR-AUD-001): the caller checked the gates and journaled the
+    // closing; here only the disposition with actor, time and reason is set.
+    close: {
+      visibility: 'protected',
+      params: { cetCaseId: 'string', reason: { type: 'string', min: 3, max: 500 } },
+      async handler(ctx) {
+        const p = principal(ctx, ctx.params);
+        const state = await this.loadCase(p, ctx.params.cetCaseId);
+        if (state.disposition === 'discarded')
+          throw new Errors.MoleculerClientError('Case was discarded', 409);
+        if (state.disposition === 'closed') return { closed: true, closedAt: state.closedAt };
+        state.disposition = 'closed';
+        state.closedAt = new Date().toISOString();
+        state.closedBy = p.actorId;
+        state.closedReason = ctx.params.reason;
+        state.caseStateVersion++;
+        await this.saveState(p, state);
+        return { closed: true, closedAt: state.closedAt, caseStateVersion: state.caseStateVersion };
       },
     },
     classify: action(
@@ -723,6 +744,18 @@ module.exports = {
         ...evaluateEventTriggers(previous, state),
       ];
       await this.saveState(p, state);
+      // Journaled right after the state is stored (FR-AUD-001), so the journal adds no time between
+      // reading and storing the case (concurrent turns would conflict); a failed write fails the turn.
+      await this.appendCaseAudit(
+        p,
+        id,
+        require('../src/case-audit-journal').turnEvents({
+          first: !previous,
+          state,
+          classification,
+          request: input.userRequest,
+        })
+      );
       if (classification.transition.type === 'branch' && !input.knownContext.linkedProposalPending)
         await this.createBranch(p, state);
       const discovered = await this.discover(ctx, p, state);

@@ -59,6 +59,7 @@ test('three turns keep bounded incremental prompts, skip understanding for draft
       ...Router.settings,
       dbPath: path.join(directory, 'router'),
       eventsDbPath: path.join(directory, 'events'),
+      caseAuditDbPath: path.join(directory, 'case-audit'),
     },
   });
   const retrieval = jest.fn(() => ({
