@@ -339,7 +339,7 @@ test('generic #713 vocabulary never resolves a function by itself', () => {
   expect(resolveFunctions(generic).status).toBe('none');
 });
 
-test('AC-07: governance renderer prepends deferred block and leaves original content intact', async () => {
+test('governance renderer appends the deferred block after the answer and leaves it intact', async () => {
   const workbench = {
     responseText: 'Original.',
     noticeBlock: 'Hinweise für dich:\nV-1: Neuer Vorschlag – Function A.',
@@ -354,8 +354,8 @@ test('AC-07: governance renderer prepends deferred block and leaves original con
     call: jest.fn(async () => workbench),
   };
   const result = await openai.actions.chatCompletions.handler(ctx);
-  expect(result.choices[0].message.content.startsWith(`${workbench.noticeBlock}\n\n`)).toBe(true);
-  expect(result.choices[0].message.content).toContain('Original.');
+  expect(result.choices[0].message.content.endsWith(`\n\n${workbench.noticeBlock}`)).toBe(true);
+  expect(result.choices[0].message.content.startsWith('Original.')).toBe(true);
 });
 
 test('notices retain internal references only in structured items', () => {

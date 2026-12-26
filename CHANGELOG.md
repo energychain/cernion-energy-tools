@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Hinweise stehen hinter der Antwort
+
+- „Hinweise für dich“ (neue Vorschläge, Übergaben, Hinweise zu anderen Fällen) stehen jetzt hinter
+  der Antwort statt davor. Die Person liest zuerst die Antwort auf ihre Frage. Das gilt für den
+  Chat, die OpenAI-kompatible Schnittstelle und das Streaming; dort kommen die Hinweise als
+  eigener letzter Textabschnitt.
 ## Unreleased — Case audit journal: append-only, hash-chained trail per case (RFP FR-AUD-001)
 
 - New `src/case-audit-journal.js`: one append-only journal per case on the existing
