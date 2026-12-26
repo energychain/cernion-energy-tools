@@ -73,6 +73,11 @@ test('a due reply is drafted on "what do I answer?" in a later turn, with condit
     'begründet es mit den belegten Angaben aus den Fallunterlagen'
   );
   expect(prompt.turnInstruction).toContain('Zwischenbescheid ohne Ergebnis');
+  // Colleague tone: result first, plain sentences, no question echo, no talk about sources.
+  expect(prompt.instruction).toContain('Ton (bester Kollege)');
+  expect(prompt.instruction).toContain('Zuerst das Ergebnis oder deine Einschätzung in einem Satz');
+  expect(prompt.instruction).toContain('Wiederhole die Frage nicht');
+  expect(prompt.instruction).not.toContain('– sonst sag Bescheid');
   expect(prompt.nextStepInstruction).toBe('');
   expect(result.draft).toContain('keine Zuordnung bestand');
   expect(result.draft).toContain('bestätigen die Abmeldung');
