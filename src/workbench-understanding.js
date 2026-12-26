@@ -136,7 +136,7 @@ SITUATION_SCHEMA.properties.observations = strings;
 SITUATION_SCHEMA.properties.noticesRequested = {
   type: 'boolean',
   description:
-    'Die aktuelle Person fragt nach neuen Hinweisen, Neuigkeiten oder Mitteilungen für sie oder danach, was für sie selbst ansteht, auf sie wartet oder bei ihr noch offen ist (etwa eigene offene Freigaben oder Übergaben), auch ohne dass es neue Hinweise gibt. false, wenn sie nach dem nächsten Schritt in einem bestimmten Fall oder Gegenstand fragt, einen Arbeitsauftrag gibt oder allgemeine Nachrichten recherchiert.',
+    'Fragt nach Hinweisen oder was für sie selbst ansteht, auf sie wartet, auch ohne neue Hinweise; nicht nach dem nächsten Schritt in einem bestimmten Fall.',
 };
 SITUATION_SCHEMA.properties.risks = strings;
 SITUATION_SCHEMA.properties.dataQuestion = object(

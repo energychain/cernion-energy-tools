@@ -310,7 +310,7 @@ describe('handover notice in an ordinary Open WebUI chat turn', () => {
     const { description } = SITUATION_SCHEMA.properties.noticesRequested;
     // The answer lists what is still open, so the field covers it also without new notices.
     expect(description).toContain('was für sie selbst ansteht, auf sie wartet');
-    expect(description).toContain('auch ohne dass es neue Hinweise gibt');
+    expect(description).toContain('auch ohne neue Hinweise');
     // The next step of a named case stays a content turn.
     expect(description).toContain('nächsten Schritt in einem bestimmten Fall');
     expect(TURN_SCOPED_FIELDS).toContain('noticesRequested');
