@@ -7291,6 +7291,1342 @@
         "description": "Primary entrypoint for consumer-oriented queries regarding PV, balcony solar, dynamic tariffs, and §14a EnWG."
       }
     },
+    "/api/companion/screen/analyze": {
+      "post": {
+        "operationId": "companion_analyze",
+        "summary": "Read a shared application screen and propose one step (CET Companion)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "task",
+                  "image",
+                  "mimeType",
+                  "screen"
+                ],
+                "properties": {
+                  "task": {
+                    "type": "string",
+                    "enum": [
+                      "describe",
+                      "locate",
+                      "next_step",
+                      "describe_point",
+                      "instruct",
+                      "verify",
+                      "capture_state"
+                    ],
+                    "example": "locate"
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "byte",
+                    "description": "Base64 screenshot"
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp"
+                    ],
+                    "example": "image/png"
+                  },
+                  "screen": {
+                    "type": "object",
+                    "properties": {
+                      "width": {
+                        "type": "integer",
+                        "example": 1280
+                      },
+                      "height": {
+                        "type": "integer",
+                        "example": 800
+                      }
+                    }
+                  },
+                  "goal": {
+                    "type": "string",
+                    "example": "Öffne die Vertragssuche."
+                  },
+                  "target": {
+                    "type": "string",
+                    "example": "Menüpunkt 'Vertrag' in der Menüleiste"
+                  },
+                  "instruction": {
+                    "type": "string",
+                    "description": "describe: question; instruct: the chat message",
+                    "example": "Fülle das Feld Zählpunkt mit 12345 aus"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "type",
+                      "scroll"
+                    ],
+                    "description": "locate: type = find the input field itself, not its label; scroll = a point inside the scrollable content. describe_point: scroll = describe the scrolled area, not the entry under the point."
+                  },
+                  "expectation": {
+                    "type": "string",
+                    "description": "verify only: what should be visible",
+                    "example": "Im Feld „Zählpunkt“ steht genau „12345“."
+                  },
+                  "point": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "near": {
+                    "type": "object",
+                    "description": "locate only: where the element was when recorded (a hint)",
+                    "properties": {
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "history": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "knownStates": {
+                    "type": "array",
+                    "description": "capture_state only: known states of the connection",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string",
+                          "example": "Abrechnung: Vertragssuche"
+                        },
+                        "features": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "variants": {
+                          "type": "array",
+                          "description": "further feature lists the state was seen with",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "blockOpen": {
+                    "type": "boolean",
+                    "description": "instruct only: a block is currently being recorded"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/blocks": {
+      "post": {
+        "operationId": "companion_createBlock",
+        "summary": "Save a building block the user taught the CET Companion",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A block is a short list of steps between a start and an end screen state of one connection. Start and end are either an existing state (id) or a new one (name, features, description); a new state whose name already exists for the connection reuses that state, so blocks fit together through shared states. Steps carry target descriptions, not screen positions; typed values are literal text or a named variable asked for when the block runs. Passwords and screenshots are never stored. Blocks are not edited: saving under an existing name of the connection adds a new, inactive version (previousId names the active one to compare with); POST /blocks/compare compares two versions and POST /blocks/:id/activate makes one active. fromAnywhere marks a return path (Rückweg) that works from any screen, e.g. back to the main page; a new version keeps the mark of the previous one unless fromAnywhere is given.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionKey",
+                  "name",
+                  "start",
+                  "end",
+                  "steps"
+                ],
+                "properties": {
+                  "connectionKey": {
+                    "type": "string",
+                    "example": "rds.example.test / ||Abrechnung"
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Vertragssuche öffnen"
+                  },
+                  "description": {
+                    "type": "string",
+                    "example": "Öffnet die Vertragssuche über das Menü Vertrag."
+                  },
+                  "start": {
+                    "type": "object",
+                    "example": {
+                      "name": "Abrechnung: Startseite",
+                      "features": [
+                        "Menüleiste"
+                      ]
+                    }
+                  },
+                  "end": {
+                    "type": "object",
+                    "example": {
+                      "id": "0f9c2a1e-3b7d-4c55-9d1e-2a6b8c4d5e6f"
+                    }
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "action"
+                      ],
+                      "properties": {
+                        "action": {
+                          "type": "object",
+                          "example": {
+                            "type": "click"
+                          }
+                        },
+                        "target": {
+                          "type": "string",
+                          "example": "Menü 'Vertrag'"
+                        },
+                        "hint": {
+                          "type": "object",
+                          "example": {
+                            "x": 350,
+                            "y": 160,
+                            "width": 1280,
+                            "height": 800
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "companion_listBlocks",
+        "summary": "List the tenant's CET Companion blocks, optionally of one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every version is listed with version, active and the number of versions of its name; a companion shows the active ones.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/blocks/:id": {
+      "get": {
+        "operationId": "companion_getBlock",
+        "summary": "Get one CET Companion block with its start and end state",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "companion_deleteBlock",
+        "summary": "Delete a CET Companion block (its states stay for other blocks)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/blocks/:id/activate": {
+      "post": {
+        "operationId": "companion_activateBlock",
+        "summary": "Make one version of a CET Companion block the active one",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The other versions with the same name in the connection become inactive; they stay for later comparisons.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/blocks/:id/return-path": {
+      "post": {
+        "operationId": "companion_markReturnPath",
+        "summary": "Mark a CET Companion block as return path (Rückweg) or unmark it",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A return path works from any screen of the connection and ends in its end state, e.g. the main page. Its start state is not checked; it is skipped when the end state is already on screen and repeated (at most three rounds) until the end state is reached. Flows bridge a gap with it where it ends in the next block's start state, and a stuck flow can return with it. The mark applies to all versions of the block.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/blocks/compare": {
+      "post": {
+        "operationId": "companion_compareBlocks",
+        "summary": "Compare two recordings of a CET Companion block",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Shows where a block is imprecise: steps both recordings agree on are stable; a step whose target is described differently, sits elsewhere or types something else is unsharp; steps only one recording has are missing or added. Steps are aligned by action and recorded position; whether two different target descriptions mean the same element is judged by the language model. Also reports whether start and end state are the same.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "baseId",
+                  "candidateId"
+                ],
+                "properties": {
+                  "baseId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "candidateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/states": {
+      "get": {
+        "operationId": "companion_listStates",
+        "summary": "List the known screen states of one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "States are what blocks start and end in. The companion passes them to capture_state so a screen that was seen before is recognised as the same state.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/states/:id": {
+      "delete": {
+        "operationId": "companion_deleteState",
+        "summary": "Delete a screen state that no block uses any more",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/states/:id/merge": {
+      "post": {
+        "operationId": "companion_mergeState",
+        "summary": "Merge a duplicate screen state into another one of the same connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "For two states that describe the same screen (e.g. recorded twice under slightly different names). Every block version that starts or ends in the duplicate now uses the other state; the duplicate is deleted. Steps of the blocks are not changed.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "into"
+                ],
+                "properties": {
+                  "into": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/states/:id/variants": {
+      "post": {
+        "operationId": "companion_addStateVariant",
+        "summary": "Remember a further way a screen state looks",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "For a state the user confirmed although it was not recognised (e.g. a main page that sometimes shows a task list and sometimes not). The features of the screen as seen now are kept as a variant; capture_state then also recognises the state by them. At most 3 variants are kept (the newest); features only, no data values.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "features"
+                ],
+                "properties": {
+                  "features": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "example": [
+                      "Kopfzeile Hauptseite",
+                      "Menü Vertrag",
+                      "Reiter Start"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/states/:id/variants/forget": {
+      "post": {
+        "operationId": "companion_forgetVariants",
+        "summary": "Forget a learned variant of a screen state, or all of them",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "With features: forgets that variant (e.g. one remembered by mistake). Without: forgets all variants; the state is then recognised by its own features only.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "features": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/flows": {
+      "post": {
+        "operationId": "companion_createFlow",
+        "summary": "Save a flow: building blocks of one connection in a fixed order",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block. finish names a return path that runs after the last block and restores the origin (e.g. the main page); a later run whose screen already shows the start of a later block skips the blocks before it (result skipped).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionKey",
+                  "name",
+                  "blocks"
+                ],
+                "properties": {
+                  "connectionKey": {
+                    "type": "string",
+                    "example": "rds.example.test / ||Abrechnung"
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "Verträge eines Anschlusses herunterladen"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "example": [
+                      "Vertragssuche öffnen",
+                      "Zählpunkt suchen",
+                      "Verträge herunterladen"
+                    ]
+                  },
+                  "prepare": {
+                    "type": "string",
+                    "example": "Zum Desktop"
+                  },
+                  "finish": {
+                    "type": "string",
+                    "example": "Zur Hauptseite"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "companion_listFlows",
+        "summary": "List the flows of one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Each flow with its blocks (active versions), gaps, inputs and whether it may run automatically.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/flows/:id": {
+      "get": {
+        "operationId": "companion_getFlow",
+        "summary": "Get one flow with the steps of its active block versions",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "companion_deleteFlow",
+        "summary": "Delete a flow and its run log (its blocks stay)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/flows/:id/runs": {
+      "post": {
+        "operationId": "companion_startFlowRun",
+        "summary": "Start a run of a flow, by hand or automatically",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only after such a complete manual run of the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "manual",
+                      "auto"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "companion_listFlowRuns",
+        "summary": "Run log of a flow (newest first, without input values)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/flows/:id/runs/:runId/finish": {
+      "post": {
+        "operationId": "companion_finishFlowRun",
+        "summary": "Finish a flow run and record its outcome",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, allows automatic runs with the recorded pauses (each at most 10 minutes). The run log never contains input values.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status",
+                  "results"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "completed",
+                      "stopped",
+                      "failed"
+                    ]
+                  },
+                  "results": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "start_mismatch",
+                        "end_mismatch",
+                        "failed",
+                        "cancelled",
+                        "skipped"
+                      ]
+                    },
+                    "example": [
+                      "ok",
+                      "ok",
+                      "ok"
+                    ]
+                  },
+                  "pauses": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    "example": [
+                      [
+                        1200,
+                        3400
+                      ],
+                      [
+                        800
+                      ],
+                      [
+                        5200,
+                        900
+                      ]
+                    ]
+                  },
+                  "allConfirmed": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/sessions/:sessionId/steps": {
+      "post": {
+        "operationId": "companion_recordStep",
+        "summary": "Record a step in the CET Companion journal",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Journal of what was proposed, confirmed, rejected, executed or taken over by the user. Typed text and screenshots are never recorded.",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "proposed",
+                      "confirmed",
+                      "rejected",
+                      "executed",
+                      "user_took_over",
+                      "failed",
+                      "note"
+                    ],
+                    "example": "confirmed"
+                  },
+                  "action": {
+                    "type": "object",
+                    "example": {
+                      "type": "click"
+                    }
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "goal": {
+                    "type": "string"
+                  },
+                  "blockId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "companion_listSteps",
+        "summary": "Read the CET Companion journal of one session",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/jobs/next": {
+      "get": {
+        "operationId": "companion_nextJob",
+        "summary": "Claim the next job a case queued for this connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A case conversation in CET may start an approved (automatable) flow of this connection. Only the companion of the same person (its token issued for the CET person of the case conversation) claims the job: the oldest open one, holding the input values the case named, leased for 30 minutes. Asking also marks this person's companion as connected to the system, so the case can tell whether the job starts now. Answers { job: null } when nothing is waiting.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/jobs/:jobId/files": {
+      "post": {
+        "operationId": "companion_addJobFile",
+        "summary": "Hand a file the job downloaded over into its case",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The file is stored as an original of the tenant (same checks as the file channel: type, size, signature) and attached to the case as a readable document. A refused file is recorded with its reason; the job goes on. The answer says whether it was accepted.",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "contentBase64"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Marktmeldungen.xlsx"
+                  },
+                  "mimeType": {
+                    "type": "string"
+                  },
+                  "contentBase64": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/:jobId/finish": {
+      "post": {
+        "operationId": "companion_finishJob",
+        "summary": "Finish a job: the case chat hears how it went",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "done: the flow ran; failed: it stopped (note says where, without input values). The input values are removed from the job, and the case conversation gets a message naming the flow and the files handed over.",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "done",
+                      "failed"
+                    ]
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/company/companies": {
       "post": {
         "operationId": "company_create",
@@ -74425,6 +75761,67 @@
         "parameters": []
       }
     },
+    "/api/workbench/backlog": {
+      "get": {
+        "operationId": "workbench_caseBacklog",
+        "summary": "Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeClosed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
     "/api/workbench/activities": {
       "get": {
         "operationId": "workbench_activities_list",
@@ -75763,6 +77160,59 @@
         ]
       }
     },
+    "/api/workbench/cases/:caseId/evidence-readiness": {
+      "get": {
+        "operationId": "workbench_cases_evidenceReadiness",
+        "summary": "Evidence-Readiness result of a visible case: state, present and missing evidence, contradictions, blocker, one next action with role and review day, aging, meetings, closure readiness, history and audit digest; JSON and readable text",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/workbench/cases/:caseId/corrections": {
       "post": {
         "operationId": "workbench_cases_correct",
@@ -75915,6 +77365,87 @@
                 },
                 "required": [
                   "decision"
+                ]
+              },
+              "examples": {
+                "minimal": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workbench/cases/:caseId/evidence/:evidenceId/review": {
+      "post": {
+        "operationId": "workbench_cases_reviewEvidence",
+        "summary": "Confirm or reject one evidence item of a visible case with reason; recorded as a review event",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "decision": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "decision",
+                  "reason"
                 ]
               },
               "examples": {
@@ -76638,6 +78169,51 @@
           },
           {
             "name": "evidenceLimit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/api/workbench/input-clarifications": {
+      "get": {
+        "operationId": "workbench_inputClarifications_list",
+        "summary": "Open input clarifications of the visible cases with responsible function, next step, deadline and escalation (read-only)",
+        "tags": [
+          "Workbench"
+        ],
+        "responses": {
+          "200": {
+            "description": "Workbench response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant, actor, role or sensitivity denied"
+          },
+          "404": {
+            "description": "Workbench resource not found"
+          },
+          "409": {
+            "description": "Stale or conflicting mapping"
+          },
+          "422": {
+            "description": "Invalid workbench request"
+          }
+        },
+        "description": "CET-governed Workbench/Tenant-Gateway API for Open WebUI clients. Tokens stay server-side; CET remains case-state and governance authority.",
+        "parameters": [
+          {
+            "name": "limit",
             "in": "query",
             "required": false,
             "schema": {

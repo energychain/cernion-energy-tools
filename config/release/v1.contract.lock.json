@@ -1,0 +1,43 @@
+{
+  "contractId": "cet-release",
+  "major": 1,
+  "capabilities": [
+    "case_backlog_aging",
+    "case_steering_core",
+    "closure_gate_and_reopen",
+    "console_drift_inventory",
+    "console_entitlement_activation",
+    "console_guided_onboarding",
+    "console_provisioning_saga",
+    "console_suspend_reactivate",
+    "evidence_provenance",
+    "evidence_readiness_export",
+    "meeting_decisions",
+    "proposed_review_day"
+  ],
+  "roles": ["case_worker", "process_owner", "tenant_admin"],
+  "entitlements": ["evidence_readiness@1", "klaerfall_core@1"],
+  "endpoints": {
+    "actor_mappings": "GET /api/workbench/admin/mappings",
+    "case_backlog": "GET /api/workbench/backlog",
+    "case_list": "GET /api/workbench/cases",
+    "case_state": "GET /api/workbench/cases/:caseId/state",
+    "connect_usage": "GET /api/connect/usage",
+    "evidence_readiness_export": "GET /api/workbench/cases/:caseId/evidence-readiness",
+    "package_assignment_read": "GET /api/packages/assignment",
+    "package_assignment_write": "PUT /api/packages/assignments/:tenantId",
+    "token_list": "GET /api/tokens"
+  },
+  "operationStates": [
+    "active_verified",
+    "compensated",
+    "failed",
+    "intent_persisted",
+    "isolation_verified",
+    "outcome_unknown",
+    "preflight",
+    "provisioning",
+    "readback"
+  ],
+  "modes": ["dry_run", "internally_verified", "inventory_only", "production_activation_pending"]
+}

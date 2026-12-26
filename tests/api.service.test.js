@@ -1920,6 +1920,186 @@ describe('API Gateway Service', () => {
       }
     });
 
+    it('rejects anonymous approval-queue requests in every method (SEC-001)', async () => {
+      const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
+      const anonymous = [
+        { method: 'GET', url: '/api/hitl/items' },
+        { method: 'GET', url: '/api/hitl/items/item-1' },
+        { method: 'GET', url: '/api/hitl/summary?tenantId=default' },
+        { method: 'POST', url: '/api/hitl/items/item-1/approve' },
+      ];
+
+      for (const request of anonymous) {
+        const ctx = { meta: {} };
+        const req = {
+          headers: { 'x-tenant-id': 'default' },
+          query: {},
+          body: {},
+          params: {},
+          $params: {},
+          method: request.method,
+          url: request.url,
+        };
+
+        await expect(
+          apiRoute.onBeforeCall.call(
+            { logger: { debug: jest.fn(), warn: jest.fn() }, broker },
+            ctx,
+            apiRoute,
+            req,
+            {}
+          )
+        ).rejects.toMatchObject({ code: 401, type: 'AUTH_REQUIRED' });
+        expect(ctx.meta.tenantId).toBeUndefined();
+      }
+    });
+
+    it('needs a verified caller for audit, operator, backup, webhook and quota areas (SEC-001)', async () => {
+      const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
+      const requests = [
+        { method: 'GET', url: '/api/governance/getDecisionAuditTrail?entityId=e-1' },
+        { method: 'POST', url: '/api/governance/recordDecisionAudit' },
+        { method: 'GET', url: '/api/observability/logs' },
+        { method: 'GET', url: '/api/admin/backup/snapshots' },
+        { method: 'GET', url: '/api/webhooks' },
+        { method: 'GET', url: '/api/tenants/default/quotas' },
+        { method: 'GET', url: '/api/tenants/default/rate-limit-events' },
+        { method: 'POST', url: '/api/agent-persona/pruneResolutionAudits' },
+        { method: 'GET', url: '/api/hitl/summary' },
+        // The generic service route of a protected action, decided by the target action.
+        { method: 'GET', url: '/api/some-alias', action: 'backup-orchestrator.list' },
+        { method: 'GET', url: '/api/other-alias', action: 'tenant-quota.listEvents' },
+      ];
+      const callers = [{}, { authorization: 'Bearer not-a-cernion-token' }];
+
+      for (const request of requests) {
+        for (const headers of callers) {
+          const ctx = { meta: {} };
+          const req = {
+            headers: { 'x-tenant-id': 'default', ...headers },
+            query: {},
+            body: {},
+            params: {},
+            $params: {},
+            method: request.method,
+            url: request.url,
+            ...(request.action ? { $action: { name: request.action } } : {}),
+          };
+
+          await expect(
+            apiRoute.onBeforeCall.call(
+              { logger: { debug: jest.fn(), warn: jest.fn() }, broker },
+              ctx,
+              apiRoute,
+              req,
+              {}
+            )
+          ).rejects.toMatchObject({ code: 401, type: 'AUTH_REQUIRED' });
+          expect(ctx.meta.cernionToken).toBeUndefined();
+        }
+      }
+    });
+
+    it('opens operator views to support and platform administration only (SEC-001)', async () => {
+      const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
+      const run = async (roles, action) => {
+        const call = jest.fn(async (name) => {
+          if (name === 'token-manager.verify') {
+            return {
+              valid: true,
+              tokenId: 'token-ops',
+              scope: 'full-access',
+              scopes: ['full-access'],
+              tenantId: 'tenant-ops',
+              userId: 'user-ops',
+              roles,
+            };
+          }
+          return {};
+        });
+        const ctx = { meta: {} };
+        const req = {
+          headers: { authorization: 'Bearer ck_ops_token' },
+          query: {},
+          body: {},
+          params: {},
+          $params: {},
+          method: 'GET',
+          url: '/api/observability/logs',
+          $action: { name: action },
+        };
+        await apiRoute.onBeforeCall.call(
+          { logger: { debug: jest.fn(), warn: jest.fn(), info: jest.fn() }, broker: { call } },
+          ctx,
+          apiRoute,
+          req,
+          {}
+        );
+        return ctx;
+      };
+
+      await expect(run(['ROLE_TENANT_ADMIN'], 'observability.logs')).rejects.toMatchObject({
+        code: 403,
+        type: 'ROLE_REQUIRED',
+      });
+      await expect(run(['ROLE_ADMIN'], 'observability.logs')).resolves.toBeTruthy();
+      await expect(run(['ROLE_TENANT_ADMIN'], 'webhooks.list')).resolves.toBeTruthy();
+    });
+
+    it('answers anonymous requests outside the open entry points with 401 under enforce', async () => {
+      const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
+      const previous = process.env.CET_ANONYMOUS_API_MODE;
+      process.env.CET_ANONYMOUS_API_MODE = 'enforce';
+      try {
+        const req = {
+          headers: {},
+          query: {},
+          body: {},
+          params: {},
+          $params: {},
+          method: 'GET',
+          url: '/api/eic-codes/search?q=x',
+          $action: { name: 'eic-codes.search' },
+        };
+        await expect(
+          apiRoute.onBeforeCall.call(
+            { logger: { debug: jest.fn(), warn: jest.fn(), info: jest.fn() }, broker },
+            { meta: {} },
+            apiRoute,
+            req,
+            {}
+          )
+        ).rejects.toMatchObject({ code: 401, type: 'AUTH_REQUIRED' });
+      } finally {
+        if (previous === undefined) delete process.env.CET_ANONYMOUS_API_MODE;
+        else process.env.CET_ANONYMOUS_API_MODE = previous;
+      }
+    });
+
+    it('keeps an unverified token usable outside the protected areas', async () => {
+      const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
+      const ctx = { meta: {} };
+      const req = {
+        headers: { authorization: 'Bearer upstream-token' },
+        query: {},
+        body: {},
+        params: {},
+        $params: {},
+        method: 'GET',
+        url: '/api/eic-codes/search?q=x',
+        $action: { name: 'eic-codes.search' },
+      };
+
+      await apiRoute.onBeforeCall.call(
+        { logger: { debug: jest.fn(), warn: jest.fn() }, broker },
+        ctx,
+        apiRoute,
+        req,
+        {}
+      );
+      expect(ctx.meta.cernionToken).toBe('upstream-token');
+    });
+
     it('should keep token verification endpoint open for token payload verification', async () => {
       const apiRoute = ApiService.settings.routes.find((r) => r.path === '/api');
       const ctx = { meta: {} };

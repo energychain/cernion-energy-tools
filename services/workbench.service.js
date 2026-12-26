@@ -149,12 +149,25 @@ function caseListPage(states, params, { eventSummary, taskSummary }) {
 }
 
 // A role list from the environment restricts an action; without it every authenticated role may.
-function allowedRole(p, envVar) {
-  const allowed = String(process.env[envVar] || '')
+const rolesFrom = (envVar) =>
+  String(process.env[envVar] || '')
     .split(',')
     .map((role) => role.trim())
     .filter(Boolean);
+function allowedRole(p, envVar) {
+  const allowed = rolesFrom(envVar);
   return !allowed.length || (p.roles || []).some((role) => allowed.includes(role));
+}
+// Evidence reviews (RFP FR-EVI-003) follow their own role list, else the correction review's.
+const evidenceReviewRolesVar = () =>
+  rolesFrom('CET_EVIDENCE_REVIEW_ROLES').length
+    ? 'CET_EVIDENCE_REVIEW_ROLES'
+    : 'CET_CORRECTION_REVIEW_ROLES';
+// The role under which a person acts: the first of their roles the list allows, else the first.
+function authorisingRole(p, envVar) {
+  const allowed = rolesFrom(envVar);
+  const roles = p.roles || [];
+  return roles.find((role) => allowed.includes(role)) || roles[0] || '';
 }
 // Explicit opt-in to the closed scalar case/ToolRun inspector projections (#660).
 const toolRunViewParams = { view: { type: 'enum', values: [INSPECTOR_VIEW], optional: true } };
@@ -253,6 +266,32 @@ module.exports = {
           .call('org-model.current', {}, { meta: ctx.meta })
           .catch(() => null);
         return require('../src/case-priorities').priorities(docs, { model: current?.model });
+      }
+    ),
+    // Backlog and aging (Klärfall-Kern VL-26): age, idle time, blocker, overdue review days and
+    // lifecycle per case and per responsible role; no persons.
+    caseBacklog: action(
+      'GET /backlog',
+      'Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        if (!require('../src/pilot-metrics').mayReadMetrics(p.roles))
+          throw new Errors.MoleculerClientError(
+            'The backlog requires a management role',
+            403,
+            'WORKBENCH_FORBIDDEN'
+          );
+        const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+        return require('../src/case-backlog').backlog(docs, {
+          role: ctx.params.role || '',
+          includeClosed: ctx.params.includeClosed === true || ctx.params.includeClosed === 'true',
+          limit: Number(ctx.params.limit) || 50,
+        });
+      },
+      {
+        role: { type: 'string', optional: true, max: 120 },
+        includeClosed: { type: 'boolean', optional: true, convert: true },
+        limit: { type: 'number', optional: true, convert: true, integer: true, min: 1, max: 500 },
       }
     ),
     'activities.list': action(
@@ -689,6 +728,11 @@ module.exports = {
           ruleRefs: state.ruleRefs || [],
           triageRequest: state.triageRequest || null,
           decisionRequest: state.decisionRequest || null,
+          // RFP FR-INT-005: every input issue with its original reference; open ones with their
+          // clarification path, resolved ones with the version that resolved them.
+          inputClarifications: require('../src/input-clarification').inputRecord(state, {
+            route: caseState.envelopeOf(state).route,
+          }),
           // RFP IR-005: sources that failed and have not answered since, with their retries.
           sourceOutages: state.sourceOutages || [],
           // RFP FR-INT-004: evidence, claims and corrections with their layer (extraction,
@@ -697,6 +741,29 @@ module.exports = {
         };
       },
       { caseId: 'string' }
+    ),
+    // Release contract v1: the Evidence-Readiness result of a visible case, built only from its
+    // case file (JSON and a readable rendering). No prices, no legal statement, no approval.
+    'cases.evidenceReadiness': action(
+      'GET /cases/:caseId/evidence-readiness',
+      'Evidence-Readiness result of a visible case: state, present and missing evidence, contradictions, blocker, one next action with role and review day, aging, meetings, closure readiness, history and audit digest; JSON and readable text',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        await this.loadVisibleCase(ctx, p, ctx.params.caseId);
+        const doc = await this.store.getCaseStateDoc({
+          tenantId: p.tenantId,
+          caseId: ctx.params.caseId,
+        });
+        if (!doc)
+          throw new Errors.MoleculerClientError('Case state not found', 404, 'WORKBENCH_NOT_FOUND');
+        const readiness = require('../src/evidence-readiness');
+        const result = readiness.evidenceReadinessResult(doc, { mode: ctx.params.mode });
+        return { result, markdown: readiness.renderMarkdown(result) };
+      },
+      {
+        caseId: 'string',
+        mode: { type: 'enum', values: ['synthetic', 'internal_test'], optional: true },
+      }
     ),
     // A person corrects a classification field of a case (RFP FR-UI-004): with a structured
     // reason and a preview of what it changes; the original stays in the history, and learning
@@ -797,6 +864,47 @@ module.exports = {
         note: { type: 'string', optional: true, max: 500 },
       }
     ),
+    // A person confirms or rejects one evidence item of a case (RFP FR-EVI-003), with reason; the
+    // review is its own event (who, roles, when, fingerprint of the content) in the case record.
+    'cases.reviewEvidence': action(
+      'POST /cases/:caseId/evidence/:evidenceId/review',
+      'Confirm or reject one evidence item of a visible case with reason; recorded as a review event',
+      async function (ctx) {
+        const envVar = evidenceReviewRolesVar();
+        const { p, state } = await correctionTarget(this, ctx, envVar);
+        const caseState = require('../src/case-state');
+        let next;
+        try {
+          next = caseState.reviewEvidenceItem(state, {
+            evidenceId: ctx.params.evidenceId,
+            decision: ctx.params.decision,
+            reason: ctx.params.reason,
+            actorId: p.actorId,
+            roles: p.roles,
+            role: authorisingRole(p, envVar),
+          });
+        } catch (error) {
+          const status = error.code === 'EVIDENCE_NOT_FOUND' ? 404 : 409;
+          throw new Errors.MoleculerClientError(
+            error.message,
+            status,
+            error.code || 'WORKBENCH_CONFLICT'
+          );
+        }
+        await saveCorrectedState(this, p, ctx.params.caseId, next);
+        const review = next.evidenceReviews.at(-1);
+        const item = caseState
+          .provenanceOf(next)
+          .evidence.find((row) => row.id === ctx.params.evidenceId);
+        return { caseId: ctx.params.caseId, review, evidence: item };
+      },
+      {
+        caseId: 'string',
+        evidenceId: { type: 'string', min: 1, max: 20 },
+        decision: { type: 'enum', values: ['confirmed', 'rejected'] },
+        reason: { type: 'string', min: 3, max: 500 },
+      }
+    ),
     // Rules learned from approved corrections (src/correction-learning.js), for the tenant's
     // administration: read with origin and status, and taken out of use.
     'caseRules.list': action(
@@ -883,6 +991,62 @@ module.exports = {
         ...caseParams,
         ...toolRunViewParams,
         evidenceLimit: { type: 'number', optional: true, convert: true, integer: true, min: 1 },
+      }
+    ),
+    // Open input clarifications across the cases the caller may see (RFP FR-INT-005): reason,
+    // next step, responsible function or the gap, deadline, whether it has passed and the
+    // escalation. Read-only; the same visibility as the case list, cases whose content the caller
+    // may not read are left out.
+    'inputClarifications.list': action(
+      'GET /input-clarifications',
+      'Open input clarifications of the visible cases with responsible function, next step, deadline and escalation (read-only)',
+      async function (ctx) {
+        const p = principal(ctx, ctx.params);
+        const visible = new Map(
+          (await this.visibleDomainStates(p))
+            .filter((state) => rawContentAllowed(p, state))
+            .map((state) => [state.cetCaseId, state])
+        );
+        const inputs = require('../src/input-clarification');
+        const now = Date.now();
+        const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+        const cases = docs
+          .filter((doc) => visible.has(doc.caseId))
+          .map((doc) => ({
+            state: visible.get(doc.caseId),
+            rows: inputs.caseClarifications(doc.caseState, { now }),
+          }))
+          .filter((entry) => entry.rows.length);
+        const router = this.broker.getLocalService('domain-router');
+        const items = await Promise.all(
+          cases.map(async ({ state, rows }) => {
+            if (state.actorId !== p.actorId) await router.auditCaseAccess(p, state);
+            const displayRef = await this.store.existingDisplayRef({
+              tenantId: p.tenantId,
+              caseId: state.cetCaseId,
+            });
+            return rows.map((row) => ({ caseId: state.cetCaseId, displayRef, ...row }));
+          })
+        );
+        const limit = Number(ctx.params.limit) || 100;
+        return {
+          items: items
+            .flat()
+            .sort((a, b) => String(a.dueAt || '\uffff').localeCompare(String(b.dueAt || '\uffff')))
+            .slice(0, limit),
+          generatedAt: new Date(now).toISOString(),
+        };
+      },
+      {
+        limit: {
+          type: 'number',
+          optional: true,
+          convert: true,
+          integer: true,
+          min: 1,
+          max: 200,
+          default: 100,
+        },
       }
     ),
     'cases.list': action(
@@ -2422,9 +2586,10 @@ module.exports = {
   events: {
     'hitl.item.resolved': {
       async handler(ctx) {
-        // A decision on a learned project check (RFP FR-AUD-003); behaviour unchanged here.
+        // A decision on a learned project check (RFP FR-AUD-003): only on the item requested for
+        // that check, by the approving role, in its tenant.
         try {
-          await require('../src/project-skill-learning').decideApproval(this.broker, ctx);
+          await require('../src/project-skill-learning').decideApproval(this, ctx.params);
         } catch (error) {
           this.logger?.warn?.(`Project skill approval decision failed: ${error.message}`);
         }
@@ -2485,6 +2650,14 @@ module.exports = {
     async caseMetricsEvidence(p) {
       const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
       return require('../src/pilot-metrics').metricsEvidence(docs, p.roles || []);
+    },
+    // The backlog as chat evidence (Klärfall-Kern VL-26); figures for management roles only.
+    async caseBacklogEvidence(p, role) {
+      const docs = await this.store.listCaseStates({ tenantId: p.tenantId });
+      return require('../src/case-backlog').backlogEvidence(docs, p.roles || [], {
+        role,
+        mayRead: require('../src/pilot-metrics').mayReadMetrics,
+      });
     },
     safeUserContext(profile) {
       if (!profile) return null;

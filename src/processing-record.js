@@ -19,6 +19,10 @@ const PHASES = Object.freeze({
     component: 'src/workbench-understanding.js',
   },
   turn_action: { step: 'Art der Eingabe erkennen', component: 'src/workbench-turn-action.js' },
+  companion_job: {
+    step: 'Companion-Ablauf für den Fall wählen',
+    component: 'src/workbench-companion-turn.js',
+  },
   case_update: { step: 'Fallzustand fortschreiben', component: 'src/case-state.js' },
   case_review: { step: 'Prüfung der Antwort', component: 'src/case-state.js' },
   case_artifact: { step: 'Ergebnisdokument des Falls', component: 'src/case-state.js' },

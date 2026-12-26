@@ -1,0 +1,105 @@
+'use strict';
+// K2/K3 (practice test, bilateral clarification): a reply the case owes its counterpart is drafted
+// when the person asks in a later turn how or what to answer, until a draft has been delivered.
+jest.mock('../src/llm-client', () => ({ generateText: jest.fn(), generateStructured: jest.fn() }));
+const llm = require('../src/llm-client');
+const { answer, dueReplyDraft } = require('../src/workbench-understanding');
+
+const claim = (text, extra = {}) => ({
+  text,
+  origin: 'model',
+  supported: 'model',
+  specific: false,
+  completedAction: false,
+  evidenceIds: [],
+  ...extra,
+});
+const dueSituation = (overrides = {}) => ({
+  concern: 'Ein Marktpartner verlangt eine Antwort auf eine Klärungsanfrage.',
+  situation: '',
+  participants: ['Synthetischer Netzbetreiber', 'Synthetischer Lieferant'],
+  identifiers: [],
+  deadlines: [],
+  hypotheses: [],
+  missingInformation: [],
+  requestedAction: {
+    description: 'Klärungsanfrage beantworten',
+    draftRequested: true,
+    externalEffect: false,
+  },
+  turnKind: 'work',
+  followupKind: 'next_step',
+  outputKind: 'correspondence',
+  retrievalTerms: [],
+  conversationShape: 'task',
+  ...overrides,
+});
+const reply = {
+  interpretation: [claim('Die Antwort hängt vom Grund der Ablehnung ab.')],
+  expectation: [],
+  nextSteps: [
+    claim('Prüfe in der Vorgangsansicht den Ablehnungsgrund der synthetischen Meldung.'),
+    claim('Danach die passende Variante durch die zuständige Funktion freigeben und versenden.'),
+  ],
+  draft: [
+    claim(
+      'Guten Tag, die Abmeldung wurde abgelehnt, weil keine Zuordnung bestand. Freundliche Grüße',
+      {
+        condition: 'die Prüfung keine Zuordnung zeigt',
+      }
+    ),
+    claim('Guten Tag, wir bestätigen die Abmeldung zum genannten Termin. Freundliche Grüße', {
+      condition: 'die Prüfung eine Zuordnung zeigt',
+    }),
+  ],
+};
+beforeEach(() => jest.resetAllMocks());
+
+test('a due reply is drafted on "what do I answer?" in a later turn, with conditional variants', async () => {
+  llm.generateText.mockResolvedValue(JSON.stringify(reply));
+  const result = await answer({
+    situation: dueSituation(),
+    message: 'Was soll ich nun antworten?',
+    followup: true,
+    nextStepOnly: true,
+    retrieval: { evidence: [] },
+    tenantId: 'synthetic',
+  });
+  const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
+  expect(prompt.turnInstruction).toContain('vollständigen Antwortentwurf an das Gegenüber');
+  expect(prompt.turnInstruction).toContain('Weg zum Abschluss');
+  expect(prompt.nextStepInstruction).toBe('');
+  expect(result.draft).toContain('keine Zuordnung bestand');
+  expect(result.draft).toContain('bestätigen die Abmeldung');
+  expect(result.responseText).toContain('Entwurf:');
+});
+
+test('once a draft was delivered, a next-step question stays short', async () => {
+  llm.generateText.mockResolvedValue(JSON.stringify({ ...reply, draft: [] }));
+  const result = await answer({
+    situation: dueSituation(),
+    message: 'Und jetzt?',
+    followup: true,
+    nextStepOnly: true,
+    previousDraft: 'Guten Tag, wir bestätigen die Abmeldung.',
+    retrieval: { evidence: [] },
+    tenantId: 'synthetic',
+  });
+  const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
+  expect(prompt.nextStepInstruction).toContain('draft muss [] bleiben');
+  expect(result.draft).toBe('');
+});
+
+test.each([
+  ['analysis', { outputKind: 'analysis' }],
+  ['a conversation with someone present', { conversationShape: 'assistance' }],
+  ['no reply due', { requestedAction: { description: 'x', draftRequested: false } }],
+  ['a review', { turnKind: 'review' }],
+])('no due reply draft for %s', (_label, overrides) => {
+  expect(dueReplyDraft(dueSituation(overrides))).toBe(false);
+});
+
+test('the due reply reading is the understanding’s, not the wording of the question', () => {
+  expect(dueReplyDraft(dueSituation())).toBe(true);
+  expect(dueReplyDraft(dueSituation(), 'bereits geliefert')).toBe(false);
+});
