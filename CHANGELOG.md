@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Self-diagnosis: honest shares and trend
+
+- The share of turns in the weekly self-diagnosis no longer exceeds 100 %. Check rules count
+  affected turns, once per turn, when each failure signal names its turn (`failure-signals.window`
+  now returns a turn number valid only within one answer, never the turn reference); signals
+  without a turn are counted as signals with no share and a rate per turn (`perTurn`) instead.
+- The trend no longer compares against a partly recorded previous week. When its oldest recorded
+  turn starts more than one day after its start, or its signals name more turns than were
+  recorded, the report says `baselineComplete: false` and the trend is `no_baseline`. With
+  comparable turn counts the trend follows the counts. The proposal step receives the corrected
+  values.
 ## Unreleased — Open items also in the first turn about one's own pending work
 
 - A person with three open approvals (deadline 29.12.) and no unread notice asked "Guten Morgen.
