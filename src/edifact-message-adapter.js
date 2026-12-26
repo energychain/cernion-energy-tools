@@ -202,7 +202,7 @@ function parseMessage(message, separators, findings) {
   };
 }
 
-const CODE_TAGS = ['BGM', 'DTM', 'NAD', 'MOA', 'QTY', 'LOC', 'ERC', 'STS', 'CCI'];
+const CODE_TAGS = new Set(['BGM', 'DTM', 'NAD', 'MOA', 'QTY', 'LOC', 'ERC', 'STS', 'CCI']);
 
 // K6: the meaning of a qualifier from the format's own code list (EDI@Energy application handbook),
 // for the message type it stands in; a code the list does not name stays unresolved.
@@ -330,7 +330,7 @@ function parse(text, name) {
   }
   const codes = new Map();
   for (const message of messages)
-    for (const s of message.segments.filter((s) => CODE_TAGS.includes(s.tag))) {
+    for (const s of message.segments.filter((s) => CODE_TAGS.has(s.tag))) {
       const code = s.tag === 'CCI' || s.tag === 'STS' ? value(s, 2) : value(s);
       if (!code) continue;
       // The STS qualifier (e.g. 7 Transaktionsgrund) says which code list the value belongs to.
@@ -485,7 +485,11 @@ function messageLine(row, detail) {
   const content = processContent(detail);
   if (row.Typ !== 'INVOIC' && row.Betrag == null && content.length)
     return `${head}: ${[...content, places].join('; ')}.`;
-  return `${head}: ${row.Betrag == null ? 'Gesamtbetrag ungeklärt' : `${formatDatasetNumber(row.Betrag)} ${row.Waehrung || 'Währung ungeklärt'}`}; Zeitraum ${row.Von || 'ungeklärt'} bis ${row.Bis || 'ungeklärt'}; ${places}.`;
+  const amount =
+    row.Betrag == null
+      ? 'Gesamtbetrag ungeklärt'
+      : `${formatDatasetNumber(row.Betrag)} ${row.Waehrung || 'Währung ungeklärt'}`;
+  return `${head}: ${amount}; Zeitraum ${row.Von || 'ungeklärt'} bis ${row.Bis || 'ungeklärt'}; ${places}.`;
 }
 
 function processContent(detail) {
@@ -615,7 +619,7 @@ function query(pool, record, input) {
   if (unresolved.length)
     lines.push(`Bedeutung ungeklärt: ${unresolved.map((c) => `${c.tag} ${c.value}`).join(', ')}.`);
   const listed = record.structured.resolutions.filter((c) => c.origin === 'catalog');
-  for (const source of [...new Set(listed.map((c) => c.sources[0].title))])
+  for (const source of new Set(listed.map((c) => c.sources[0].title)))
     lines.push(
       `Codebedeutungen: ${listed
         .filter((c) => c.sources[0].title === source)
