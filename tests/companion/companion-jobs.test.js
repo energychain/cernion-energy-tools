@@ -357,13 +357,13 @@ describe('companion jobs from a case', () => {
     await expect(
       broker.call('companion.startHandOver', { caseId: 'nope', connectionKey: CONN }, worker())
     ).rejects.toMatchObject({ code: 404, type: 'CASE_NOT_FOUND' });
-    // Without an energy role there is no case access at all.
-    await expect(
-      broker.call('companion.listCases', {}, authed(TENANT, PERSON))
-    ).rejects.toMatchObject({
-      code: 403,
+    // A companion token needs no energy role; another tenant sees none of the cases.
+    expect(
+      (await broker.call('companion.listCases', {}, authed(TENANT, PERSON))).cases
+    ).toHaveLength(1);
+    expect(await broker.call('companion.listCases', {}, authed('other-tenant', PERSON))).toEqual({
+      cases: [],
     });
-
     const { job } = await broker.call(
       'companion.startHandOver',
       { caseId: 'case-9', connectionKey: CONN },

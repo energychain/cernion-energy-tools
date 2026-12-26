@@ -159,9 +159,20 @@ function actorOf(ctx) {
   return userId;
 }
 
-// The case principal of the caller (energy role, clearance), as the case store checks it.
+// The caller as the case store sees them: tenant, person, roles and clearance. A companion
+// token need not carry an energy role; it reaches only the person's own cases (checked by the
+// callers), with the case store's tenant and clearance checks.
 function casePrincipal(ctx) {
-  return require('../src/domain-router-policy').principal(ctx, {});
+  const { tenantId, userId } = guard(ctx);
+  if (!tenantId || !userId)
+    throw new MoleculerClientError('A token of a CET person is required.', 403, 'PERSON_REQUIRED');
+  const auth = ctx.meta?.authUser || ctx.meta?.apiToken || {};
+  return {
+    tenantId,
+    actorId: userId,
+    roles: require('../src/auth-role-helpers').extractCallerRoles(ctx),
+    clearance: Array.isArray(auth.sensitivityFlags) ? auth.sensitivityFlags : [],
+  };
 }
 
 function guard(ctx) {
@@ -1842,11 +1853,9 @@ module.exports = {
         tags: [OPENAPI_TAG],
       },
       async handler(ctx) {
-        guard(ctx);
         const p = casePrincipal(ctx);
         const router = this.broker.getLocalService('domain-router');
-        const workbench = this.broker.getLocalService('workbench');
-        if (!router || !workbench)
+        if (!router)
           throw new MoleculerClientError('Case store unavailable.', 503, 'CASES_UNAVAILABLE');
         const { presentCaseListItem } = require('../src/workbench-case-presenter');
         const own = (await router.visibleStates(p))
@@ -1856,9 +1865,7 @@ module.exports = {
         const cases = await Promise.all(
           own.map(async (state) => {
             const item = presentCaseListItem(state);
-            const caseRef = await workbench.store
-              .existingDisplayRef({ tenantId: p.tenantId, caseId: item.caseId })
-              .catch(() => null);
+            const caseRef = await this.caseRefOf(p.tenantId, item.caseId);
             return { caseId: item.caseId, caseRef, title: item.title, updatedAt: item.updatedAt };
           })
         );
@@ -1892,8 +1899,8 @@ module.exports = {
         },
       },
       async handler(ctx) {
-        const { tenantId, userId } = guard(ctx);
         const p = casePrincipal(ctx);
+        const { tenantId, actorId: userId } = p;
         const router = this.broker.getLocalService('domain-router');
         if (!router)
           throw new MoleculerClientError('Case store unavailable.', 503, 'CASES_UNAVAILABLE');
@@ -1903,12 +1910,7 @@ module.exports = {
         });
         if (!state || state.actorId !== p.actorId)
           throw new MoleculerClientError('Case not found.', 404, 'CASE_NOT_FOUND');
-        const workbench = this.broker.getLocalService('workbench');
-        const caseRef = workbench
-          ? await workbench.store
-              .existingDisplayRef({ tenantId, caseId: ctx.params.caseId })
-              .catch(() => null)
-          : null;
+        const caseRef = await this.caseRefOf(tenantId, ctx.params.caseId);
         const now = Date.now();
         const doc = {
           _id: `${jobs.JOB_PREFIX}${crypto.randomUUID()}`,
@@ -2105,6 +2107,13 @@ module.exports = {
       );
       await this.tellCase(closed);
       return closed;
+    },
+
+    // The case number shown to people, if the case has one (never allocates one).
+    async caseRefOf(tenantId, caseId) {
+      const store = this.broker.getLocalService('workbench')?.store;
+      if (!store?.existingDisplayRef) return null;
+      return store.existingDisplayRef({ tenantId, caseId }).catch(() => null);
     },
 
     // The content of a job file: in the body, or put together from its parts (then removed).

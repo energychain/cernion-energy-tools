@@ -12,7 +12,8 @@
   `GET /api/companion/cases` lists the person's own cases that are not discarded.
   `POST /api/companion/cases/{caseId}/hand-overs` opens a hand-over job for one of them. The
   companion sends the files with it and finishes it, and the case chat hears which files arrived.
-  A hand-over job is never offered to a companion as work. A colleague's case cannot be chosen.
+  A hand-over job is never offered to a companion as work. A colleague's case cannot be chosen;
+  the companion token needs no energy role for its own cases.
 
 ## Unreleased — Antwortentwurf auch, wenn die Frage im laufenden Fall als Wissensfrage gelesen wird
 
