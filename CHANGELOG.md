@@ -21,6 +21,9 @@
   not per row; the list timings log gets `coreStatesMs`. A row a viewer may only see as a summary
   gets every fact as "nicht einsehbar" and its case state is not read.
 - All existing list fields stay unchanged; the OpenAPI list item schema gains `core`.
+## Unreleased — Antwortentwurf auch, wenn die Frage im laufenden Fall als Wissensfrage gelesen wird
+
+Nachspiel des Praxisfalls nach dem Klärfall-Paket: Das Verständnis las „Was soll ich nun antworten?“ einmal als Wissensfrage, und der Entwurf blieb aus. Ist ein Schreiben an das Gegenüber das Ergebnis und läuft ein Arbeitsfall, dessen Fallstand eine Aufgabe nennt, liefert CET den Entwurf jetzt trotzdem. Das Verständnis ist zudem angewiesen, eine solche Frage als Arbeitsaufgabe zu lesen. Die Fallfortschreibung kennt das heutige Datum, damit eine erst in diesem Turn genannte Frist schon als verstrichen gilt, etwa unter „Wert der Klärung“.
 
 ## Unreleased — Self-diagnosis: honest shares and trend
 
