@@ -6,7 +6,11 @@ const { normalizePhrase } = require('./function-resolver');
 const { resolveFunctionsHybrid } = require('./function-resolver-hybrid');
 const { principal } = require('./domain-router-policy');
 const { compareCanonicalStrings } = require('./canonical-order');
-const { openApprovalLine, renderOpenApprovalsBlock } = require('./shared-service-notices');
+const {
+  openApprovalCaseId,
+  openApprovalLine,
+  renderOpenApprovalsBlock,
+} = require('./shared-service-notices');
 
 const OPEN_APPROVALS_SHOWN = 5;
 const NO_NEW_NOTICES = 'Derzeit gibt es keine neuen Hinweise für dich.';
@@ -245,9 +249,26 @@ function dueTime(row) {
   return Number.isFinite(due) ? due : Number.POSITIVE_INFINITY;
 }
 
+// The display reference (F-…) of each case the shown items belong to; a failed lookup leaves the
+// item without one.
+async function caseRefs(ctx, p, rows) {
+  const store = ctx.broker?.getLocalService?.('workbench')?.store;
+  const ids = [...new Set(rows.map(openApprovalCaseId).filter(Boolean))];
+  if (!store?.caseDisplayRef || !ids.length) return new Map();
+  const refs = await Promise.all(
+    ids.map((caseId) =>
+      store.caseDisplayRef({ tenantId: p.tenantId, caseId }).then(
+        (ref) => [caseId, ref],
+        () => [caseId, '']
+      )
+    )
+  );
+  return new Map(refs);
+}
+
 // Items still open for the person, earliest deadline first. Items the new notices name already
 // are not repeated; whether an older notice was delivered does not matter.
-function openApprovals(source, p, noticeQueue) {
+async function openApprovals(ctx, source, p, noticeQueue) {
   if (!source.available) return { available: false, items: [], remaining: 0 };
   const roles = new Set(p.roles.map((role) => role.toUpperCase()));
   const announced = new Set(
@@ -259,12 +280,13 @@ function openApprovals(source, p, noticeQueue) {
     .filter((row) => holdsApproval(row, p, roles) && !announced.has(row.id))
     .sort((a, b) => dueTime(a) - dueTime(b) || compareCanonicalStrings(String(a.id), String(b.id)));
   const shown = rows.slice(0, OPEN_APPROVALS_SHOWN);
+  const refs = await caseRefs(ctx, p, shown);
   return {
     available: true,
     items: shown.map((row) => ({
       itemId: row.id,
       dueAt: row.dueAt || null,
-      text: openApprovalLine(row),
+      text: openApprovalLine(row, refs.get(openApprovalCaseId(row))),
     })),
     remaining: rows.length - shown.length,
   };
@@ -289,7 +311,7 @@ async function answerNotices(ctx, p) {
     state: source.available ? 'notices' : 'notices_unavailable',
     items: [],
     noticeQueue: source.value || null,
-    openApprovals: openApprovals(approvals, p, source.value),
+    openApprovals: await openApprovals(ctx, approvals, p, source.value),
   };
 }
 
