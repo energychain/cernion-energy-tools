@@ -8529,7 +8529,7 @@
             }
           }
         },
-        "description": "The file is stored as an original of the tenant (same checks as the file channel: type, size, signature) and attached to the case as a readable document. A refused file is recorded with its reason; the job goes on. The answer says whether it was accepted.",
+        "description": "The file is stored as an original of the tenant (same checks as the file channel: type, size, signature) and attached to the case as a readable document. A refused file is recorded with its reason; the job goes on. The answer says whether it was accepted. The content comes either in the body (contentBase64, small files) or, for files that would make the request too large, as parts sent before (POST /jobs/{jobId}/parts): then give uploadId and the number of parts.",
         "parameters": [
           {
             "name": "jobId",
@@ -8548,8 +8548,7 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "name",
-                  "contentBase64"
+                  "name"
                 ],
                 "properties": {
                   "name": {
@@ -8560,6 +8559,148 @@
                     "type": "string"
                   },
                   "contentBase64": {
+                    "type": "string"
+                  },
+                  "uploadId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "parts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 40
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/:jobId/parts": {
+      "post": {
+        "operationId": "companion_addJobFilePart",
+        "summary": "Send one part of a large file for a job",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A file whose request would be too large for the way to CET (proxies often refuse 1 MB and more) is sent in parts of at most 700 KB base64 each, numbered from 0, under an uploadId the companion chooses. POST /jobs/{jobId}/files with uploadId and parts then puts them together and hands the file into the case. Parts are kept only until then, or until the job ends.",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "uploadId",
+                  "index",
+                  "contentBase64"
+                ],
+                "properties": {
+                  "uploadId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "contentBase64": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/cases": {
+      "get": {
+        "operationId": "companion_listCases",
+        "summary": "The person's own open cases, to hand downloaded files over into",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Cases of the CET person the token was issued for that are not discarded, newest first (at most 30): case id, case number, title. The companion offers them when the person hands files over that were downloaded outside a flow."
+      }
+    },
+    "/api/companion/cases/:caseId/hand-overs": {
+      "post": {
+        "operationId": "companion_startHandOver",
+        "summary": "Start handing files downloaded outside a flow over into one of my cases",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Opens a hand-over job for a case of the person: the companion then sends the files (POST /jobs/{jobId}/files, large ones in parts) and finishes it (POST /jobs/{jobId}/finish); the case chat hears which files arrived. The job is never offered to a companion as work.",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionKey"
+                ],
+                "properties": {
+                  "connectionKey": {
                     "type": "string"
                   }
                 }
