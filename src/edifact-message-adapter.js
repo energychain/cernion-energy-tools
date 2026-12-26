@@ -473,7 +473,7 @@ function overview(record) {
         `Absender ${i.sender || 'ungeklärt'}, Empfänger ${i.receiver || 'ungeklärt'}, Datum ${i.date || 'ungeklärt'}`
     )
     .join('; ');
-  return `${headers || 'Kein Interchange-Kopf vorhanden'}. ${record.rowCount} Nachrichten (${data.types.join(', ') || 'Typ ungeklärt'}), ${data.segmentCount} Segmente; Inhalt im Datenkatalog abgelegt.\n\n${data.findings.length ? data.findings.map((f) => `- ${f.detail} (Nachricht ${f.messageRef || 'Interchange'}, Segment ${f.segment}).`).join('\n') : 'Keine Befunde in den implementierten Syntax-, Mindestsegment- und Summenprüfungen; keine vollständige fachliche Konformitätsprüfung.'}`;
+  return `${headers || 'Kein Interchange-Kopf vorhanden'}. ${record.rowCount} Nachrichten (${data.types.join(', ') || 'Typ ungeklärt'}), ${data.segmentCount} Segmente; Inhalt im Datenkatalog abgelegt.\n\n${data.findings.length ? data.findings.map((f) => `- ${f.detail} (Nachricht ${f.messageRef || 'Interchange'}, Segment ${f.segment}).`).join('\n') : 'Formal ist die Datei in Ordnung: Aufbau, Pflichtsegmente und Summen passen. Eine vollständige fachliche Prüfung ist das nicht.'}`;
 }
 
 // One line per message: the amount and period where the type carries them (INVOIC, MSCONS), the

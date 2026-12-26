@@ -95,3 +95,13 @@ test('a message stored before the code list resolves its codes on a new delivery
   expect(refreshed.find((c) => c.value === 'ZQ9').status).toBe('unresolved');
   expect(adapter.refreshResolutions({ resolutions: refreshed }, UTILMD)).toBeNull();
 });
+
+// Colleague tone: the receipt of a file without findings says so in plain words.
+test('the overview of a file without findings says so in plain language', async () => {
+  const { record } = await recordOf(UTILMD);
+  const text = adapter.overview(record);
+  expect(text).toContain(
+    'Formal ist die Datei in Ordnung: Aufbau, Pflichtsegmente und Summen passen.'
+  );
+  expect(text).not.toContain('implementierten Syntax-');
+});

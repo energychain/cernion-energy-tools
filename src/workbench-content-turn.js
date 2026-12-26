@@ -999,7 +999,13 @@ async function runContentTurn(
   phaseTimes.understandMs = Math.round(performance.now() - understandStarted);
   // Every stretch of the turn is measured, so a slow turn shows where its time went.
   const understandEnded = performance.now();
-  if (!understandingFailed && situation.noticesRequested) {
+  // A question about the next step in a running case (followupKind next_step) is about that case,
+  // even when the understanding also reads it as asking what waits for the person: the case answer
+  // goes first; new notices still come with it.
+  const caseNextStep =
+    situation.followupKind === 'next_step' &&
+    Boolean(pending?.caseState || String(previous?.concern || '').trim());
+  if (!understandingFailed && situation.noticesRequested && !caseNextStep) {
     const activity = require('./workbench-system-activity');
     const notices = await activity.answerSystemActivity(
       {

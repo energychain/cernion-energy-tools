@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — Nächster Schritt im laufenden Fall bleibt beim Fall; Antwortvarianten mit Ergebnis und Begründung; Kollegen-Ton
+
+- In einem laufenden Fall bekam die Frage „Muss ich irgend etwas machen?“ die Antwort „Derzeit
+  wartet nichts auf dich“: Das Verständnis las sie auch als Frage, was auf die Person wartet, und
+  der Turn ging in den reinen Hinweis-Pfad. Eine Frage nach dem nächsten Schritt (followupKind
+  next_step) in einem Gespräch mit laufendem Fall wird jetzt als Fallturn beantwortet; neue
+  Hinweise kommen weiter mit. Ohne laufenden Fall bleibt die Antwort zu dem, was ansteht.
+- Ein fälliger Antwortentwurf mit bedingten Varianten bestand aus zwei fast gleichen
+  Zwischenbescheiden („befindet sich in Klärung“). Jede Variante teilt dem Gegenüber jetzt ein
+  Ergebnis mit und begründet es mit den belegten Angaben aus den Fallunterlagen; die Varianten
+  unterscheiden sich im Ergebnis, die besser gestützte steht zuerst. Ein Zwischenbescheid nur,
+  wenn die Unterlagen keine Einordnung erlauben, und dann mit dem, was schon feststeht.
+- Kollegen-Ton: Antworten lasen sich wie ein Prüfbericht (Hauptwortketten, Infinitiv-Schritte,
+  die wiederholte Frage vorneweg, Sätze über „vorliegende Abschnitte“, Kennungen in jedem Satz).
+  Die Antwortanweisung verlangt jetzt zuerst das Ergebnis oder die Einschätzung in einem Satz,
+  dann kurz warum, dann den Schritt der Person; kurze, aktive Sätze; Schritte als Sätze an die
+  Person; Kennungen im Chat nur, wo sie gebraucht werden. Entwürfe an Externe bleiben förmlich und
+  vollständig. Die Annahme steht als natürlicher Satz statt als feste Formel. Antworten aus
+  Dokumenten beginnen mit der Antwort und sprechen über den Inhalt, nicht über die Abschnitte.
+- „Wert der Klärung“ steht nur noch, wenn sich die Wirkung der Klärung tatsächlich ändert, nicht
+  bei jeder neuen Formulierung.
+- Die Eingangsbestätigung einer EDIFACT-Datei ohne Befunde sagt es in einfachen Worten: „Formal
+  ist die Datei in Ordnung: Aufbau, Pflichtsegmente und Summen passen. Eine vollständige fachliche
+  Prüfung ist das nicht.“
 ## Unreleased — Companion: large files and screenshots get through, downloads outside a flow reach a case
 
 - A proxy in front of CET may refuse requests of 1 MB or more (HTTP 413). A companion flow then
