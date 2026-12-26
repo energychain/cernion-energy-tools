@@ -403,6 +403,29 @@ async function resolve(ctx, codes, { timeout = 3000 } = {}) {
   return results;
 }
 
+// A message stored before the code list knew its codes keeps them unresolved; a new delivery of the
+// same content (same hash) resolves them from the code list. Remote results stay as stored. Null
+// when nothing changes.
+function refreshResolutions(structured, text) {
+  const stored = structured?.resolutions || [];
+  const keyOf = (code) => `${code.tag}:${code.value}`;
+  const before = new Map(stored.map((code) => [keyOf(code), code]));
+  let changed = false;
+  const refreshed = parse(text, '').codes.map((code) => {
+    const known = catalogMeaning(code);
+    const previous = before.get(keyOf(code));
+    if (!known) return previous || { ...code, status: 'unresolved', sources: [] };
+    if (previous?.origin !== 'catalog') changed = true;
+    return {
+      ...code,
+      status: 'resolved',
+      origin: 'catalog',
+      sources: [{ title: known.source, excerpt: known.meaning, origin: 'catalog' }],
+    };
+  });
+  return changed ? refreshed : null;
+}
+
 async function lookUp(ctx, code, { timeout, queried }) {
   let sources = [];
   if (
@@ -662,6 +685,7 @@ module.exports = {
   recognizes,
   parse,
   resolve,
+  refreshResolutions,
   exactCodeToken,
   query,
   overview,

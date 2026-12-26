@@ -78,3 +78,20 @@ test('a code of another message type is not read with the UTILMD list', async ()
   const { record } = await recordOf(invoic);
   expect(record.structured.resolutions.every((c) => c.origin !== 'catalog')).toBe(true);
 });
+
+test('a message stored before the code list resolves its codes on a new delivery', async () => {
+  const { record } = await recordOf(UTILMD);
+  const stored = {
+    ...record.structured,
+    resolutions: record.structured.resolutions.map(({ tag, value }) => ({
+      tag,
+      value,
+      status: 'unresolved',
+      sources: [],
+    })),
+  };
+  const refreshed = adapter.refreshResolutions(stored, UTILMD);
+  expect(refreshed.find((c) => c.value === 'ZT5')).toMatchObject({ origin: 'catalog' });
+  expect(refreshed.find((c) => c.value === 'ZQ9').status).toBe('unresolved');
+  expect(adapter.refreshResolutions({ resolutions: refreshed }, UTILMD)).toBeNull();
+});
