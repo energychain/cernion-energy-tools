@@ -19,6 +19,10 @@ const PHASES = Object.freeze({
     component: 'src/workbench-understanding.js',
   },
   turn_action: { step: 'Art der Eingabe erkennen', component: 'src/workbench-turn-action.js' },
+  companion_job: {
+    step: 'Companion-Ablauf für den Fall wählen',
+    component: 'src/workbench-companion-turn.js',
+  },
   case_update: { step: 'Fallzustand fortschreiben', component: 'src/case-state.js' },
   case_review: { step: 'Prüfung der Antwort', component: 'src/case-state.js' },
   case_artifact: { step: 'Ergebnisdokument des Falls', component: 'src/case-state.js' },
@@ -30,6 +34,14 @@ const PHASES = Object.freeze({
   context_gate: { step: 'Nutzung fremden Kontexts', component: 'src/foreign-context-gate.js' },
   knowledge_loop: { step: 'Wissenssuche', component: 'src/workbench-knowledge-loop.js' },
   memory_scope: { step: 'Mandantengedächtnis', component: 'src/tenant-memory.js' },
+  correction_learning: {
+    step: 'Regel aus Korrekturen entwerfen',
+    component: 'src/correction-learning.js',
+  },
+  correction_replay: {
+    step: 'Regelentwurf an Fällen prüfen',
+    component: 'src/correction-learning.js',
+  },
   knowledge_need: {
     step: 'Wissensbedarfe abgleichen',
     component: 'src/knowledge-need-recognition.js',
@@ -75,6 +87,11 @@ const PHASES = Object.freeze({
   'conversation-preferences': {
     step: 'Gesprächsvorlieben erkennen',
     component: 'src/workbench-preference-extraction.js',
+  },
+  // Weekly, outside any turn: improvement proposals for the operators from the anonymised report.
+  self_diagnosis: {
+    step: 'Entwicklungsvorschlag aus der Selbstdiagnose',
+    component: 'src/self-diagnosis.js',
   },
   'requested-clarification': {
     step: 'Rückfrage formulieren',

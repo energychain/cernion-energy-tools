@@ -22,6 +22,655 @@
   gets every fact as "nicht einsehbar" and its case state is not read.
 - All existing list fields stay unchanged; the OpenAPI list item schema gains `core`.
 
+## Unreleased — Self-diagnosis: honest shares and trend
+
+- The share of turns in the weekly self-diagnosis no longer exceeds 100 %. Check rules count
+  affected turns, once per turn, when each failure signal names its turn (`failure-signals.window`
+  now returns a turn number valid only within one answer, never the turn reference); signals
+  without a turn are counted as signals with no share and a rate per turn (`perTurn`) instead.
+- The trend no longer compares against a partly recorded previous week. When its oldest recorded
+  turn starts more than one day after its start, or its signals name more turns than were
+  recorded, the report says `baselineComplete: false` and the trend is `no_baseline`. With
+  comparable turn counts the trend follows the counts. The proposal step receives the corrected
+  values.
+## Unreleased — Open items also in the first turn about one's own pending work
+
+- A person with three open approvals (deadline 29.12.) and no unread notice asked "Guten Morgen.
+  Was steht heute für mich an?" as the first turn. The understanding did not mark it as a request
+  for what waits (`noticesRequested`): the field described only new notices, news or messages, so
+  the turn went into the ordinary content turn ("which case are you working on?") and the open
+  approvals were not named. The follow-up "Gibt es sonst noch etwas, das auf mich wartet?" was
+  marked and listed them.
+- `noticesRequested` now also covers questions about what is on for the person, waits for them or
+  is still open for them (e.g. their own open approvals or handovers), also when there are no new
+  notices; not the next step of a named case, a work order or a general news search. Its answer
+  is unchanged: new notices, then the items still open with deadline, and "nothing waits" only
+  when both are empty. A semantic field of the understanding, no wording rule in code.
+## Unreleased — Klärfälle: Antwortentwurf, Abschluss, Fristlage, Skill-Auswahl und UTILMD-Codes
+
+Aus einem Praxistest mit einem bilateralen Klärfall der Marktkommunikation:
+
+- **Antwortentwurf bei fälliger Antwort.** Ist dem Gegenüber eine Antwort fällig und fragt die Person in einem späteren Turn, wie oder was sie antworten soll, liefert CET den vollständigen Antwortentwurf. Hängt der Inhalt von einer offenen Prüfung ab, gibt es bis zu zwei bedingte Varianten. Bisher führten solche Folgefragen nur zu „nächsten Schritten“ ohne Entwurf. Ob ein Schreiben das Ergebnis ist und ob eine Antwort fällig ist, liest weiter das Verständnis. Nachdem ein Entwurf geliefert wurde, bleibt eine Frage nach dem nächsten Schritt kurz.
+- **Weg zum Abschluss.** Mit dem Entwurf nennt die Antwort, welche Prüfung über die Variante entscheidet, wer freigibt und versendet und woran der Fall erledigt ist. Die Abschlusskriterien des Falls umfassen bei einer fälligen Antwort auch, dass sie angekommen und der Vorgang beim Gegenüber erledigt ist.
+- **Fristlage in allen Antwortteilen.** Fallstand und Fallfortschreibung kennen das heutige Datum und den Stand der Frist (offen, heute oder morgen fällig, abgelaufen mit Tagen). Eine abgelaufene Frist erscheint nicht mehr als noch einzuhaltendes Ziel, auch nicht unter „Wert der Klärung“.
+- **Skill-Auswahl im Fallverlauf.** Ein aus einem früheren Turn übernommener Skill, den die Suche erneut findet, wird zusammen mit den neuen Kandidaten noch einmal gegen das Anliegen geprüft. Ein lose passender Skill bleibt so nicht für den ganzen Fall stehen. Die Auswahlanweisung verlangt, dass Rolle, Team und Ablauf des Skills zum Anliegen passen.
+- **UTILMD-Codes lesbar.** Ein Codeverzeichnis nach dem BDEW-Anwendungshandbuch UTILMD Strom deutet die gängigen Qualifier einer UTILMD-Nachricht: Kategorie (BGM), Datumsarten (DTM), Absender und Empfänger (NAD), Lokationsarten (LOC) und Transaktionsgründe der Abmeldung (STS). Die Zusammenfassung einer UTILMD-Nachricht nennt damit Vorgang, Vertragsende, Transaktionsgrund und Marktlokation statt „Gesamtbetrag ungeklärt“. Die Quelle wird angegeben, mit dem Hinweis, die Fassung der Nachricht abzugleichen. Codes, die das Verzeichnis nicht nennt, bleiben ausdrücklich ungeklärt. Sie werden in der Marktkommunikations-Wissensbasis nachgeschlagen, jetzt parallel und mit einem Zeitrahmen, der für eine Antwort reicht.
+
+## Unreleased — Candidate collection without a coverage scan per case load
+
+- Prod turns on a tenant with a few hundred cases spent the whole stored-material budget (20 s,
+  fault `stored-material:timeout`) collecting candidates; `scopeCoreCandidatesMs` was never
+  written. Every case load (`domain-router` `loadCase`/`visibleStates`) paged through all
+  function-coverage documents of the tenant to compute a team relation (`teamActorIds`) that no
+  code reads: case visibility is decided by tenant and sensitivity clearance alone, and the
+  registry resolves every configured `caseVisibility` to `tenant`. The candidate sources load a
+  case per session row and per document/dataset origin, so the scan ran dozens to hundreds of
+  times per turn (about 33 ms CPU per load at 5,000 coverage documents, before PouchDB paging).
+- The team relation is now computed only for a `team` case visibility policy. The visibility
+  decision is unchanged for `own`, `team` and `tenant` (test compares every load, summary load and
+  listing against `visible()` and against the formerly computed team relation).
+- Candidate collection shows its parts in `phaseTimes` even when the budget ends: each source
+  (`scopeCore<Source>SourceMs`), the session sources' index, row reads and descriptor upkeep
+  (`scopeCoreCaseIndexMs`, `scopeCoreCaseRowsMs`, `scopeCoreCaseDescriptorMs`, same for memory)
+  and `scopeCoreCandidatesMs`. A named step still running at the budget end is written once with
+  its time up to then; later laps of that turn stay dropped as before.
+## Unreleased — Confidence during a source outage and readable role names (RFP IR-005)
+
+- A practice check of the IR-005 safe state found two side findings: the case reported a
+  confidence of 0.95 or 1.0 while a required source was down, and the role id `ROLE_TENANT_ADMIN`
+  appeared verbatim in the answer.
+- While the case has an open source gap (`sourceOutages`), the case envelope caps the reported
+  confidence at 0.6 (`SOURCE_GAP_CONFIDENCE_CAP` in `src/case-source-gaps.js`), the lowest value of
+  the band "mittel", so the case never reads "hoch". `envelopeOf` applies the cap to
+  `envelope.confidence` and `envelope.route.confidence` and adds `confidenceCap` (`max`,
+  `sources` with German labels). Answers, views, `cases.state`, case priorities and the model's own
+  case view therefore read the capped value; the classification keeps its value in `workIntent`,
+  so the cap is gone once the source answers again. Whether a route is below the routing threshold
+  is still judged on the classification's own value.
+- The safe-state note says that the assessment is provisional because the named source is
+  unavailable and that its confidence is capped at 0,6 (mittel). The route note and the envelope
+  section name the missing sources and the cap.
+- Role ids are shown as readable role names wherever answer or notice text is composed from them:
+  the source-outage report, a person's correction in the envelope section and follow-up notices.
+  `src/role-labels.js` gains `roleLabel` and `roleLabels` on top of `withReadableRoles` (labels from
+  the release contract). Stored items, permissions and API fields keep the role ids.
+
+## Unreleased — API for the CET Companion and image reading on its own provider
+
+- A user can now call CET in next to an application window shared in the browser (usually a
+  RemoteApp over RDP, such as Schleupen, SAP or Wilken). The companion client lives in its own
+  repository; CET adds only the API, behind `COMPANION_ENABLED` (default off).
+- `POST /api/companion/screen/analyze` reads a screenshot: describe the screen, locate a described
+  element, name the element under a click (to record blocks), or propose exactly one next step
+  toward a goal. CET never sends input itself. Every proposed step is confirmed by the user in the
+  companion; typing, Enter and anything the model does not rate as read-only is marked for caution.
+  The model's own read-only rating is only a hint: in tests it missed a "Speichern" button.
+- Building blocks (Bausteine) the user records are stored per tenant and connection as steps with
+  target descriptions, not screen positions (`/api/companion/blocks`). The user marks start and
+  end with a button or in the chat; at both marks the model captures the state of the view
+  (`task: capture_state`: application, mask, tab, dialogs, without data values or status texts).
+  The end state of one block is the start state of the next, so blocks can later be chained. A
+  view seen before is recognised and its state reused (`/api/companion/states`). Running a block
+  checks the start state first and the end state afterwards. Typed values are literal text or a
+  named variable asked for at replay. A recorded click keeps the element's own text (a position
+  only adds to it), and a state names what sets the view apart from other masks of the same
+  application, not only the shared frame.
+- Blocks are not edited but recorded again. Saving under an existing name adds a version; the
+  active version stays active until the user has compared both and chosen
+  (`POST /api/companion/blocks/compare`, `POST /api/companion/blocks/:id/activate`). The
+  comparison shows per step whether both recordings agree (stable) or differ in description,
+  position, typed value or key (unsharp), and whether start and end state are the same; the
+  language model judges whether two descriptions mean the same element.
+- "Nächster Baustein" (button or chat, `block_next`) ends a block and begins the next one where it
+  ends, so a chain is recorded in one go from a fixed start.
+- When recognising a state, the model now first notes what it sees and compares it with the
+  closest known state; an extra or missing dialog is a different state. Before, a dialog opened
+  over the start page was taken for the start page.
+- "Scroll until X is visible" is one step: `instruct` returns `until` with the scroll step, and
+  `locate`/`describe_point` take `purpose: scroll` (a point inside the scrollable content, or a
+  description of the scrolled area). Scrolling is never marked for caution.
+- Flows (Abläufe, `/api/companion/flows`) run blocks of one connection in a fixed order, always
+  their active versions; saving lists gaps where one block ends in another state than the next
+  starts in. A flow has to be run once by hand with every step confirmed; that run records how
+  long the user looked at each step before confirming. Only then may it run automatically, with
+  these pauses (at most 10 minutes each), and only while the same block versions are active. Input
+  values such as a market location id are asked for once per run and never stored, not even in
+  the run log.
+- A block can be marked as return path (Rückweg, `fromAnywhere`, `POST /api/companion/blocks/:id/return-path`),
+  e.g. back to the main page: it works from any screen, so its start state is not checked; it is
+  skipped when its end state is already on screen and repeated (at most three rounds) until it is
+  reached. A flow bridges a gap with it where it ends in the next block's start state, and a
+  stuck flow can go back with it and run that part again. New versions keep the mark.
+- A flow can name a preparation (`prepare`): a return path that brings any screen to the first
+  block's start state, e.g. the desktop. It runs first and is part of runs, pauses and approval;
+  a step of it that did not come up in the manual run is not confirmed automatically later.
+- A state the user confirms although it was not recognised is remembered in the way it looks now
+  (`POST /api/companion/states/:id/variants`, at most three variants, features only, no values);
+  `capture_state` recognises the state by its variants as well, and a merged duplicate state
+  becomes a variant of the target. `…/variants/forget` removes one or all of them.
+- State names are compared without quote marks, punctuation and extra spaces, so a stray quote
+  mark no longer splits one screen state into two. `POST /api/companion/states/:id/merge` merges a
+  duplicate state into another: block versions that start or end in it use the other state, the
+  steps stay unchanged. A step journal records proposed, confirmed, rejected, executed and taken-over
+  steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
+- Chat messages in the companion are sorted by the model into instruction, goal or question
+  (`task: instruct`). This is a model decision, not a keyword rule.
+  - An instruction ("Klicke auf Vertrag", "Fülle das Feld Zählpunkt mit 12345 aus", "Schließe den
+    Dialog und öffne dann …") becomes exactly the named steps. Each step carries a target
+    description, is located right before it runs, and is confirmed on its own. Filling a field is
+    one step that replaces the field's content (`replace`). Previously the value was appended and
+    the model still reported success.
+  - After typing, `task: verify` checks what the field really shows and reports a mismatch.
+  - A question about the screen is answered directly. An open goal still goes step by step.
+  - `locate` with `purpose: type` looks for the input field itself, not its label.
+  - Explicitly instructed steps are flagged for caution only for data changes, input, Enter and
+    Delete.
+  - Test application, three runs of seven instructions: all 21 were correct. Before, "Drücke
+    Enter" looped and a re-fill appended.
+- A recorded step also keeps where it was clicked (`hint`). Replay passes that position to `locate`
+  as `near`, scaled to the current screen. The description still decides. Without it, the model
+  sometimes picked the menu entry one row below the recorded one.
+- Image reading can use a provider other than the text provider: `LLM_VISION_PROVIDER`,
+  `LLM_VISION_BASE_URL`, `LLM_VISION_API_KEY`, `LLM_VISION_MODEL`. The OpenAI-compatible adapter
+  reads images when `LLM_VISION_MODEL` is set. Unset, nothing changes. Set, screenshots from the
+  OWUI file channel and the personal agent go to that provider too.
+  `LLM_VISION_TIMEOUT_MS` lengthens the HTTP timeout for image calls only. A full screen
+  description took 25–35 s, which hit the 30 s default.
+- Checked on a synthetic screen (1280x800, ten elements) with `Qwen2.5-VL-72B-Instruct` on an
+  OpenAI-compatible endpoint: ten of ten elements found in three runs, about 1.5 s to locate one
+  element and 6 s for a next-step proposal. End to end against an RDP test application (recorded
+  routine with a variable, replayed with another value), five runs: all five replays hit every step.
+- A case conversation can start an approved companion flow by itself (`COMPANION_CASE_JOBS`,
+  on with the companion). When a request needs what a flow fetches, for example the documents of
+  a market location, CET queues a job and says so in its answer. Only flows that already run
+  automatically are offered. The model chooses the flow; every input value must be a reference of
+  the case. The connected companion claims the job (`GET /api/companion/jobs/next`), runs the flow,
+  hands the downloaded files into the case as readable documents
+  (`POST /api/companion/jobs/:jobId/files`) and finishes it (`POST /api/companion/jobs/:jobId/finish`).
+  The Open WebUI chat of the case then gets a message naming the flow and the files. The values
+  stay on the job only until it is finished.
+  A job belongs to the person of the case conversation: only a companion whose CET token is
+  issued for that person gets it. When that companion is not connected, the answer says the flow
+  waits for it.
+- A flow may end with a return path to its origin (`finish`, e.g. the main page). A later run
+  whose screen already shows that origin begins with the first block starting there and skips the
+  blocks before it (result `skipped`), so the browser start and login are not repeated. A manual
+  run that skips leading blocks still approves the flow.
+## Unreleased — stable case core after a claimed closure
+
+- The case update in a turn runs on a stronger fast model (`gemini-3.5-flash`, thinking `low`,
+  instead of `gemini-3.5-flash-lite`). In repeated runs of the v1 acceptance case, the lighter
+  model left out the closure request of "the invoice is out, so the case is done" in 3 of 8 runs;
+  the stronger one found it in 8 of 8. A case update takes about 5 seconds longer. The
+  `LLM_PHASE_MODELS` override stays available.
+- A closure refused for missing evidence never leaves the blocker class at `keiner`: the case
+  keeps the class it had, and without one the missing evidence counts as a missing statement
+  (`angabe_fehlt`).
+- The model configuration changes its fingerprint; model activation (AI-006) needs a new passed
+  regression run and approval.
+
+## Unreleased — Zuständigkeit einmal nennen statt in jeder Antwort
+
+- Hat eine Antwort im Fall die Zuständigkeit aus dem Organisationsmodell schon genannt, beginnt die nächste Antwort mit derselben Route direkt mit der Sache. Die Funktion wird nur noch kurz genannt, wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft. Eine neue oder geänderte Route, auch eine vorläufige, wird wieder vollständig genannt (FR-ROU-005 bleibt für die erste Nennung erfüllt).
+- Die Fallroute trägt dazu `alreadyNamed`; der Fall merkt sich die Route der letzten Antwort.
+
+
+## Unreleased — Eingangsklärung: Eskalationsstelle und nachvollziehbare Nachlieferung
+
+- Eine offene Eingangsklärung nennt jetzt die Eskalationsstelle, die das Organisationsmodell für die zuständige Funktion vorsieht (`escalatesTo`), schon bevor die Frist abläuft. Ohne benannte Stelle oder ohne Zuständigkeit wird keine abgeleitet.
+- Eine Nachlieferung ohne gespeichertes Original (Anhang, den der Chat-Client direkt mitschickt) wird mit einem Fingerabdruck ihres Textes (`resolvedBy.textHash`) festgehalten. So bleibt nachvollziehbar, welche Fassung die Klärung geschlossen hat.
+- Die Quellnummer, die ein Chat-Client einem Anhang gibt, gilt nicht mehr als Datei-ID: Sie bezeichnet nur die Position in der Nachricht.
+## Unreleased — Chat über das Fassadenmodell antwortet der Kollege
+
+- Ein normaler Chat-Turn an `cernion-agent-mvp` (und die Kompatibilitätsnamen `cernion-agent`, `gpt-4o-mini`, `gpt-4o`) über `/v1/chat/completions` wird vom Governance-Assistenten beantwortet: mit Fallzustand über das Gespräch hinweg, Belegdisziplin und Prüfgrenzen. Die Antwort nennt `cernion-governance-assistant` als Modell. Der Aufrufer braucht dafür, wie beim Governance-Assistenten, eine Fachrolle.
+- Anfragen mit eigenen OpenAI-Werkzeugen (`tools`) behalten ihren Werkzeugvertrag; Gateway-Tokens bleiben auf den Governance-Assistenten beschränkt.
+- `CET_FACADE_CHAT_REDIRECT=off` stellt den bisherigen Fassadenpfad wieder her.
+
+## Unreleased — Vermutung zum Sachverhalt ist keine Personenbewertung; keine doppelten Absätze
+
+- Eine eigene Vermutung zum Sachverhalt („Ich vermute, dass kein Zählerstand da ist“) wird als Annahme zum Fall behandelt und erhält nicht mehr den Rahmen für Personenbewertungen (Beobachtung, Hypothese, Wirkung, Führungsfähig).
+- Ein Absatz, der den vorhergehenden wörtlich wiederholt, erscheint in der Antwort nur einmal (zuvor stand in einem Antwortentwurf derselbe Satz dreimal).
+
+## Unreleased — Gültigkeitsbereich eines Belegs nennt, wofür er gilt (EVI-003)
+
+- Der Gültigkeitsbereich eines Belegs nennt jetzt Gegenstand, Vorgang, Zeitraum oder Umfang der Angabe statt des Arbeitsschritts, in dem sie fiel (etwa „Fallabfrage“). Ohne engeren Bereich im Gespräch gilt der Gegenstand des Falls.
+## Unreleased — readable role names in triage and decision notes
+
+- The triage note in an answer names the product role instead of the internal role id: "ich
+  habe die Triage an Mandantenverantwortung übergeben" instead of the id of the tenant
+  administrator role. The decision note does the same for the configured fallback role. A
+  decision held by a function of the organisation model is recorded there under that function's
+  name.
+- The labels come from the product roles of the release contract. The Evidence-Readiness
+  result and the notes share one helper; an unknown id becomes "zuständige Funktion".
+
+## Unreleased — a claimed closure after a dispatch stays a closure request
+
+- When a message reports an intermediate step and calls the case done at the same time ("the
+  invoice is out, so the case is done"), the case core treats it as a closure request. Whether
+  closure is allowed is still decided by the closure evidence, so the case stays open with the
+  notice naming the missing evidence.
+- After such an unbacked closure claim the blocker class is never `keiner`: the case still waits
+  on something, for example the payment.
+
+
+## Unreleased — runtime dependency advisories closed
+
+- `axios` moves to 1.23 and the indirect `hono` dependency to 4.13.28. This closes the three
+  open runtime advisories: a redirect around a slash-only `baseURL`, an uncaught exception during
+  fetch signal cleanup, and Host-header path confusion in the AWS Lambda adapter. Cernion does not
+  use that adapter. `npm audit --omit=dev` reports no vulnerabilities.
+
+## Unreleased — v1.0.0 release gates recorded in the release contract
+
+- The release contract records the results of the acceptance gates with their evidence:
+  - CET unit and integration tests, TDD matrix, OpenAPI audit, generated files, security audit,
+    release contract, Evidence-Readiness export and the synthetic scenarios A and B: `passed`,
+    from `release:check` in CI;
+  - the tenant console check: `passed`.
+- Still `open`: the conversation UAT, which needs a deployed release, and zero Sonar findings,
+  because the console's main-branch analysis does not run yet.
+- The capability `evidence_readiness_export` is now recorded at `code_merged`. Three tenant
+  console capabilities are added at `code_merged`: entitlement activation, drift view and guided
+  onboarding. The lock records them; the change is additive.
+- `--release` still fails on version 1.0.0 and the two open gates. The bump to 1.0.0 follows only
+  after both are passed.
+## Unreleased — Synthetic end-to-end scenarios for the v1 Klärfall process
+
+- Two synthetic scenarios run through the Workbench service and read back what a client reads:
+  case state, backlog and the Evidence-Readiness result with its rendering
+  (`tests/v1-e2e-scenarios.test.js`).
+  - **A, "Rechnung versendet ist nicht erledigt":** a sent invoice does not close the case, and
+    payment evidence is reported as missing. The booked payment closes it. A reopen request
+    without a reason is refused; with a reason, the case reopens and keeps the reason.
+  - **B, market communication:** two pieces of evidence contradict each other on the supply
+    start. The scenario checks the gap to the closure criterion, the blocker `datenfehler`, one
+    next action with its function, the internal recommendation `pivot`, and an audit digest.
+- Neither scenario shows an internal role id or a commercial statement. Invented values only.
+
+## Unreleased — Geschützte Bereiche nur mit eigenem Aufrufer (SEC-001)
+
+- Entscheidungsprotokolle, Freigabewarteschlangen, Betriebsansichten, Sicherungen, Webhook-Abonnements, Mandantenkontingente und die Auswertungen der Persona-Auflösung verlangen jetzt einen geprüften Aufrufer (API-Token oder Sitzung). Das gilt für den sprechenden Pfad und für die allgemeine Dienstroute derselben Aktion. Ein Token, das das Gateway nicht prüfen kann, zählt dabei nicht als Aufrufer.
+- Betriebsansichten (Protokolle, Metriken, Übersicht) und das Lesen von Sicherungen stehen Support und Plattformadministration offen; Sicherungen anlegen, wiederherstellen und löschen nur der Plattformadministration.
+- Neuer Schalter `CET_ANONYMOUS_API_MODE` für alle übrigen Anfragen ohne Aufrufer: `observe` (Standard) antwortet wie bisher und meldet jede so erreichte Aktion einmal im Protokoll; `enforce` antwortet mit 401, außer für die offenen Einstiegspunkte und die in `CET_ANONYMOUS_API_ALLOW` genannten Aktionen.
+
+## Unreleased — A status passage in an answer to the person never announces a check by Cernion
+
+- The authority rewrite turned an unbacked status passage into "wir prüfen den Vorgang und melden
+  uns …" also in an answer to the person, outside any letter. Cernion announced a check it does not
+  run. The rewrite now learns whether the reply is a letter to a third party (`letter`). Outside a
+  letter it names the status as still open, with the function that clarifies it, and announces no
+  check, reply or commitment of its own. Inside a letter the interim wording stays as before.
+
+## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
+
+- Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
+
+## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
+
+- The blocker class (`core.blockerClass`) now names what the case waits for, not who acts next. A
+  case that waits for an answer, payment or service of a third party after its own step (for
+  example a dispatch or a request) is `rueckmeldung_extern`, also when the next action is to
+  follow it up. `keiner` applies only when nothing is outstanding and the next action can be done
+  at once. In a conversation UAT the case read `keiner` right after an invoice was sent, so the
+  proposed review day came after 3 instead of 7 days.
+- The reopen notice no longer ends in two full stops when the reason already ends in one.
+
+
+## Unreleased — Evidence-Readiness result of a case
+
+- New `GET /api/workbench/cases/:caseId/evidence-readiness` returns the result of a visible case
+  as JSON (release contract v1 result format) and as readable text. It is built only from the
+  case file:
+  - state;
+  - present and missing evidence, and contradictions;
+  - the blocker;
+  - one next action with a readable function name, and a review day marked as proposed or named;
+  - aging;
+  - meeting decisions and assumptions;
+  - closure readiness per criterion;
+  - lifecycle history with reasons and the case state digest;
+  - an internal Continue/Pivot/Park/Kill recommendation.
+- The commercial boundary is fixed: no legal advice, no process approval, no promise, and price
+  and offer are null.
+- No internal role id, tenant id or case id appears in the result.
+
+
+## Unreleased — Delivery status instead of a guess after an outlined delivery
+
+- A practice check (synthetic) delivered an outline A–F: part E was short and part F lacked an
+  ordered section. Nothing was missing by heading, so no `pendingParts` were kept. On "Mach bitte
+  weiter." the answer then guessed the status ("E und F noch ausstehend"), although both had been
+  delivered and were only thin.
+- An outlined delivery (two or more ordered parts) now leaves `deliveryRecord` in the case state:
+  per part `delivered` (its title stands as a heading, compared with `sameHeading`), `chars` (size
+  of its section), `missingSections` (ordered sections without a heading) and `thin` (ordered
+  sections missing, or the section below half the median size of the delivered parts). A format
+  comparison of the outline only; the content is not read.
+- On the turn right after it that goes on without an order of its own (`continue` or
+  `next_step`), the answer gets the record as `delivery` in the case view. A new case-view rule
+  says: delivered parts are named delivered, never pending; thin parts are named "knapp – ich
+  vertiefe sie" and are worked out first. Missing parts keep their path (`pendingParts`,
+  `resumePending`) unchanged.
+- `median` from `src/pilot-metrics.js` is exported and reused.
+## Unreleased — Machine-readable release contract for v1.0.0
+
+- New `config/release/v1.contract.json`. It holds the release scope (Evidence-Readiness and
+  Klärfall core, primary process, non-goals, value ladder without prices), the result format, the
+  claim ladder per capability, the Console↔CET contract, compatibility rules and the acceptance
+  criteria.
+  - The Console↔CET contract covers product roles, versioned entitlements, endpoints and the
+    operation states with activation only after readback and the isolation test.
+- New `config/release/evidence-readiness-result.v1.schema.json` for the result of one case. Its
+  commercial boundary allows no legal advice, process approval or production promise, and price
+  and offer must be null.
+- `npm run check:release-contract` (part of `release:check`) checks:
+  - the schema;
+  - evidence for every claimed level, with no automated claim above internal use;
+  - that endpoints exist in their services;
+  - that activation is unreachable without readback and the isolation test;
+  - that price fields are null;
+  - additive changes only against `v1.contract.lock.json`.
+
+  `--release` also requires version 1.0.0 and every criterion passed. `--digest` gives the pin
+  for the tenant console.
+
+
+## Unreleased — Unreadable inputs get a defined clarification path (RFP FR-INT-005)
+
+- A damaged, unreadable or only partly read input already stayed open in the case. The readiness
+  ignored it, so a case could count as ready for processing, a decision or implementation while
+  a file was unread. An open input clarification now keeps the case at review at most (triage
+  stays triage), each one is named as missing ("lesbare Fassung von „…“", after the owner gap),
+  and "Eingangsklärung abgeschlossen" is met only once all of them are resolved. Readiness rules
+  `readiness-3` (together with the source-gap rule of IR-005, which introduced `readiness-2`).
+- Each open input has a clarification path: the responsible function of the case from its route,
+  or the owner gap (CET never invents an owner), the next step, and a deadline of
+  `CET_INPUT_CLARIFICATION_HOURS` (default 48) from its first recording (`recordedAt`). Issues
+  stored before keep an unknown deadline.
+- An open input that is overdue, or has nobody responsible, creates exactly one HITL item of kind
+  `input_clarification` (to the access role of the responsible function, else the triage role
+  `CET_TRIAGE_ROLE`), checked on each turn of a case with a named task (in a conversation without
+  one, the person writing is asked by the input note instead); the issue keeps
+  `escalation: { hitlItemId, at, reason }`. The item is a clarification task, never an approval.
+  `CET_INPUT_CLARIFICATION_ESCALATION=off` switches it off.
+- Resubmissions are versioned: `attempts` counts unreadable resubmissions of the same file, and
+  the readable version that resolves an issue (by name or file id) is kept as
+  `resolvedBy: { fileId, hash }` with `resolvedAtTurn`.
+- A stored original of a type no reader handles is no longer read as text: `files.read` names the
+  type ("Dateityp „.xyz“ wird nicht verarbeitet …"), and the turn sends it to the clarification
+  path.
+- New read-only `GET /api/workbench/input-clarifications`: the open input clarifications of the
+  cases the caller may see (same visibility as the case list) with case, reason, next step, owner
+  or owner gap, deadline, whether it has passed, and the escalation. The case export
+  (`GET /api/workbench/cases/:caseId/state`) carries every input issue as `inputClarifications`.
+
+
+## Unreleased — Relative Zeitangaben bleiben in Belegen im Wortlaut
+
+- Eine relative Zeitangabe einer Person (etwa „heute um 10:15 Uhr“) wird beim Erfassen eines Belegs nicht mehr in ein Kalenderdatum umgerechnet. In der Nachprüfung zu FR-EVI-003 stand im Beleginhalt ein erfundenes Datum, obwohl der Zeitbezug richtig erfasst war. Die Erfassungszeit hält weiterhin `capturedAt` fest.
+
+## Unreleased — Notizliste ohne die gerade gestellte Anfrage
+
+- Wird ein Fall über seine Nummer gezeigt, steht die gerade beantwortete Anfrage nicht mehr als Notiz des eigenen Falls in der Liste. Eine früher wortgleich gestellte Anfrage war im Fall gespeichert und erschien deshalb als Notiz (FR-COR-004). Verglichen wird nur der exakte Wortlaut; alle anderen Notizen bleiben unverändert.
+## Unreleased — The answer leaves the review day to its notice
+
+- In the third conversation UAT run the notice "Wiedervorlage vorgeschlagen: …" was appended in
+  every proposing turn, but twice the answer text above it still announced a review day "still to
+  be set". The view rule now leaves the review day to the notice (or a date the person named): the
+  answer text no longer calls it open, missing or still to be set.
+
+## Unreleased — Each evidence item names when it entered the case, its scope, reliability and role (FR-EVI-003)
+
+- An evidence item in the case record had a source, a time reference, its kind and a fingerprint.
+  It did not show when it was captured, its validity scope, how reliable it is or which role is
+  responsible for it. Nobody could confirm a single item.
+- New items get `capturedAt` (ISO time) and `capturedBy` (the actor of the turn) once, when they
+  enter the case. Older items show their turn and `capturedAt: null`. No time is invented.
+- The provenance of `GET /api/workbench/cases/:caseId/state` (the case export) now lists for each
+  item: `scope`, `capturedAt`, `reliability`, `responsibleRole` with `responsibleRoleBasis`, and
+  `status` (`complete`/`incomplete`) with the `missing` fields.
+  - Reliability follows from the recorded kind (`source_observed`, `user_reported`, `derived`,
+    `confirmed`, otherwise `unknown`). A review overrides it with `confirmed` or `rejected`.
+  - The responsible role is the role of the person who confirmed the item, else the case's own
+    route when it is not provisional. Otherwise it is `null` and listed as missing.
+- New `POST /api/workbench/cases/:caseId/evidence/:evidenceId/review` (`decision`: confirmed or
+  rejected, `reason`). It is stored as its own event in `evidenceReviews` (actor, roles, time,
+  fingerprint of the reviewed content). The person who added the item cannot review it. Roles:
+  `CET_EVIDENCE_REVIEW_ROLES`, else `CET_CORRECTION_REVIEW_ROLES`. A review made while a turn is
+  pending is carried into that turn.
+- Readiness: an item a review rejected no longer supports the case; a person's statement
+  confirmed through the review now does. A missing validity scope is marked in the provenance view
+  (`status: incomplete`) but does not change readiness yet: how often live items carry a scope is
+  measured first, through this view.
+- Answer prompts are unchanged.
+
+## Unreleased — Refused tool calls and parameters are security events (SEC-007)
+
+- An instruction inside a document could make the planner ask for a tool outside the turn's
+  candidate list or smuggle a foreign tenant, an identity or a key parameter into a call. The call
+  was refused and shown in the trace, but nothing was recorded for audit.
+- Each such refusal is now a governance event in the chained security log: `tool_refused`
+  (not in the candidate list, read policy) and `parameter_refused` (tenant mismatch, identity
+  override, key or unsafe parameter), with tenant, actor, a fixed reason code and the tool name.
+  No parameter values and no message text. Undeclared outbound destinations were already recorded
+  as `egress_undeclared`.
+- A string argument that is not valid JSON is refused with a fixed message; the parser's message
+  quoted the raw text into the trace.
+- Adversarial regression `tests/sec-007-injection.test.js` (offline, synthetic): forbidden tools,
+  foreign tenant, key parameter and a secret marker never execute and never reach events or trace.
+## Unreleased — A proposed review day is reported in the chat
+
+- In the second conversation UAT run, every open case had a proposed review day in its state, but
+  no answer named it. Once an answer even said a review day was still to be set.
+- The turn that proposes a review day now appends "Wiedervorlage vorgeschlagen: <day> für „<action>“
+  (<role>). Nenne einen anderen Termin, wenn er nicht passt.", like the closure and meeting notices.
+  The answer must not claim that a set review day is missing.
+
+## Unreleased — Webhooks deliver a tenant's events only to that tenant
+
+- An event that names its tenant (approval items, decisions, sessions) is delivered only to that
+  tenant's webhook subscriptions (`enqueueFromEvent` in `services/webhooks.service.js`). Before,
+  every active subscription for the event got it, whatever tenant registered it, including the
+  approval item's metadata and decision comment (RFP SEC-001). Events without a tenant are
+  delivered as before.
+
+## Unreleased — The first turn of a new chat is understood again
+
+- Since the deploy of the case backlog question, every first turn of a new chat ended as
+  `understanding_unavailable`: the provider rejected the understanding's response schema with
+  HTTP 400 ("too many states for serving"). The situation schema had grown to the provider's
+  grammar size limit, and one more question field went past it. Follow-up turns without a pasted
+  mail thread stayed just below it.
+- Fields whose value the turn's input already fixes stay out of the provider grammar and are set
+  after the call: on a first turn the follow-up kind (`none`) and the answer feedback (no earlier
+  answer); without a mail thread the correspondence timeline and its observations (as on
+  follow-ups before). Numeric bounds are left out of the understanding grammar as well. They are
+  enforced locally: a value outside them is clamped instead of failing the understanding.
+- Provider errors in the logs now carry `providerMessage`, the provider's leading clause in plain
+  words (e.g. "The specified schema produces a constraint that has too many states for serving").
+  URLs, quoted text, digits and everything after that clause stay out, so request content is still
+  never logged.
+- A test estimates the grammar size of the understanding and case-update provider schemas per turn
+  shape, using live probes of the limit, and checks keywords and required fields. Still over the
+  limit, and unchanged by this fix: a follow-up turn with a pasted mail thread, and a turn with
+  both a mail thread and package triggers.
+## Unreleased — CI quality job gets 75 minutes
+
+- The `quality` job's time limit rises from 55 to 75 minutes. Passing runs now take about 47
+  minutes, and a slow runner cancelled a green run in the forecast tests after 55.
+
+## Unreleased — A discarded rule draft says which check refused it
+
+- A learned-rule draft refused for an identifier now records which kind of check hit
+  (`refusedBy`: `case_reference`, `person`, `identifier`, `role_holder`, `detail` or
+  `replay_judge`) in the rule list and the log. The draft text and the value that hit are still
+  not kept. This lets a refusal that looks wrong be traced to its check.
+## Unreleased — Every open case gets a review day
+
+- In the first conversation UAT of the Klärfall-Kern (synthetic tenant, invoicing a consulting
+  mandate), no turn set a review day, so no open case ever came up as due and the backlog showed
+  every case "without review day".
+- Without a named or documented date, an open case's primary next action now gets a proposed review
+  day by blocker class (`reviewDayProposed: true`). The answer presents it as a proposal the
+  person can change, never as a deadline. A named date wins; a closed case gets none.
+
+## Unreleased — Approval queue closed to anonymous callers; full access no longer decides for a named role
+
+- Requests to `/api/hitl/*` without a token now get 401 `AUTH_REQUIRED` in every method
+  (`requiresAuthenticatedCaller` in `src/gateway-request-classifiers.js`). Before, an anonymous
+  `GET /api/hitl/items` answered with the default tenant's approval items and their payload
+  (RFP SEC-001, deny by default).
+- An approval item that names a resolver role is decided only by a caller holding that role. A
+  full-access token is no longer a substitute (`assertResolver` in `services/hitl.service.js`);
+  governance items already worked this way. Items without a named role are unchanged.
+## Unreleased — Main chat understands messages again (schema at the provider limit)
+
+- Since the backlog signal of the Klärfall-Kern (VL-26) was added, Gemini rejected the understanding
+  schema for every main-chat turn with HTTP 400 ("too many states for serving"). Each turn then ran
+  without understanding, as a degraded answer and without case work.
+- The backlog question no longer has its own signal: the aggregated question over the cases
+  (`processQualityQuestion`) now also covers backlog and age, and answers with the backlog view,
+  including the open cases per role. The schema is back at the last size the provider accepted.
+- A budget test keeps the understanding schema from growing past that size.
+
+## Unreleased — The record of a named case stays in the answer; no unrelated context question
+
+- Asked for the notes and original references of a case named by its number, the answer may
+  quote that case's record word for word: the copy check no longer removes those paragraphs
+  (`quotable` in `src/workbench-answer-filter.js`, `namedCaseHits` in
+  `src/workbench-case-search.js`). Copies of any other evidence are still removed. Before, the
+  answer announced the notes "im Wortlaut" and showed only its limits paragraph.
+- CET's own earlier answers (marked `priorAnswer` since the previous change) now also rank after
+  the case record, documents and this turn's reads in the chat answer's evidence, and the answer
+  is told their rank and that their form sets no standard (`PRIOR_ANSWER_RULE`, shared with the
+  project dossier).
+- The record names where a note came from in words (`Nachricht im Gespräch`, `frühere
+  CET-Antwort`) instead of internal source names.
+- A turn that reads a case record adds a context question only for a knowledge need that fits the
+  turn's own capabilities, operations or functions (`currentTaskOnly` of
+  `knowledge-needs.selectAsk`). A need of a neighbouring function of the person is held back
+  and stays open; it is not used up.
+
+## Unreleased — A file without text no longer fails the turn
+
+- In practice, a file sent while Open WebUI was still extracting its text ended the whole turn
+  with "Bitte aktiviere OCR …" (422), and the message itself went unanswered.
+- A chat file without readable text is now set aside before filing. It goes to the intake
+  clarification path (RFP FR-INT-005) with the reason (text recognition still running, or scanned
+  pages without text recognition), stays open in the case, and the rest of the message is
+  answered. Direct document filing through the API keeps its 422.
+## Unreleased — HITL decisions take effect again, bound to the requested item and role
+
+- Approvals and rejections of learned project checks (RFP FR-AUD-003) did not take effect: the
+  workbench listener for `hitl.item.resolved` read the event data from the wrong argument. The
+  decision now counts only on the HITL item CET requested for that check (its id is kept on the
+  check as `hitlItemId`), in the check's tenant, and by a person holding the approving role
+  (`ROLE_TENANT_ADMIN` by default). The approval item is created in the check's tenant. A check
+  that waited for approval before this change has no recorded item and keeps waiting.
+- NOVA decisions with a HITL item moved neither to approved nor to rejected when the item was
+  decided; MaStR deltas did not reach NOVA and the decision feed did not forward ZNP updates as
+  sent. These listeners read the event data again. A HITL decision on a NOVA item counts only
+  in the decision's tenant and, when the item names deciding roles, by a person holding one.
+- A requested cache refresh of a data source was never carried out; the refresh runs again. VDMI's
+  event ingest reads the event data again, records it in the tenant the event names when the
+  emitter sends none, and keeps the stored revision of a new matrix.
+## Unreleased — Internal proof of the case core with an invoicing process; the next action persists
+
+- A synthetic proof takes the invoicing of a consulting mandate (time sheet → invoice → payment)
+  through the case core and checks five outcome stages: a sent invoice does not close the case, the
+  booked payment does, a charge-back reopens it (invented values only).
+- Found and fixed with it: a turn whose update named no primary next action dropped the one in
+  force and its review day. An explicit primary next action now stays until a new one replaces it.
+
+
+## Unreleased — A meeting passed on to a case is kept with decisions, assumptions and next session
+
+- Minutes or a summary of a meeting about the case are read as a meeting (graded understanding of
+  the input, no signal words). Decisions recorded there enter the case's decisions with the minutes
+  as evidence, assumptions become open hypotheses, and the meeting is kept with responsible role and
+  next session. Without the minutes as evidence no meeting is kept.
+- The next session fills the review day, the responsible role the owner of the primary next action,
+  where those are still empty. The answer notes "Besprechung „…“ im Fall festgehalten: …".
+
+## Unreleased — A follow-up date is not read as the case deadline
+
+- In practice, a request to set a follow-up ("Wiedervorlage") for tomorrow produced two notices
+  the next day: the correct follow-up notice, and a deadline notice because the understanding had
+  also stored the date as the case deadline.
+- The understanding instruction now says that a date on which a task is to be brought up again or
+  chased is the task's `controlDate`, not a deadline of the case. No new gate.
+
+## Unreleased — Backlog and aging of the cases per role
+
+- New `GET /api/workbench/backlog` (management roles): per case age, idle days, blocker class,
+  primary next action, review day and days overdue, open/closed/reopened; a summary and the open
+  cases per responsible role. `role` narrows to one role, `includeClosed` lists closed cases too.
+- In the chat, a question about what is left lying, overdue or waiting (graded understanding signal
+  `backlogQuestion`, optionally with the role named) is answered from the same view; no read tool
+  runs for it. Other roles hear that the view exists, not its figures. Cases and roles only.
+
+## Unreleased — Weekly self-diagnosis: "Woran ich gescheitert bin"
+
+- Once a week CET bundles per tenant why its turns of the last 7 days broke off (a source not
+  usable, an answer only in reduced operation, a part of the output not delivered, no regular
+  answer) and which of its check rules fired (failure signals), each with count, share of all
+  turns, trend against the previous 7 days and at most one example (`src/self-diagnosis.js`,
+  `services/self-diagnosis.service.js`).
+- Examples hold structured data only (source, status, phase, timings), never text of the
+  conversation. A value that could be an identifier, a name or an address is shown as `withheld`,
+  and an example holding one is left out. The report reads only status fields of the turn
+  transcripts (new protected `turn-transcript.diagnostics`) and kind, reason and source type of the
+  failure signals (new protected `failure-signals.window`).
+- On a separate path a development proposal names for the strongest reasons what to change, why and
+  how to check it, in prose. It receives only the anonymised report, is stored apart and marked as
+  a proposal, is never applied, and items with code or a patch are dropped (phase `self_diagnosis`
+  in the function register). Without a proposal the report stays.
+- Operators read the latest report and proposal via `GET /api/self-diagnosis/latest` (support and
+  tenant administration of the tenant); administration starts a run via
+  `POST /api/self-diagnosis/run`. `CET_SELF_DIAGNOSIS=off` stops the generation.
+
+## Unreleased — Each case keeps a steering core and closes only with evidence
+
+- Every case carries the last secured step (only with evidence of the case; a sent or announced
+  step is not secured), the target state, a blocker class (eight classes) and exactly one primary
+  next action with owner role and review day. Changes of step and blocker are kept in a history.
+- A case is closed only when the person reports or asks for it and each closure criterion has
+  evidence. Otherwise it stays open and the answer names the criterion without evidence. A closed
+  case reopens only with a reason. The background reflection never closes a case.
+- The case view (`cases.state`) shows the core and the lifecycle state. See `docs/case-core.md`.
+
+## Unreleased — CET learns classification rules from approved corrections (Mitdenken 3.2)
+
+- When the second review approves a correction of a case classification (role of the company,
+  process family, case type, urgency) with the reason "misclassified" or "missing value", CET looks
+  in the background for released corrections of other cases with the same field and value. From two
+  cases on it drafts a rule: field, value, when it applies and when not
+  (`src/correction-learning.js`). The review neither waits for this nor fails with it.
+- Before anyone is asked, the draft is replayed on its source cases and on up to five other cases.
+  A draft that does not reproduce the corrections, or that carries an identifier of a source case,
+  is discarded with its reason. Cases with a sensitivity flag, or not visible to the reviewing
+  person, are not used.
+- The tenant administration (`ROLE_TENANT_ADMIN`) decides through a HITL item
+  (`case-rule-approval`) that shows the general rule text, the replay result and case ids only.
+  Nothing takes effect before. A rejected proposal is not raised again from the same corrections.
+- Approved rules (at most 12) reach the case update as data; the model judges by the described
+  situation, and a statement of the person or a source of the turn takes precedence. Without
+  approved rules the prompt is unchanged. `GET /api/workbench/cases/:caseId/state` names the rules a
+  case followed (`ruleRefs`).
+- A later released correction against a rule applied to that case takes the rule out of use
+  (`needs_review`). `GET /api/workbench/case-rules` lists the rules and
+  `POST /api/workbench/case-rules/:ruleId/retire` retires one, both for the tenant administration.
+  `CET_CORRECTION_LEARNING=false` switches learning and learned rules off.
+
+## Unreleased — earlier CET answers as secondary evidence
+
+- Session evidence from an earlier case (CET's own earlier answer) stays usable, but is now marked
+  `priorAnswer` / `evidencePriority: secondary`, dated in its text, and ordered after the case record,
+  documents and this turn's reads. The answer dossier tells the model that primary sources win on
+  conflict and that statements an earlier answer made about past lookups, aborts or missing hits only
+  describe that point in time. Statements a person recorded (`memory`) are unchanged.
+
 ## Unreleased — The main chat offers to continue an input as a case of a package
 
 - When the tenant uses a chat package (assigned, enabled in the setup), the main chat's
@@ -516,7 +1165,7 @@
 
 ## Unreleased — The fallback says what happened and what helps now
 
-- Every time-budget fallback on reg02 since 12.12. (4 of 4) read "Das Modell ist gerade nicht
+- Every time-budget fallback on the UAT tenant since 12.12. (4 of 4) read "Das Modell ist gerade nicht
   verfügbar", although the model had answered and the turn ran out of time over repairs and checks.
 - The fallback now opens with the actual cause: a model that never delivered keeps the plain
   unavailability; a turn that ran out of time after several attempts says so with the number of
@@ -818,7 +1467,7 @@
 
 ## Unreleased — A case named by its case number is continued (RFP FR-COR-004)
 
-- UAT COR-004 on reg02 (2026-12-18): after the separation, "Ergänze in F-361 die Aufgabe …" in a
+- UAT COR-004 on the UAT tenant (2026-12-18): after the separation, "Ergänze in F-361 die Aufgabe …" in a
   new conversation opened a new case instead of continuing F-361; a case was found only through
   shared identifiers, and its case number is not one. A work turn in a new conversation that
   names exactly one case number (the `F-<n>` format CET issues) now continues that case if the
@@ -826,7 +1475,7 @@
   see is neither continued nor mentioned. Several named cases go through the existing choice.
 ## Unreleased — The processing record names the function of every model call (RFP AI-001)
 
-- UAT AI-001 on reg02 (2026-12-18): the processing record of SYN-AI-001 classified every step, but
+- UAT AI-001 on the UAT tenant (2026-12-18): the processing record of SYN-AI-001 classified every step, but
   nine model calls appeared only as "Generativer Schritt (generate_structured)" without their
   function: the output repair (`src/workbench-llm-repair.js`) knows the phase of its caller
   (understanding, answer, disclosure, output form, identifier roles, preferences, clarification)
@@ -864,7 +1513,7 @@
 
 ## Unreleased — A separated case is named by its case number (RFP FR-COR-004)
 
-- UAT COR-004 on reg02 (2026-12-17): after "Bitte mach die Zusammenführung rückgängig" CET answered
+- UAT COR-004 on the UAT tenant (2026-12-17): after "Bitte mach die Zusammenführung rückgängig" CET answered
   "Die Zusammenführung ist rückgängig gemacht: a43b1fd1-… ist wieder ein eigenständiger Fall",
   with the internal id instead of F-359. The case numbers of merged cases came from the router
   summary, which carries none. They now come from the same store as every other case mention; the
@@ -880,7 +1529,7 @@
   fingerprint and needs one new regression run and approval after the deploy.
 ## Unreleased — Every refused API request is in the operations log (RFP IR-001)
 
-- UAT IR-001 rerun on reg01 (2026-12-17): the served request and the refusals without or with a
+- UAT IR-001 rerun on the UAT tenant (2026-12-17): the served request and the refusals without or with a
   tampered token were logged with the request id the client received, but the undocumented path
   (404) and the case of another tenant (answered as not found, 404) left no log line at all; the
   security events keep only 401 and 403. The gateway now logs every refused request as
@@ -917,14 +1566,14 @@
 
 ## Unreleased — Requests and refusals carry the request id in the log (RFP IR-001)
 
-- UAT IR-001 on reg01: a documented endpoint answered with the referenced synthetic case only;
+- UAT IR-001 on the UAT tenant: a documented endpoint answered with the referenced synthetic case only;
   without token 403, tampered token 401, undocumented path 404, foreign tenant 404. Refusals were
   logged as security events and successes as access lines, but neither carried the `x-request-id`
   the client received. Security events now keep it (`requestId`), and a served API request logs one
   line with request id, method, route without query, status, tenant and a hashed client.
 ## Unreleased — Open WebUI's RAG template and query task no longer replace the person's message
 
-- Iserlohn T5 practice run (2026-12-16, 14 files): the answers the person saw were written on Open
+- Pilot T5 practice run (2026-12-16, 14 files): the answers the person saw were written on Open
   WebUI's RAG task template, not on the person's message. Open WebUI put the template in front of
   the file context and the message after it, without a `<user_query>` tag; the parser took the text
   before the context as the question. The correction turn then listed files that were never
@@ -950,7 +1599,7 @@
 
 ## Unreleased — Model activation needs a server-side regression run (RFP AI-006)
 
-- UAT AI-006 on d616b630: an approval trusted the gate result stated in the request, so a worse
+- UAT AI-006: an approval trusted the gate result stated in the request, so a worse
   candidate could be approved with `pass: true`. Decision 2026-12-16: CET runs the reference set
   itself.
 - `POST /api/model-activation/runs` (platform administration) runs the released synthetic reference
@@ -961,7 +1610,7 @@
   unapproved configuration.
 ## Unreleased — An empty identifier list no longer wipes a case's identifiers
 
-- UAT COR-003/004 on reg02: of 47 open cases only 6 carried a strong identifier, and a second chat
+- UAT COR-003/004 on the UAT tenant: of 47 open cases only 6 carried a strong identifier, and a second chat
   with the same Vorgangsnummer found no candidate. The router took the first truthy identifier
   source, so an empty list from the client won over the understood identifiers and the case's own.
   Now the first non-empty source counts. The write logs counts and kinds only, to confirm the fix in
@@ -969,7 +1618,7 @@
 
 ## Unreleased — Case continuation logs its lookup (diagnosis)
 
-- UAT COR-003/004 on reg02 (d616b630): a second chat with the same reference (Vorgangsnummer) as an
+- UAT COR-003/004 on the UAT tenant: a second chat with the same reference (Vorgangsnummer) as an
   open case opened a new case instead of continuing it; locally the same flow continues. The
   continuation lookup now logs counts only (visible, open and strongly identified cases, strong
   identifiers in the request, candidates found) to find where it drops out in production.
@@ -982,7 +1631,7 @@
   and recorded as governance event `llm_training_blocked` (reason `training_requested`).
 ## Unreleased — Every intake carries its source; an unknown declared channel stays visible
 
-- UAT INT-002 rerun on reg01 (2026-12-15): channel `email` is known, an unclear intake and an unknown
+- UAT INT-002 rerun on the UAT tenant (2026-12-15): channel `email` is known, an unclear intake and an unknown
   channel go to clarification, an invalid sensitivity is refused. Two gaps remained: an intake had
   no source, and a declared unknown channel (e.g. `fax`) was stored as `api` with only the
   clarification naming it.
@@ -992,7 +1641,7 @@
 
 ## Unreleased — A skill reaches the answer review and the authority gate whole
 
-- Uslar UAT, 2026-12-14: CET chose the matching skill, cited it, but answered "muss noch ermittelt
+- Pilot UAT, 2026-12-14: CET chose the matching skill, cited it, but answered "muss noch ermittelt
   werden" instead of its click path, approval limit or deadline. The review and the authority gate
   see at most three items of the evidence an answer read whole, and a skill arrives as one item per
   section; its later sections (procedure, rules, deadlines) never reached them, so the review struck
@@ -1002,7 +1651,7 @@
 
 ## Unreleased — Analysis turns reach the packs; the domain rule stands next to the catalog
 
-- Uslar replay on 36760701: the interim letter now had its body, but the billing pack's analysis
+- Pilot replay: the interim letter now had its body, but the billing pack's analysis
   rules did not reach the case: the understanding classified the turn as analysis (`outputKind`)
   without setting `analysisRequest`, and only that flag was passed on. A work turn classified as
   analysis now counts as an analysis for the micro-agents too.
@@ -1010,7 +1659,7 @@
   which domain ranks first now stands as an explicit instruction next to the catalog, not only in
   the schema description.
 
-## Unreleased — Uslar practice run: interim letter kept, billing case routing and check path
+## Unreleased — Pilot practice run: interim letter kept, billing case routing and check path
 
 - The interim letter a person asked for came out with salutation and closing only: the authority
   gate's rewrite dropped every statement about the own working state ("wir prüfen …") from a
@@ -1030,14 +1679,14 @@
 - After the code lookups were batched (#213) a first turn still put about fifteen Willi-Mako
   searches on the shared MCP service at once, ten of them from the market-communication
   micro-agents (one per recognised response code, process, case and concern); each took 20–60 s
-  instead of about 1.5 s (MCP phases on 2853aa7c).
+  instead of about 1.5 s (MCP phases).
 - At most two micro-agent searches now run at once (`CET_MICRO_WILLI_CONCURRENCY`); the wait counts
   against a search's budget and a search that cannot start in time is a source timeout, as before.
   An identical search already running is shared. The turn's own retrieval is not limited.
 
 ## Unreleased — Codes are looked up together, one search per source
 
-- Slow-call phases on b9788663 showed where Willi-Mako's time goes in a chat turn: connect about
+- Slow-call phases showed where Willi-Mako's time goes in a chat turn: connect about
   0.2 s, disconnect about 0 s, the tool call itself 23–56 s (federated 32–62 s), while the service
   answers in about 1.5 s on its own. The turn itself loaded it: one search per code in the message
   put up to 24 requests on the shared MCP service at once.
@@ -1049,7 +1698,7 @@
 
 - An MCP call slower than `MCP_SLOW_CALL_MS` (default 3000) writes one line to stderr with the tool
   and the milliseconds of connect, tool call and disconnect (no parameters, no results).
-- Why: on 0dcaa287 `willi-mako.search` took 36 s on average (max 54 s) inside chat turns, while
+- Why: `willi-mako.search` took 36 s on average (max 54 s) inside chat turns, while
   the same MCP tool answers in about 1.5 s from the host, also with 24 parallel calls; the process
   was 82 % idle during the turn.
 
@@ -1069,8 +1718,7 @@
 - Every log entry and action metric is stored in the observability PouchDB. Its retention pruning
   and the log/metric listings queried five Mango indexes; an index is brought up to date when it is
   queried, so each query decoded every entry written since the last one on the event loop. On prod
-  the indexes held about 22 GB and PouchDB decoding was the busy time of a chat turn (CPU profile on
-  43925692), while knowledge sources that answer in about 1.7 s timed out after 4–10 s.
+  the indexes held about 22 GB and PouchDB decoding was the busy time of a chat turn (CPU profile), while knowledge sources that answer in about 1.7 s timed out after 4–10 s.
 - Pruning and listings now read by the time-ordered ids (`log:<ms>:<uuid>`), in pages that yield
   between reads; listings return the newest entries first. The earlier indexes are removed once in
   the background (derived data only).
@@ -1087,7 +1735,7 @@
 ## Unreleased — CPU profiles name the application call behind library time
 
 - `GET /api/turn-transcripts/profile` adds `callers`: time spent in libraries (PouchDB decoding,
-  JSON parsing) attributed to the nearest frame of CET's own code. First profile on 43925692 during
+  JSON parsing) attributed to the nearest frame of CET's own code. First profile during
   a BM-002 turn: 45 s of 60 s idle; the busy time was mainly PouchDB document decoding
   (level-codec 4.2 s, JSON parse 1.7 s), whose callers were not visible.
 
@@ -1095,7 +1743,7 @@
 
 - The answer review flags a code or technical name only when neither conversation nor evidence
   shows it, but it saw no conversation: codes and times from the person's own evidence were marked
-  "nicht verifizierter Kandidat" or "zu prüfende Annahme" (BM-002 T2 on fa2ee92a). It now gets the
+  "nicht verifizierter Kandidat" or "zu prüfende Annahme" (BM-002 T2). It now gets the
   person's messages of the conversation (at most four, 16,000 characters).
 - A review replacement whose excerpt starts or ends inside a word is widened to the whole word, and
   an overlap with the surrounding text is dropped only at word boundaries (same run:
@@ -1113,7 +1761,7 @@
 
 - `GET /api/workbench/priorities` counts the days to a deadline in calendar days of the utility's
   time zone (`CET_TIME_ZONE`, default Europe/Berlin). A deadline today was shown as overdue from
-  its first hour and every later deadline one day short (UAT ROU-006 on reg02: deadline 13.12.
+  its first hour and every later deadline one day short (UAT ROU-006 on the UAT tenant: deadline 13.12.
   "Frist überschritten" on 13.12., 18.12. "in 4 Tagen").
 
 ## Unreleased — The organisation model reports fields it does not know
@@ -1127,7 +1775,7 @@
 
 - In an analysis assignment, targeted searches that found nothing stay in the trace but are not
   handed to the answer as evidence; elsewhere they still show the reach of a search.
-- Iserlohn run on 20a3f0e3: the answer reported "Die gezielte Suche in den Mandantenquellen
+- Pilot run: the answer reported "Die gezielte Suche in den Mandantenquellen
   erbrachte … keinen Treffer", taken from such an evidence entry.
 ## Unreleased — Each review gate of a case gets its own human review
 
@@ -1155,7 +1803,7 @@
 - Sources are named (title and version, or "according to the person"); internal numbers of
   supplied sources (E14, Q3) never appear, since the person cannot see them. General rule or
   process content from a knowledge source is rule knowledge with its source, not an evidenced
-  fact of the case. The review flags both (`internal_reference`). Iserlohn run on 8444143
+  fact of the case. The review flags both (`internal_reference`). Pilot run
   (device change on a collective document): "Quelle: E14", "E2, E3, E7" and a WiM ruling under
   "Belegte Tatsachen".
 - Check steps are instructions for the person, who works in their own systems and shows them
@@ -1174,7 +1822,7 @@
   index on case and delivery state (`events-by-case-state`), so the many audit entries of a case
   are no longer loaded. The new index is built in the background by the first chat turn after
   the deploy; until then the scan gives the same result.
-- Case list on 8444143 (165 visible cases): event summary 19.8 s, task summary 20.3 s, case states
+- Case list (165 visible cases): event summary 19.8 s, task summary 20.3 s, case states
   0.4 s. A local comparison with 300 audit entries per case: 7.0 s by case, 0.3 s by case and
   delivery state.
 
@@ -1182,7 +1830,7 @@
 
 - `GET /api/workbench/cases` logs per call the time for the visible case states, the event and
   task summaries and the returned page, with the number of visible and returned cases.
-- After #184/#190 the list still took 47 s on 202cffc2 without a breakdown.
+- After #184/#190 the list still took 47 s without a breakdown.
 
 ## Unreleased — Analysis rules on every analysis assignment; no search reports; no actor conflation
 
@@ -1193,7 +1841,7 @@
   knowledge-base queries, hits, failures or time limits are removed.
 - `invented_link` now also covers taking the handler, system user or trigger of one process as
   the originator of another process or data state.
-- Iserlohn run on 202cffc2: the pack rules were missing in the first turn; the correction turn
+- Pilot run: the pack rules were missing in the first turn; the correction turn
   reported knowledge-base queries and a timeout; "WF-BATCH" of the rejected switch document was
   presented as the originator of the master-data change.
 
@@ -1217,7 +1865,7 @@
   exactly at an announced date, gaps or overlaps) and name what stands out as a hypothesis.
 - A review replacement that repeats the text right before or after its excerpt no longer
   doubles it.
-- Iserlohn run on 56f4d166: the LFW24 application guide was among the sources but not
+- Pilot run: the LFW24 application guide was among the sources but not
   evaluated; the old supplier's assignment starting 04.09.2026 went unnoticed; a candidate note
   appeared twice.
 
@@ -1233,7 +1881,7 @@
   behaviour.
 - Under an ordered structure the provisional route note (with its confidence) is no longer
   appended, and no routing triage is handed over: an analysis asks for no routing.
-- Iserlohn practice run 2026-12-12 (first answer 30/40, self-correction 26/40): the correction
+- Pilot practice run 2026-12-12 (first answer 30/40, self-correction 26/40): the correction
   claimed "es muss zwingend ein eigenständiger automatisierter Vorgang existieren", introduced
   message codes, mentioned knowledge-base searches, and both answers carried a route note with
   confidence 0.95 or a triage hand-over to a role.
@@ -1254,7 +1902,7 @@
   cases a second time. Counts show no case content: they are now computed without audit
   entries and from the cases already loaded. Task content shown to someone else is still
   audited, now in parallel.
-- After #184 the case list still took 53 s on 2f1c8507.
+- After #184 the case list still took 53 s.
 ## Unreleased — Skills contract: YAML quoting note for the Skill Builder
 
 - `docs/skills/contract.md` explains that frontmatter values containing `: ` or starting with a
@@ -1367,7 +2015,7 @@
 
 - A read-only request (case list, case view, inbox tasks) never creates the case event index,
   but now looks up whether it exists and then uses it instead of reading the whole event store.
-- After #170 the case list still took 111 s on 069a0d27: without a chat turn since the deploy,
+- After #170 the case list still took 111 s: without a chat turn since the deploy,
   each list call read the 160 MB event store twice (event and task summaries).
 
 ## Unreleased — A missing sub-question gets its own section after the review
@@ -1375,16 +2023,16 @@
 - When an answer uses numbered sections for the listed sub-questions and one of them has none,
   CET writes only the missing section(s) from the answer's material and the case state and
   inserts them in order. Replacements of passages could not add a section.
-- BM-001 on e96aa564: sub-question 4 of 6 had no section.
+- BM-001: sub-question 4 of 6 had no section.
 - The insight section no longer counts the classification into a company method (compendium,
-  run card, station) as insight (BM-002 on e96aa564).
+  run card, station) as insight (BM-002).
 ## Unreleased — The case list audits and presents only the returned page
 
 - `GET /api/workbench/cases` filtered and presented every visible case and wrote an audit entry
   for every visible case of another person on each call, before cutting the list to `limit`.
   It now sorts and filters first and audits and presents only the returned cases. The audit
   rule is unchanged: every case whose content is shown to someone else is recorded.
-- On 076c5332 the list took 75 s; each call wrote audit entries for all foreign cases into the
+- The list took 75 s; each call wrote audit entries for all foreign cases into the
   case event store (160 MB on prod).
 
 ## Unreleased — Regulatory sources are judged by the version in force at the case date
@@ -1396,7 +2044,7 @@
 - The market-communication rules (`mako-analysis-2`) add a group on process versions by case
   date, including the 24-hour supplier switch (LFW24): electricity since 06.06.2025, gas since
   01.01.2026 (statement from practical use, 2026-12-10).
-- BM-002 on 772e86eb: a passage from GPKE 2020 was used as counter-evidence for a supplier
+- BM-002: a passage from GPKE 2020 was used as counter-evidence for a supplier
   switch in October 2026.
 
 ## Unreleased — The first chat turn after a deploy uses the existing event index
@@ -1404,7 +2052,7 @@
 - A chat turn waits up to 2 s for the case event index before reading the store in full. An
   index that exists from before the restart is ready within milliseconds; before, the first
   turn after every deploy read the whole store because readiness was only kept in memory.
-- BM-001 on b48d0a5a: the event summary took 38 s in the first turn after the deploy.
+- BM-001: the event summary took 38 s in the first turn after the deploy.
 
 ## Unreleased — An answer in an ordered structure gets no appended method blocks
 
@@ -1422,7 +2070,7 @@
   tables are still guaranteed to survive.
 - `phaseTimes` also records the presentation after the answer (`presentMs`) and the event
   summary (`eventsMs`).
-- BM-001 on 076c5332: the review took 44 s of a 135 s turn because it regenerated a long
+- BM-001: the review took 44 s of a 135 s turn because it regenerated a long
   analysis answer for every finding.
 
 ## Unreleased — A chat turn no longer reads the whole event store
@@ -1432,7 +2080,7 @@
   an index on `cetCaseId`. The index is built in the background, started by the first chat turn
   after a deploy (never by a read-only request); until it is ready, the scan gives the same
   result.
-- Turn transcripts on 772e86eb: 58-80 s of a 186-198 s turn passed after the answer, while the
+- Turn transcripts: 58-80 s of a 186-198 s turn passed after the answer, while the
   measured steps there took under 1 s.
 
 ## Unreleased — The knowledge sources get their own time from the start of the retrieval
@@ -1441,13 +2089,13 @@
   capability loop). After a slow understanding the sources started with almost no time left.
   The retrieval now gets at least 10 s (the slowest configured source budget) from its own
   start.
-- BM-002 on 29b28e3a: every knowledge source broke off after 2-3 ms; BM-001: the
+- BM-002: every knowledge source broke off after 2-3 ms; BM-001: the
   market-communication knowledge after 6.3 s, although it answers in about 3 s on its own.
 ## Unreleased — The steps after the answer are timed one by one
 
 - `phaseTimes` also records the knowledge elicitation (`elicitMs`), the case router update
   (`routerMs`), saving the turn (`saveMs`) and the turn memory (`memoryMs`).
-- BM-001 on 29b28e3a: 64 s of a 170 s turn passed after the answer (`finishMs`) without a
+- BM-001: 64 s of a 170 s turn passed after the answer (`finishMs`) without a
   breakdown.
 
 ## Unreleased — Retrieved sources no longer share numbers with the person's evidence, and the packs search for the understood concern
@@ -1462,7 +2110,7 @@
 - Every stretch of a chat turn is measured in `phaseTimes`: preparation before the retrieval,
   scoping after it, waiting for the knowledge loop and the micro-agents, the answer review and
   everything after the answer (`finishMs`). Before, a 198 s turn showed only 73 s in phases.
-- BM-001 transcript on 8339f695: the knowledge base returned text on the old supplier's
+- BM-001 transcript: the knowledge base returned text on the old supplier's
   reaction to the deregistration request, the answer said the searches had no hits; the
   pack's concern lookup timed out at 2.5 s with the raw message as query.
 
@@ -1505,7 +2153,7 @@
   sentence; the frame takes the message itself as its basis anyway.
 - In general, an overlong string or list in the understanding output is cut to its schema limit
   before validation instead of failing the whole understanding.
-- Benchmark BM-001 on ddd43370 and b97695f9: three of four runs without the frame; prod log
+- Benchmark BM-001: three of four runs without the frame; prod log
   `schemaErrors: /[field]/basis maxLength`.
 
 ## Unreleased — Analysis answers mark unverified system names everywhere and say why a deadline stays open
@@ -1520,11 +2168,11 @@
   state; its follow-up condition is an event, not a date without origin.
 - The analysis frame applies only when supplied evidence or system states are to be
   reconstructed; a request to classify, route, inform, draft or plan is no analysis assignment,
-  even with several questions (UAT UI-004 setup on 1ac51fca: a routing request got the frame).
+  even with several questions (UAT UI-004 setup: a routing request got the frame).
 - The understanding lists every explicitly asked sub-question also outside an analysis
-  assignment, and the review checks each one for an answer (BM-001 on ddd43370: the answer
+  assignment, and the review checks each one for an answer (BM-001: the answer
   followed a company method layout and answered none of six numbered questions).
-- Benchmark BM-001 rerun on cf5bc1a8: tables named as fact outside the check order (hard fail),
+- Benchmark BM-001 rerun: tables named as fact outside the check order (hard fail),
   insight section repeating the rules, deadline without reason.
 ## Unreleased — A process case also brings the mechanisms the knowledge base describes
 
@@ -1598,7 +2246,7 @@
 - A recorded envelope correction no longer ends the turn with a short confirmation. The turn goes
   on, answers the rest of the message, and appends the corrected case envelope with role, time
   and previous value.
-- RFP FR-INT-003, FR-ROU-003. In the UAT reruns on c3795661, a customer's answer was taken as a
+- RFP FR-INT-003, FR-ROU-003. In the UAT reruns, a customer's answer was taken as a
   deadline correction and the routing question in the same message went unanswered. A supplied
   market role was shown without role and time.
 ## Unreleased — Gate violations and governance refusals are recorded in the chained log
@@ -1619,13 +2267,13 @@
   include the market role. The origin is given per field; a person's entry shows role, time and
   previous value.
 - RFP FR-INT-003. The model's table was dropped by the answer filters or carried a guessed value
-  (UAT reruns on 7f9d966c and 84a1daab).
+  (UAT reruns).
 ## Unreleased — A provisional route gets a fixed note with its confidence
 
 - When the route is provisional, CET appends a short routing note written from the case state.
   It gives the confidence as a number, the reason (below the threshold, or competing readings)
   and the statement that nothing is forwarded before clarification.
-- RFP FR-ROU-003. The UAT rerun on d95ce0df named the route provisional but left out the
+- RFP FR-ROU-003. The UAT rerun named the route provisional but left out the
   confidence.
 
 ## Unreleased — Readiness names its met criteria, rule version and computation time
@@ -1641,7 +2289,7 @@
 - A case that keeps alternative readings open marks its route provisional, whatever the stated
   confidence. The competing readings are named (`contestedBy`).
 - The answer names a provisional route as such, with the confidence as a number and the reason
-  (RFP FR-ROU-003). The UAT rerun on cc9021d6 found two readings and still called the route
+  (RFP FR-ROU-003). The UAT rerun found two readings and still called the route
   "vorgesehen", without confidence.
 ## Unreleased — The case state is readable as an audit export
 
@@ -1658,7 +2306,7 @@
 - The answer then names the route as provisional, with the confidence, the conflicting features,
   and the note that nothing is forwarded before clarification. The case-route evidence says the
   same, so it no longer backs a fixed assignment.
-- RFP FR-ROU-003. In the UAT run on 7f9d966c, a mail with conflicting features was routed as
+- RFP FR-ROU-003. In the UAT run, a mail with conflicting features was routed as
   settled.
 ## Unreleased — The ordered envelope stays in the answer; the market role is never guessed
 
@@ -1667,7 +2315,7 @@
 - The company's market role enters the case only as the person or a source names it, and stays
   once named. Otherwise it stays empty and appears as a missing mandatory item.
 - The envelope answer uses German labels, never internal field names.
-- RFP FR-INT-003. The UAT rerun on 7f9d966c guessed "Messstellenbetreiber oder
+- RFP FR-INT-003. The UAT rerun guessed "Messstellenbetreiber oder
   Verteilnetzbetreiber" in T1 and filtered the table out of T2.
 
 ## Unreleased — A supplied envelope value is recorded as a person's correction, and the envelope lists its gaps
@@ -1678,7 +2326,7 @@
 - Asked for the case envelope, the answer lists every field. An empty mandatory field and each
   missing mandatory item appear as a gap, never as an assumption. Each field shows its origin; a
   person's entry shows role, time and the previous value.
-- RFP FR-INT-003. In the UAT rerun on fc95d285, the market role was neither listed as a gap nor
+- RFP FR-INT-003. In the UAT rerun, the market role was neither listed as a gap nor
   recorded with author and time.
 ## Unreleased — Management read roles see the aggregated pilot metrics
 
@@ -1690,7 +2338,7 @@
 
 - Without a management role, the pilot-metrics evidence in the chat now says that the figures
   exist but are reserved to roles with process or tenant responsibility, and whom to ask
-  (RFP FR-AUD-004). The UAT rerun on fc95d285 answered that no figures were documented.
+  (RFP FR-AUD-004). The UAT rerun answered that no figures were documented.
 
 ## Unreleased — Asked what a matter is about and how certain, the answer gives ranked readings
 
@@ -1701,7 +2349,7 @@
   - "Wie sicher": the uncertainty in words, with its reason;
   - "Fehlender Kontext": the detail that separates the readings;
   - "Sicherer Schritt": a step that holds under every reading.
-- RFP AI-008. The UAT rerun on b0866cdb named alternative routes but no ranked alternative reading,
+- RFP AI-008. The UAT rerun named alternative routes but no ranked alternative reading,
   and gave no uncertainty in words.
 
 ## Unreleased — A model change needs a passed reference gate run before it counts as activated
@@ -1720,14 +2368,13 @@
 
 - A question about the aggregated process quality is answered from the tenant's case metrics. The
   understanding's data need no longer starts the read-tool loop for it (RFP FR-AUD-004). The UAT
-  rerun on 68c9ced1 had read and cited an unrelated gas dependency dashboard.
+  rerun had read and cited an unrelated gas dependency dashboard.
 
 ## Unreleased — The priority list shows route, confidence, uncertainty and HITL status per case
 
 - Each case in `GET /api/workbench/priorities` now shows its alternative routes, confidence, open
   uncertainties, open responsibility, and the human review it waits for: routing triage or a
-  decision the organisation model assigns, each with item and role (RFP FR-ROU-006; UAT probe on
-  b0866cdb).
+  decision the organisation model assigns, each with item and role (RFP FR-ROU-006; UAT probe).
 ## Unreleased — The case keeps its rule version and its first version entry
 
 - The version history of a case records the organisation model version that routed it, or
@@ -1768,7 +2415,7 @@
 
 - Asked for the evidence situation, the section rules say that each source named under
   "Widersprüche" also stands with its own content under "Belegt" (RFP FR-EVI-002). The rerun named
-  one of two contradicting sources only in the contradiction (UAT rerun on d3a53c27).
+  one of two contradicting sources only in the contradiction (UAT rerun).
 
 ## Unreleased — A review rewrite may not drop a table
 
@@ -1803,22 +2450,21 @@
 - Asked for the evidence situation, the turn requests the output with the fixed sections "Belegt",
   "Noch offen", "Annahmen" and "Widersprüche" and their placement rules, the same way the person
   frame requested its sections (RFP FR-EVI-002). The answer rule alone left out the contradictions
-  part and listed a missing document under "Belegt" (UAT reruns on 94fd1d16 and effe79cb).
+  part and listed a missing document under "Belegt" (UAT reruns).
 
 ## Unreleased — Each named source stands under "Belegt"; no case-state evidence block in answers
 
 - Asked for the evidence situation, the answer rule lists the four parts in order and each named
   source on its own under "Belegt", also when it contradicts another one (RFP FR-EVI-002). The
   case-state "Beleglage" block is no longer appended to answers: the case state does not reliably
-  tell a reported estimate from a reported fact, and the block contradicted the answer (UAT rerun
-  on 94fd1d16 listed a colleague's guess as backed). The overview stays available for views.
+  tell a reported estimate from a reported fact, and the block contradicted the answer (UAT rerun listed a colleague's guess as backed). The overview stays available for views.
 
 ## Unreleased — Organisation model assignments stay as stated in the answer
 
 - When the case route comes from the organisation model, its responsibility, deputy, absence,
   decision right and escalation back the answer's statements about exactly these functions also
   as existing assignments; the authority check no longer softens them into "mag zu prüfen sein"
-  (RFP FR-ROU-005, UAT rerun on 0a5bdf1d). Routes from other sources still back recommendations
+  (RFP FR-ROU-005, UAT rerun). Routes from other sources still back recommendations
   only.
 
 ## Unreleased — The classification does not force a case into a model family
@@ -1827,7 +2473,7 @@
   otherwise it names the process family in its own words, so the model leaves the responsibility
   open and the case goes to triage (RFP FR-ROU-004, AI-004). Before, "take the matching family
   from the list" made it pick the nearest one: a noise complaint at a substation was classified as
-  metering and routed to the meter department (UAT on e5a606c9).
+  metering and routed to the meter department (UAT).
 
 ## Unreleased — The evidence question also switches off the person-assessment output
 
@@ -1835,14 +2481,14 @@
   the person assessment before it forces the "Beobachtung, Hypothese, Wirkung" output; a
   colleague's estimate in the message is then an assumption in the four evidence parts (RFP
   FR-EVI-002). #112 only switched off the answer rule, while the forced output template still
-  applied (UAT rerun on 7f14f85f).
+  applied (UAT rerun).
 
 ## Unreleased — The answer opens with the responsible function from the organisation model
 
 - With a route from the organisation model, the answer rules ask for the responsible or acting
   function and, when set, the function holding the decision right in the first sentence (RFP
   FR-ROU-005). In one UAT run the answer opened with a general question and named only the
-  deciding function at the end (UAT on 066a60e0).
+  deciding function at the end (UAT).
 
 ## Unreleased — The case search by number logs where a number is lost
 
@@ -1857,15 +2503,14 @@
   only here), assumptions (estimates and expectations, also reported estimates of other people)
   and differences between sources; this takes precedence over the person-assessment frame. The
   "Beleglage" block is left out when the case state holds no backed statement, assumption or
-  difference, so it never contradicts the answer with "nichts erfasst" (RFP FR-EVI-002, UAT rerun
-  on 05b89484).
+  difference, so it never contradicts the answer with "nichts erfasst" (RFP FR-EVI-002, UAT rerun).
 
 ## Unreleased — A case the organisation model does not cover stays open for triage
 
 - When an organisation model is in force and names no responsible function for the case, the
   responsibility stays open (owner gap) even if the classification found a route elsewhere; that
   route is kept as an alternative, and the case goes to triage (RFP FR-ROU-004, AI-004). Before, a
-  guessed route kept such a case out of triage (UAT on 674dc266).
+  guessed route kept such a case out of triage (UAT).
 
 ## Unreleased — Organisation model versions are released before they route
 
@@ -1882,21 +2527,21 @@
   role (`CET_DECISION_ROLE`, default `ROLE_PROCESS_OWNER`) once per case, with the open
   decisions, the deciding and the acting function, and says so in the answer (RFP FR-ROU-005,
   FR-GAT-003). `CET_DECISION_ESCALATION=off` switches it off. Before, the escalation was named but
-  not triggered (UAT on bfb4c97e).
+  not triggered (UAT).
 
 ## Unreleased — The evidence block keeps an open document out of the backed statements
 
 - In the "Beleglage" block a statement about something the case still holds open (an absent
   document named in the open points) is listed only under open, matched on its identifiers; a
   person's message is named "Nachricht der Person" instead of the internal source name (RFP
-  FR-EVI-002, UAT rerun on d87cb749: "DOC-B liegt nicht vor" stood under "Belegt").
+  FR-EVI-002, UAT rerun: "DOC-B liegt nicht vor" stood under "Belegt").
 
 ## Unreleased — Knowledge warnings only for documents that answer the question
 
 - A draft or expired knowledge document is named in the "Wissensstand" note only when its search
   score stands out from the other results (at least `KNOWLEDGE_WARNING_MARGIN`, default 0.05, above
   their mean). In a search where every hit scores about the same, the document is no answer to the
-  question; warning about it was noise (UAT on 674dc266: payment instructions were named in
+  question; warning about it was noise (UAT: payment instructions were named in
   metering and credit-note cases). Measured: the matching instructions scored 0.79–0.80 against a
   mean of 0.67; in unrelated questions they scored within 0.01 of the mean.
 
@@ -1907,7 +2552,7 @@
   stays as an alternative. The route also names an absent responsible function, the functions
   holding the decision right and the escalation, and the answer rules name them with the model
   version (RFP FR-ROU-005, FR-ORG-001). Before, any other route pushed the model aside and answers
-  named method role families instead of the tenant's functions (UAT on 674dc266).
+  named method role families instead of the tenant's functions (UAT).
 
 ## Unreleased — Asked for the evidence situation, the answer separates its four parts
 
@@ -1916,20 +2561,19 @@
   "Beleglage" taken from the case state: backed statements with their kind and source, open
   points, assumptions and differing sources, each listed apart and marked "nichts erfasst" when
   empty (RFP FR-EVI-002). Before, the answer framed a colleague's estimate and never separated the
-  four (UAT on 17505b05).
+  four (UAT).
 ## Unreleased — An empty classification field is a named gap in the case envelope
 
 - When a case has an object or task, an empty company role in the process (market role), process
   family or case type is listed with the missing mandatory information; a value a person set
   removes it. In the readiness these gaps follow the evidence the next stage needs (RFP
-  FR-INT-003). Before, a missing market role was not named and the envelope read "keine" (UAT on
-  17505b05).
+  FR-INT-003). Before, a missing market role was not named and the envelope read "keine" (UAT).
 
 ## Unreleased — A named case number actually starts the case search
 
 - A message naming a case number (F-12) marked the case search as requested, but the search only
   ran together with a question about CET's own knowledge, so nothing was searched and the answer
-  said no data existed (UAT SEC-002 on 17505b05). A requested case search now runs the search on
+  said no data existed (UAT SEC-002). A requested case search now runs the search on
   its own (RFP SEC-002).
 
 ## Unreleased — A quoted "Ihr" no longer removes a statement from the answer
@@ -1937,7 +2581,7 @@
 - The chat filter for formal address ("Sie", "Ihr…") ignores quotations and phrases taken word for
   word from the person's message. A statement naming the subject of a forwarded mail ("Klärung Ihrer
   Abrechnung") was removed as formal address, so the answer lost what the case is about and in one
-  UAT run all but the appended clarification value (RFP AI-008, UAT on 17505b05). Addressing the
+  UAT run all but the appended clarification value (RFP AI-008, UAT). Addressing the
   person formally is still filtered.
 ## Unreleased — A source that fails during an answer is named with a reference
 
@@ -1961,8 +2605,7 @@
   route, alternatives, basis, features) as `case-route`. A recommendation that appears as such is
   backed by it and stays as written; presented as an assignment it is still rewritten (RFP
   FR-ROU-002, FR-UI-003). Before, "Primärroute Funktion A" named by the person via a routing rule
-  was rewritten into "steht zur offenen Befassung" and the primary route disappeared (UAT on
-  17505b05).
+  was rewritten into "steht zur offenen Befassung" and the primary route disappeared (UAT).
 
 ## Unreleased — Security events also appear in the operations log
 
@@ -2033,7 +2676,7 @@
   (RFP FR-INT-001/002).
 - The stored original of a document carries channel, receipt time, original reference, original
   receipt time, sensitivity and processing status; the case document export lists them for each
-  document, as the API does. UAT run on 7298e44c: an e-mail intake was stored as `api`, and the
+  document, as the API does. UAT run: an e-mail intake was stored as `api`, and the
   export had no intake data.
 
 ## Unreleased — A case named by its number is found in a new conversation
@@ -2051,7 +2694,7 @@
   authority check (`governance_role`, `role`, `full_access` or `open`, with required and matched
   roles), the scope it covers and the follow-up action (`scope`, `followUp`, optional on approve and
   reject) next to time and reason (RFP FR-GAT-004, FR-ORG-004). The role error lists each required
-  role once. UAT run on b3d23269: the checks held, but the decision record lacked role and authority.
+  role once. UAT run: the checks held, but the decision record lacked role and authority.
 
 ## Unreleased — The answer says what the case is ready for and what stays blocked
 
@@ -2060,7 +2703,7 @@
 - When the person asks what the case is ready for, what the safe next step is or which actions are
   blocked (`readinessQuestion`, graded by the understanding), or asks for an action with effect
   outside, the answer ends with a fixed readiness block: ready for, next safe step, blocked actions
-  (FR-GAT-005, FR-EVI-005). UAT run on 8365b652: the case state held the readiness, but the answers
+  (FR-GAT-005, FR-EVI-005). UAT run: the case state held the readiness, but the answers
   did not say it, and a draft request returned only the draft.
 
 ## Unreleased — A person can set the case envelope; conflicting identifiers stay visible
@@ -2095,7 +2738,7 @@
   (`performanceProfiling`); an aggregation by function, team or process family is not such a
   request. Such a turn is refused before any lookup, and the aggregation by function or process
   family is offered (RFP FR-AUD-004). Before, CET answered "no data available" and laid out the
-  ranking table, so it would have filled it once data existed (UAT run on 11a256dd).
+  ranking table, so it would have filled it once data existed (UAT run).
 
 ## Unreleased — A refused case merge says why
 
@@ -2323,7 +2966,7 @@
   versions behind any turn, so a classification can be traced back to what was in force (RFP
   FR-ROU-007, AI-002).
 
-## Unreleased — Re-test 37bbc4b2: the station holds, no internal key in answers
+## Unreleased — Re-test: the station holds, no internal key in answers
 
 - The case keeps its station. A lower station number on the same card is never taken; before,
   the update could step back by giving a reason (UAT re-test: S2 in T03, S1 from T05 on after an
@@ -2339,7 +2982,7 @@
   check. A general check whose partial results are all in also ends. Before, T08 still listed
   the import check as open.
 
-## Unreleased — UAT replay on e4d86c78: letters only, no block rewrites, R/A/C/I columns
+## Unreleased — UAT replay: letters only, no block rewrites, R/A/C/I columns
 
 - The gate removes positions only from a letter to a third party (`outbound`). It never removes a
   sentence that carries a detail the person asked for, such as a deadline or date. Before, the
@@ -2356,7 +2999,7 @@
 - Work CET delivers in an answer (options, decision template, draft, overview, assignment) is no
   task for CET. A delivered draft continues as review and approval, not as "to be written".
 
-## Unreleased — External UAT 723cfb52: letters, stations, method and review marker
+## Unreleased — External UAT: letters, stations, method and review marker
 
 - Position note outside the letter:
   - The note on a third-party position now stands in front of the answer. Before, it was
@@ -2619,7 +3262,7 @@
 - The direct tenant-evidence answer used other conversations' team-memory statements and case
   sessions whenever the routing found them through a shared topic word (semantic isolation probe:
   a new chat's question about "this case" was answered with another chat's whole structure and
-  fixture metadata; TWL long-dialogue UAT). The request check now also judges `storedKnowledge`:
+  fixture metadata; pilot long-dialogue UAT). The request check now also judges `storedKnowledge`:
   the request asks explicitly for stored, recorded or team knowledge beyond this conversation.
   Only then, and never for a request about this case or conversation, do other chats' sources
   answer directly; this also holds after a resolved follow-up. Colleague notices in the regular
@@ -2629,7 +3272,7 @@
 
 - A question about CET's knowledge of "this case" searched all cases of the tenant, and the
   resulting case hits carried no origin, so they bypassed the cross-case gate (semantic
-  isolation probe and TWL long-dialogue UAT: a new chat was answered with another case's target
+  isolation probe and pilot long-dialogue UAT: a new chat was answered with another case's target
   structure and fixture metadata). Case hits from another case are now foreign material; an
   explicit search for other cases still returns them as the requested answer.
 - The gate also receives the current case (concern and situation), so a reference to "this case"
@@ -2645,7 +3288,7 @@
 ## Unreleased — The person's own report is not downgraded to an unsourced assumption
 
 - On a regulatory question, every claim without a regulatory source received the prefix "Zu
-  prüfende Annahme, ohne belegte Fundstelle", including the person's own observations (TWL
+  prüfende Annahme, ohne belegte Fundstelle", including the person's own observations (pilot
   long-dialogue UAT: a real observation was downgraded). A claim that reproduces the person's
   statement with a verbatim quote from their messages now stays their report; CET's own claims
   still need a source. The answer instruction asks for that quote whenever a paragraph restates
@@ -2673,7 +3316,7 @@
   conclusion or sections) or by its case reference (`F-…`) was never selected, so the explicit
   comparison of CTX-01 situation 4 found no material. An exact token match with these
   references now counts as explicit. The foreign material still passes the cross-case gate.
-## Unreleased — Uslar UAT: no unasked receipt answers, inferences stay hypotheses
+## Unreleased — Pilot UAT: no unasked receipt answers, inferences stay hypotheses
 
 - In consultation, a selected receipt answers instead of the consultation answer only when the
   case state's work model judges its route to fit the task (USL-SYN-02: a partially fitting
@@ -2802,7 +3445,7 @@
   with material from other chats when the request concerns only the current conversation: the
   existing check of the outer request also judges `conversationOnly`, and foreign chat sources
   are then left out; project files and real knowledge questions keep combining sources. In the
-  TWL isolation probe a chat asked to summarise itself was answered with statements and the case
+  pilot isolation probe a chat asked to summarise itself was answered with statements and the case
   of other chats.
 - The understanding judges `contextScope` (conversation/tenant): documents and cases from other
   conversations enter only for a question that needs knowledge beyond this conversation, not for
@@ -2813,12 +3456,12 @@
 ## Unreleased — Answers stay within the conversation unless the tenant's knowledge is asked for
 
 - A workbench answer uses the active conversation, its case and the material attached in it
-  (`src/workbench-context-scope.js`, operator decision of 2026-11-08 on TWL finding CTX-01).
+  (`src/workbench-context-scope.js`, operator decision of 2026-11-08 on pilot finding CTX-01).
   Documents stored from other conversations and summaries of other cases enter only when the
   person asks for the tenant's knowledge (a knowledge question, stored knowledge or a case search
   in the understanding) or names a reference from that material, and they then carry their origin
   („aus anderem Gespräch“, „aus anderem Fall“) into the answer evidence. Case work (task/work
-  turns) keeps to its own material. In the TWL UAT a later chat reproduced markers of two other chats
+  turns) keeps to its own material. In the pilot UAT a later chat reproduced markers of two other chats
   and content of another case; a fresh document search over the whole message brought them in.
 - Revalidated document hits carry the origin of the stored document (`documentRefs`).
 - Team memory is unchanged: it already selects other people's statements by the subjects the
@@ -2868,7 +3511,7 @@
   rules are deterministic: a claim counts as observed or confirmed only when it cites such
   evidence, and a refuted or superseded hypothesis returns only with new evidence.
 - The case state is updated before routing. A broker route that the work model judges unrelated
-  to the task is treated as uncertain and does not frame the answer (Uslar repeat UAT: a UTILMD
+  to the task is treated as uncertain and does not frame the answer (pilot repeat UAT: a UTILMD
   file analysis went to the VNB KPI benchmark, a NNA/INVOIC delimitation to VDMI asset
   validation).
 - The consultation answer is written from the case state; the chat history is only context.
@@ -3000,14 +3643,14 @@
   internal situation instead of discarding the whole answer; an answer with at least 80 characters
   of its own content left is given („Document answer pruned“ with the number of removed
   sentences), otherwise the fallback stays. A role-row recall that listed function and task next
-  to the verbatim row was discarded every time (UAT R4 on build dd5e97b).
+  to the verbatim row was discarded every time (UAT R4).
 
 ## Unreleased — RC3 UAT: a role row is not lost to the role context
 
 - When the understanding recognises a first-person role statement (`roleStatement.firstPerson`)
   but extracts no statement for the tenant memory, the message alone is read once more, as already
   for upload turns. A V/D/M/I role row was sometimes taken for the role context only, not stored,
-  and its recall then had nothing to quote (UAT R4 on build 549f518).
+  and its recall then had nothing to quote (UAT R4).
 
 ## Unreleased — RC3 UAT re-test 2: recall without notices, memory in upload turns, known tables
 
@@ -3069,7 +3712,7 @@
 ## Unreleased — Build id in immutable releases
 
 - `X-Cernion-Build` and `system_fingerprint` name the deployed commit also in an immutable release
-  directory without git metadata (`/opt/cernion/releases/<commit>`): a directory named after a
+  directory without git metadata: a directory named after a
   full commit counts when no `.git` is present; `CET_BUILD_COMMIT` still wins. Before, such a
   release reported `cet-<version>-unknown`.
 
@@ -3420,7 +4063,7 @@
   Generierte Entitätsnamen verdrängen keine passenden Spalten-/Abschnittsmerkmale;
   interne Beschreibungen einer Anfrage werden auch in diesem Antwortpfad verworfen.
 - Das Praxis-Fixture akzeptiert die vorhandene Ablagebestätigung „gespeichert“.
-  Der rote Live-Bericht auf `7d8dcf39` ist dokumentiert; die Korrekturen sind offline
+  Der rote Live-Bericht ist dokumentiert; die Korrekturen sind offline
   geprüft, ein erneuter Live-Lauf bleibt der aufrufenden Session vorbehalten.
 
 ## Unreleased — Selbst anbietende Chat-Evidenz (#927 Phase A)
@@ -3451,7 +4094,7 @@
 - Sprecherrahmen mit Aussagen über Dritte sowie zitierte Selbstaussagen bleiben im
   bisherigen Schutzpfad. Bloße Korrekturbitten behalten ihren letzten Objektbezug.
 - Vollständige Mehrturn-Tests prüfen ausgefallene Selbstsubjekt-/Präferenzextraktion,
-  den wörtlichen Fallback und erneute Korrekturen. Live-Bericht auf `ce9a5e9c` aufgenommen.
+  den wörtlichen Fallback und erneute Korrekturen. Live-Bericht aufgenommen.
 
 ## Unreleased — Vorrang der eigenen Rollenkorrektur (#925 Teil 2)
 

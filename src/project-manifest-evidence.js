@@ -473,8 +473,9 @@ async function readSelectedSources(ctx, selected, question, options) {
 async function projectManifestAnswer(ctx, question, options = {}) {
   const settings = ctx.broker?.getLocalService?.('project-manifest')?.settings || {};
   options = { catalog: settings.catalog, operations: settings.operations, ...options };
-  // Sub-laps of the stored-material step (turn phaseTimes), one per step below.
-  const lap = options.laps?.(performance.now()) || (() => {});
+  // Sub-laps of the stored-material step (turn phaseTimes), one per step below. The first is
+  // named from the start: a candidate collection still running at the budget end is written too.
+  const lap = options.laps?.(performance.now(), 'scopeCoreCandidatesMs') || (() => {});
   let candidates = await require('./evidence-endpoint-catalog').projectEvidenceCandidates(
     ctx,
     question,
@@ -666,8 +667,12 @@ async function projectManifestAnswer(ctx, question, options = {}) {
       ].join('\n\n'),
     };
   }
+  // Primary sources first; CET's own earlier answers keep their place behind them.
   const evidence = results
     .flatMap((result) => result.evidence)
+    .sort(
+      (a, b) => Number(Boolean(a.metadata?.priorAnswer)) - Number(Boolean(b.metadata?.priorAnswer))
+    )
     .map((entry) => ({
       ...entry,
       metadata: {

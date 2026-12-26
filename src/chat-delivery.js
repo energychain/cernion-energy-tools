@@ -2,9 +2,10 @@
 
 // Mitdenken E1: messages CET delivers into a person's own Open WebUI chat without waiting for the
 // next turn (services/chat-deliveries.service.js, integrations/open-webui/cet_chat_delivery.py).
-// Producers: the addendum of the background reflection (src/workbench-case-state.js) and the
+// Producers: the addendum of the background reflection (src/workbench-case-state.js), the
 // background completion of ordered parts a partial delivery lacked (Mitdenken 2.1,
-// src/workbench-pending-completion.js).
+// src/workbench-pending-completion.js) and the outcome of a companion flow a case started
+// (services/companion.service.js; not held in the case state, so delivered only).
 
 const { ADDENDUM_LABEL } = require('./case-state');
 
@@ -122,13 +123,17 @@ function withdrawHeldDeliveries(service, p, envelope, before, after) {
   return withdrawn.length ? Promise.all(withdrawn) : null;
 }
 
+// Delivered kinds without a held copy in the case state.
+const PUSHED_ONLY = ['companion_result'];
+
 module.exports = {
   COMPLETION_LABEL,
-  DELIVERED_KINDS: Object.keys(HELD),
+  DELIVERED_KINDS: [...Object.keys(HELD), ...PUSHED_ONLY],
   addendumDeliveryKey,
   chatDeliveryEnabled,
   deliverAddendum,
   deliverHeld,
+  deliverable,
   deliveryKey,
   withdrawAddendumDelivery: withdrawHeldDeliveries,
   withdrawHeldDeliveries,

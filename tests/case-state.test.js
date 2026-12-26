@@ -796,6 +796,11 @@ test('a reading variant is no correction; open checks stay; negative searches st
   // LON-A: an OCR reading became the "valid" value and replaced the original reference.
   expect(instruction).toMatch(/OCR-Ergebnis, eine Schreibvariante.*ist nie eine Korrektur/u);
   expect(instruction).toMatch(/Noch nicht erledigte Prüfungen aus caseState/u);
+  // EVI-003 re-test: "heute um 10:15 Uhr" became an invented calendar date in the evidence content.
+  expect(instruction).toMatch(/relative Zeitangabe.*wird nicht in ein Datum umgerechnet/u);
+  // EVI-003 re-test: the validity scope named the work step ("Fallabfrage") instead of what the
+  // statement applies to.
+  expect(instruction).toMatch(/scope nennt, wofür die Angabe gilt.*nicht den Arbeitsschritt/u);
   const rules = CASE_VIEW_RULES.join(' ');
   expect(rules).toMatch(/ergebnisloser Suchlauf belegt das Fehlen nur/u);
   expect(rules).toMatch(/Ähnliche Kennungen, Referenzen oder Treffer sind Vergleichsmaterial/u);
@@ -1579,7 +1584,8 @@ describe('purpose-bound readiness', () => {
             source: 'Log',
             content: 'Fehler im Log',
             timeRef: '',
-            scope: '',
+            // FR-EVI-003: a seen item supports readiness only with its validity scope.
+            scope: 'Lauf des Vortags',
           },
         ],
         decisionUpdates: [{ statement: 'Behebungsweg wählen', status: 'open', evidenceRefs: [] }],
@@ -1988,7 +1994,7 @@ describe('the case envelope as a fixed block (UAT INT-003)', () => {
       at: '2026-12-09T08:00:00.000Z',
     });
     expect(envelopeSection(corrected)).toContain(
-      '| Marktrolle | Messstellenbetreiber | Angabe einer Person, Rolle ROLE_USER, am 2026-12-09T08:00:00.000Z, Lernnutzung erst nach zweiter Prüfung | leer |'
+      '| Marktrolle | Messstellenbetreiber | Angabe einer Person, Rolle Fachbearbeitung, am 2026-12-09T08:00:00.000Z, Lernnutzung erst nach zweiter Prüfung | leer |'
     );
   });
 
@@ -2015,7 +2021,7 @@ describe('readiness names what it rests on (UAT EVI-004)', () => {
       level: 'review',
       met: expect.arrayContaining(['Aufgabe benannt', 'zuständige Stelle benannt']),
       missing: expect.arrayContaining(['ein in einer Quelle gesehener oder bestätigter Beleg']),
-      ruleVersion: 'readiness-2',
+      ruleVersion: 'readiness-3',
       computedAtTurn: 3,
     });
   });
@@ -2308,6 +2314,34 @@ describe('a gate rewrite never empties a section (Uslar practice run on 91a5b6be
     };
     const result = await authorityGate(draft, state, { llm, outbound: true });
     expect(result.reply).toContain(body);
+  });
+
+  test('tells the rewrite whether the reply is a letter to a third party', async () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: { object: 'Rechnung', task: 'Abrechnung klären' },
+    });
+    const reply = `Die Abnahme liegt vor. ${'Belegt ist der berichtete Stand. '.repeat(10)}Die Reisekosten werden derzeit geprüft.`;
+    const passage = {
+      excerpt: 'Die Reisekosten werden derzeit geprüft.',
+      subject: 'status',
+      presentedAs: 'existing',
+      backing: '',
+    };
+    const payloads = [];
+    for (const outbound of [false, true]) {
+      const llm = {
+        generateStructured: jest
+          .fn()
+          .mockResolvedValueOnce({ statements: [passage] })
+          .mockImplementationOnce(async (_schema, prompt) => {
+            payloads.push(JSON.parse(prompt));
+            return { revisedReply: reply };
+          }),
+      };
+      await authorityGate(reply, state, { llm, outbound });
+    }
+    expect(payloads.map((payload) => payload.letter)).toEqual([false, true]);
+    expect(payloads[0].instruction).toMatch(/bei letter false/);
   });
 });
 

@@ -46,6 +46,24 @@ describe('graded rejection of the previous answer (#1010)', () => {
     expect(turnOutcome({ situation: invented }).disagreement).toBe(false);
   });
 
+  test('a first turn fixes follow-up kind and feedback outside the provider grammar', async () => {
+    reply({ disagreement: 0.9, basis: 'das stimmt so nicht' });
+    const first = await understand({ message, tenantId: fixture.tenantId });
+    expect(first.followupKind).toBe('none');
+    const schema = llm.generateStructured.mock.calls[0][0];
+    expect(schema.properties.answerFeedback).toBeUndefined();
+    expect(schema.properties.followupKind).toBeUndefined();
+  });
+
+  test('a value beyond a numeric bound is clamped, not a failed understanding', async () => {
+    // The provider grammar carries no numeric bounds; the local schema still holds them.
+    reply({ disagreement: 1.4, basis: 'das stimmt so nicht' });
+    const previous = fixture.situation('Welche Frist gilt?', {});
+    const result = await understand({ message, previous, tenantId: fixture.tenantId });
+    expect(result.answerFeedback.disagreement).toBe(1);
+    expect(llm.generateStructured.mock.calls[0][0].properties.answerFeedback).toBeDefined();
+  });
+
   test('a weak estimate is kept but is no signal', async () => {
     reply({ disagreement: 0.3, basis: 'die Frist war eine andere' });
     const previous = fixture.situation('Welche Frist gilt?', {});
