@@ -2,6 +2,8 @@
 
 const { detailTokens } = require('./micro-agents/provenance');
 const { sourceLabel } = require('./turn-source-faults');
+const { confidenceCap, unreachableText } = require('./case-source-gaps');
+const { roleLabels } = require('./role-labels');
 
 /**
  * Domain-free case state of a work case (BK-01..04).
@@ -3066,7 +3068,7 @@ const ENVELOPE_SECTION_FIELDS = [
 function originCell(field, envelope) {
   if (envelope.origin?.[field] !== 'human') return 'Einordnung durch CET';
   const entry = activeEntry(field, envelope) || {};
-  const who = list(entry.roles).join(', ');
+  const who = roleLabels(list(entry.roles)).join(', ');
   const learning =
     entry.learning === 'released'
       ? 'zweite Prüfung bestätigt'
@@ -3098,6 +3100,10 @@ function envelopeSection(state) {
   const confidence = Number.isFinite(envelope.confidence)
     ? String(Math.round(envelope.confidence * 100) / 100)
     : 'fehlt';
+  const cap = envelope.confidenceCap;
+  const confidenceOrigin = cap
+    ? `Einordnung durch CET, vorläufig: höchstens ${cap.max}, solange ${unreachableText(cap.sources)}`
+    : 'Einordnung durch CET';
   return [
     '### Fallumschlag',
     '',
@@ -3105,7 +3111,7 @@ function envelopeSection(state) {
     '| --- | --- | --- | --- |',
     ...rows,
     `| Kennungen | ${identifiers ? cell(identifiers) : 'fehlt'} | ${identifiers ? 'aus Nachricht oder Quelle' : '–'} | – |`,
-    `| Konfidenz | ${confidence} | Einordnung durch CET | – |`,
+    `| Konfidenz | ${confidence} | ${confidenceOrigin} | – |`,
     `| Fehlende Pflichtangaben | ${list(envelope.missingMandatory).length ? cell(envelope.missingMandatory.join('; ')) : 'keine'} | Fallstand | – |`,
   ].join('\n');
 }
@@ -3126,13 +3132,22 @@ function routeNoteSection(state) {
     list(route.contestedBy).length
       ? `konkurrierende Deutungen: ${route.contestedBy.join(', ')}`
       : '',
-    route.sourceGap ? 'eine Quelle ist nicht erreichbar' : '',
+    sourceGapReason(route),
   ].filter(Boolean);
   return [
     '### Routing-Hinweis',
     '',
     `Vorläufige Route: ${route.primary} (Konfidenz ${confidence}${reasons.length ? '; ' + reasons.join('; ') : ''}). Vor der Klärung wird nichts weitergeleitet oder produktiv bearbeitet.`,
   ].join('\n');
+}
+
+// Why a source gap keeps the route provisional, naming the missing sources and the confidence cap.
+function sourceGapReason(route) {
+  if (!route.sourceGap) return '';
+  const sources = list(route.confidenceCap?.sources);
+  if (!sources.length) return 'eine Quelle ist nicht erreichbar';
+  const max = route.confidenceCap.max.toLocaleString('de-DE');
+  return `Einschätzung vorläufig, weil ${unreachableText(sources)}; Konfidenz bis dahin höchstens ${max}`;
 }
 
 // Both answer paths append the sections the same way; a failed artefact call drops only it.
@@ -3489,6 +3504,15 @@ function routeConfidenceThreshold(env = process.env) {
   return Number.isFinite(value) && value > 0 && value <= 1 ? value : 0.6;
 }
 
+// The confidence of a case while a source is down (RFP IR-005): at most the cap of the open gap.
+// The stored classification keeps its own value, so the cap reverts when the source answers.
+const cappedConfidence = (value, cap) =>
+  cap && Number.isFinite(value) ? Math.min(value, cap.max) : value;
+const withConfidenceCap = (route, cap) =>
+  cap
+    ? { ...route, confidence: cappedConfidence(route.confidence, cap), confidenceCap: cap }
+    : route;
+
 function provisionalRoute(route, intent = {}, { sourceGap = false } = {}) {
   if (!route.primary) return route;
   const lowConfidence =
@@ -3498,6 +3522,8 @@ function provisionalRoute(route, intent = {}, { sourceGap = false } = {}) {
   const contested = list(intent.alternativeReadings).length > 0;
   // So does a source that failed and has not answered since (RFP IR-005).
   if (!lowConfidence && intent.ambiguous !== true && !contested && !sourceGap) return route;
+  // The threshold check above reads the model's value: the cap alone is no low confidence.
+  // The cap itself is applied afterwards (envelopeOf withConfidenceCap).
   return {
     ...route,
     provisional: true,
@@ -3677,6 +3703,8 @@ function provenanceOf(state, { turn } = {}) {
 
 function envelopeOf(state) {
   const intent = state?.workIntent || {};
+  const modelConfidence = Number.isFinite(intent.confidence) ? intent.confidence : null;
+  const cap = confidenceCap(state);
   const model = {
     object: intent.object || '',
     task: intent.task || '',
@@ -3703,7 +3731,10 @@ function envelopeOf(state) {
       byKind.set(row.kind, new Set([...(byKind.get(row.kind) || []), row.value]));
   return {
     ...fields,
-    confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
+    confidence: cappedConfidence(modelConfidence, cap),
+    // RFP IR-005: while a source is down the confidence is capped. Only the capped value is shown
+    // (answers, views, the model's own case view); the classification keeps its value in workIntent.
+    ...(cap ? { confidenceCap: cap } : {}),
     identifiers: identifiers.slice(0, 10),
     identifierConflicts: [...byKind.entries()]
       .filter(([, values]) => values.size > 1)
@@ -3714,20 +3745,23 @@ function envelopeOf(state) {
     // (FR-ROU-004): CET does not invent a responsibility.
     route: withNamedMark(
       state,
-      provisionalRoute(
-        routeWithOrgModel(
-          {
-            primary: intent.primaryRoute || '',
-            alternatives: list(intent.alternativeRoutes),
-            confidence: Number.isFinite(intent.confidence) ? intent.confidence : null,
-            triggers: list(intent.routeTriggers),
-            uncertainties: list(intent.openUncertainties),
-            ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
-          },
-          state?.orgRoute
+      withConfidenceCap(
+        provisionalRoute(
+          routeWithOrgModel(
+            {
+              primary: intent.primaryRoute || '',
+              alternatives: list(intent.alternativeRoutes),
+              confidence: modelConfidence,
+              triggers: list(intent.routeTriggers),
+              uncertainties: list(intent.openUncertainties),
+              ownerGap: Boolean(fields.object || fields.task) && !intent.primaryRoute,
+            },
+            state?.orgRoute
+          ),
+          intent,
+          { sourceGap: Boolean(cap) }
         ),
-        intent,
-        { sourceGap: list(state?.sourceOutages).length > 0 }
+        cap
       )
     ),
     origin: Object.fromEntries(
