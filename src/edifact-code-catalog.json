@@ -1,0 +1,38 @@
+{
+  "UTILMD": {
+    "source": "BDEW, UTILMD Anwendungshandbuch Strom, Version 1.2 (Abmeldung, Prüfidentifikatoren 55004 bis 55006)",
+    "codes": {
+      "BGM": {
+        "E01": "Anmeldungen",
+        "E02": "Abmeldungen",
+        "E03": "Änderungsmeldungen"
+      },
+      "DTM": {
+        "137": "Dokumenten-/Nachrichtendatum/-zeit",
+        "92": "Datum Vertragsbeginn",
+        "93": "Datum Vertragsende"
+      },
+      "NAD": {
+        "MS": "Dokumenten-/Nachrichtenaussteller bzw. -absender",
+        "MR": "Nachrichtenempfänger"
+      },
+      "LOC": {
+        "Z16": "Marktlokation",
+        "Z17": "Messlokation",
+        "Z18": "Netzlokation",
+        "Z19": "Steuerbare Ressource",
+        "Z20": "Technische Ressource"
+      },
+      "STS:7": {
+        "E01": "Transaktionsgrund: Ein-/Auszug (Umzug)",
+        "Z33": "Transaktionsgrund: Auszug wegen Stilllegung",
+        "Z41": "Transaktionsgrund: Ende der ESV ohne Folgelieferung",
+        "ZG9": "Transaktionsgrund: Aufhebung einer zukünftigen Zuordnung wegen Auszug des Kunden",
+        "ZH1": "Transaktionsgrund: Aufhebung einer zukünftigen Zuordnung wegen Stilllegung",
+        "ZH2": "Transaktionsgrund: Aufhebung einer zukünftigen Zuordnung wegen aufgehobenem Vertragsverhältnis",
+        "ZT4": "Transaktionsgrund: Ende wegen Kündigung durch LF",
+        "ZT5": "Transaktionsgrund: Ende wegen Kündigung durch Kunde/LFN"
+      }
+    }
+  }
+}

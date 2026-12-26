@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "b9fc6b536f43f77e56463596d36f6b50b72d9dda8787b3188a2bf44ff62f24db",
+  "sourceHash": "05c8f6792bc02986ffe5979cabd3ebcdb41db04f9303f32cc327e9e1b0dc0b8c",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -10006,6 +10006,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -13996,6 +14000,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -22699,6 +22707,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -33716,6 +33728,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -38032,6 +38048,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -58472,6 +58492,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -69142,6 +69166,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -75125,6 +75153,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -80929,6 +80961,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -87316,6 +87352,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -90610,6 +90650,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -93642,6 +93686,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -102845,6 +102893,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -116967,6 +117019,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -130127,6 +130183,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -133473,6 +133533,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -138990,6 +139054,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -143848,6 +143916,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -148805,6 +148877,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -153825,6 +153901,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -178932,6 +179012,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-disclosure-review.js"
         },
         {
@@ -186464,6 +186548,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",
@@ -209192,6 +209280,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-data-scope.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-deadline-notice.js"
         },
         {
           "kind": "service",

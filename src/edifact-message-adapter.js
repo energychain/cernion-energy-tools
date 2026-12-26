@@ -2,6 +2,7 @@
 
 const { tokenizeSegments, parseUnaAndBody } = require('./edifact-base');
 const types = require('./edifact-message-types.json');
+const catalog = require('./edifact-code-catalog.json');
 const { parseMscons } = require('./edm-mscons-parser');
 const { exactToken } = require('./workbench-codes');
 const { formatDatasetNumber } = require('./dataset-query');
@@ -201,6 +202,18 @@ function parseMessage(message, separators, findings) {
   };
 }
 
+const CODE_TAGS = ['BGM', 'DTM', 'NAD', 'MOA', 'QTY', 'LOC', 'ERC', 'STS', 'CCI'];
+
+// K6: the meaning of a qualifier from the format's own code list (EDI@Energy application handbook),
+// for the message type it stands in; a code the list does not name stays unresolved.
+function catalogMeaning(code) {
+  const entry = catalog[code?.messageType];
+  if (!entry) return null;
+  const list = entry.codes[code.qualifier ? `${code.tag}:${code.qualifier}` : code.tag];
+  const meaning = list?.[code.value];
+  return meaning ? { meaning, source: entry.source } : null;
+}
+
 function parse(text, name) {
   const { separators } = parseUnaAndBody(text);
   const segments = tokenizeSegments(text).map((s, i) => ({ ...s, index: i + 1 }));
@@ -316,12 +329,21 @@ function parse(text, name) {
         );
   }
   const codes = new Map();
-  for (const s of segments.filter((s) =>
-    ['BGM', 'DTM', 'NAD', 'MOA', 'QTY', 'LOC', 'ERC', 'STS', 'CCI'].includes(s.tag)
-  )) {
-    const code = s.tag === 'CCI' || s.tag === 'STS' ? value(s, 2) : value(s);
-    if (code) codes.set(`${s.tag}:${code}`, { tag: s.tag, value: code });
-  }
+  for (const message of messages)
+    for (const s of message.segments.filter((s) => CODE_TAGS.includes(s.tag))) {
+      const code = s.tag === 'CCI' || s.tag === 'STS' ? value(s, 2) : value(s);
+      if (!code) continue;
+      // The STS qualifier (e.g. 7 Transaktionsgrund) says which code list the value belongs to.
+      const qualifier = s.tag === 'STS' ? value(s) : '';
+      const key = `${s.tag}:${qualifier}:${code}`;
+      if (!codes.has(key))
+        codes.set(key, {
+          tag: s.tag,
+          value: code,
+          messageType: message.type,
+          ...(qualifier ? { qualifier } : {}),
+        });
+    }
   return {
     rows,
     findings,
@@ -348,49 +370,76 @@ function exactCodeToken(text, code) {
   return false;
 }
 
-async function resolve(ctx, codes, { timeout = 800 } = {}) {
-  const resolutions = [];
-  // Bound remote work; every unqueried qualifier stays explicitly unresolved.
-  for (let i = 0; i < codes.length; i++) {
-    const code = codes[i];
-    let sources = [];
-    if (
-      i < 20 &&
-      /^[A-Za-z0-9][A-Za-z0-9._/-]{0,39}$/u.test(code.value) &&
-      ctx.meta.workbenchEvidenceAccess?.['willi-mako'] !== false
-    ) {
-      try {
-        const result = await ctx.call(
-          'willi-mako.resolveStructure',
-          { category: 'edifact', query: `${code.tag} Qualifier ${code.value}`, limit: 3 },
-          { timeout }
-        );
-        sources =
-          result?.success === false
-            ? []
-            : (result?.data?.sources || []).filter(
-                (s) =>
-                  s.title &&
-                  (s.sectionId || s.url) &&
-                  exactCodeToken(String(s.excerpt || ''), code.value) &&
-                  exactToken(String(s.excerpt || ''), code.tag)
-              );
-      } catch {
-        /* Unknown/unavailable remains unresolved, never guessed. */
-      }
-    }
-    resolutions.push({
-      ...code,
-      status: sources.length ? 'resolved' : 'unresolved',
-      sources: sources.map((s) => ({
-        title: s.title,
-        excerpt: s.excerpt,
-        sectionId: s.sectionId,
-        url: s.url,
-      })),
+const MAX_REMOTE = 20;
+const PARALLEL = 5;
+
+async function resolve(ctx, codes, { timeout = 3000 } = {}) {
+  // Codes the format's own code list names are resolved locally; up to MAX_REMOTE others are looked
+  // up in Willi-Mako, PARALLEL at a time (one lookup takes about 3 s); every unqueried qualifier
+  // stays explicitly unresolved.
+  const results = codes.map((code) => {
+    const known = catalogMeaning(code);
+    return known
+      ? {
+          ...code,
+          status: 'resolved',
+          origin: 'catalog',
+          sources: [{ title: known.source, excerpt: known.meaning, origin: 'catalog' }],
+        }
+      : null;
+  });
+  const open = results.flatMap((result, index) => (result ? [] : [index]));
+  for (let start = 0; start < open.length; start += PARALLEL) {
+    const batch = open.slice(start, start + PARALLEL);
+    const found = await Promise.all(
+      batch.map((index) =>
+        lookUp(ctx, codes[index], { timeout, queried: start + batch.indexOf(index) < MAX_REMOTE })
+      )
+    );
+    batch.forEach((index, position) => {
+      results[index] = found[position];
     });
   }
-  return resolutions;
+  return results;
+}
+
+async function lookUp(ctx, code, { timeout, queried }) {
+  let sources = [];
+  if (
+    queried &&
+    /^[A-Za-z0-9][A-Za-z0-9._/-]{0,39}$/u.test(code.value) &&
+    ctx.meta.workbenchEvidenceAccess?.['willi-mako'] !== false
+  ) {
+    try {
+      const result = await ctx.call(
+        'willi-mako.resolveStructure',
+        { category: 'edifact', query: `${code.tag} Qualifier ${code.value}`, limit: 3 },
+        { timeout }
+      );
+      sources =
+        result?.success === false
+          ? []
+          : (result?.data?.sources || []).filter(
+              (s) =>
+                s.title &&
+                (s.sectionId || s.url) &&
+                exactCodeToken(String(s.excerpt || ''), code.value) &&
+                exactToken(String(s.excerpt || ''), code.tag)
+            );
+    } catch {
+      /* Unknown/unavailable remains unresolved, never guessed. */
+    }
+  }
+  return {
+    ...code,
+    status: sources.length ? 'resolved' : 'unresolved',
+    sources: sources.map((s) => ({
+      title: s.title,
+      excerpt: s.excerpt,
+      sectionId: s.sectionId,
+      url: s.url,
+    })),
+  };
 }
 
 function overview(record) {
@@ -402,6 +451,41 @@ function overview(record) {
     )
     .join('; ');
   return `${headers || 'Kein Interchange-Kopf vorhanden'}. ${record.rowCount} Nachrichten (${data.types.join(', ') || 'Typ ungeklärt'}), ${data.segmentCount} Segmente; Inhalt im Datenkatalog abgelegt.\n\n${data.findings.length ? data.findings.map((f) => `- ${f.detail} (Nachricht ${f.messageRef || 'Interchange'}, Segment ${f.segment}).`).join('\n') : 'Keine Befunde in den implementierten Syntax-, Mindestsegment- und Summenprüfungen; keine vollständige fachliche Konformitätsprüfung.'}`;
+}
+
+// One line per message: the amount and period where the type carries them (INVOIC, MSCONS), the
+// process content the code list names otherwise (K6: an UTILMD Abmeldung read as "Gesamtbetrag
+// ungeklärt; Zeitraum ungeklärt bis ungeklärt").
+function messageLine(row, detail) {
+  const head = `${row.Typ} ${row.Nummer} (${row.Version}), ${row.Datum || 'Datum ungeklärt'}`;
+  const places = `Lokationen ${detail.locations.join(', ') || 'keine'}`;
+  const content = processContent(detail);
+  if (row.Typ !== 'INVOIC' && row.Betrag == null && content.length)
+    return `${head}: ${[...content, places].join('; ')}.`;
+  return `${head}: ${row.Betrag == null ? 'Gesamtbetrag ungeklärt' : `${formatDatasetNumber(row.Betrag)} ${row.Waehrung || 'Währung ungeklärt'}`}; Zeitraum ${row.Von || 'ungeklärt'} bis ${row.Bis || 'ungeklärt'}; ${places}.`;
+}
+
+function processContent(detail) {
+  const content = [];
+  for (const segment of detail.segments || []) {
+    const code = {
+      tag: segment.tag,
+      messageType: detail.type,
+      value: segment.tag === 'STS' ? value(segment, 2) : value(segment),
+      ...(segment.tag === 'STS' ? { qualifier: value(segment) } : {}),
+    };
+    if (!['BGM', 'DTM', 'LOC', 'STS'].includes(code.tag) || code.value === '137') continue;
+    const known = catalogMeaning(code);
+    if (!known) continue;
+    if (code.tag === 'DTM')
+      content.push(
+        `${known.meaning} ${dateValue(value(segment, 0, 1), value(segment, 0, 2))} (DTM ${code.value})`
+      );
+    else if (code.tag === 'LOC')
+      content.push(`${known.meaning} ${value(segment, 1)} (LOC ${code.value})`);
+    else content.push(`${known.meaning} (${code.tag} ${code.value})`);
+  }
+  return [...new Set(content)];
 }
 
 function query(pool, record, input) {
@@ -445,9 +529,7 @@ function query(pool, record, input) {
   const shown = threshold || invoice ? selected : rows.slice(0, 10);
   for (const row of shown) {
     const detail = JSON.parse(row.Inhalt);
-    lines.push(
-      `${row.Typ} ${row.Nummer} (${row.Version}), ${row.Datum || 'Datum ungeklärt'}: ${row.Betrag == null ? 'Gesamtbetrag ungeklärt' : `${formatDatasetNumber(row.Betrag)} ${row.Waehrung || 'Währung ungeklärt'}`}; Zeitraum ${row.Von || 'ungeklärt'} bis ${row.Bis || 'ungeklärt'}; Lokationen ${detail.locations.join(', ') || 'keine'}.`
-    );
+    lines.push(messageLine(row, detail));
     if (invoice && !threshold) {
       lines.push(
         ...detail.amounts.map(
@@ -509,7 +591,19 @@ function query(pool, record, input) {
   const unresolved = record.structured.resolutions.filter((c) => c.status !== 'resolved');
   if (unresolved.length)
     lines.push(`Bedeutung ungeklärt: ${unresolved.map((c) => `${c.tag} ${c.value}`).join(', ')}.`);
-  for (const code of record.structured.resolutions.filter((c) => c.status === 'resolved'))
+  const listed = record.structured.resolutions.filter((c) => c.origin === 'catalog');
+  for (const source of [...new Set(listed.map((c) => c.sources[0].title))])
+    lines.push(
+      `Codebedeutungen: ${listed
+        .filter((c) => c.sources[0].title === source)
+        .map((c) => `${c.tag} ${c.value} ${c.sources[0].excerpt}`)
+        .join(
+          '; '
+        )}.\nQuelle: ${source}; die Fassung der Nachricht (Versionsangabe im UNH) ist gegen diese Fassung abzugleichen.`
+    );
+  for (const code of record.structured.resolutions.filter(
+    (c) => c.status === 'resolved' && c.origin !== 'catalog'
+  ))
     lines.push(
       ...code.sources.map(
         (s) =>

@@ -42,6 +42,29 @@ function stageOf(day, now) {
   return { days, stage: days < 0 ? 'passed' : 'due' };
 }
 
+// The deadline's standing on the calendar day of `now`, for every prompt that sees the case (K5:
+// an answer must never set a passed deadline as a target still to meet). A date fact, not a reading.
+function deadlineStatus(day, now = new Date()) {
+  const days = daysUntil(String(day || ''), now);
+  if (!day || !Number.isFinite(days)) return null;
+  let status = 'offen';
+  if (days < 0) status = 'abgelaufen';
+  else if (days === 0) status = 'heute fällig';
+  else if (days === 1) status = 'morgen fällig';
+  return {
+    today: calendarDay(now),
+    deadlineStatus: status,
+    ...(days < 0 ? { daysOverdue: -days } : {}),
+  };
+}
+
+// The work intent as prompts see it: with today's date and the deadline status when a date is known.
+function withDeadlineStatus(intent, now = new Date()) {
+  if (!intent || typeof intent !== 'object' || !intent.deadlineDate) return intent;
+  const status = deadlineStatus(intent.deadlineDate, now);
+  return status ? { ...intent, ...status } : intent;
+}
+
 function dueText(day, days, { soon, passed }) {
   if (days < 0) return `${passed} am ${germanDate(day)}`;
   return `${soon} ${days === 0 ? 'heute' : 'morgen'} (${germanDate(day)})`;
@@ -104,4 +127,11 @@ function caseNotices(caseState, options = {}) {
   };
 }
 
-module.exports = { deadlineNotice, followUpNotices, caseNotices, calendarDay };
+module.exports = {
+  deadlineNotice,
+  followUpNotices,
+  caseNotices,
+  calendarDay,
+  deadlineStatus,
+  withDeadlineStatus,
+};

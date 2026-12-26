@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Klärfälle: Antwortentwurf, Abschluss, Fristlage, Skill-Auswahl und UTILMD-Codes
+
+Aus einem Praxistest mit einem bilateralen Klärfall der Marktkommunikation:
+
+- **Antwortentwurf bei fälliger Antwort.** Ist dem Gegenüber eine Antwort fällig und fragt die Person in einem späteren Turn, wie oder was sie antworten soll, liefert CET den vollständigen Antwortentwurf. Hängt der Inhalt von einer offenen Prüfung ab, gibt es bis zu zwei bedingte Varianten. Bisher führten solche Folgefragen nur zu „nächsten Schritten“ ohne Entwurf. Ob ein Schreiben das Ergebnis ist und ob eine Antwort fällig ist, liest weiter das Verständnis. Nachdem ein Entwurf geliefert wurde, bleibt eine Frage nach dem nächsten Schritt kurz.
+- **Weg zum Abschluss.** Mit dem Entwurf nennt die Antwort, welche Prüfung über die Variante entscheidet, wer freigibt und versendet und woran der Fall erledigt ist. Die Abschlusskriterien des Falls umfassen bei einer fälligen Antwort auch, dass sie angekommen und der Vorgang beim Gegenüber erledigt ist.
+- **Fristlage in allen Antwortteilen.** Fallstand und Fallfortschreibung kennen das heutige Datum und den Stand der Frist (offen, heute oder morgen fällig, abgelaufen mit Tagen). Eine abgelaufene Frist erscheint nicht mehr als noch einzuhaltendes Ziel, auch nicht unter „Wert der Klärung“.
+- **Skill-Auswahl im Fallverlauf.** Ein aus einem früheren Turn übernommener Skill, den die Suche erneut findet, wird zusammen mit den neuen Kandidaten noch einmal gegen das Anliegen geprüft. Ein lose passender Skill bleibt so nicht für den ganzen Fall stehen. Die Auswahlanweisung verlangt, dass Rolle, Team und Ablauf des Skills zum Anliegen passen.
+- **UTILMD-Codes lesbar.** Ein Codeverzeichnis nach dem BDEW-Anwendungshandbuch UTILMD Strom deutet die gängigen Qualifier einer UTILMD-Nachricht: Kategorie (BGM), Datumsarten (DTM), Absender und Empfänger (NAD), Lokationsarten (LOC) und Transaktionsgründe der Abmeldung (STS). Die Zusammenfassung einer UTILMD-Nachricht nennt damit Vorgang, Vertragsende, Transaktionsgrund und Marktlokation statt „Gesamtbetrag ungeklärt“. Die Quelle wird angegeben, mit dem Hinweis, die Fassung der Nachricht abzugleichen. Codes, die das Verzeichnis nicht nennt, bleiben ausdrücklich ungeklärt. Sie werden in der Marktkommunikations-Wissensbasis nachgeschlagen, jetzt parallel und mit einem Zeitrahmen, der für eine Antwort reicht.
+
 ## Unreleased — API for the CET Companion and image reading on its own provider
 
 - A user can now call CET in next to an application window shared in the browser (usually a
