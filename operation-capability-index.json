@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "83705c7422699823f8905b1990485910f3c40525439c4b07db87f051214b7787",
+  "sourceOpenApiHash": "65ddda4026af0dcbc07d7b2cdb317a693c0c2264d70cda595abf77cb23ba24c7",
   "coverage": {
-    "rawOperationCount": 1413,
-    "operationCount": 1148,
-    "agentableCount": 1146,
+    "rawOperationCount": 1416,
+    "operationCount": 1151,
+    "agentableCount": 1149,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 511,
+      "data_read": 512,
       "admin": 28,
-      "object_store_write": 308,
+      "object_store_write": 309,
       "process_step": 29,
-      "process_start": 64,
+      "process_start": 65,
       "advisory_plan": 52,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1128,
+    "resolvedActionCount": 1131,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -12063,6 +12063,159 @@
         "negativeCues": [],
         "examples": [
           "Please compare two recordings of a cet companion block"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_listCases",
+      "method": "GET",
+      "path": "/api/companion/cases",
+      "service": "companion",
+      "action": "companion.listCases",
+      "summary": "The person's own open cases, to hand downloaded files over into",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.list_cases"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "list",
+          "cases",
+          "person's",
+          "own",
+          "open",
+          "cases,",
+          "to",
+          "hand",
+          "downloaded",
+          "files",
+          "over",
+          "into"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me the person's own open cases, to hand downloaded files over into"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_startHandOver",
+      "method": "POST",
+      "path": "/api/companion/cases/:caseId/hand-overs",
+      "service": "companion",
+      "action": "companion.startHandOver",
+      "summary": "Start handing files downloaded outside a flow over into one of my cases",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.start_hand_over"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "start",
+          "hand",
+          "over",
+          "handing",
+          "files",
+          "downloaded",
+          "outside",
+          "flow",
+          "into",
+          "one",
+          "my",
+          "cases"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please start handing files downloaded outside a flow over into one of my cases"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -66784,13 +66937,6 @@
             "type": "string",
             "description": null,
             "extractionHint": null
-          },
-          {
-            "name": "contentBase64",
-            "in": "body",
-            "type": "string",
-            "description": null,
-            "extractionHint": null
           }
         ],
         "optional": [
@@ -66798,6 +66944,27 @@
             "name": "mimeType",
             "in": "body",
             "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "contentBase64",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "uploadId",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "parts",
+            "in": "body",
+            "type": "integer",
             "description": null,
             "extractionHint": null
           }
@@ -66912,6 +67079,103 @@
         "negativeCues": [],
         "examples": [
           "Please finish a job: the case chat hears how it went"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_addJobFilePart",
+      "method": "POST",
+      "path": "/api/jobs/:jobId/parts",
+      "service": "jobs",
+      "action": "companion.addJobFilePart",
+      "summary": "Send one part of a large file for a job",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "jobs.companion_add_job_file_part"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Job"
+      ],
+      "requiredScopes": [
+        "jobs:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "jobs"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "uploadId",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "index",
+            "in": "body",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "contentBase64",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "add",
+          "job",
+          "file",
+          "part",
+          "send",
+          "one",
+          "large",
+          "jobs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please send one part of a large file for a job"
         ],
         "synonyms": [
           "agent infrastructure",

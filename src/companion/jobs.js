@@ -19,6 +19,14 @@ const MAX_JOB_FILES = 20;
 // A companion that asked for work within this time counts as connected (it asks every 15 s).
 const PRESENCE_MS = 2 * 60 * 1000;
 const PRESENCE_PREFIX = 'cpr:';
+// A hand-over job: files the person downloaded in the companion outside a flow go into a case
+// the person chose. The companion holds it from the start; it is never offered to a companion.
+const HAND_OVER = 'hand_over';
+const HAND_OVER_NAME = 'Übergabe aus dem Companion';
+// Large files reach CET in parts: a proxy in front of CET may refuse bodies of 1 MB and more.
+const PART_PREFIX = 'cup:';
+const MAX_PART_BASE64 = 700 * 1024;
+const MAX_PARTS = 40;
 
 /** The presence document of one person's companion on one connection. */
 function presenceId(tenantId, actorId, connectionKey) {
@@ -54,6 +62,7 @@ function duplicateOf(jobs, { caseId, flowId, values }, now = Date.now()) {
 
 /** Whether a companion may claim this job now (queued, or claimed by a companion gone silent). */
 function claimable(job, now = Date.now()) {
+  if (job.kind === HAND_OVER) return false;
   if (job.status === 'queued') return now - Date.parse(job.createdAt) < QUEUE_TTL_MS;
   return job.status === 'claimed' && Date.parse(job.leaseUntil || 0) < now;
 }
@@ -66,6 +75,7 @@ function expired(job, now = Date.now()) {
 function publicJob(doc) {
   return {
     id: doc._id.slice(JOB_PREFIX.length),
+    ...(doc.kind === HAND_OVER ? { kind: HAND_OVER } : {}),
     status: doc.status,
     caseRef: doc.caseRef || null,
     flow: { id: doc.flowId, name: doc.flowName },
@@ -98,7 +108,15 @@ function filesText(count) {
 }
 
 /** The first line of the result: what happened to the flow. */
+function handOverHeadline(job, accepted) {
+  if (accepted)
+    return `Aus dem Companion übergeben: ${filesText(accepted)} jetzt als Unterlage in diesem Fall:`;
+  const note = job.note ? ` (${job.note})` : '';
+  return `Aus dem Companion ist keine Datei in diesem Fall angekommen${note}.`;
+}
+
 function headline(job, flow, accepted) {
+  if (job.kind === HAND_OVER) return handOverHeadline(job, accepted);
   if (job.status === 'done') {
     if (!accepted)
       return `Der Companion hat den Ablauf ${flow} ausgeführt; dabei sind keine Dateien angekommen.`;
@@ -109,6 +127,25 @@ function headline(job, flow, accepted) {
   const note = job.note ? ` (${job.note})` : '';
   const kept = accepted ? ' Diese Dateien sind trotzdem im Fall:' : '';
   return `Der Ablauf ${flow} ist im Companion nicht durchgelaufen${note}.${kept}`;
+}
+
+/** The id of one part of a file being uploaded to a job. */
+function partId(jobId, uploadId, index) {
+  return `${PART_PREFIX}${jobId}:${uploadId}:${String(index).padStart(3, '0')}`;
+}
+
+/**
+ * The file from its parts (base64 each, in order). Throws 'upload_incomplete' when a part is
+ * missing. Each part is decoded on its own, so parts need not end on a base64 boundary.
+ */
+function assembleParts(parts, count) {
+  const byIndex = new Map(parts.map((part) => [part.index, part.contentBase64]));
+  const buffers = [];
+  for (let index = 0; index < count; index += 1) {
+    if (!byIndex.has(index)) throw new Error('upload_incomplete');
+    buffers.push(Buffer.from(byIndex.get(index), 'base64'));
+  }
+  return Buffer.concat(buffers).toString('base64');
 }
 
 /** The chat message a finished job leaves in its case. Names and counts only, no values. */
@@ -134,7 +171,14 @@ module.exports = {
   DEDUP_MS,
   MAX_JOB_FILES,
   PRESENCE_MS,
+  HAND_OVER,
+  HAND_OVER_NAME,
+  PART_PREFIX,
+  MAX_PART_BASE64,
+  MAX_PARTS,
   presenceId,
+  partId,
+  assembleParts,
   valuesKey,
   duplicateOf,
   claimable,

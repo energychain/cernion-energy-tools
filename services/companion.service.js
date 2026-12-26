@@ -159,6 +159,11 @@ function actorOf(ctx) {
   return userId;
 }
 
+// The case principal of the caller (energy role, clearance), as the case store checks it.
+function casePrincipal(ctx) {
+  return require('../src/domain-router-policy').principal(ctx, {});
+}
+
 function guard(ctx) {
   if (!enabled()) {
     throw new MoleculerClientError('Companion is not enabled.', 404, 'COMPANION_DISABLED');
@@ -1726,12 +1731,14 @@ module.exports = {
         jobId: { type: 'uuid' },
         name: { type: 'string', min: 1, max: 200 },
         mimeType: { type: 'string', optional: true, max: 120 },
-        contentBase64: { type: 'string', min: 1 },
+        contentBase64: { type: 'string', min: 1, optional: true },
+        uploadId: { type: 'uuid', optional: true },
+        parts: { type: 'number', integer: true, min: 1, max: jobs.MAX_PARTS, optional: true },
       },
       openapi: {
         summary: 'Hand a file the job downloaded over into its case',
         description:
-          'The file is stored as an original of the tenant (same checks as the file channel: type, size, signature) and attached to the case as a readable document. A refused file is recorded with its reason; the job goes on. The answer says whether it was accepted.',
+          'The file is stored as an original of the tenant (same checks as the file channel: type, size, signature) and attached to the case as a readable document. A refused file is recorded with its reason; the job goes on. The answer says whether it was accepted. The content comes either in the body (contentBase64, small files) or, for files that would make the request too large, as parts sent before (POST /jobs/{jobId}/parts): then give uploadId and the number of parts.',
         tags: [OPENAPI_TAG],
         parameters: [
           { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
@@ -1742,11 +1749,13 @@ module.exports = {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['name', 'contentBase64'],
+                required: ['name'],
                 properties: {
                   name: { type: 'string', example: 'Marktmeldungen.xlsx' },
                   mimeType: { type: 'string' },
                   contentBase64: { type: 'string' },
+                  uploadId: { type: 'string', format: 'uuid' },
+                  parts: { type: 'integer', minimum: 1, maximum: jobs.MAX_PARTS },
                 },
               },
             },
@@ -1759,9 +1768,176 @@ module.exports = {
         if ((job.files || []).length >= jobs.MAX_JOB_FILES) {
           throw new MoleculerClientError('Too many files for one job.', 413, 'JOB_FILE_LIMIT');
         }
-        const entry = await this.attachJobFile(ctx, job, ctx.params);
+        const contentBase64 = await this.jobFileContent(job, ctx.params, tenantId);
+        const entry = await this.attachJobFile(ctx, job, { ...ctx.params, contentBase64 });
         await this.updateJob(job._id, (doc) => ({ ...doc, files: [...(doc.files || []), entry] }));
         return entry;
+      },
+    },
+
+    addJobFilePart: {
+      rest: 'POST /jobs/:jobId/parts',
+      params: {
+        jobId: { type: 'uuid' },
+        uploadId: { type: 'uuid' },
+        index: { type: 'number', integer: true, min: 0, max: jobs.MAX_PARTS - 1, convert: true },
+        contentBase64: { type: 'string', min: 1, max: jobs.MAX_PART_BASE64 },
+      },
+      openapi: {
+        summary: 'Send one part of a large file for a job',
+        description:
+          'A file whose request would be too large for the way to CET (proxies often refuse 1 MB and more) is sent in parts of at most 700 KB base64 each, numbered from 0, under an uploadId the companion chooses. POST /jobs/{jobId}/files with uploadId and parts then puts them together and hands the file into the case. Parts are kept only until then, or until the job ends.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['uploadId', 'index', 'contentBase64'],
+                properties: {
+                  uploadId: { type: 'string', format: 'uuid' },
+                  index: { type: 'integer', minimum: 0 },
+                  contentBase64: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const job = await this.openJob(ctx.params.jobId, tenantId);
+        const { uploadId, index, contentBase64 } = ctx.params;
+        const _id = jobs.partId(ctx.params.jobId, uploadId, index);
+        const existing = await this.db.get(_id).catch(() => null);
+        await this.db.put({
+          ...(existing ? { _rev: existing._rev } : {}),
+          _id,
+          type: 'companion_upload_part',
+          tenantId,
+          jobId: job._id,
+          uploadId,
+          index,
+          contentBase64,
+          createdAt: nowIso(),
+        });
+        return { uploadId, index, received: true };
+      },
+    },
+
+    // Downloads made outside a flow: the person picks one of their cases and the companion hands
+    // the files over with a hand-over job (same file upload and finish as a flow job).
+
+    listCases: {
+      rest: 'GET /cases',
+      params: {},
+      openapi: {
+        summary: "The person's own open cases, to hand downloaded files over into",
+        description:
+          'Cases of the CET person the token was issued for that are not discarded, newest first (at most 30): case id, case number, title. The companion offers them when the person hands files over that were downloaded outside a flow.',
+        tags: [OPENAPI_TAG],
+      },
+      async handler(ctx) {
+        guard(ctx);
+        const p = casePrincipal(ctx);
+        const router = this.broker.getLocalService('domain-router');
+        const workbench = this.broker.getLocalService('workbench');
+        if (!router || !workbench)
+          throw new MoleculerClientError('Case store unavailable.', 503, 'CASES_UNAVAILABLE');
+        const { presentCaseListItem } = require('../src/workbench-case-presenter');
+        const own = (await router.visibleStates(p))
+          .filter((state) => state.actorId === p.actorId && state.disposition !== 'discarded')
+          .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+          .slice(0, 30);
+        const cases = await Promise.all(
+          own.map(async (state) => {
+            const item = presentCaseListItem(state);
+            const caseRef = await workbench.store
+              .existingDisplayRef({ tenantId: p.tenantId, caseId: item.caseId })
+              .catch(() => null);
+            return { caseId: item.caseId, caseRef, title: item.title, updatedAt: item.updatedAt };
+          })
+        );
+        return { cases };
+      },
+    },
+
+    startHandOver: {
+      rest: 'POST /cases/:caseId/hand-overs',
+      params: {
+        caseId: { type: 'string', min: 1, max: 120 },
+        connectionKey: CONNECTION_KEY,
+      },
+      openapi: {
+        summary: 'Start handing files downloaded outside a flow over into one of my cases',
+        description:
+          'Opens a hand-over job for a case of the person: the companion then sends the files (POST /jobs/{jobId}/files, large ones in parts) and finishes it (POST /jobs/{jobId}/finish); the case chat hears which files arrived. The job is never offered to a companion as work.',
+        tags: [OPENAPI_TAG],
+        parameters: [{ name: 'caseId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['connectionKey'],
+                properties: { connectionKey: { type: 'string' } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const p = casePrincipal(ctx);
+        const router = this.broker.getLocalService('domain-router');
+        if (!router)
+          throw new MoleculerClientError('Case store unavailable.', 503, 'CASES_UNAVAILABLE');
+        const state = await router.loadCase(p, ctx.params.caseId).catch((err) => {
+          if (err.status === 404) return null;
+          throw err;
+        });
+        if (!state || state.actorId !== p.actorId)
+          throw new MoleculerClientError('Case not found.', 404, 'CASE_NOT_FOUND');
+        const workbench = this.broker.getLocalService('workbench');
+        const caseRef = workbench
+          ? await workbench.store
+              .existingDisplayRef({ tenantId, caseId: ctx.params.caseId })
+              .catch(() => null)
+          : null;
+        const now = Date.now();
+        const doc = {
+          _id: `${jobs.JOB_PREFIX}${crypto.randomUUID()}`,
+          type: 'companion_job',
+          kind: jobs.HAND_OVER,
+          tenantId,
+          caseId: ctx.params.caseId,
+          caseRef,
+          flowId: null,
+          flowName: jobs.HAND_OVER_NAME,
+          connectionKey: ctx.params.connectionKey,
+          values: {},
+          valuesKey: jobs.valuesKey({}),
+          principal: {
+            tenantId,
+            actorId: p.actorId,
+            roles: p.roles || [],
+            clearance: p.clearance || [],
+          },
+          delivery: await this.caseDelivery(tenantId, ctx.params.caseId),
+          status: 'claimed',
+          claimedBy: userId,
+          claimedAt: new Date(now).toISOString(),
+          leaseUntil: new Date(now + jobs.LEASE_MS).toISOString(),
+          files: [],
+          createdAt: new Date(now).toISOString(),
+        };
+        await this.db.put(doc);
+        return { job: jobs.publicJob(doc) };
       },
     },
 
@@ -1924,8 +2100,78 @@ module.exports = {
         values: {},
         finishedAt: nowIso(),
       }));
+      await this.dropParts(job).catch((err) =>
+        this.logger.warn(`Companion upload parts not removed: ${err.message}`)
+      );
       await this.tellCase(closed);
       return closed;
+    },
+
+    // The content of a job file: in the body, or put together from its parts (then removed).
+    async jobFileContent(job, input, tenantId) {
+      if (input.contentBase64 && !input.uploadId) return input.contentBase64;
+      if (!input.uploadId || !input.parts || input.contentBase64)
+        throw new MoleculerClientError(
+          'Give either contentBase64 or uploadId with parts.',
+          422,
+          'JOB_FILE_CONTENT'
+        );
+      const parts = await this.findDocs(tenantId, 'companion_upload_part', null, {
+        jobId: job._id,
+        uploadId: input.uploadId,
+      });
+      let content;
+      try {
+        content = jobs.assembleParts(parts, input.parts);
+      } catch {
+        throw new MoleculerClientError(
+          'Not all parts of the file arrived.',
+          422,
+          'UPLOAD_INCOMPLETE'
+        );
+      }
+      await Promise.all(parts.map((part) => this.db.remove(part).catch(() => null)));
+      return content;
+    },
+
+    async dropParts(job) {
+      const parts = await this.findDocs(job.tenantId, 'companion_upload_part', null, {
+        jobId: job._id,
+      });
+      await Promise.all(parts.map((part) => this.db.remove(part).catch(() => null)));
+    },
+
+    // Where the case chat is: the delivery of the case's newest companion job, else the Open
+    // WebUI conversation linked to the case. Without one the files still go into the case.
+    async caseDelivery(tenantId, caseId) {
+      const empty = {
+        channel: null,
+        conversationId: null,
+        openWebuiOrgId: null,
+        openWebuiUserId: null,
+        openWebuiUserEmail: null,
+      };
+      const earlier = (await this.findDocs(tenantId, 'companion_job', null, { caseId }))
+        .filter((job) => job.delivery?.conversationId)
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+      if (earlier) return { ...empty, ...earlier.delivery };
+      const store = this.broker.getLocalService('workbench')?.store;
+      if (!store?.conversationsDb?.find) return empty;
+      const linked = await store.conversationsDb
+        .find({ selector: { type: 'workbench_conversation', tenantId, cetCaseId: caseId } })
+        .then((result) => result.docs)
+        .catch(() => []);
+      const conversation = linked
+        .filter((doc) => doc.client === 'open-webui' && doc.enabled !== false)
+        .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+      if (!conversation) return empty;
+      return {
+        ...empty,
+        channel: 'open-webui',
+        conversationId: conversation.externalConversationId,
+        openWebuiOrgId: conversation.openWebuiOrgId || null,
+        openWebuiUserId: conversation.openWebuiUserId || null,
+      };
     },
 
     async tellCase(job) {
