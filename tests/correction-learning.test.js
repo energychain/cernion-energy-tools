@@ -552,9 +552,10 @@ describe('case update', () => {
   test('without approved rules prompt and schema are the ones of today', async () => {
     const input = { message: 'Hallo', processFamilies: ['Familie A'] };
     const plain = await call(input);
-    // The keys and their order as the update sent them before learned rules existed.
+    // The keys and their order as the update sends them without learned rules (today since K5).
     expect(Object.keys(JSON.parse(plain.prompt))).toEqual([
       'instruction',
+      'today',
       'caseState',
       'message',
       'newEvidence',
