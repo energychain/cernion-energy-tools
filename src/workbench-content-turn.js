@@ -2016,6 +2016,27 @@ async function runContentTurn(
     logger: service.logger,
   });
   caseState = decision.caseState;
+  // An open input clarification that is overdue or has nobody responsible goes to a person once
+  // per issue (RFP FR-INT-005); checked on each turn of the case.
+  const inputHandover = await require('./input-clarification').escalateInputs(ctx, meta, {
+    caseId: caseId || conversation?.cetCaseId,
+    caseState,
+    logger: service.logger,
+  });
+  caseState = inputHandover.caseState;
+  // An approved companion flow the request needs starts without asking (its outcome reaches the
+  // chat later); decided next to the answer, its note joins the answer.
+  const companionCaseId = caseId || conversation?.cetCaseId;
+  const companionJob = require('./workbench-companion-turn').requestCompanionRun(ctx, {
+    p,
+    caseId: companionCaseId,
+    situation,
+    caseState,
+    envelope,
+    documents: () =>
+      require('./workbench-companion-turn').caseDocumentNames(service.store, p, companionCaseId),
+    logger: service.logger,
+  });
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const turnSkills = await skillJob;
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
@@ -2178,7 +2199,16 @@ async function runContentTurn(
           skipModel: false,
           lastAnswer: pending?.lastAnswer || '',
           conversation: documentFlow.cleanDocumentHistory(ctx.params.messages || []),
-          caseView: caseState ? workbenchCaseState.caseStateView(caseState) : null,
+          // Mitdenken 1.4: a turn that goes on right after an outlined delivery gets its record.
+          caseView: caseState
+            ? {
+                ...workbenchCaseState.caseStateView(caseState),
+                ...require('./workbench-partial-delivery').deliveryView(
+                  situation,
+                  pending?.caseState
+                ),
+              }
+            : null,
           skills: restricted ? [] : turnSkills.skills,
           logger: service.logger,
         });
@@ -2255,6 +2285,14 @@ async function runContentTurn(
       ordered: Boolean(situation.requestedOutput?.requested),
     });
     phaseTimes.reviewMs = Math.round(performance.now() - reviewStarted);
+    // Mitdenken 1.4: the delivery record of an outlined artifact, before notes are appended.
+    require('./workbench-partial-delivery').recordDelivery(
+      caseState,
+      situation.requestedOutput,
+      reply?.responseText
+    );
+    // The responsibility this answer was given with is named once, not in every answer.
+    require('./case-state').recordRouteNamed(caseState, reply?.responseText);
     // Files the turn could not or only partly read: named with what is needed (FR-INT-005).
     // Knowledge that is no valid evidence (draft, expired) is named (RFP FR-EVI-007).
     const knowledgeNote = require('./knowledge-suitability').knowledgeNote(
@@ -2266,7 +2304,16 @@ async function runContentTurn(
       reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     if (decision.note && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${decision.note}` };
-    const inputNote = require('./input-clarification').inputNote(envelope.inputIssues);
+    const companionNote = (await companionJob).note;
+    if (companionNote && reply?.responseText)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${companionNote}` };
+    // The hand-over of an open input clarification follows the files of this turn.
+    const inputNote = [
+      require('./input-clarification').inputNote(envelope.inputIssues),
+      inputHandover.note,
+    ]
+      .filter(Boolean)
+      .join('\n');
     if (inputNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${inputNote}` };
     // Mitdenken 1.2: ordered parts a partial delivery still lacks after the review are named and
@@ -2453,7 +2500,9 @@ async function runContentTurn(
           reply.questions,
           assignment?.question || memory.ambiguous || ''
         );
-  result.responseText = guarded.responseText;
+  result.responseText = require('./workbench-chat-presentation').withoutRepeatedParagraphs(
+    guarded.responseText
+  );
   reply.questions = guarded.questions;
   // The cold-start question (#997) belongs to orientation, not to running case work, where it read
   // as an unrelated aside ("Was gilt bei euch für Sparte?").

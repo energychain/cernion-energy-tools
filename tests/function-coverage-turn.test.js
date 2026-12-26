@@ -140,15 +140,19 @@ test('Workbench and OpenAI share the completed-turn seam; persistence errors pre
     const row = (await service.actions.byActor({}, { meta })).items[0];
     expect(row.score).toBeGreaterThan(0.99);
     expect(await broker.call('workbench.tools.list', {}, { meta })).toEqual(policyBefore);
-    const facade = await broker.call(
-      'openai-compatible.chatCompletions',
-      {
-        model: 'cernion-agent-mvp',
-        messages: request.messages,
-        metadata: { conversationId: 'conv-b', requestId: 'facade-a' },
-      },
-      { meta }
-    );
+    // The legacy facade path, reachable only with CET_FACADE_CHAT_REDIRECT=off.
+    process.env.CET_FACADE_CHAT_REDIRECT = 'off';
+    const facade = await broker
+      .call(
+        'openai-compatible.chatCompletions',
+        {
+          model: 'cernion-agent-mvp',
+          messages: request.messages,
+          metadata: { conversationId: 'conv-b', requestId: 'facade-a' },
+        },
+        { meta }
+      )
+      .finally(() => delete process.env.CET_FACADE_CHAT_REDIRECT);
     expect(facade.choices[0].message.content).toContain('neutral reply');
     await service.queue;
     expect((await service.actions.byActor({}, { meta })).items[0].signalCount).toBe(22);

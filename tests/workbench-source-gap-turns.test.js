@@ -2,13 +2,27 @@
 
 // RFP IR-005 end to end (synthetic): a source fails in the turns of one conversation. The case
 // shows the gap and the safe state, counts each retry, reports the persistent failure once and,
-// after recovery, continues as the same case: one case, never a duplicate.
+// after recovery, continues as the same case: one case, never a duplicate. While the source is
+// down the classification's confidence of 0.95 is reported as at most 0.6, and the answer names
+// the responsible role by its label, not its id (UAT IR-005 side findings recheck).
 
 jest.mock('../src/workbench-case-state', () => ({
   ...require('./helpers/workbench-case-state-stub'),
-  // A real case state, without the model's update: the gap follows from the turn's sources.
-  updateTurnCaseState: async ({ previous }) =>
-    previous || require('../src/case-state').createCaseState(),
+  // A real case state, without the model's update: the gap follows from the turn's sources. The
+  // classification is sure of itself (0.95), as in the practice check.
+  updateTurnCaseState: async ({ previous }) => {
+    if (previous) return previous;
+    const state = require('../src/case-state').createCaseState();
+    return {
+      ...state,
+      workIntent: {
+        ...state.workIntent,
+        task: 'Prüfung SYN-1',
+        primaryRoute: 'Team SYN',
+        confidence: 0.95,
+      },
+    };
+  },
 }));
 jest.mock('../src/llm-client', () => require('./helpers/workbench-llm-stub'));
 const fs = require('fs');
@@ -139,11 +153,17 @@ describe('a failing source across the turns of one case', () => {
     // Every turn of the gap shows the safe state with the German source name only.
     for (const turn of turns) {
       expect(turn.responseText).toContain(
-        'Sicherer Zustand: Solange Unternehmenswissen nicht erreichbar ist, bleiben Einordnung ' +
-          'und Route vorläufig; nichts wird freigegeben oder versendet.'
+        'Sicherer Zustand: Die Einschätzung ist vorläufig, weil Unternehmenswissen nicht ' +
+          'erreichbar ist. Bis dahin ist ihre Konfidenz auf höchstens 0,6 (mittel) begrenzt, ' +
+          'Einordnung und Route bleiben vorläufig, und nichts wird freigegeben oder versendet.'
       );
       expect(turn.responseText).not.toContain('knowledge-gateway');
+      expect(turn.responseText).not.toMatch(/ROLE_[A-Z]/u);
     }
+    // The case reports the capped confidence while the gap is open.
+    const during = await call('cases.state', { caseId: first.cetCaseId }, userMeta);
+    expect(during.envelope.confidence).toBe(0.6);
+    expect(during.envelope.confidenceCap).toEqual({ max: 0.6, sources: ['Unternehmenswissen'] });
     expect(turns.map((turn) => turn.metadata.sourceOutages[0].attempts)).toEqual([1, 2, 3, 4]);
     // Reported once, at the third failed read, and said once.
     expect(hitlCreate).toHaveBeenCalledTimes(1);
@@ -152,7 +172,9 @@ describe('a failing source across the turns of one case', () => {
       payload: { caseId: first.cetCaseId, source: 'Unternehmenswissen', attempts: 3 },
     });
     expect(JSON.stringify(hitlCreate.mock.calls[0][0])).not.toContain('MSCONS');
-    expect(third.responseText).toContain('an die zuständige Rolle (ROLE_TENANT_ADMIN) gemeldet');
+    expect(third.responseText).toContain(
+      'an die zuständige Rolle (Mandantenverantwortung) gemeldet'
+    );
     expect(fourth.responseText).not.toContain('gemeldet');
     // The source answers again: the same case goes on without the gap.
     sourceStatus = 'missing';
@@ -162,6 +184,9 @@ describe('a failing source across the turns of one case', () => {
     expect(recovered.metadata.sourceOutages).toBeUndefined();
     const state = await call('cases.state', { caseId: first.cetCaseId }, userMeta);
     expect(state.sourceOutages).toEqual([]);
+    // Recovered: the classification's own confidence counts again.
+    expect(state.envelope.confidence).toBe(0.95);
+    expect(state.envelope.confidenceCap).toBeUndefined();
     expect((await call('cases.list', {}, userMeta)).items).toHaveLength(1);
   });
 });

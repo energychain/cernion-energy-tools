@@ -30,6 +30,379 @@
   `referencesResolvable` and `unresolvedReferences`.
 - Evidence candidate collection reads the origin case of another person summary-only, without a
   case-access audit entry per row and pass; reading that evidence for an answer still writes one.
+## Unreleased — Open items also in the first turn about one's own pending work
+
+- A person with three open approvals (deadline 29.12.) and no unread notice asked "Guten Morgen.
+  Was steht heute für mich an?" as the first turn. The understanding did not mark it as a request
+  for what waits (`noticesRequested`): the field described only new notices, news or messages, so
+  the turn went into the ordinary content turn ("which case are you working on?") and the open
+  approvals were not named. The follow-up "Gibt es sonst noch etwas, das auf mich wartet?" was
+  marked and listed them.
+- `noticesRequested` now also covers questions about what is on for the person, waits for them or
+  is still open for them (e.g. their own open approvals or handovers), also when there are no new
+  notices; not the next step of a named case, a work order or a general news search. Its answer
+  is unchanged: new notices, then the items still open with deadline, and "nothing waits" only
+  when both are empty. A semantic field of the understanding, no wording rule in code.
+## Unreleased — Klärfälle: Antwortentwurf, Abschluss, Fristlage, Skill-Auswahl und UTILMD-Codes
+
+Aus einem Praxistest mit einem bilateralen Klärfall der Marktkommunikation:
+
+- **Antwortentwurf bei fälliger Antwort.** Ist dem Gegenüber eine Antwort fällig und fragt die Person in einem späteren Turn, wie oder was sie antworten soll, liefert CET den vollständigen Antwortentwurf. Hängt der Inhalt von einer offenen Prüfung ab, gibt es bis zu zwei bedingte Varianten. Bisher führten solche Folgefragen nur zu „nächsten Schritten“ ohne Entwurf. Ob ein Schreiben das Ergebnis ist und ob eine Antwort fällig ist, liest weiter das Verständnis. Nachdem ein Entwurf geliefert wurde, bleibt eine Frage nach dem nächsten Schritt kurz.
+- **Weg zum Abschluss.** Mit dem Entwurf nennt die Antwort, welche Prüfung über die Variante entscheidet, wer freigibt und versendet und woran der Fall erledigt ist. Die Abschlusskriterien des Falls umfassen bei einer fälligen Antwort auch, dass sie angekommen und der Vorgang beim Gegenüber erledigt ist.
+- **Fristlage in allen Antwortteilen.** Fallstand und Fallfortschreibung kennen das heutige Datum und den Stand der Frist (offen, heute oder morgen fällig, abgelaufen mit Tagen). Eine abgelaufene Frist erscheint nicht mehr als noch einzuhaltendes Ziel, auch nicht unter „Wert der Klärung“.
+- **Skill-Auswahl im Fallverlauf.** Ein aus einem früheren Turn übernommener Skill, den die Suche erneut findet, wird zusammen mit den neuen Kandidaten noch einmal gegen das Anliegen geprüft. Ein lose passender Skill bleibt so nicht für den ganzen Fall stehen. Die Auswahlanweisung verlangt, dass Rolle, Team und Ablauf des Skills zum Anliegen passen.
+- **UTILMD-Codes lesbar.** Ein Codeverzeichnis nach dem BDEW-Anwendungshandbuch UTILMD Strom deutet die gängigen Qualifier einer UTILMD-Nachricht: Kategorie (BGM), Datumsarten (DTM), Absender und Empfänger (NAD), Lokationsarten (LOC) und Transaktionsgründe der Abmeldung (STS). Die Zusammenfassung einer UTILMD-Nachricht nennt damit Vorgang, Vertragsende, Transaktionsgrund und Marktlokation statt „Gesamtbetrag ungeklärt“. Die Quelle wird angegeben, mit dem Hinweis, die Fassung der Nachricht abzugleichen. Codes, die das Verzeichnis nicht nennt, bleiben ausdrücklich ungeklärt. Sie werden in der Marktkommunikations-Wissensbasis nachgeschlagen, jetzt parallel und mit einem Zeitrahmen, der für eine Antwort reicht.
+
+## Unreleased — Candidate collection without a coverage scan per case load
+
+- Prod turns on a tenant with a few hundred cases spent the whole stored-material budget (20 s,
+  fault `stored-material:timeout`) collecting candidates; `scopeCoreCandidatesMs` was never
+  written. Every case load (`domain-router` `loadCase`/`visibleStates`) paged through all
+  function-coverage documents of the tenant to compute a team relation (`teamActorIds`) that no
+  code reads: case visibility is decided by tenant and sensitivity clearance alone, and the
+  registry resolves every configured `caseVisibility` to `tenant`. The candidate sources load a
+  case per session row and per document/dataset origin, so the scan ran dozens to hundreds of
+  times per turn (about 33 ms CPU per load at 5,000 coverage documents, before PouchDB paging).
+- The team relation is now computed only for a `team` case visibility policy. The visibility
+  decision is unchanged for `own`, `team` and `tenant` (test compares every load, summary load and
+  listing against `visible()` and against the formerly computed team relation).
+- Candidate collection shows its parts in `phaseTimes` even when the budget ends: each source
+  (`scopeCore<Source>SourceMs`), the session sources' index, row reads and descriptor upkeep
+  (`scopeCoreCaseIndexMs`, `scopeCoreCaseRowsMs`, `scopeCoreCaseDescriptorMs`, same for memory)
+  and `scopeCoreCandidatesMs`. A named step still running at the budget end is written once with
+  its time up to then; later laps of that turn stay dropped as before.
+## Unreleased — Confidence during a source outage and readable role names (RFP IR-005)
+
+- A practice check of the IR-005 safe state found two side findings: the case reported a
+  confidence of 0.95 or 1.0 while a required source was down, and the role id `ROLE_TENANT_ADMIN`
+  appeared verbatim in the answer.
+- While the case has an open source gap (`sourceOutages`), the case envelope caps the reported
+  confidence at 0.6 (`SOURCE_GAP_CONFIDENCE_CAP` in `src/case-source-gaps.js`), the lowest value of
+  the band "mittel", so the case never reads "hoch". `envelopeOf` applies the cap to
+  `envelope.confidence` and `envelope.route.confidence` and adds `confidenceCap` (`max`,
+  `sources` with German labels). Answers, views, `cases.state`, case priorities and the model's own
+  case view therefore read the capped value; the classification keeps its value in `workIntent`,
+  so the cap is gone once the source answers again. Whether a route is below the routing threshold
+  is still judged on the classification's own value.
+- The safe-state note says that the assessment is provisional because the named source is
+  unavailable and that its confidence is capped at 0,6 (mittel). The route note and the envelope
+  section name the missing sources and the cap.
+- Role ids are shown as readable role names wherever answer or notice text is composed from them:
+  the source-outage report, a person's correction in the envelope section and follow-up notices.
+  `src/role-labels.js` gains `roleLabel` and `roleLabels` on top of `withReadableRoles` (labels from
+  the release contract). Stored items, permissions and API fields keep the role ids.
+
+## Unreleased — API for the CET Companion and image reading on its own provider
+
+- A user can now call CET in next to an application window shared in the browser (usually a
+  RemoteApp over RDP, such as Schleupen, SAP or Wilken). The companion client lives in its own
+  repository; CET adds only the API, behind `COMPANION_ENABLED` (default off).
+- `POST /api/companion/screen/analyze` reads a screenshot: describe the screen, locate a described
+  element, name the element under a click (to record blocks), or propose exactly one next step
+  toward a goal. CET never sends input itself. Every proposed step is confirmed by the user in the
+  companion; typing, Enter and anything the model does not rate as read-only is marked for caution.
+  The model's own read-only rating is only a hint: in tests it missed a "Speichern" button.
+- Building blocks (Bausteine) the user records are stored per tenant and connection as steps with
+  target descriptions, not screen positions (`/api/companion/blocks`). The user marks start and
+  end with a button or in the chat; at both marks the model captures the state of the view
+  (`task: capture_state`: application, mask, tab, dialogs, without data values or status texts).
+  The end state of one block is the start state of the next, so blocks can later be chained. A
+  view seen before is recognised and its state reused (`/api/companion/states`). Running a block
+  checks the start state first and the end state afterwards. Typed values are literal text or a
+  named variable asked for at replay. A recorded click keeps the element's own text (a position
+  only adds to it), and a state names what sets the view apart from other masks of the same
+  application, not only the shared frame.
+- Blocks are not edited but recorded again. Saving under an existing name adds a version; the
+  active version stays active until the user has compared both and chosen
+  (`POST /api/companion/blocks/compare`, `POST /api/companion/blocks/:id/activate`). The
+  comparison shows per step whether both recordings agree (stable) or differ in description,
+  position, typed value or key (unsharp), and whether start and end state are the same; the
+  language model judges whether two descriptions mean the same element.
+- "Nächster Baustein" (button or chat, `block_next`) ends a block and begins the next one where it
+  ends, so a chain is recorded in one go from a fixed start.
+- When recognising a state, the model now first notes what it sees and compares it with the
+  closest known state; an extra or missing dialog is a different state. Before, a dialog opened
+  over the start page was taken for the start page.
+- "Scroll until X is visible" is one step: `instruct` returns `until` with the scroll step, and
+  `locate`/`describe_point` take `purpose: scroll` (a point inside the scrollable content, or a
+  description of the scrolled area). Scrolling is never marked for caution.
+- Flows (Abläufe, `/api/companion/flows`) run blocks of one connection in a fixed order, always
+  their active versions; saving lists gaps where one block ends in another state than the next
+  starts in. A flow has to be run once by hand with every step confirmed; that run records how
+  long the user looked at each step before confirming. Only then may it run automatically, with
+  these pauses (at most 10 minutes each), and only while the same block versions are active. Input
+  values such as a market location id are asked for once per run and never stored, not even in
+  the run log.
+- A block can be marked as return path (Rückweg, `fromAnywhere`, `POST /api/companion/blocks/:id/return-path`),
+  e.g. back to the main page: it works from any screen, so its start state is not checked; it is
+  skipped when its end state is already on screen and repeated (at most three rounds) until it is
+  reached. A flow bridges a gap with it where it ends in the next block's start state, and a
+  stuck flow can go back with it and run that part again. New versions keep the mark.
+- A flow can name a preparation (`prepare`): a return path that brings any screen to the first
+  block's start state, e.g. the desktop. It runs first and is part of runs, pauses and approval;
+  a step of it that did not come up in the manual run is not confirmed automatically later.
+- A state the user confirms although it was not recognised is remembered in the way it looks now
+  (`POST /api/companion/states/:id/variants`, at most three variants, features only, no values);
+  `capture_state` recognises the state by its variants as well, and a merged duplicate state
+  becomes a variant of the target. `…/variants/forget` removes one or all of them.
+- State names are compared without quote marks, punctuation and extra spaces, so a stray quote
+  mark no longer splits one screen state into two. `POST /api/companion/states/:id/merge` merges a
+  duplicate state into another: block versions that start or end in it use the other state, the
+  steps stay unchanged. A step journal records proposed, confirmed, rejected, executed and taken-over
+  steps without typed text or screenshots (`/api/companion/sessions/:sessionId/steps`).
+- Chat messages in the companion are sorted by the model into instruction, goal or question
+  (`task: instruct`). This is a model decision, not a keyword rule.
+  - An instruction ("Klicke auf Vertrag", "Fülle das Feld Zählpunkt mit 12345 aus", "Schließe den
+    Dialog und öffne dann …") becomes exactly the named steps. Each step carries a target
+    description, is located right before it runs, and is confirmed on its own. Filling a field is
+    one step that replaces the field's content (`replace`). Previously the value was appended and
+    the model still reported success.
+  - After typing, `task: verify` checks what the field really shows and reports a mismatch.
+  - A question about the screen is answered directly. An open goal still goes step by step.
+  - `locate` with `purpose: type` looks for the input field itself, not its label.
+  - Explicitly instructed steps are flagged for caution only for data changes, input, Enter and
+    Delete.
+  - Test application, three runs of seven instructions: all 21 were correct. Before, "Drücke
+    Enter" looped and a re-fill appended.
+- A recorded step also keeps where it was clicked (`hint`). Replay passes that position to `locate`
+  as `near`, scaled to the current screen. The description still decides. Without it, the model
+  sometimes picked the menu entry one row below the recorded one.
+- Image reading can use a provider other than the text provider: `LLM_VISION_PROVIDER`,
+  `LLM_VISION_BASE_URL`, `LLM_VISION_API_KEY`, `LLM_VISION_MODEL`. The OpenAI-compatible adapter
+  reads images when `LLM_VISION_MODEL` is set. Unset, nothing changes. Set, screenshots from the
+  OWUI file channel and the personal agent go to that provider too.
+  `LLM_VISION_TIMEOUT_MS` lengthens the HTTP timeout for image calls only. A full screen
+  description took 25–35 s, which hit the 30 s default.
+- Checked on a synthetic screen (1280x800, ten elements) with `Qwen2.5-VL-72B-Instruct` on an
+  OpenAI-compatible endpoint: ten of ten elements found in three runs, about 1.5 s to locate one
+  element and 6 s for a next-step proposal. End to end against an RDP test application (recorded
+  routine with a variable, replayed with another value), five runs: all five replays hit every step.
+- A case conversation can start an approved companion flow by itself (`COMPANION_CASE_JOBS`,
+  on with the companion). When a request needs what a flow fetches, for example the documents of
+  a market location, CET queues a job and says so in its answer. Only flows that already run
+  automatically are offered. The model chooses the flow; every input value must be a reference of
+  the case. The connected companion claims the job (`GET /api/companion/jobs/next`), runs the flow,
+  hands the downloaded files into the case as readable documents
+  (`POST /api/companion/jobs/:jobId/files`) and finishes it (`POST /api/companion/jobs/:jobId/finish`).
+  The Open WebUI chat of the case then gets a message naming the flow and the files. The values
+  stay on the job only until it is finished.
+  A job belongs to the person of the case conversation: only a companion whose CET token is
+  issued for that person gets it. When that companion is not connected, the answer says the flow
+  waits for it.
+- A flow may end with a return path to its origin (`finish`, e.g. the main page). A later run
+  whose screen already shows that origin begins with the first block starting there and skips the
+  blocks before it (result `skipped`), so the browser start and login are not repeated. A manual
+  run that skips leading blocks still approves the flow.
+## Unreleased — stable case core after a claimed closure
+
+- The case update in a turn runs on a stronger fast model (`gemini-3.5-flash`, thinking `low`,
+  instead of `gemini-3.5-flash-lite`). In repeated runs of the v1 acceptance case, the lighter
+  model left out the closure request of "the invoice is out, so the case is done" in 3 of 8 runs;
+  the stronger one found it in 8 of 8. A case update takes about 5 seconds longer. The
+  `LLM_PHASE_MODELS` override stays available.
+- A closure refused for missing evidence never leaves the blocker class at `keiner`: the case
+  keeps the class it had, and without one the missing evidence counts as a missing statement
+  (`angabe_fehlt`).
+- The model configuration changes its fingerprint; model activation (AI-006) needs a new passed
+  regression run and approval.
+
+## Unreleased — Zuständigkeit einmal nennen statt in jeder Antwort
+
+- Hat eine Antwort im Fall die Zuständigkeit aus dem Organisationsmodell schon genannt, beginnt die nächste Antwort mit derselben Route direkt mit der Sache. Die Funktion wird nur noch kurz genannt, wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft. Eine neue oder geänderte Route, auch eine vorläufige, wird wieder vollständig genannt (FR-ROU-005 bleibt für die erste Nennung erfüllt).
+- Die Fallroute trägt dazu `alreadyNamed`; der Fall merkt sich die Route der letzten Antwort.
+
+
+## Unreleased — Eingangsklärung: Eskalationsstelle und nachvollziehbare Nachlieferung
+
+- Eine offene Eingangsklärung nennt jetzt die Eskalationsstelle, die das Organisationsmodell für die zuständige Funktion vorsieht (`escalatesTo`), schon bevor die Frist abläuft. Ohne benannte Stelle oder ohne Zuständigkeit wird keine abgeleitet.
+- Eine Nachlieferung ohne gespeichertes Original (Anhang, den der Chat-Client direkt mitschickt) wird mit einem Fingerabdruck ihres Textes (`resolvedBy.textHash`) festgehalten. So bleibt nachvollziehbar, welche Fassung die Klärung geschlossen hat.
+- Die Quellnummer, die ein Chat-Client einem Anhang gibt, gilt nicht mehr als Datei-ID: Sie bezeichnet nur die Position in der Nachricht.
+## Unreleased — Chat über das Fassadenmodell antwortet der Kollege
+
+- Ein normaler Chat-Turn an `cernion-agent-mvp` (und die Kompatibilitätsnamen `cernion-agent`, `gpt-4o-mini`, `gpt-4o`) über `/v1/chat/completions` wird vom Governance-Assistenten beantwortet: mit Fallzustand über das Gespräch hinweg, Belegdisziplin und Prüfgrenzen. Die Antwort nennt `cernion-governance-assistant` als Modell. Der Aufrufer braucht dafür, wie beim Governance-Assistenten, eine Fachrolle.
+- Anfragen mit eigenen OpenAI-Werkzeugen (`tools`) behalten ihren Werkzeugvertrag; Gateway-Tokens bleiben auf den Governance-Assistenten beschränkt.
+- `CET_FACADE_CHAT_REDIRECT=off` stellt den bisherigen Fassadenpfad wieder her.
+
+## Unreleased — Vermutung zum Sachverhalt ist keine Personenbewertung; keine doppelten Absätze
+
+- Eine eigene Vermutung zum Sachverhalt („Ich vermute, dass kein Zählerstand da ist“) wird als Annahme zum Fall behandelt und erhält nicht mehr den Rahmen für Personenbewertungen (Beobachtung, Hypothese, Wirkung, Führungsfähig).
+- Ein Absatz, der den vorhergehenden wörtlich wiederholt, erscheint in der Antwort nur einmal (zuvor stand in einem Antwortentwurf derselbe Satz dreimal).
+
+## Unreleased — Gültigkeitsbereich eines Belegs nennt, wofür er gilt (EVI-003)
+
+- Der Gültigkeitsbereich eines Belegs nennt jetzt Gegenstand, Vorgang, Zeitraum oder Umfang der Angabe statt des Arbeitsschritts, in dem sie fiel (etwa „Fallabfrage“). Ohne engeren Bereich im Gespräch gilt der Gegenstand des Falls.
+## Unreleased — readable role names in triage and decision notes
+
+- The triage note in an answer names the product role instead of the internal role id: "ich
+  habe die Triage an Mandantenverantwortung übergeben" instead of the id of the tenant
+  administrator role. The decision note does the same for the configured fallback role. A
+  decision held by a function of the organisation model is recorded there under that function's
+  name.
+- The labels come from the product roles of the release contract. The Evidence-Readiness
+  result and the notes share one helper; an unknown id becomes "zuständige Funktion".
+
+## Unreleased — a claimed closure after a dispatch stays a closure request
+
+- When a message reports an intermediate step and calls the case done at the same time ("the
+  invoice is out, so the case is done"), the case core treats it as a closure request. Whether
+  closure is allowed is still decided by the closure evidence, so the case stays open with the
+  notice naming the missing evidence.
+- After such an unbacked closure claim the blocker class is never `keiner`: the case still waits
+  on something, for example the payment.
+
+
+## Unreleased — runtime dependency advisories closed
+
+- `axios` moves to 1.23 and the indirect `hono` dependency to 4.13.28. This closes the three
+  open runtime advisories: a redirect around a slash-only `baseURL`, an uncaught exception during
+  fetch signal cleanup, and Host-header path confusion in the AWS Lambda adapter. Cernion does not
+  use that adapter. `npm audit --omit=dev` reports no vulnerabilities.
+
+## Unreleased — v1.0.0 release gates recorded in the release contract
+
+- The release contract records the results of the acceptance gates with their evidence:
+  - CET unit and integration tests, TDD matrix, OpenAPI audit, generated files, security audit,
+    release contract, Evidence-Readiness export and the synthetic scenarios A and B: `passed`,
+    from `release:check` in CI;
+  - the tenant console check: `passed`.
+- Still `open`: the conversation UAT, which needs a deployed release, and zero Sonar findings,
+  because the console's main-branch analysis does not run yet.
+- The capability `evidence_readiness_export` is now recorded at `code_merged`. Three tenant
+  console capabilities are added at `code_merged`: entitlement activation, drift view and guided
+  onboarding. The lock records them; the change is additive.
+- `--release` still fails on version 1.0.0 and the two open gates. The bump to 1.0.0 follows only
+  after both are passed.
+## Unreleased — Synthetic end-to-end scenarios for the v1 Klärfall process
+
+- Two synthetic scenarios run through the Workbench service and read back what a client reads:
+  case state, backlog and the Evidence-Readiness result with its rendering
+  (`tests/v1-e2e-scenarios.test.js`).
+  - **A, "Rechnung versendet ist nicht erledigt":** a sent invoice does not close the case, and
+    payment evidence is reported as missing. The booked payment closes it. A reopen request
+    without a reason is refused; with a reason, the case reopens and keeps the reason.
+  - **B, market communication:** two pieces of evidence contradict each other on the supply
+    start. The scenario checks the gap to the closure criterion, the blocker `datenfehler`, one
+    next action with its function, the internal recommendation `pivot`, and an audit digest.
+- Neither scenario shows an internal role id or a commercial statement. Invented values only.
+
+## Unreleased — Geschützte Bereiche nur mit eigenem Aufrufer (SEC-001)
+
+- Entscheidungsprotokolle, Freigabewarteschlangen, Betriebsansichten, Sicherungen, Webhook-Abonnements, Mandantenkontingente und die Auswertungen der Persona-Auflösung verlangen jetzt einen geprüften Aufrufer (API-Token oder Sitzung). Das gilt für den sprechenden Pfad und für die allgemeine Dienstroute derselben Aktion. Ein Token, das das Gateway nicht prüfen kann, zählt dabei nicht als Aufrufer.
+- Betriebsansichten (Protokolle, Metriken, Übersicht) und das Lesen von Sicherungen stehen Support und Plattformadministration offen; Sicherungen anlegen, wiederherstellen und löschen nur der Plattformadministration.
+- Neuer Schalter `CET_ANONYMOUS_API_MODE` für alle übrigen Anfragen ohne Aufrufer: `observe` (Standard) antwortet wie bisher und meldet jede so erreichte Aktion einmal im Protokoll; `enforce` antwortet mit 401, außer für die offenen Einstiegspunkte und die in `CET_ANONYMOUS_API_ALLOW` genannten Aktionen.
+
+## Unreleased — A status passage in an answer to the person never announces a check by Cernion
+
+- The authority rewrite turned an unbacked status passage into "wir prüfen den Vorgang und melden
+  uns …" also in an answer to the person, outside any letter. Cernion announced a check it does not
+  run. The rewrite now learns whether the reply is a letter to a third party (`letter`). Outside a
+  letter it names the status as still open, with the function that clarifies it, and announces no
+  check, reply or commitment of its own. Inside a letter the interim wording stays as before.
+
+## Unreleased — Angehängte Dateien ohne verwertbaren Inhalt gehen in den Klärweg
+
+- Eine über Open WebUI angehängte Datei eines Typs, den CET nicht verarbeitet (etwa `.xyz`), und eine E-Mail-Datei nur mit Kopfzeilen werden jetzt als Eingangsklärung mit eigenem Grund erfasst und nicht mehr als Inhalt gelesen (FR-INT-005). Bisher wurden die Bytes einer unbekannten Datei als Text zitiert und eine leere E-Mail als gelesen gezählt. Es sind reine Formatregeln: Dateiendung und E-Mail-Aufbau (Kopfzeilen, Leerzeile, Text).
+
+## Unreleased — Klärfall core: the blocker class names what a case waits for; reopen notice punctuation
+
+- The blocker class (`core.blockerClass`) now names what the case waits for, not who acts next. A
+  case that waits for an answer, payment or service of a third party after its own step (for
+  example a dispatch or a request) is `rueckmeldung_extern`, also when the next action is to
+  follow it up. `keiner` applies only when nothing is outstanding and the next action can be done
+  at once. In a conversation UAT the case read `keiner` right after an invoice was sent, so the
+  proposed review day came after 3 instead of 7 days.
+- The reopen notice no longer ends in two full stops when the reason already ends in one.
+
+
+## Unreleased — Evidence-Readiness result of a case
+
+- New `GET /api/workbench/cases/:caseId/evidence-readiness` returns the result of a visible case
+  as JSON (release contract v1 result format) and as readable text. It is built only from the
+  case file:
+  - state;
+  - present and missing evidence, and contradictions;
+  - the blocker;
+  - one next action with a readable function name, and a review day marked as proposed or named;
+  - aging;
+  - meeting decisions and assumptions;
+  - closure readiness per criterion;
+  - lifecycle history with reasons and the case state digest;
+  - an internal Continue/Pivot/Park/Kill recommendation.
+- The commercial boundary is fixed: no legal advice, no process approval, no promise, and price
+  and offer are null.
+- No internal role id, tenant id or case id appears in the result.
+
+
+## Unreleased — Delivery status instead of a guess after an outlined delivery
+
+- A practice check (synthetic) delivered an outline A–F: part E was short and part F lacked an
+  ordered section. Nothing was missing by heading, so no `pendingParts` were kept. On "Mach bitte
+  weiter." the answer then guessed the status ("E und F noch ausstehend"), although both had been
+  delivered and were only thin.
+- An outlined delivery (two or more ordered parts) now leaves `deliveryRecord` in the case state:
+  per part `delivered` (its title stands as a heading, compared with `sameHeading`), `chars` (size
+  of its section), `missingSections` (ordered sections without a heading) and `thin` (ordered
+  sections missing, or the section below half the median size of the delivered parts). A format
+  comparison of the outline only; the content is not read.
+- On the turn right after it that goes on without an order of its own (`continue` or
+  `next_step`), the answer gets the record as `delivery` in the case view. A new case-view rule
+  says: delivered parts are named delivered, never pending; thin parts are named "knapp – ich
+  vertiefe sie" and are worked out first. Missing parts keep their path (`pendingParts`,
+  `resumePending`) unchanged.
+- `median` from `src/pilot-metrics.js` is exported and reused.
+## Unreleased — Machine-readable release contract for v1.0.0
+
+- New `config/release/v1.contract.json`. It holds the release scope (Evidence-Readiness and
+  Klärfall core, primary process, non-goals, value ladder without prices), the result format, the
+  claim ladder per capability, the Console↔CET contract, compatibility rules and the acceptance
+  criteria.
+  - The Console↔CET contract covers product roles, versioned entitlements, endpoints and the
+    operation states with activation only after readback and the isolation test.
+- New `config/release/evidence-readiness-result.v1.schema.json` for the result of one case. Its
+  commercial boundary allows no legal advice, process approval or production promise, and price
+  and offer must be null.
+- `npm run check:release-contract` (part of `release:check`) checks:
+  - the schema;
+  - evidence for every claimed level, with no automated claim above internal use;
+  - that endpoints exist in their services;
+  - that activation is unreachable without readback and the isolation test;
+  - that price fields are null;
+  - additive changes only against `v1.contract.lock.json`.
+
+  `--release` also requires version 1.0.0 and every criterion passed. `--digest` gives the pin
+  for the tenant console.
+
+
+## Unreleased — Unreadable inputs get a defined clarification path (RFP FR-INT-005)
+
+- A damaged, unreadable or only partly read input already stayed open in the case. The readiness
+  ignored it, so a case could count as ready for processing, a decision or implementation while
+  a file was unread. An open input clarification now keeps the case at review at most (triage
+  stays triage), each one is named as missing ("lesbare Fassung von „…“", after the owner gap),
+  and "Eingangsklärung abgeschlossen" is met only once all of them are resolved. Readiness rules
+  `readiness-3` (together with the source-gap rule of IR-005, which introduced `readiness-2`).
+- Each open input has a clarification path: the responsible function of the case from its route,
+  or the owner gap (CET never invents an owner), the next step, and a deadline of
+  `CET_INPUT_CLARIFICATION_HOURS` (default 48) from its first recording (`recordedAt`). Issues
+  stored before keep an unknown deadline.
+- An open input that is overdue, or has nobody responsible, creates exactly one HITL item of kind
+  `input_clarification` (to the access role of the responsible function, else the triage role
+  `CET_TRIAGE_ROLE`), checked on each turn of a case with a named task (in a conversation without
+  one, the person writing is asked by the input note instead); the issue keeps
+  `escalation: { hitlItemId, at, reason }`. The item is a clarification task, never an approval.
+  `CET_INPUT_CLARIFICATION_ESCALATION=off` switches it off.
+- Resubmissions are versioned: `attempts` counts unreadable resubmissions of the same file, and
+  the readable version that resolves an issue (by name or file id) is kept as
+  `resolvedBy: { fileId, hash }` with `resolvedAtTurn`.
+- A stored original of a type no reader handles is no longer read as text: `files.read` names the
+  type ("Dateityp „.xyz“ wird nicht verarbeitet …"), and the turn sends it to the clarification
+  path.
+- New read-only `GET /api/workbench/input-clarifications`: the open input clarifications of the
+  cases the caller may see (same visibility as the case list) with case, reason, next step, owner
+  or owner gap, deadline, whether it has passed, and the escalation. The case export
+  (`GET /api/workbench/cases/:caseId/state`) carries every input issue as `inputClarifications`.
+
+
 ## Unreleased — Relative Zeitangaben bleiben in Belegen im Wortlaut
 
 - Eine relative Zeitangabe einer Person (etwa „heute um 10:15 Uhr“) wird beim Erfassen eines Belegs nicht mehr in ein Kalenderdatum umgerechnet. In der Nachprüfung zu FR-EVI-003 stand im Beleginhalt ein erfundenes Datum, obwohl der Zeitbezug richtig erfasst war. Die Erfassungszeit hält weiterhin `capturedAt` fest.

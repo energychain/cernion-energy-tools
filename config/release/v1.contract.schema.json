@@ -1,0 +1,233 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cernion.de/schemas/cet-release-contract.v1.json",
+  "title": "CET release contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractId",
+    "contractVersion",
+    "releaseVersion",
+    "status",
+    "product",
+    "resultFormat",
+    "claimLadder",
+    "capabilities",
+    "forbiddenClaims",
+    "consoleContract",
+    "compatibility",
+    "acceptance"
+  ],
+  "definitions": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "semver": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "labelled": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": { "id": { "$ref": "#/definitions/id" }, "label": { "type": "string" } }
+    },
+    "strings": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  },
+  "properties": {
+    "contractId": { "const": "cet-release" },
+    "contractVersion": { "$ref": "#/definitions/semver" },
+    "releaseVersion": { "$ref": "#/definitions/semver" },
+    "status": { "enum": ["candidate", "released"] },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "scope",
+        "primaryProcess",
+        "nonGoals",
+        "visibleResult",
+        "valueLadder",
+        "commercial"
+      ],
+      "properties": {
+        "name": { "type": "string" },
+        "scope": { "type": "string" },
+        "primaryProcess": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/labelled" }
+        },
+        "nonGoals": { "$ref": "#/definitions/strings" },
+        "visibleResult": { "type": "string" },
+        "valueLadder": { "type": "array", "items": { "$ref": "#/definitions/labelled" } },
+        "commercial": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pricesIncluded",
+            "offersIncluded",
+            "contractsIncluded",
+            "productiveActivation"
+          ],
+          "properties": {
+            "pricesIncluded": { "const": false },
+            "offersIncluded": { "const": false },
+            "contractsIncluded": { "const": false },
+            "productiveActivation": { "const": false }
+          }
+        }
+      }
+    },
+    "resultFormat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "schema", "renderings"],
+      "properties": {
+        "id": { "type": "string" },
+        "version": { "$ref": "#/definitions/semver" },
+        "schema": { "type": "string" },
+        "renderings": { "type": "array", "items": { "enum": ["json", "markdown"] } }
+      }
+    },
+    "claimLadder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["levels", "maxSelfAssertedLevel", "rule"],
+      "properties": {
+        "levels": { "type": "array", "items": { "$ref": "#/definitions/id" }, "minItems": 1 },
+        "maxSelfAssertedLevel": { "$ref": "#/definitions/id" },
+        "rule": { "type": "string" }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "reached", "evidence"],
+        "properties": {
+          "id": { "$ref": "#/definitions/id" },
+          "label": { "type": "string" },
+          "reached": { "oneOf": [{ "$ref": "#/definitions/id" }, { "type": "null" }] },
+          "evidence": {
+            "type": "object",
+            "additionalProperties": { "$ref": "#/definitions/strings" }
+          }
+        }
+      }
+    },
+    "forbiddenClaims": { "$ref": "#/definitions/strings" },
+    "consoleContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "roles",
+        "roleRule",
+        "entitlements",
+        "endpoints",
+        "operationStates",
+        "modes",
+        "secretsRule",
+        "usageRule"
+      ],
+      "properties": {
+        "version": { "$ref": "#/definitions/semver" },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["productRole", "label", "internalRoles", "management"],
+            "properties": {
+              "productRole": { "$ref": "#/definitions/id" },
+              "label": { "type": "string" },
+              "internalRoles": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "pattern": "^ROLE_[A-Z_]+$" }
+              },
+              "management": { "type": "boolean" }
+            }
+          }
+        },
+        "roleRule": { "type": "string" },
+        "entitlements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "version", "capabilities", "requiresPackage"],
+            "properties": {
+              "id": { "$ref": "#/definitions/id" },
+              "version": { "type": "integer", "minimum": 1 },
+              "capabilities": { "type": "array", "items": { "$ref": "#/definitions/id" } },
+              "requiresPackage": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "service", "method", "path", "mount", "mutating", "status"],
+            "properties": {
+              "id": { "$ref": "#/definitions/id" },
+              "service": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+              "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+              "path": { "type": "string", "pattern": "^/" },
+              "mount": { "type": "string", "pattern": "^/api" },
+              "mutating": { "type": "boolean" },
+              "status": { "enum": ["available", "planned"] }
+            }
+          }
+        },
+        "operationStates": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["initial", "terminal", "transitions", "activationState", "rule"],
+          "properties": {
+            "initial": { "$ref": "#/definitions/id" },
+            "terminal": { "type": "array", "items": { "$ref": "#/definitions/id" } },
+            "transitions": {
+              "type": "object",
+              "additionalProperties": { "type": "array", "items": { "$ref": "#/definitions/id" } }
+            },
+            "activationState": { "$ref": "#/definitions/id" },
+            "rule": { "type": "string" }
+          }
+        },
+        "modes": { "type": "array", "items": { "$ref": "#/definitions/id" } },
+        "secretsRule": { "type": "string" },
+        "usageRule": { "type": "string" }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "lock"],
+      "properties": { "rule": { "type": "string" }, "lock": { "type": "string" } }
+    },
+    "acceptance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "gate", "status"],
+        "properties": {
+          "id": { "$ref": "#/definitions/id" },
+          "label": { "type": "string" },
+          "gate": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "ref"],
+            "properties": {
+              "kind": { "enum": ["npm_script", "manual"] },
+              "ref": { "type": "string" }
+            }
+          },
+          "status": { "enum": ["open", "passed", "failed"] },
+          "evidence": { "$ref": "#/definitions/strings" }
+        }
+      }
+    }
+  }
+}

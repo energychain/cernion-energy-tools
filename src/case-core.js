@@ -112,10 +112,10 @@ const UPDATE_PROPERTIES = Object.freeze({
 const UPDATE_INSTRUCTION = [
   'caseCore: der Steuerungskern des Falls. lastSecuredStep ist der letzte Prozessschritt, der durch Evidenz gesichert ist (etwa eine bestätigte Verarbeitung oder ein vorliegender Beleg), mit seinen evidenceRefs in lastSecuredStepRefs; ein nur angekündigter, beauftragter oder versandter Schritt ist nicht gesichert; ohne neue gesicherte Angabe lastSecuredStep leer, der bisherige bleibt.',
   'targetState: der Zustand, den der Fall erreichen soll, wie Person oder Quellen ihn nennen; sonst leer.',
-  'blockerClass: warum der Fall gerade nicht weiterkommt: angabe_fehlt, rueckmeldung_extern, rueckmeldung_intern, entscheidung_offen, datenfehler, systemfehler, kapazitaet; keiner, wenn nichts blockiert.',
+  'blockerClass: worauf der Fall gerade wartet, nicht wer als Nächstes handelt: angabe_fehlt, rueckmeldung_extern, rueckmeldung_intern, entscheidung_offen, datenfehler, systemfehler, kapazitaet. Wartet der Fall nach einem eigenen Schritt (etwa einem Versand oder einer Anfrage) auf eine Antwort, Zahlung oder Leistung eines Dritten, ist das rueckmeldung_extern, auch wenn die nächste Aktion das Nachhalten ist; keiner nur, wenn nichts aussteht und die nächste Aktion sofort ausführbar ist; meldet die Person den Fall als erledigt oder verlangt den Abschluss, ohne dass jedes Abschlusskriterium belegt ist, wartet der Fall weiter, dann nie keiner, sondern worauf er wartet.',
   'primaryNextAction: genau eine nächste Aktion, die den Fall am weitesten bringt (action), die Funktion, die sie ausführt (ownerRole, nach den Regeln für role in nextActions), und reviewDay (Prüftermin als JJJJ-MM-TT nur aus einer genannten oder belegten Frist, sonst leer); ist die bisherige primaryNextAction aus caseState erledigt oder überholt, die neue nennen; ohne Änderung leere Felder, die bisherige bleibt.',
   'closureEvidence: für jedes Abschlusskriterium aus closureCriteria die evidenceRefs (neue refs oder bestehende E-ids), die belegen, dass genau dieses Kriterium erreicht ist; ein Versand, eine Ticketanlage oder eine Zusage belegt nicht, dass der Sollzustand erreicht ist; ohne Beleg leere evidenceRefs.',
-  'lifecycleRequest: kind=close nur, wenn die Person ausdrücklich meldet, dass der Fall erledigt ist, oder den Abschluss verlangt, basis ist ihr wörtliches Belegstück; kind=reopen nur bei einem abgeschlossenen Fall (lifecycle.state closed), wenn neue Evidenz oder die Person ihn wieder öffnet, Grund in reason; sonst kind=none und leere Felder.',
+  'lifecycleRequest: kind=close, wenn die Person ausdrücklich meldet, dass der Fall erledigt ist, oder den Abschluss verlangt, auch wenn dieselbe Nachricht zugleich einen Zwischenschritt wie einen Versand meldet; ob der Abschluss zulässig ist, prüft das System anhand von closureEvidence, nicht diese Angabe; basis ist ihr wörtliches Belegstück; kind=reopen nur bei einem abgeschlossenen Fall (lifecycle.state closed), wenn neue Evidenz oder die Person ihn wieder öffnet, Grund in reason; sonst kind=none und leere Felder.',
   meetings.UPDATE_INSTRUCTION,
 ].join(' ');
 
@@ -225,6 +225,18 @@ function missingClosureEvidence(state) {
     .map((row) => row.criterion);
 }
 
+// A closure refused for missing evidence means the case still waits on that evidence, so its
+// blocker class is never keiner (UAT 2026-12-24-e/2026-12-25-f: "the invoice is out, so the case
+// is done" left keiner in 2 of 6 runs). The class it had before stays; without one the missing
+// evidence is a missing statement.
+function keepWaitingAfterRefusedClosure(state, blockerBefore, turn) {
+  if (state.lifecycle?.closureBlocked?.turn !== turn || state.core?.blockerClass !== 'keiner')
+    return;
+  const restored = blockerBefore && blockerBefore !== 'keiner' ? blockerBefore : 'angabe_fehlt';
+  recordHistory(state, { turn, kind: 'blocker', from: 'keiner', to: restored });
+  state.core.blockerClass = restored;
+}
+
 function keepLifecycle(state, request, turn) {
   state.lifecycle = { ...emptyLifecycle(), ...state.lifecycle };
   const kind = oneOf(request?.kind, LIFECYCLE_REQUESTS, 'none');
@@ -275,10 +287,12 @@ function applyCoreUpdate(
   { turn, resolve, today = new Date().toISOString().slice(0, 10) }
 ) {
   const violations = [];
+  const blockerBefore = state.core?.blockerClass;
   keepCore(state, delta?.caseCore, { turn, resolve, violations });
   violations.push(...meetings.applyMeeting(state, delta?.meeting, { turn, resolve }));
   keepClosureEvidence(state, delta?.closureEvidence, resolve);
   keepLifecycle(state, delta?.lifecycleRequest, turn);
+  keepWaitingAfterRefusedClosure(state, blockerBefore, turn);
   proposeReviewDay(state, today, turn);
   return violations;
 }
@@ -303,6 +317,13 @@ function coreView(state) {
   };
 }
 
+const CLOSING_STOPS = new Set(['.', '!', '?', '…']);
+function withoutClosingStop(value) {
+  let end = value.length;
+  while (end > 0 && CLOSING_STOPS.has(value[end - 1])) end -= 1;
+  return value.slice(0, end);
+}
+
 /** The notice of this turn's lifecycle change (closed, closure blocked, reopened), or ''. */
 function lifecycleNotice(state) {
   const lifecycle = { ...emptyLifecycle(), ...state?.lifecycle };
@@ -318,10 +339,11 @@ function lifecycleNotice(state) {
   );
   if (change?.to === 'closed')
     return 'Der Fall ist abgeschlossen: Für jedes Abschlusskriterium liegt ein Nachweis vor.';
-  if (change?.to === 'reopened')
-    return change.reason
-      ? `Der Fall ist wieder geöffnet: ${change.reason}.`
-      : 'Der Fall ist wieder geöffnet.';
+  if (change?.to === 'reopened') {
+    // The reason is the model's own sentence and may already end in a full stop (UAT run d: "..").
+    const reason = withoutClosingStop(text(change.reason));
+    return reason ? `Der Fall ist wieder geöffnet: ${reason}.` : 'Der Fall ist wieder geöffnet.';
+  }
   return '';
 }
 
