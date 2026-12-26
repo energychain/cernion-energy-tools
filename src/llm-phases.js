@@ -8,8 +8,10 @@
 
 const DEFAULTS = Object.freeze({
   gemini: Object.freeze({
-    // In-turn: work model, evidence kinds and route fit (benchmark: ~3 s vs ~21 s).
-    case_update: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
+    // In-turn: work model, evidence kinds, route fit and the case core. flash-lite left out the
+    // closure request of "the invoice is out, so the case is done" in 3 of 8 runs of the v1 UAT
+    // case (2026-12-25); flash found it in 8 of 8, at about 5 s more per update.
+    case_update: { model: 'gemini-3.5-flash', thinking: 'low' },
     // In-turn: pre-output check of the drafted answer against the case state.
     case_review: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
     // Background, after the turn: hypothesis lifecycle, source comparison, closure.
@@ -18,12 +20,12 @@ const DEFAULTS = Object.freeze({
     context_gate: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
     // In-turn: which of the proposed skills (topic playbooks) apply to the turn (#176).
     skill_selection: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
-    // In-turn: the Netzanschluss-Lotse's answer (benchmark 2026-12-22: ~5-10 s vs ~15-25 s with
-    // the provider default, same structure and citations).
-    lotse_answer: { model: 'gemini-3.5-flash', thinking: 'low' },
-    // In-turn: the Lotse's understanding (facts, contradictions, expertise grade). flash-lite missed
-    // contradictions between Stadtwerk documents in the 2026-12-22 demo run; flash found them.
-    lotse_understanding: { model: 'gemini-3.5-flash', thinking: 'low' },
+    // In-turn: a package's answer (benchmark 2026-12-22 with the first package: ~5-10 s vs
+    // ~15-25 s with the provider default, same structure and citations).
+    package_answer: { model: 'gemini-3.5-flash', thinking: 'low' },
+    // In-turn: a package's understanding (facts, contradictions, expertise grade). flash-lite
+    // missed contradictions between tenant documents in the 2026-12-22 demo run; flash found them.
+    package_understanding: { model: 'gemini-3.5-flash', thinking: 'low' },
   }),
 });
 

@@ -1,7 +1,7 @@
 'use strict';
 
 const { inflateRawSync } = require('node:zlib');
-const { fileError, fileSetting } = require('./file-channel-policy');
+const { fileError, fileSetting, TEXT_EXTENSIONS, TYPES } = require('./file-channel-policy');
 const { assertArchiveEntry } = require('./archive-entry-policy');
 // Inspect the central directory before allocating expanded data. ZIP64, encrypted files,
 // macros, external relationships and traversal entries are deliberately rejected.
@@ -174,8 +174,31 @@ async function pdfText(file, bytes) {
     await parser.destroy();
   }
 }
+// A stored original of a type no reader handles (RFP FR-INT-005): named with its type, so the turn
+// sends it to the clarification path with a specific reason instead of reading bytes as text.
+const READER_EXTENSIONS = new Set(['xlsx', 'docx', 'pptx', 'pdf']);
+function extensionOf(file) {
+  const named = String(file.name || '').includes('.')
+    ? String(file.name).split('.').at(-1).toLowerCase()
+    : '';
+  return String(file.extension || named).toLowerCase();
+}
+// The reason a file type is not processed, or '' when CET reads it (also for files whose text
+// another client already extracted, src/workbench-document-knowledge.js).
+function unhandledTypeReason(file, extension = extensionOf(file)) {
+  if (String(file.mimeType || '').startsWith('image/')) return '';
+  if (READER_EXTENSIONS.has(extension) || TEXT_EXTENSIONS.has(extension) || TYPES[extension])
+    return '';
+  const type = extension ? `„.${extension}“` : 'ohne Endung';
+  return `Dateityp ${type} wird nicht verarbeitet. Bitte in einem lesbaren Format senden (${Object.keys(TYPES).join(', ')}).`;
+}
+function assertReadableType(file, extension) {
+  const reason = unhandledTypeReason(file, extension);
+  if (reason) fileError(reason);
+}
 async function extractOriginal(file) {
   const bytes = Buffer.from(file.contentBase64, 'base64');
+  assertReadableType(file, extensionOf(file));
   let text;
   if (file.extension === 'xlsx') {
     validateOffice(bytes, 'xlsx');
@@ -250,4 +273,10 @@ async function extractOriginal(file) {
     sensitivityLevel: file.sensitivityLevel,
   };
 }
-module.exports = { officeEntries, validateOffice, extractOriginal, createPdfParser };
+module.exports = {
+  officeEntries,
+  validateOffice,
+  extractOriginal,
+  createPdfParser,
+  unhandledTypeReason,
+};

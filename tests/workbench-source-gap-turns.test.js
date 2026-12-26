@@ -172,7 +172,7 @@ describe('a failing source across the turns of one case', () => {
     });
     expect(JSON.stringify(hitlCreate.mock.calls[0][0])).not.toContain('MSCONS');
     expect(third.responseText).toContain(
-      'an die zuständige Rolle (Mandanten-Administration) gemeldet'
+      'an die zuständige Rolle (Mandantenverantwortung) gemeldet'
     );
     expect(fourth.responseText).not.toContain('gemeldet');
     // The source answers again: the same case goes on without the gap.

@@ -199,7 +199,8 @@ async function searchKnowledge(service, ctx, p, situation, scope = {}) {
           caseId: item.caseId,
         });
         const record = caseSearch.caseRecord(
-          await service.store.getCaseState?.({ tenantId: p.tenantId, caseId: item.caseId })
+          await service.store.getCaseState?.({ tenantId: p.tenantId, caseId: item.caseId }),
+          { request: scope.request }
         );
         hits.push({
           source: 'cases',

@@ -1,11 +1,10 @@
 'use strict';
 
+const { withReadableRoles } = require('./role-labels');
+
 // Human triage for an open responsibility (RFP FR-ROU-003/004, AI-004). When the case names no
 // responsible function, CET does not pick one: it hands the routing to the triage role as a
-// governance item, once per case, and says so in the answer. The answer names a role by its
-// readable label (src/role-labels.js), the item keeps the role id.
-
-const { roleLabel } = require('./role-labels');
+// governance item, once per case, and says so in the answer.
 
 function triageRole(env = process.env) {
   return String(env.CET_TRIAGE_ROLE || 'ROLE_TENANT_ADMIN').trim();
@@ -59,7 +58,9 @@ async function requestTriage(ctx, meta, { caseId, caseState, logger } = {}) {
         ...caseState,
         triageRequest: { itemId: created?.item?.id || null, role, atTurn: caseState.turn },
       },
-      note: `Die Zuständigkeit ist offen; ich habe die Triage an ${roleLabel(role)} übergeben.`,
+      note: withReadableRoles(
+        `Die Zuständigkeit ist offen; ich habe die Triage an ${role} übergeben.`
+      ),
     };
   } catch (error) {
     // Without the HITL service the case keeps its open responsibility; the answer says so.
@@ -128,7 +129,13 @@ async function requestDecision(ctx, meta, { caseId, caseState, logger } = {}) {
           atTurn: caseState.turn,
         },
       },
-      note: `Die Entscheidung liegt laut ${route.basis || 'Organisationsmodell'} bei ${deciding.join(', ')}; ich habe sie als Prüfpunkt an ${roleLabel(role)} übergeben.`,
+      // The deciding functions carry their own names; only the configured fallback role is an id.
+      note: withReadableRoles(
+        `Die Entscheidung liegt laut ${route.basis || 'Organisationsmodell'} bei ${deciding.join(', ')}; ` +
+          (modelRoles.length
+            ? 'ich habe sie dort als Prüfpunkt hinterlegt.'
+            : `ich habe sie als Prüfpunkt an ${role} übergeben.`)
+      ),
     };
   } catch (error) {
     logger?.warn?.(`Decision escalation request failed: ${error.message}`);
@@ -136,4 +143,4 @@ async function requestDecision(ctx, meta, { caseId, caseState, logger } = {}) {
   }
 }
 
-module.exports = { requestTriage, triageRole, requestDecision, decisionRole };
+module.exports = { requestTriage, triageRole, requestDecision, decisionRole, escalationParams };

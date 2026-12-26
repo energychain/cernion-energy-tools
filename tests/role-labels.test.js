@@ -1,40 +1,23 @@
 'use strict';
 
-// Role ids are shown as readable German role names in answer and notice text (UAT IR-005 side
-// findings recheck: ROLE_TENANT_ADMIN appeared verbatim in an answer). Synthetic values only.
+const { withReadableRoles, roleLabel, roleLabels } = require('../src/role-labels');
 
-const { ROLE_LABELS, roleLabel, roleLabels } = require('../src/role-labels');
-const { TOKEN_ROLES } = require('../src/auth/token-policy');
-
-describe('role labels', () => {
-  test('a known role id reads as its German label', () => {
-    expect(roleLabel('ROLE_TENANT_ADMIN')).toBe('Mandanten-Administration');
-    expect(roleLabel('ROLE_PROCESS_OWNER')).toBe('Prozessverantwortung');
-    expect(roleLabel(' ROLE_SUPPORT_READONLY ')).toBe('Support (nur lesend)');
+describe('readable role names', () => {
+  test('a known role id becomes the label of its most specific product role', () => {
+    expect(withReadableRoles('an ROLE_TENANT_ADMIN')).toBe('an Mandantenverantwortung');
+    expect(withReadableRoles('ROLE_PROCESS_OWNER')).toBe('Prozessverantwortung');
+    expect(withReadableRoles('ROLE_USER')).toBe('Fachbearbeitung');
   });
 
-  test('every token role has a label', () => {
-    const missing = TOKEN_ROLES.filter((role) => !Object.hasOwn(ROLE_LABELS, role));
-    expect(missing).toEqual([]);
+  test('an unknown role id becomes a neutral name, plain text stays as it is', () => {
+    expect(withReadableRoles('an ROLE_UNKNOWN_X')).toBe('an zuständige Funktion');
+    expect(withReadableRoles('Teamleitung Abrechnung')).toBe('Teamleitung Abrechnung');
+    expect(withReadableRoles(undefined)).toBe('');
   });
 
-  test('an unknown role id reads in a readable form, never verbatim', () => {
-    expect(roleLabel('ROLE_SYN_TEAM_ALPHA')).toBe('Syn Team Alpha');
-    expect(roleLabel('ROLE_OPS')).toBe('Ops');
-    expect(roleLabel('ROLE_')).toBe('ROLE_');
-  });
-
-  test('other values pass through unchanged', () => {
-    expect(roleLabel('Teamleitung SYN')).toBe('Teamleitung SYN');
-    expect(roleLabel('')).toBe('');
-    expect(roleLabel(null)).toBe('');
-    expect(roleLabel('toString')).toBe('toString');
-  });
-
-  test('a list names each label once', () => {
-    expect(roleLabels(['ROLE_GRID_PLANNING', 'ROLE_NETZPLANUNG', 'ROLE_TENANT_ADMIN', ''])).toEqual(
-      ['Netzplanung', 'Mandanten-Administration']
-    );
-    expect(roleLabels('ROLE_ADMIN')).toEqual(['Plattform-Administration']);
+  test('single roles and role lists read the same way, duplicates named once', () => {
+    expect(roleLabel('ROLE_TENANT_ADMIN')).toBe('Mandantenverantwortung');
+    expect(roleLabel(' Teamleitung Abrechnung ')).toBe('Teamleitung Abrechnung');
+    expect(roleLabels(['ROLE_UNKNOWN_A', 'ROLE_UNKNOWN_B', ''])).toEqual(['zuständige Funktion']);
   });
 });

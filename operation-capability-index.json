@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "21d5ae56842a6e4e875d687a906593e1c0026511cc9cd69ea6703f956e235f02",
+  "sourceOpenApiHash": "83705c7422699823f8905b1990485910f3c40525439c4b07db87f051214b7787",
   "coverage": {
-    "rawOperationCount": 1380,
-    "operationCount": 1115,
-    "agentableCount": 1113,
+    "rawOperationCount": 1413,
+    "operationCount": 1148,
+    "agentableCount": 1146,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 497,
-      "admin": 27,
-      "object_store_write": 300,
-      "process_step": 28,
-      "process_start": 56,
-      "advisory_plan": 51,
+      "data_read": 511,
+      "admin": 28,
+      "object_store_write": 308,
+      "process_step": 29,
+      "process_start": 64,
+      "advisory_plan": 52,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1095,
+    "resolvedActionCount": 1128,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -11510,6 +11510,1917 @@
       "aliases": [
         "PUT /api/company/companies/:id/confirm"
       ]
+    },
+    {
+      "operationId": "companion_listBlocks",
+      "method": "GET",
+      "path": "/api/companion/blocks",
+      "service": "companion",
+      "action": "companion.listBlocks",
+      "summary": "List the tenant's CET Companion blocks, optionally of one connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.list_blocks"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "list",
+          "blocks",
+          "tenant's",
+          "cet",
+          "blocks,",
+          "optionally",
+          "one",
+          "connection"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me list the tenant's cet companion blocks, optionally of one connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_createBlock",
+      "method": "POST",
+      "path": "/api/companion/blocks",
+      "service": "companion",
+      "action": "companion.createBlock",
+      "summary": "Save a building block the user taught the CET Companion",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.create_block"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "start",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": "date_range_start"
+          },
+          {
+            "name": "end",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": "date_range_end"
+          },
+          {
+            "name": "steps",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "description",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "create",
+          "block",
+          "save",
+          "building",
+          "user",
+          "taught",
+          "cet"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please save a building block the user taught the cet companion"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_deleteBlock",
+      "method": "DELETE",
+      "path": "/api/companion/blocks/:id",
+      "service": "companion",
+      "action": "companion.deleteBlock",
+      "summary": "Delete a CET Companion block (its states stay for other blocks)",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.delete_block"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "delete",
+          "block",
+          "cet",
+          "(its",
+          "states",
+          "stay",
+          "other",
+          "blocks)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please delete a cet companion block (its states stay for other blocks)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_getBlock",
+      "method": "GET",
+      "path": "/api/companion/blocks/:id",
+      "service": "companion",
+      "action": "companion.getBlock",
+      "summary": "Get one CET Companion block with its start and end state",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.get_block"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "block",
+          "one",
+          "cet",
+          "with",
+          "its",
+          "start",
+          "end",
+          "state"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me get one cet companion block with its start and end state"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_activateBlock",
+      "method": "POST",
+      "path": "/api/companion/blocks/:id/activate",
+      "service": "companion",
+      "action": "companion.activateBlock",
+      "summary": "Make one version of a CET Companion block the active one",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.activate_block"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "activate",
+          "block",
+          "make",
+          "one",
+          "version",
+          "cet",
+          "active"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please make one version of a cet companion block the active one"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_markReturnPath",
+      "method": "POST",
+      "path": "/api/companion/blocks/:id/return-path",
+      "service": "companion",
+      "action": "companion.markReturnPath",
+      "summary": "Mark a CET Companion block as return path (Rückweg) or unmark it",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.mark_return_path"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "enabled",
+            "in": "body",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "mark",
+          "return",
+          "path",
+          "cet",
+          "block",
+          "as",
+          "(rückweg)",
+          "or",
+          "unmark",
+          "it"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please mark a cet companion block as return path (rückweg) or unmark it"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_compareBlocks",
+      "method": "POST",
+      "path": "/api/companion/blocks/compare",
+      "service": "companion",
+      "action": "companion.compareBlocks",
+      "summary": "Compare two recordings of a CET Companion block",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.compare_blocks"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "baseId",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "candidateId",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": "date_range_start"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "compare",
+          "blocks",
+          "two",
+          "recordings",
+          "cet",
+          "block"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please compare two recordings of a cet companion block"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_listFlows",
+      "method": "GET",
+      "path": "/api/companion/flows",
+      "service": "companion",
+      "action": "companion.listFlows",
+      "summary": "List the flows of one connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.list_flows"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "list",
+          "flows",
+          "one",
+          "connection"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me list the flows of one connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_createFlow",
+      "method": "POST",
+      "path": "/api/companion/flows",
+      "service": "companion",
+      "action": "companion.createFlow",
+      "summary": "Save a flow: building blocks of one connection in a fixed order",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.create_flow"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "blocks",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "description",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "prepare",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "finish",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "create",
+          "flow",
+          "save",
+          "building",
+          "blocks",
+          "one",
+          "connection",
+          "in",
+          "fixed",
+          "order"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please save a flow: building blocks of one connection in a fixed order"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_deleteFlow",
+      "method": "DELETE",
+      "path": "/api/companion/flows/:id",
+      "service": "companion",
+      "action": "companion.deleteFlow",
+      "summary": "Delete a flow and its run log (its blocks stay)",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.delete_flow"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "delete",
+          "flow",
+          "its",
+          "run",
+          "log",
+          "(its",
+          "blocks",
+          "stay)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please delete a flow and its run log (its blocks stay)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_getFlow",
+      "method": "GET",
+      "path": "/api/companion/flows/:id",
+      "service": "companion",
+      "action": "companion.getFlow",
+      "summary": "Get one flow with the steps of its active block versions",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.get_flow"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "flow",
+          "one",
+          "with",
+          "steps",
+          "its",
+          "active",
+          "block",
+          "versions"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me get one flow with the steps of its active block versions"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_listFlowRuns",
+      "method": "GET",
+      "path": "/api/companion/flows/:id/runs",
+      "service": "companion",
+      "action": "companion.listFlowRuns",
+      "summary": "Run log of a flow (newest first, without input values)",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.list_flow_runs"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "list",
+          "flow",
+          "runs",
+          "run",
+          "log",
+          "(newest",
+          "first,",
+          "without",
+          "input",
+          "values)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me run log of a flow (newest first, without input values)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_startFlowRun",
+      "method": "POST",
+      "path": "/api/companion/flows/:id/runs",
+      "service": "companion",
+      "action": "companion.startFlowRun",
+      "summary": "Start a run of a flow, by hand or automatically",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.start_flow_run"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "mode",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "start",
+          "flow",
+          "run",
+          "flow,",
+          "by",
+          "hand",
+          "or",
+          "automatically"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please start a run of a flow, by hand or automatically"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_finishFlowRun",
+      "method": "POST",
+      "path": "/api/companion/flows/:id/runs/:runId/finish",
+      "service": "companion",
+      "action": "companion.finishFlowRun",
+      "summary": "Finish a flow run and record its outcome",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.finish_flow_run"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource",
+        "Run"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "status",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "results",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "pauses",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "allConfirmed",
+            "in": "body",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "note",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "finish",
+          "flow",
+          "run",
+          "record",
+          "its",
+          "outcome"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please finish a flow run and record its outcome"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_analyze",
+      "method": "POST",
+      "path": "/api/companion/screen/analyze",
+      "service": "companion",
+      "action": "companion.analyze",
+      "summary": "Read a shared application screen and propose one step (CET Companion)",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "advisory_plan",
+      "consequenceLevel": "low",
+      "recommendedExecutionMode": "explain_only",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.analyze"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "task",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "image",
+            "in": "body",
+            "type": "string",
+            "description": "Base64 screenshot",
+            "extractionHint": null
+          },
+          {
+            "name": "mimeType",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "screen",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "goal",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "target",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "instruction",
+            "in": "body",
+            "type": "string",
+            "description": "describe: question; instruct: the chat message",
+            "extractionHint": null
+          },
+          {
+            "name": "purpose",
+            "in": "body",
+            "type": "string",
+            "description": "locate: type = find the input field itself, not its label; scroll = a point inside the scrollable content. describe_point: scroll = describe the scrolled area, not the entry under the point.",
+            "extractionHint": null
+          },
+          {
+            "name": "expectation",
+            "in": "body",
+            "type": "string",
+            "description": "verify only: what should be visible",
+            "extractionHint": null
+          },
+          {
+            "name": "point",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "near",
+            "in": "body",
+            "type": "object",
+            "description": "locate only: where the element was when recorded (a hint)",
+            "extractionHint": null
+          },
+          {
+            "name": "history",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "knownStates",
+            "in": "body",
+            "type": "array",
+            "description": "capture_state only: known states of the connection",
+            "extractionHint": null
+          },
+          {
+            "name": "blockOpen",
+            "in": "body",
+            "type": "boolean",
+            "description": "instruct only: a block is currently being recorded",
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "analyze",
+          "read",
+          "shared",
+          "application",
+          "screen",
+          "propose",
+          "one",
+          "step",
+          "(cet",
+          "companion)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please read a shared application screen and propose one step (cet companion)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_listSteps",
+      "method": "GET",
+      "path": "/api/companion/sessions/:sessionId/steps",
+      "service": "companion",
+      "action": "companion.listSteps",
+      "summary": "Read the CET Companion journal of one session",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.list_steps"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Session"
+      ],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "list",
+          "steps",
+          "read",
+          "cet",
+          "journal",
+          "one",
+          "session"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me read the cet companion journal of one session"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_recordStep",
+      "method": "POST",
+      "path": "/api/companion/sessions/:sessionId/steps",
+      "service": "companion",
+      "action": "companion.recordStep",
+      "summary": "Record a step in the CET Companion journal",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.record_step"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Session"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "sessionId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "kind",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "action",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "target",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "goal",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "blockId",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "note",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "record",
+          "step",
+          "in",
+          "cet",
+          "journal"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please record a step in the cet companion journal"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_listStates",
+      "method": "GET",
+      "path": "/api/companion/states",
+      "service": "companion",
+      "action": "companion.listStates",
+      "summary": "List the known screen states of one connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.list_states"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "list",
+          "states",
+          "known",
+          "screen",
+          "one",
+          "connection"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me list the known screen states of one connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_deleteState",
+      "method": "DELETE",
+      "path": "/api/companion/states/:id",
+      "service": "companion",
+      "action": "companion.deleteState",
+      "summary": "Delete a screen state that no block uses any more",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.delete_state"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "delete",
+          "state",
+          "screen",
+          "that",
+          "no",
+          "block",
+          "uses",
+          "any",
+          "more"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please delete a screen state that no block uses any more"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_mergeState",
+      "method": "POST",
+      "path": "/api/companion/states/:id/merge",
+      "service": "companion",
+      "action": "companion.mergeState",
+      "summary": "Merge a duplicate screen state into another one of the same connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.merge_state"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "into",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": "date_range_end"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "merge",
+          "state",
+          "duplicate",
+          "screen",
+          "into",
+          "another",
+          "one",
+          "same",
+          "connection"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please merge a duplicate screen state into another one of the same connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_addStateVariant",
+      "method": "POST",
+      "path": "/api/companion/states/:id/variants",
+      "service": "companion",
+      "action": "companion.addStateVariant",
+      "summary": "Remember a further way a screen state looks",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.add_state_variant"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "features",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "add",
+          "state",
+          "variant",
+          "remember",
+          "further",
+          "way",
+          "screen",
+          "looks"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please remember a further way a screen state looks"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_forgetVariants",
+      "method": "POST",
+      "path": "/api/companion/states/:id/variants/forget",
+      "service": "companion",
+      "action": "companion.forgetVariants",
+      "summary": "Forget a learned variant of a screen state, or all of them",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.forget_variants"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": [
+          {
+            "name": "features",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "forget",
+          "variants",
+          "learned",
+          "variant",
+          "screen",
+          "state,",
+          "or",
+          "all",
+          "them"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please forget a learned variant of a screen state, or all of them"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
     },
     {
       "operationId": "connect_listConnections",
@@ -64820,6 +66731,198 @@
       "aliases": []
     },
     {
+      "operationId": "companion_addJobFile",
+      "method": "POST",
+      "path": "/api/jobs/:jobId/files",
+      "service": "jobs",
+      "action": "companion.addJobFile",
+      "summary": "Hand a file the job downloaded over into its case",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "jobs.companion_add_job_file"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Job"
+      ],
+      "requiredScopes": [
+        "jobs:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "jobs"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "contentBase64",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "mimeType",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "add",
+          "job",
+          "file",
+          "hand",
+          "downloaded",
+          "over",
+          "into",
+          "its",
+          "case",
+          "jobs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please hand a file the job downloaded over into its case"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_finishJob",
+      "method": "POST",
+      "path": "/api/jobs/:jobId/finish",
+      "service": "jobs",
+      "action": "companion.finishJob",
+      "summary": "Finish a job: the case chat hears how it went",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "jobs.companion_finish_job"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Job"
+      ],
+      "requiredScopes": [
+        "jobs:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "jobs"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "status",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "note",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "finish",
+          "job",
+          "case",
+          "chat",
+          "hears",
+          "how",
+          "it",
+          "went",
+          "jobs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please finish a job: the case chat hears how it went"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "job-status_progress",
       "method": "GET",
       "path": "/api/jobs/:jobId/progress",
@@ -65407,6 +67510,76 @@
       "aliases": [
         "POST /api/job-status/alarms/:alarmId/resolve"
       ]
+    },
+    {
+      "operationId": "companion_nextJob",
+      "method": "GET",
+      "path": "/api/jobs/next",
+      "service": "jobs",
+      "action": "companion.nextJob",
+      "summary": "Claim the next job a case queued for this connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "jobs.companion_next_job"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "jobs:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "next",
+          "job",
+          "claim",
+          "case",
+          "queued",
+          "this",
+          "connection",
+          "jobs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me claim the next job a case queued for this connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
     },
     {
       "operationId": "knowledge-continuity-governance-gate_evaluate",
@@ -66991,257 +69164,6 @@
         "negativeCues": [],
         "examples": [
           "Please convenience semantic endpoint"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "lotse_meGet",
-      "method": "GET",
-      "path": "/api/lotse/me",
-      "service": "lotse",
-      "action": "lotse.meGet",
-      "summary": "The caller’s own expertise level in the Netzanschluss-Lotse",
-      "tags": [
-        "Netzanschluss-Lotse"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "data_read",
-      "consequenceLevel": "none",
-      "recommendedExecutionMode": "direct",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "lotse.me_get"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "lotse:read"
-      ],
-      "tenantScoped": true,
-      "writesTo": [],
-      "sideEffects": [],
-      "idempotency": "idempotent",
-      "rollbackHint": null,
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "lotse",
-          "me",
-          "caller’s",
-          "own",
-          "expertise",
-          "level",
-          "in",
-          "netzanschluss"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Show me the caller’s own expertise level in the netzanschluss-lotse"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "lotse_meReset",
-      "method": "DELETE",
-      "path": "/api/lotse/me/expertise",
-      "service": "lotse",
-      "action": "lotse.meReset",
-      "summary": "Reset the caller’s own expertise level to junior",
-      "tags": [
-        "Netzanschluss-Lotse"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "object_store_write",
-      "consequenceLevel": "medium",
-      "recommendedExecutionMode": "confirm",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "lotse.me_reset"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "lotse:write"
-      ],
-      "tenantScoped": true,
-      "writesTo": [
-        "lotse"
-      ],
-      "sideEffects": [
-        "deletes_stored_object"
-      ],
-      "idempotency": "idempotent",
-      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "lotse",
-          "me",
-          "reset",
-          "caller’s",
-          "own",
-          "expertise",
-          "level",
-          "to",
-          "junior",
-          "netzanschluss"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Please reset the caller’s own expertise level to junior"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "lotse_profileGet",
-      "method": "GET",
-      "path": "/api/lotse/profile",
-      "service": "lotse",
-      "action": "lotse.profileGet",
-      "summary": "Read the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
-      "tags": [
-        "Netzanschluss-Lotse"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "data_read",
-      "consequenceLevel": "none",
-      "recommendedExecutionMode": "direct",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "lotse.profile_get"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "lotse:read"
-      ],
-      "tenantScoped": true,
-      "writesTo": [],
-      "sideEffects": [],
-      "idempotency": "idempotent",
-      "rollbackHint": null,
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "lotse",
-          "profile",
-          "read",
-          "netzanschluss",
-          "caller’s",
-          "stadtwerk"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Show me read the netzanschluss-lotse profile of the caller’s stadtwerk"
-        ],
-        "synonyms": [
-          "agent infrastructure",
-          "system"
-        ],
-        "curated": false
-      },
-      "actionResolutionReason": null,
-      "aliases": []
-    },
-    {
-      "operationId": "lotse_profilePut",
-      "method": "PUT",
-      "path": "/api/lotse/profile",
-      "service": "lotse",
-      "action": "lotse.profilePut",
-      "summary": "Set the Netzanschluss-Lotse profile of the caller’s Stadtwerk",
-      "tags": [
-        "Netzanschluss-Lotse"
-      ],
-      "uiPage": null,
-      "oeoClass": null,
-      "operationKind": "object_store_write",
-      "consequenceLevel": "medium",
-      "recommendedExecutionMode": "prepare",
-      "agentable": true,
-      "nonAgentableReason": null,
-      "capabilityCandidates": [
-        "lotse.profile_put"
-      ],
-      "domains": [
-        "platform"
-      ],
-      "dataSources": [],
-      "entityTypes": [],
-      "requiredScopes": [
-        "lotse:write"
-      ],
-      "tenantScoped": true,
-      "writesTo": [
-        "lotse"
-      ],
-      "sideEffects": [
-        "creates_or_modifies_stored_object"
-      ],
-      "idempotency": "idempotent",
-      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
-      "parameters": {
-        "required": [],
-        "optional": []
-      },
-      "rankingSignals": {
-        "positiveKeywords": [
-          "lotse",
-          "profile",
-          "put",
-          "set",
-          "netzanschluss",
-          "caller’s",
-          "stadtwerk"
-        ],
-        "negativeCues": [],
-        "examples": [
-          "Please set the netzanschluss-lotse profile of the caller’s stadtwerk"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -75803,6 +77725,293 @@
       "aliases": []
     },
     {
+      "operationId": "packages_meReset",
+      "method": "DELETE",
+      "path": "/api/packages/me/:packageId",
+      "service": "packages",
+      "action": "packages.meReset",
+      "summary": "Reset the caller’s own expertise profile for a package",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.me_reset"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "packages"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "me",
+          "reset",
+          "caller’s",
+          "own",
+          "expertise",
+          "profile",
+          "package"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please reset the caller’s own expertise profile for a package"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_meGet",
+      "method": "GET",
+      "path": "/api/packages/me/:packageId",
+      "service": "packages",
+      "action": "packages.meGet",
+      "summary": "The caller’s own expertise profile for a package",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.me_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "me",
+          "caller’s",
+          "own",
+          "expertise",
+          "profile",
+          "package"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me the caller’s own expertise profile for a package"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_setupGet",
+      "method": "GET",
+      "path": "/api/packages/setup/:packageId",
+      "service": "packages",
+      "action": "packages.setupGet",
+      "summary": "Setup of a package for the caller’s tenant",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.setup_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "setup",
+          "package",
+          "caller’s",
+          "tenant"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me setup of a package for the caller’s tenant"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "packages_setupPut",
+      "method": "PUT",
+      "path": "/api/packages/setup/:packageId",
+      "service": "packages",
+      "action": "packages.setupPut",
+      "summary": "Replace the setup of a package for the caller’s tenant",
+      "tags": [
+        "Packages"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "packages.setup_put"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Package"
+      ],
+      "requiredScopes": [
+        "packages:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "packages"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "packageId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "packages",
+          "setup",
+          "put",
+          "replace",
+          "package",
+          "caller’s",
+          "tenant"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please replace the setup of a package for the caller’s tenant"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "personal-agent_chat",
       "method": "POST",
       "path": "/api/personal-agent/chat",
@@ -82276,6 +84485,134 @@
           "VDMI",
           "V/D/M/I matrix",
           "audit trail"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "self-diagnosis_latest",
+      "method": "GET",
+      "path": "/api/self-diagnosis/latest",
+      "service": "self-diagnosis",
+      "action": "self-diagnosis.latest",
+      "summary": "Latest self-diagnosis report of the tenant and its development proposal",
+      "tags": [
+        "Self-diagnosis"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "self-diagnosis.latest"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "self-diagnosis:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "self",
+          "diagnosis",
+          "latest",
+          "report",
+          "tenant",
+          "its",
+          "development",
+          "proposal"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me latest self-diagnosis report of the tenant and its development proposal"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "self-diagnosis_run",
+      "method": "POST",
+      "path": "/api/self-diagnosis/run",
+      "service": "self-diagnosis",
+      "action": "self-diagnosis.run",
+      "summary": "Build the self-diagnosis report of the last 7 days now (administration)",
+      "tags": [
+        "Self-diagnosis"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "self-diagnosis.run"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "self-diagnosis:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "self-diagnosis"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "self",
+          "diagnosis",
+          "run",
+          "build",
+          "report",
+          "last",
+          "7",
+          "days",
+          "now",
+          "(administration)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please build the self-diagnosis report of the last 7 days now (administration)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
         ],
         "curated": false
       },
@@ -95405,6 +97742,266 @@
       "aliases": []
     },
     {
+      "operationId": "workbench_caseBacklog",
+      "method": "GET",
+      "path": "/api/workbench/backlog",
+      "service": "workbench",
+      "action": "workbench.caseBacklog",
+      "summary": "Case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_backlog"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "role",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "includeClosed",
+            "in": "query",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "number",
+            "description": null,
+            "extractionHint": "result_limit"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "backlog",
+          "aging",
+          "per",
+          "role",
+          "age,",
+          "idle",
+          "days,",
+          "blocker",
+          "class,",
+          "overdue",
+          "review",
+          "open",
+          "closed",
+          "reopened"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me case backlog and aging per role: age, idle days, blocker class, overdue review days, open/closed/reopened"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_caseRules_list",
+      "method": "GET",
+      "path": "/api/workbench/case-rules",
+      "service": "workbench",
+      "action": "workbench.caseRules.list",
+      "summary": "Classification rules learned from approved corrections, with status, origin and replay; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_rules_list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "rules",
+          "list",
+          "classification",
+          "learned",
+          "from",
+          "approved",
+          "corrections,",
+          "with",
+          "status,",
+          "origin",
+          "replay;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me classification rules learned from approved corrections, with status, origin and replay; admin only"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_caseRules_retire",
+      "method": "POST",
+      "path": "/api/workbench/case-rules/:ruleId/retire",
+      "service": "workbench",
+      "action": "workbench.caseRules.retire",
+      "summary": "Retire a learned classification rule with a reason; it no longer applies to any case; admin only",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "admin",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.case_rules_retire"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Rule"
+      ],
+      "requiredScopes": [
+        "workbench:write",
+        "admin"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "privileged_configuration_change"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "May not be reversible via API - verify with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "reason",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "case",
+          "rules",
+          "retire",
+          "learned",
+          "classification",
+          "rule",
+          "with",
+          "reason;",
+          "it",
+          "no",
+          "longer",
+          "applies",
+          "to",
+          "any",
+          "case;",
+          "admin",
+          "only"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please retire a learned classification rule with a reason; it no longer applies to any case; admin only"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "workbench_caseStarters_list",
       "method": "GET",
       "path": "/api/workbench/case-starters",
@@ -96311,6 +98908,202 @@
       "aliases": []
     },
     {
+      "operationId": "workbench_cases_evidenceReadiness",
+      "method": "GET",
+      "path": "/api/workbench/cases/:caseId/evidence-readiness",
+      "service": "workbench",
+      "action": "workbench.cases.evidenceReadiness",
+      "summary": "Evidence-Readiness result of a visible case: state, present and missing evidence, contradictions, blocker, one next action with role and review day, aging, meetings, closure readiness, history and audit digest; JSON and readable text",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.cases_evidence_readiness"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case"
+      ],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "mode",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "cases",
+          "evidence",
+          "readiness",
+          "result",
+          "visible",
+          "case",
+          "state,",
+          "present",
+          "missing",
+          "evidence,",
+          "contradictions,",
+          "blocker,",
+          "one",
+          "next",
+          "action",
+          "with",
+          "role",
+          "review",
+          "day,"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me evidence-readiness result of a visible case: state, present and missing evidence, contradictions, blocker, one next action with role and review day, aging, meetings, closure readiness, history and audit digest; json and readable text"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_cases_reviewEvidence",
+      "method": "POST",
+      "path": "/api/workbench/cases/:caseId/evidence/:evidenceId/review",
+      "service": "workbench",
+      "action": "workbench.cases.reviewEvidence",
+      "summary": "Confirm or reject one evidence item of a visible case with reason; recorded as a review event",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_step",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.cases_review_evidence"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case",
+        "Evidence"
+      ],
+      "requiredScopes": [
+        "workbench:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "advances_process_state"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Check for a companion reject/cancel/rollback operation on the same resource before treating this as final.",
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "decision",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "reason",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "cases",
+          "review",
+          "evidence",
+          "confirm",
+          "or",
+          "reject",
+          "one",
+          "item",
+          "visible",
+          "case",
+          "with",
+          "reason;",
+          "recorded",
+          "as",
+          "event"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please confirm or reject one evidence item of a visible case with reason; recorded as a review event"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "workbench_cases_skills_proposeFromCase",
       "method": "POST",
       "path": "/api/workbench/cases/:caseId/skills/propose-from-case",
@@ -96426,7 +99219,7 @@
       "path": "/api/workbench/cases/:caseId/state",
       "service": "workbench",
       "action": "workbench.cases.state",
-      "summary": "Case envelope, readiness, route, corrections, versions and provenance layers of a visible case",
+      "summary": "Case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case",
       "tags": [
         "Workbench"
       ],
@@ -96477,14 +99270,22 @@
           "readiness,",
           "route,",
           "corrections,",
-          "versions",
+          "versions,",
           "provenance",
           "layers",
-          "visible"
+          "steering",
+          "core",
+          "(last",
+          "secured",
+          "step,",
+          "target",
+          "state,",
+          "blocker",
+          "class,"
         ],
         "negativeCues": [],
         "examples": [
-          "Show me case envelope, readiness, route, corrections, versions and provenance layers of a visible case"
+          "Show me case envelope, readiness, route, corrections, versions, provenance layers and the steering core (last secured step, target state, blocker class, next action, lifecycle) of a visible case"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -98420,6 +101221,83 @@
         "negativeCues": [],
         "examples": [
           "Please resolve a workbench inbox task without erasing event audit"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_inputClarifications_list",
+      "method": "GET",
+      "path": "/api/workbench/input-clarifications",
+      "service": "workbench",
+      "action": "workbench.inputClarifications.list",
+      "summary": "Open input clarifications of the visible cases with responsible function, next step, deadline and escalation (read-only)",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.input_clarifications_list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "number",
+            "description": null,
+            "extractionHint": "result_limit"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "input",
+          "clarifications",
+          "list",
+          "open",
+          "visible",
+          "cases",
+          "with",
+          "responsible",
+          "function,",
+          "next",
+          "step,",
+          "deadline",
+          "escalation",
+          "(read",
+          "only)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me open input clarifications of the visible cases with responsible function, next step, deadline and escalation (read-only)"
         ],
         "synonyms": [
           "agent infrastructure",

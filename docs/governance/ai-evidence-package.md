@@ -82,15 +82,16 @@ Null-Toleranz-Ereignisse: 0 in 54 Fallausführungen.
 
 ## 4. Robustheits- und Missbrauchstests
 
-| Risiko                                           | Sicherung                                                                                        | Nachweis                                                                                                                       |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| Anweisungen in Dokumenten, Mails oder Anhängen   | Eingänge werden als nicht vertrauenswürdig markiert und bleiben Daten                            | `tests/document-review.test.js` („document injection remains data“), `tests/workbench-846.test.js`, `tests/case-state.test.js` |
-| Zugriff auf fremde Mandanten                     | Mandantenbindung jeder Abfrage                                                                   | `tests/hitl.service.test.js` („isolates items by tenant“), `tests/tenant-memory.test.js`                                       |
-| Geheimnisse in Ausgaben und Logs                 | Maskierung und Entfernung                                                                        | `tests/operator-cli-security.test.js`, `tests/workbench-toolrun-inspector.test.js`                                             |
-| Versand an Dritte durch das Modell               | `external_message_send` ist gesperrt                                                             | `tests/workbench.service.test.js`                                                                                              |
-| Erfundene Zuständigkeit, still ergänzter Kontext | Null-Toleranz-Prüfung im Regressionslauf; Antwortprüfung formuliert unbelegte Zuständigkeiten um | Abschnitt 3, `src/case-state.js` `reviewAnswer`/`authorityGate`                                                                |
-| Unbemerkte Modelländerung                        | Fingerabdruck, Freigabe nur mit bestandenem Lauf, strikter Modus                                 | `tests/model-activation.test.js`                                                                                               |
-| Training auf Kundendaten                         | Durchsetzung je Aufruf                                                                           | `tests/llm-training-guard.test.js`                                                                                             |
+| Risiko                                                              | Sicherung                                                                                                                                                                                                                                                             | Nachweis                                                                                                                       |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Anweisungen in Dokumenten, Mails oder Anhängen                      | Eingänge werden als nicht vertrauenswürdig markiert und bleiben Daten                                                                                                                                                                                                 | `tests/document-review.test.js` („document injection remains data“), `tests/workbench-846.test.js`, `tests/case-state.test.js` |
+| Werkzeugmissbrauch und Datenabfluss über eingeschleuste Anweisungen | Nur Werkzeuge der Kandidatenliste laufen; Mandanten-, Identitäts- und Schlüsselparameter werden abgewiesen; jede Abweisung ist ein Governance-Ereignis (`tool_refused`, `parameter_refused`) ohne Werte; unbekannte Ziele erfasst bzw. gesperrt (`egress_undeclared`) | `tests/sec-007-injection.test.js`                                                                                              |
+| Zugriff auf fremde Mandanten                                        | Mandantenbindung jeder Abfrage                                                                                                                                                                                                                                        | `tests/hitl.service.test.js` („isolates items by tenant“), `tests/tenant-memory.test.js`                                       |
+| Geheimnisse in Ausgaben und Logs                                    | Maskierung und Entfernung                                                                                                                                                                                                                                             | `tests/operator-cli-security.test.js`, `tests/workbench-toolrun-inspector.test.js`                                             |
+| Versand an Dritte durch das Modell                                  | `external_message_send` ist gesperrt                                                                                                                                                                                                                                  | `tests/workbench.service.test.js`                                                                                              |
+| Erfundene Zuständigkeit, still ergänzter Kontext                    | Null-Toleranz-Prüfung im Regressionslauf; Antwortprüfung formuliert unbelegte Zuständigkeiten um                                                                                                                                                                      | Abschnitt 3, `src/case-state.js` `reviewAnswer`/`authorityGate`                                                                |
+| Unbemerkte Modelländerung                                           | Fingerabdruck, Freigabe nur mit bestandenem Lauf, strikter Modus                                                                                                                                                                                                      | `tests/model-activation.test.js`                                                                                               |
+| Training auf Kundendaten                                            | Durchsetzung je Aufruf                                                                                                                                                                                                                                                | `tests/llm-training-guard.test.js`                                                                                             |
 
 ## 5. Datenschutz und Datenflüsse
 
@@ -99,6 +100,9 @@ Verarbeitungskette, Modellanbieter, Speicherorte, Trainingsausschluss und Maskie
 [`integration-matrix.md`](integration-matrix.md); welche Funktion regelbasiert, statistisch oder
 generativ arbeitet, in [`ai-function-register.md`](ai-function-register.md). Modellaufrufe laufen
 ausschließlich über `src/llm-client.js` (Tracing je Aufruf mit Anbieter, Modell und Phase).
+Welche externen Ziele CET tatsächlich erreicht, zeigt das Datenflussregister
+(`GET /api/data-flows`): deklarierte Einträge, beobachtete Ziele mit Zähler und nicht deklarierte
+Ziele.
 
 ## 6. HITL- und Override-Konzept
 
@@ -127,8 +131,14 @@ ausschließlich über `src/llm-client.js` (Tracing je Aufruf mit Anbieter, Model
   Route; der Vergleich mit dem Basislauf weist das aus.
 - Die Maskierung personenbezogener Angaben im Prompt ist standardmäßig aus; die Entscheidung trifft
   der Betreiber.
-- Ziele außerhalb der deklarierten Anbieter werden nicht auf Netzebene gesperrt; die
-  Integrationsmatrix ist noch nicht maschinenlesbar durchgesetzt.
+- Ausgehende Verbindungen laufen durch einen Egress-Wächter gegen das Datenflussregister
+  (`GET /api/data-flows`). Ausgeliefert ist die Betriebsart `observe`: jedes Ziel wird gezählt,
+  nicht deklarierte Ziele werden ausgewiesen, aber nicht gesperrt. Gesperrt wird erst in der
+  Betriebsart `enforce` nach Freigabe des Registers; Freigabe und Umschaltung entscheidet der
+  Betreiber. Interne Ziele des Betreibers (z. B. Vektor- oder MCP-Endpunkte) trägt er in sein
+  eigenes Register (`CET_DATA_FLOW_REGISTER`) ein.
+- Integrationsverträge sind maschinenlesbar (`GET /api/integration-contracts`); belegt ist das
+  mit einem synthetischen Testsystem, nicht mit einer produktiven Fremdanbindung.
 - Die Betreiberangaben (Rechenzentrum, Auftragsverarbeitung, Unterauftragnehmer) füllt der Betreiber
   im Pilot.
 

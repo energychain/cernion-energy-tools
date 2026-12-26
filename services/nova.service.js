@@ -22,6 +22,7 @@ const RD_CURTAILMENT_FACTOR = 0.3;
 const OPENAPI_TAG = 'NOVA';
 const DOC_PREFIX_DECISION = 'nd:';
 const DOC_PREFIX_PROJECT_BINDING = 'npb:';
+const FULL_ACCESS_ROLES = new Set(['full-access', 'cross-tenant-admin']);
 const DEFAULT_DECISION_TTL_HOURS = 72;
 const DECISION_KINDS_WITH_HITL = new Set([
   'mastr_correction',
@@ -77,49 +78,64 @@ module.exports = {
   },
 
   events: {
+    // Moleculer 0.15 hands every event handler a Context; the event data is ctx.params.
     /**
      * Forward existing ZNP updates to all NOVA decision-feed SSE clients.
      */
-    'znp.project.updated'(payload) {
-      this.broadcastSSE('znp.project.updated', payload);
+    'znp.project.updated': {
+      handler(ctx) {
+        this.broadcastSSE('znp.project.updated', ctx.params);
+      },
     },
 
-    async 'mastr-monitor.delta.detected'(payload) {
-      await this.ingestSignalDecision({
-        tenantId: payload?.tenantId || 'default',
-        projectId: payload?.projectId,
-        kind: 'mastr_correction',
-        source: {
-          service: 'mastr-monitor',
-          action: 'delta.detected',
-          evidence: Array.isArray(payload?.changes) ? payload.changes : [payload].filter(Boolean),
-        },
-        proposal: {
-          field: 'mastr_delta',
-          value: payload?.changes || payload || {},
-          previousValue: null,
-        },
-      });
+    'mastr-monitor.delta.detected': {
+      async handler(ctx) {
+        const payload = ctx.params;
+        await this.ingestSignalDecision({
+          tenantId: payload?.tenantId || 'default',
+          projectId: payload?.projectId,
+          kind: 'mastr_correction',
+          source: {
+            service: 'mastr-monitor',
+            action: 'delta.detected',
+            evidence: Array.isArray(payload?.changes) ? payload.changes : [payload].filter(Boolean),
+          },
+          proposal: {
+            field: 'mastr_delta',
+            value: payload?.changes || payload || {},
+            previousValue: null,
+          },
+        });
+      },
     },
 
-    async 'hitl.item.resolved'(payload) {
-      if (!payload?.itemId) return;
+    // A decision counts only on the HITL item NOVA created for it, in the decision's tenant, and,
+    // when the item names deciding roles, by a person holding one of them.
+    'hitl.item.resolved': {
+      async handler(ctx) {
+        const payload = ctx.params;
+        if (!payload?.itemId) return;
 
-      const docs = await this.listAllDecisionDocs();
-      const doc = docs.find((entry) => entry.hitlItemId === payload.itemId);
-      if (!doc) return;
+        const docs = await this.listAllDecisionDocs();
+        const doc = docs.find((entry) => entry.hitlItemId === payload.itemId);
+        if (!doc) return;
+        if (!this.isAuthorizedHitlResolution(doc, payload)) {
+          this.logger.warn(`[nova] HITL resolution for decision ${doc.id} ignored`);
+          return;
+        }
 
-      if (payload.status === 'approved') {
-        await this.transitionDecisionLifecycle(doc, DECISION_STATES.APPROVED, {
-          actor: 'hitl',
-          reason: 'hitl-approved',
-        });
-      } else if (payload.status === 'rejected') {
-        await this.transitionDecisionLifecycle(doc, DECISION_STATES.REJECTED, {
-          actor: 'hitl',
-          reason: 'hitl-rejected',
-        });
-      }
+        if (payload.status === 'approved') {
+          await this.transitionDecisionLifecycle(doc, DECISION_STATES.APPROVED, {
+            actor: 'hitl',
+            reason: 'hitl-approved',
+          });
+        } else if (payload.status === 'rejected') {
+          await this.transitionDecisionLifecycle(doc, DECISION_STATES.REJECTED, {
+            actor: 'hitl',
+            reason: 'hitl-rejected',
+          });
+        }
+      },
     },
   },
 
@@ -909,6 +925,21 @@ module.exports = {
         if (err?.status === 404) return null;
         throw err;
       }
+    },
+
+    // Mirrors the HITL resolver rule for the item: same tenant as the decision; deciding roles, when
+    // the item names any, must be held by the resolver (full access counts outside governance items).
+    isAuthorizedHitlResolution(doc, payload) {
+      if ((doc.tenantId || 'default') !== (payload.tenantId || 'default')) return false;
+      const required = new Set(
+        [
+          ...(Array.isArray(payload.requiredResolverRoles) ? payload.requiredResolverRoles : []),
+          payload.responsibleRole,
+        ].filter(Boolean)
+      );
+      if (!required.size) return true;
+      const roles = Array.isArray(payload.resolverRoles) ? payload.resolverRoles : [];
+      return roles.some((role) => required.has(role) || FULL_ACCESS_ROLES.has(role));
     },
 
     async listAllDecisionDocs() {

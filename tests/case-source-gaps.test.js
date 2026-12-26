@@ -124,7 +124,7 @@ describe('readiness while a gap is open', () => {
     const state = gaps.trackSourceGaps(readyCase(), [read('tenant-memory', 'unavailable')]);
     const readiness = readinessOf(state);
     expect(readiness.level).toBe('review');
-    expect(readiness.ruleVersion).toBe('readiness-2');
+    expect(readiness.ruleVersion).toBe('readiness-3');
     expect(readiness.missing[0]).toBe('Tenant-Gedächtnis wieder erreichbar');
     expect(readiness.blocked).toContain(
       'bestätigte Einordnung oder Route, solange eine Quelle fehlt'
@@ -223,7 +223,7 @@ describe('report of a persistent gap', () => {
     expect(caseState.sourceOutages[0]).toMatchObject({ attempts: 5, escalatedItemId: 'item-42' });
     expect(notes.filter(Boolean)).toEqual([
       'Tenant-Gedächtnis ist nach wiederholten Versuchen weiterhin nicht erreichbar; ich habe ' +
-        'das an die zuständige Rolle (Mandanten-Administration) gemeldet.',
+        'das an die zuständige Rolle (Mandantenverantwortung) gemeldet.',
     ]);
     expect(notes.findIndex(Boolean)).toBe(2);
   });
@@ -255,8 +255,8 @@ describe('report of a persistent gap', () => {
       responsibleRole: 'ROLE_OPS',
       requiredResolverRoles: ['ROLE_OPS'],
     });
-    // An id without a label is shown in a readable form, never verbatim.
-    expect(report.note).toContain('(Ops)');
+    // An id without a label is shown as a neutral name, never verbatim.
+    expect(report.note).toContain('(zuständige Funktion)');
     expect(report.note).not.toContain('ROLE_');
     expect(gaps.retryLimit({})).toBe(3);
     expect(gaps.retryLimit({ CET_SOURCE_OUTAGE_RETRY_LIMIT: '0' })).toBe(3);

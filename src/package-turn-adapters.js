@@ -1,25 +1,22 @@
 'use strict';
 
 /**
- * Turn adapters: how a chat turn for a package's model id is answered.
- *
- * Packages are configuration; the turn that runs them is platform code. Until a generic package
- * turn exists, a package is reachable as a model only when an adapter is registered here for its
- * id. `ready` tells whether the tenant has set the package up far enough to answer.
+ * Turn adapter of a package model: how a chat turn for the model id is answered and whether a
+ * tenant is ready for it. Every task package with a conversation (conversation.yaml) runs through
+ * the generic package turn; there is no per-package code.
  */
 
-const ADAPTERS = Object.freeze({
-  'netz-anschluss-begleiten': Object.freeze({
-    sourceAction: 'lotse.chat',
-    complete: (ctx, messages, metadata) =>
-      require('./lotse/completion').lotseCompletion(ctx, messages, metadata),
-    ready: async (broker, tenantId) =>
-      (await broker.call('lotse.enabled', { tenantId }))?.enabled === true,
-  }),
+const GENERIC = Object.freeze({
+  sourceAction: 'packages.chat',
+  complete: (ctx, product, messages, metadata) =>
+    require('./package-turn/completion').packageCompletion(ctx, product, messages, metadata),
+  ready: async (broker, tenantId, packageId) =>
+    (await broker.call('packages.setupEnabled', { tenantId, packageId }))?.enabled === true,
 });
 
-function turnAdapter(packageId) {
-  return Object.hasOwn(ADAPTERS, packageId) ? ADAPTERS[packageId] : null;
+/** @param {object} entry  { id, chat } from packages.models */
+function turnAdapter(entry) {
+  return entry?.chat ? GENERIC : null;
 }
 
-module.exports = { turnAdapter, ADAPTER_IDS: Object.freeze(Object.keys(ADAPTERS)) };
+module.exports = { turnAdapter };

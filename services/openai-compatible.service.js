@@ -13,7 +13,12 @@ const {
   renderWorkbenchResponse,
 } = require('../src/workbench-intent-router');
 
-const { FACADE_MODEL, GOVERNANCE_MODEL, SUPPORTED_MODELS } = require('../src/openai-models');
+const {
+  FACADE_MODEL,
+  GOVERNANCE_MODEL,
+  SUPPORTED_MODELS,
+  colleagueModel,
+} = require('../src/openai-models');
 const { packageAssigned, resolveProductModel } = require('../src/package-models');
 const { gatewayForbidden } = require('../src/auth/token-policy');
 const FACADE_IMAGE_MODEL = 'cernion-image-mvp';
@@ -521,8 +526,12 @@ module.exports = {
         // gateway (handleOpenAiChatCompletions in services/api.service.js) is
         // responsible for re-framing that object as buffered SSE chunks when the
         // caller requested stream=true — this action must stay transport-agnostic.
-        const requestedModel = String(ctx.params.model || FACADE_MODEL).trim() || FACADE_MODEL;
         const gateway = ctx.meta.apiToken?.type === 'gateway';
+        const askedModel = String(ctx.params.model || FACADE_MODEL).trim() || FACADE_MODEL;
+        // Gateway tokens name the governance model themselves; the facade stays closed to them (#736).
+        const requestedModel = gateway
+          ? askedModel
+          : colleagueModel(askedModel, { hasTools: normalizeTools(ctx.params.tools).length > 0 });
         // Product models come from the package catalog (src/package-models.js): a task package's
         // modelId with a registered turn adapter.
         const product = SUPPORTED_MODELS.has(requestedModel)
@@ -606,7 +615,7 @@ module.exports = {
               403,
               'model_not_enabled'
             );
-          return product.adapter.complete(ctx, messages, metadata);
+          return product.adapter.complete(ctx, product, messages, metadata);
         }
 
         // Pasted screenshots arrive as image parts; they join the turn's files and are read there.
