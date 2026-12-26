@@ -1235,6 +1235,23 @@ class WorkbenchStore {
     }
   }
 
+  // The stored case states of several cases in one read (the case list page, RFP FR-UI-002):
+  // a Map from case id to case state; a case without one is absent from the Map.
+  async getCaseStates({ tenantId, caseIds = [] }) {
+    const ids = [...new Set(caseIds.filter(Boolean))];
+    if (!tenantId || !ids.length) return new Map();
+    const { rows } = await this.turnMemoryDb.allDocs({
+      keys: ids.map((caseId) => caseStateId(tenantId, caseId)),
+      include_docs: true,
+    });
+    return new Map(
+      rows
+        .map((row) => row.doc)
+        .filter((doc) => doc?.type === 'workbench_case_state' && doc.caseState)
+        .map((doc) => [doc.caseId, doc.caseState])
+    );
+  }
+
   /** The stored case-state document with its created and updated time, or null. */
   async getCaseStateDoc({ tenantId, caseId }) {
     if (!tenantId || !caseId) return null;
