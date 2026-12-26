@@ -64,7 +64,7 @@ async function validateDatasetRoutingLive() {
               data: {
                 results: Array.from({ length: 2 }, (_, i) => ({
                   name: `Synthetic installation ${i + 1}`,
-                  municipality: 'Uslar',
+                  municipality: 'Einbeck',
                   capacityKW: 150 + i,
                   operatingStatus: 'In Betrieb',
                 })),

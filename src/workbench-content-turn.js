@@ -1909,7 +1909,7 @@ async function runContentTurn(
         call: (action, params, options = {}) => ctx.call(action, params, { ...options, meta }),
         message: envelope.userRequest,
         // An analysis assignment gets the packs' analysis rules (Iserlohn run on 202cffc2); a work
-        // turn the understanding classifies as analysis counts too (Uslar replay on 36760701: four
+        // turn the understanding classifies as analysis counts too (practice replay 2026-12-14: four
         // numbered asks, outputKind analysis, analysisRequest not set, no rules reached the case).
         analysis: Boolean(
           situation.analysisRequest?.asked ||

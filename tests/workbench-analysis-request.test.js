@@ -133,7 +133,7 @@ test('a review of the previous analysis keeps its frame and sub-questions', asyn
   }
 });
 
-// Uslar replay on 36760701: four numbered asks, outputKind analysis, analysisRequest not set.
+// Practice replay on 2026-12-14: four numbered asks, outputKind analysis, analysisRequest not set.
 test('a work turn classified as analysis reaches the micro-agents as an analysis', async () => {
   jest.resetModules();
   jest.doMock('../src/workbench-case-state', () => require('./helpers/workbench-case-state-stub'));

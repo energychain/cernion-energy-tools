@@ -190,7 +190,7 @@ function generateDatasetRoutingFixture() {
       {
         kind: 'external',
         question:
-          'Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Uslar in Betrieb?',
+          'Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Einbeck in Betrieb?',
       },
       { kind: 'memory', question: 'Was wissen wir insgesamt zum Ahornweg?' },
     ],

@@ -49,7 +49,7 @@ No-call-Guards, RBAC, HITL und Außenwirkungsgrenzen wurden nicht geändert.
 ## Echter Kollegen-Test
 
 Es stand kein Zugriff auf die Produktions-Willi-Evidenz zur Verfügung. Die Mail
-ist eine rekonstruierte, anonymisierte Polarstern-ähnliche Anfrage, nicht die
+ist eine rekonstruierte, anonymisierte Lieferantenanfrage, nicht die
 vollständige Originalmail. Das Modell ist echt; sechs Retrieval-Treffer sind
 lokale Stubs, davon fünf lange Willi-EBD-Testtexte mit bis zu 1.600 Zeichen und
 ein lokaler Prozesshinweis. E_0608/BDEW-Titel dienen nur der Szenario-Zuordnung;

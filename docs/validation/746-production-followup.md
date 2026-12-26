@@ -55,7 +55,7 @@ WORKBENCH_RETRIEVAL_TIMEOUT_MS=12000
 Anonymisierter Lieferantenbrief zu einer Netzanmeldung zum Lieferbeginn,
 DAR/Marktlokation/Datum 05.10.2026, gefolgt von der Eingangsbestätigung und
 „Mach mir die Antwort fertig“. Dies ist eine rekonstruierte anonymisierte
-Polarstern-Situation, nicht der vollständige Originalbrief. Willi und weitere
+Lieferantensituation, nicht der vollständige Originalbrief. Willi und weitere
 Quellen sind dokumentierte lokale Stubs mit Inhalt; kein Zugriff auf
 Produktions-Willi und keine echte Retrieval-Latenzmessung. Die 7-s-Grenze wird
 separat im Budget-Test simuliert.

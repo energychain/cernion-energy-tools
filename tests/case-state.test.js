@@ -2270,7 +2270,7 @@ describe('the review sees the person and never cuts a word (BM-002 T2 on fa2ee92
   });
 });
 
-describe('a gate rewrite never empties a section (Uslar practice run on 91a5b6be)', () => {
+describe('a gate rewrite never empties a section (practice run 2026-12-14)', () => {
   const { authorityGate } = require('../src/case-state');
   test('a rewrite that drops a letter body is not used; the letter stays', async () => {
     const state = applyCaseUpdate(createCaseState(), {

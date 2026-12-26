@@ -26,7 +26,9 @@ describe('datasets through authenticated Open WebUI HTTP', () => {
   let app, env, base, gateway, attachment;
   const marketRead = jest.fn(() => ({
     success: true,
-    data: { results: [{ name: 'Synthetic installation', capacityKW: 150, municipality: 'Uslar' }] },
+    data: {
+      results: [{ name: 'Synthetic installation', capacityKW: 150, municipality: 'Einbeck' }],
+    },
   }));
   async function request(
     question,
