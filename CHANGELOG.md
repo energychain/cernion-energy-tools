@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Nächster Schritt im laufenden Fall bleibt beim Fall; Antwortvarianten mit Ergebnis und Begründung
+
+- In einem laufenden Fall bekam die Frage „Muss ich irgend etwas machen?“ die Antwort „Derzeit
+  wartet nichts auf dich“: Das Verständnis las sie auch als Frage, was auf die Person wartet, und
+  der Turn ging in den reinen Hinweis-Pfad. Eine Frage nach dem nächsten Schritt (followupKind
+  next_step) in einem Gespräch mit laufendem Fall wird jetzt als Fallturn beantwortet; neue
+  Hinweise kommen weiter mit. Ohne laufenden Fall bleibt die Antwort zu dem, was ansteht.
+- Ein fälliger Antwortentwurf mit bedingten Varianten bestand aus zwei fast gleichen
+  Zwischenbescheiden („befindet sich in Klärung“). Jede Variante teilt dem Gegenüber jetzt ein
+  Ergebnis mit und begründet es mit den belegten Angaben aus den Fallunterlagen; die Varianten
+  unterscheiden sich im Ergebnis, die besser gestützte steht zuerst. Ein Zwischenbescheid nur,
+  wenn die Unterlagen keine Einordnung erlauben, und dann mit dem, was schon feststeht.
+
 ## Unreleased — The case list shows the core status of each case (FR-UI-002)
 
 - `GET /api/workbench/cases` returned per case only title, domain, a status code
