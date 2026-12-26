@@ -18,6 +18,13 @@ function titleFromCase(state) {
   return text(require('./case-linking').caseDescription(state), 'Vorgang');
 }
 
+// A discarded or closed case keeps that disposition as its status (RFP FR-AUD-001: closing).
+const DISPOSITION_STATUS = new Set(['discarded', 'closed']);
+function caseStatus(state, classification) {
+  if (DISPOSITION_STATUS.has(state.disposition)) return state.disposition;
+  return classification.readinessState === 'evidence_required' ? 'waiting' : 'active';
+}
+
 function presentCase(state, { evidenceRefs = [], eventSummary = null, clearance = [] } = {}) {
   const c = state.lastClassification || {};
   const safeRefs = evidenceRefs.map((e) =>
@@ -33,12 +40,7 @@ function presentCase(state, { evidenceRefs = [], eventSummary = null, clearance 
     primaryDomain: c.primaryDomain || state.currentDomain || 'unknown',
     alternativeDomains: c.alternativeDomains || [],
     readinessState: c.readinessState || 'unknown',
-    status:
-      state.disposition === 'discarded'
-        ? 'discarded'
-        : c.readinessState === 'evidence_required'
-          ? 'waiting'
-          : 'active',
+    status: caseStatus(state, c),
     allowedActions: c.allowedActions || [],
     blockedActions: c.blockedActions || [],
     requiredClarifications: c.requiredClarifications || state.openClarifications || [],
@@ -80,12 +82,7 @@ function presentCaseListItem(state, eventSummary = null, taskSummary = null) {
     title: titleFromCase(state),
     primaryDomain: c.primaryDomain || state.currentDomain || 'unknown',
     readinessState: c.readinessState || 'unknown',
-    status:
-      state.disposition === 'discarded'
-        ? 'discarded'
-        : c.readinessState === 'evidence_required'
-          ? 'waiting'
-          : 'active',
+    status: caseStatus(state, c),
     pendingEvents: events.unacknowledged || events.pending || 0,
     severity,
     taskSummary: tasks,
