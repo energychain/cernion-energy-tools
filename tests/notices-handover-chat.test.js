@@ -255,6 +255,28 @@ describe('handover notice in an ordinary Open WebUI chat turn', () => {
     }
   });
 
+  // Uslar replay 4, turn 4: in a running case "Muss ich irgend etwas machen?" was read as asking
+  // what waits for the person and got "nothing waits" instead of the case answer.
+  test('a next-step question in a running case stays a case turn, not the notices answer', async () => {
+    process.env.WORKBENCH_CONVERSATION_CORE = 'all';
+    const first = await chat('Welche Angaben braucht eine Abschlagsanpassung?', 'chat-case');
+    expect(first.status).toBe(200);
+    const understand = llm.generateStructured.getMockImplementation();
+    llm.generateStructured.mockImplementation(async (schema, prompt) => {
+      const value = await understand(schema, prompt);
+      return JSON.parse(prompt).currentUserMessage
+        ? value
+        : { ...value, noticesRequested: true, followupKind: 'next_step' };
+    });
+    const next = await chat('Muss ich jetzt irgend etwas machen?', 'chat-case');
+    expect(next.status).toBe(200);
+    expect(next.text).not.toContain('Derzeit gibt es keine neuen Hinweise für dich.');
+    expect(next.text).not.toContain('Noch offen für dich:');
+    // Without a running case the same reading still answers what waits.
+    const fresh = await chat('Muss ich jetzt irgend etwas machen?', 'chat-fresh');
+    expect(fresh.text).toContain('Derzeit wartet nichts auf dich');
+  });
+
   // Mitdenken handover: a first turn about the person's own pending work, with no unread notice
   // at all (the items came to the role directly, not by redirect or escalation).
   test('first turn about own pending work, no unread notices: the open approvals are listed', async () => {

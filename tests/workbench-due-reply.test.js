@@ -68,6 +68,11 @@ test('a due reply is drafted on "what do I answer?" in a later turn, with condit
   const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
   expect(prompt.turnInstruction).toContain('vollständigen Antwortentwurf an das Gegenüber');
   expect(prompt.turnInstruction).toContain('Weg zum Abschluss');
+  // Each variant tells the counterparty a result and gives its reasons from the case documents.
+  expect(prompt.turnInstruction).toContain(
+    'begründet es mit den belegten Angaben aus den Fallunterlagen'
+  );
+  expect(prompt.turnInstruction).toContain('Zwischenbescheid ohne Ergebnis');
   expect(prompt.nextStepInstruction).toBe('');
   expect(result.draft).toContain('keine Zuordnung bestand');
   expect(result.draft).toContain('bestätigen die Abmeldung');
