@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Turn-Protokoll nennt die Prüfregeln hinter einer verworfenen Antwort
+
+- Scheiterte eine Antwort an den Antwortprüfungen (etwa ein verlangter Antwortbrief nach vier
+  Anläufen), stand im Turn-Protokoll nur „artifact_filtered“. Welche Prüfung den Entwurf verworfen
+  hatte, war nicht mehr nachvollziehbar. Das Turn-Protokoll führt jetzt unter `degraded.filters`
+  die auslösenden Regeln als „Feld:Regel“ mit Anzahl, höchstens 20 Einträge, ohne Antworttext.
+
 ## Unreleased — Nächster Schritt im laufenden Fall bleibt beim Fall; Antwortvarianten mit Ergebnis und Begründung; Kollegen-Ton
 
 - In einem laufenden Fall bekam die Frage „Muss ich irgend etwas machen?“ die Antwort „Derzeit
