@@ -3037,6 +3037,12 @@ async function answer({
       ...(answerStatus === 'fallback' || run.recoveredReason
         ? { degradedReason: fallback || run.recoveredReason || 'no_accepted_content' }
         : {}),
+      // Which checks rejected the attempts (rule names and counts only, never text): the turn
+      // record names the cause of a checks fallback instead of "artifact_filtered" alone
+      // (practice test 26.12.: two letter requests failed four times, the reason was not visible).
+      ...(answerStatus === 'fallback' && filterCounts.size
+        ? { filterRules: filterRuleCounts(filterCounts) }
+        : {}),
       // A salvaged or shortened delivery is answered, but not in full (Mitdenken stage 0).
       ...(run.partial && answerStatus !== 'fallback' ? { partial: run.partial } : {}),
     },
@@ -3048,6 +3054,15 @@ async function answer({
       selectedIds: preparedEvidence.map((hit) => hit.evidenceId),
     },
   };
+}
+
+// Filter rejections as "field:rule" → count, at most 20 entries (names only, never claim text).
+function filterRuleCounts(counts) {
+  return Object.fromEntries(
+    [...counts]
+      .filter(([key, count]) => typeof key === 'string' && Number.isFinite(count))
+      .slice(0, 20)
+  );
 }
 
 function explicitlyRequestsSending(message) {
