@@ -27,7 +27,9 @@ describe('Domain Router #595 (real Moleculer + PouchDB)', () => {
     (await call('events.list', { clientId: 'hermes', caseId })).events;
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cet-dr-'));
-    broker = new ServiceBroker({ logger: false, transporter: null, requestTimeout: 1000 });
+    // Each turn also writes the case audit journal (FR-AUD-001): on a loaded CI runner the cold
+    // first turn of a fresh PouchDB took longer than 1 s; source timeouts are set per test below.
+    broker = new ServiceBroker({ logger: false, transporter: null, requestTimeout: 5000 });
     service = broker.createService({
       ...Router,
       settings: {
