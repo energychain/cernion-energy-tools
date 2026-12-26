@@ -30,6 +30,88 @@
   `referencesResolvable` and `unresolvedReferences`.
 - Evidence candidate collection reads the origin case of another person summary-only, without a
   case-access audit entry per row and pass; reading that evidence for an answer still writes one.
+## Unreleased — Turn-Protokoll nennt die Prüfregeln hinter einer verworfenen Antwort
+
+- Scheiterte eine Antwort an den Antwortprüfungen (etwa ein verlangter Antwortbrief nach vier
+  Anläufen), stand im Turn-Protokoll nur „artifact_filtered“. Welche Prüfung den Entwurf verworfen
+  hatte, war nicht mehr nachvollziehbar. Das Turn-Protokoll führt jetzt unter `degraded.filters`
+  die auslösenden Regeln als „Feld:Regel“ mit Anzahl, höchstens 20 Einträge, ohne Antworttext.
+
+## Unreleased — Nächster Schritt im laufenden Fall bleibt beim Fall; Antwortvarianten mit Ergebnis und Begründung; Kollegen-Ton
+
+- In einem laufenden Fall bekam die Frage „Muss ich irgend etwas machen?“ die Antwort „Derzeit
+  wartet nichts auf dich“: Das Verständnis las sie auch als Frage, was auf die Person wartet, und
+  der Turn ging in den reinen Hinweis-Pfad. Eine Frage nach dem nächsten Schritt (followupKind
+  next_step) in einem Gespräch mit laufendem Fall wird jetzt als Fallturn beantwortet; neue
+  Hinweise kommen weiter mit. Ohne laufenden Fall bleibt die Antwort zu dem, was ansteht.
+- Ein fälliger Antwortentwurf mit bedingten Varianten bestand aus zwei fast gleichen
+  Zwischenbescheiden („befindet sich in Klärung“). Jede Variante teilt dem Gegenüber jetzt ein
+  Ergebnis mit und begründet es mit den belegten Angaben aus den Fallunterlagen; die Varianten
+  unterscheiden sich im Ergebnis, die besser gestützte steht zuerst. Ein Zwischenbescheid nur,
+  wenn die Unterlagen keine Einordnung erlauben, und dann mit dem, was schon feststeht.
+- Kollegen-Ton: Antworten lasen sich wie ein Prüfbericht (Hauptwortketten, Infinitiv-Schritte,
+  die wiederholte Frage vorneweg, Sätze über „vorliegende Abschnitte“, Kennungen in jedem Satz).
+  Die Antwortanweisung verlangt jetzt zuerst das Ergebnis oder die Einschätzung in einem Satz,
+  dann kurz warum, dann den Schritt der Person; kurze, aktive Sätze; Schritte als Sätze an die
+  Person; Kennungen im Chat nur, wo sie gebraucht werden. Entwürfe an Externe bleiben förmlich und
+  vollständig. Die Annahme steht als natürlicher Satz statt als feste Formel. Antworten aus
+  Dokumenten beginnen mit der Antwort und sprechen über den Inhalt, nicht über die Abschnitte.
+- „Wert der Klärung“ steht nur noch, wenn sich die Wirkung der Klärung tatsächlich ändert, nicht
+  bei jeder neuen Formulierung.
+- Die Eingangsbestätigung einer EDIFACT-Datei ohne Befunde sagt es in einfachen Worten: „Formal
+  ist die Datei in Ordnung: Aufbau, Pflichtsegmente und Summen passen. Eine vollständige fachliche
+  Prüfung ist das nicht.“
+## Unreleased — Companion: large files and screenshots get through, downloads outside a flow reach a case
+
+- A proxy in front of CET may refuse requests of 1 MB or more (HTTP 413). A companion flow then
+  stopped with "CET 413: Payload Too Large" as soon as a screenshot or a downloaded file was
+  larger. Files now reach a job in parts (`POST /api/companion/jobs/{jobId}/parts`, at most
+  700 KB base64 each). `POST /api/companion/jobs/{jobId}/files` puts them together with `uploadId`
+  and `parts`; small files can still go in the body. Parts are kept only until the file is together
+  or the job ends.
+- Files the person downloads in the companion outside a flow can now go into a case.
+  `GET /api/companion/cases` lists the person's own cases that are not discarded.
+  `POST /api/companion/cases/{caseId}/hand-overs` opens a hand-over job for one of them. The
+  companion sends the files with it and finishes it, and the case chat hears which files arrived.
+  A hand-over job is never offered to a companion as work. A colleague's case cannot be chosen;
+  the companion token needs no energy role for its own cases.
+
+## Unreleased — The case list shows the core status of each case (FR-UI-002)
+
+- `GET /api/workbench/cases` returned per case only title, domain, a status code
+  (active/waiting/discarded), severity, open events/tasks and time. Route, responsible function,
+  deadline, evidence gaps, next step and review boundary were only in the detail view
+  `GET /api/workbench/cases/:caseId/state`; an unknown deadline or an open responsibility did not
+  show in the list at all.
+- Each list item now carries a `core` block with seven facts and a short German `line`: status as
+  purpose-bound readiness ("bereit für …", level, allowed use, rule version), primary route and
+  responsible function (or "Owner Gap: Zuständigkeit ungeklärt"), deadline (or "ungeklärt", with
+  days left for a dated deadline), evidence gaps (count and up to three short labels), next step
+  (first open task with its function, else the first thing readiness needs) and review boundary
+  (pending human review and the actions blocked without approval). Unknown facts are named, never
+  left out.
+- The facts come from the same helpers as the detail view (`readinessOf`, `envelopeOf`,
+  `caseStateView`) and the priority list (`daysLeftOf`, `deadlineReason`, `hitlOf`), in the new
+  `src/case-core-status.js`; nothing is derived a second time.
+- The case states of a list page are read in one `allDocs` call (`WorkbenchStore.getCaseStates`),
+  not per row; the list timings log gets `coreStatesMs`. A row a viewer may only see as a summary
+  gets every fact as "nicht einsehbar" and its case state is not read.
+- All existing list fields stay unchanged; the OpenAPI list item schema gains `core`.
+## Unreleased — Antwortentwurf auch, wenn die Frage im laufenden Fall als Wissensfrage gelesen wird
+
+Nachspiel des Praxisfalls nach dem Klärfall-Paket: Das Verständnis las „Was soll ich nun antworten?“ einmal als Wissensfrage, und der Entwurf blieb aus. Ist ein Schreiben an das Gegenüber das Ergebnis und läuft ein Arbeitsfall, dessen Fallstand eine Aufgabe nennt, liefert CET den Entwurf jetzt trotzdem. Das Verständnis ist zudem angewiesen, eine solche Frage als Arbeitsaufgabe zu lesen. Die Fallfortschreibung kennt das heutige Datum, damit eine erst in diesem Turn genannte Frist schon als verstrichen gilt, etwa unter „Wert der Klärung“.
+
+## Unreleased — Self-diagnosis: honest shares and trend
+
+- The share of turns in the weekly self-diagnosis no longer exceeds 100 %. Check rules count
+  affected turns, once per turn, when each failure signal names its turn (`failure-signals.window`
+  now returns a turn number valid only within one answer, never the turn reference); signals
+  without a turn are counted as signals with no share and a rate per turn (`perTurn`) instead.
+- The trend no longer compares against a partly recorded previous week. When its oldest recorded
+  turn starts more than one day after its start, or its signals name more turns than were
+  recorded, the report says `baselineComplete: false` and the trend is `no_baseline`. With
+  comparable turn counts the trend follows the counts. The proposal step receives the corrected
+  values.
 ## Unreleased — Open items also in the first turn about one's own pending work
 
 - A person with three open approvals (deadline 29.12.) and no unread notice asked "Guten Morgen.

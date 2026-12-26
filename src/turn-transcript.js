@@ -74,8 +74,18 @@ function sourceView(row = {}) {
 }
 
 // One turn as a transcript document; `at` and `id` come from the caller so tests stay stable.
+// Names of the checks that rejected the answer ("field:rule" → count); closed shape, no text.
+function filterRulesView(rules) {
+  if (!rules || typeof rules !== 'object') return null;
+  const entries = Object.entries(rules)
+    .filter(([key, count]) => /^[a-z]+:[a-z_]+$/u.test(key) && Number.isFinite(count))
+    .slice(0, 20);
+  return entries.length ? Object.fromEntries(entries) : null;
+}
+
 function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
   const metadata = response?.metadata || {};
+  const filters = filterRulesView(metadata.filterRules);
   return {
     _id: id,
     type: 'turn_transcript',
@@ -99,7 +109,11 @@ function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
     faults: list(metadata.sourceFaults),
     correlationId: metadata.correlationId || '',
     degraded: metadata.degraded
-      ? { reason: metadata.degradedReason || '', phase: metadata.degradedPhase || '' }
+      ? {
+          reason: metadata.degradedReason || '',
+          phase: metadata.degradedPhase || '',
+          ...(filters ? { filters } : {}),
+        }
       : null,
     partial: metadata.partial
       ? {

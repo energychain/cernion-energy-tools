@@ -42,6 +42,12 @@ function calendarDay(now, timeZone = TIME_ZONE) {
   return Date.UTC(year, month - 1, day);
 }
 
+// Calendar days from today to a dated deadline; null when the deadline has no fixed date.
+function daysLeftOf(deadline, now) {
+  const due = deadlineDate(deadline);
+  return due == null ? null : Math.round((due - calendarDay(now)) / DAY_MS);
+}
+
 // Capacity per function from the model's active assignments (open cases the function can hold).
 function capacities(model, now) {
   const result = new Map();
@@ -74,7 +80,6 @@ function caseRow(doc, now) {
   const state = doc.caseState || {};
   const envelope = envelopeOf(state);
   const route = envelope.route || {};
-  const due = deadlineDate(envelope.deadline);
   return {
     caseId: doc.caseId || null,
     processFamily: envelope.processFamily || 'nicht eingeordnet',
@@ -83,7 +88,7 @@ function caseRow(doc, now) {
     alternatives: route.alternatives || [],
     urgency: envelope.urgency || 'offen',
     deadline: envelope.deadline || '',
-    daysLeft: due == null ? null : Math.round((due - calendarDay(now)) / DAY_MS),
+    daysLeft: daysLeftOf(envelope.deadline, now),
     ownerGap: Boolean(route.ownerGap),
     confidence: Number.isFinite(route.confidence) ? route.confidence : null,
     uncertainties: route.uncertainties || [],
@@ -169,4 +174,4 @@ function priorities(docs, { model = null, now = Date.now(), limit = 50 } = {}) {
   };
 }
 
-module.exports = { calendarDay, deadlineDate, priorities };
+module.exports = { calendarDay, daysLeftOf, deadlineDate, deadlineReason, hitlOf, priorities };

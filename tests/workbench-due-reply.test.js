@@ -68,6 +68,16 @@ test('a due reply is drafted on "what do I answer?" in a later turn, with condit
   const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
   expect(prompt.turnInstruction).toContain('vollständigen Antwortentwurf an das Gegenüber');
   expect(prompt.turnInstruction).toContain('Weg zum Abschluss');
+  // Each variant tells the counterparty a result and gives its reasons from the case documents.
+  expect(prompt.turnInstruction).toContain(
+    'begründet es mit den belegten Angaben aus den Fallunterlagen'
+  );
+  expect(prompt.turnInstruction).toContain('Zwischenbescheid ohne Ergebnis');
+  // Colleague tone: result first, plain sentences, no question echo, no talk about sources.
+  expect(prompt.instruction).toContain('Ton (bester Kollege)');
+  expect(prompt.instruction).toContain('Zuerst das Ergebnis oder deine Einschätzung in einem Satz');
+  expect(prompt.instruction).toContain('Wiederhole die Frage nicht');
+  expect(prompt.instruction).not.toContain('– sonst sag Bescheid');
   expect(prompt.nextStepInstruction).toBe('');
   expect(result.draft).toContain('keine Zuordnung bestand');
   expect(result.draft).toContain('bestätigen die Abmeldung');
@@ -102,4 +112,36 @@ test.each([
 test('the due reply reading is the understanding’s, not the wording of the question', () => {
   expect(dueReplyDraft(dueSituation())).toBe(true);
   expect(dueReplyDraft(dueSituation(), 'bereits geliefert')).toBe(false);
+});
+
+// Practice replay 3: in a running case the understanding read "Was soll ich nun antworten?" as a
+// knowledge question; the running case keeps the due reply.
+test('in a running work case a question what to answer gets the draft even when read as knowledge', async () => {
+  llm.generateText.mockResolvedValue(JSON.stringify(reply));
+  const result = await answer({
+    situation: dueSituation({
+      turnKind: 'knowledge',
+      conversationShape: 'knowledge',
+      requestedAction: { description: '', draftRequested: false, externalEffect: false },
+    }),
+    message: 'Was soll ich nun antworten?',
+    followup: true,
+    nextStepOnly: true,
+    caseView: { workIntent: { task: 'Klärungsanfrage beantworten' } },
+    retrieval: { evidence: [] },
+    tenantId: 'synthetic',
+  });
+  const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
+  expect(prompt.turnInstruction).toContain('vollständigen Antwortentwurf an das Gegenüber');
+  expect(result.draft).toContain('bestätigen die Abmeldung');
+});
+
+test('without a running case a knowledge reading stays without draft', () => {
+  const knowledge = dueSituation({ turnKind: 'knowledge', conversationShape: 'knowledge' });
+  expect(dueReplyDraft(knowledge)).toBe(false);
+  expect(dueReplyDraft(knowledge, '', { workCase: true })).toBe(true);
+  expect(dueReplyDraft({ ...knowledge, turnKind: 'review' }, '', { workCase: true })).toBe(false);
+  expect(dueReplyDraft({ ...knowledge, outputKind: 'analysis' }, '', { workCase: true })).toBe(
+    false
+  );
 });

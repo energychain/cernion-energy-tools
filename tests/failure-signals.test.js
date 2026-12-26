@@ -211,6 +211,30 @@ describe('failure signal register', () => {
     );
   });
 
+  test('the window groups signals per turn by a number, never by the turn reference', async () => {
+    const service = broker.getLocalService('failure-signals');
+    const turnOf = (turnRef, extra) =>
+      service.observeTurn({ tenantId: 'synthetic-a', turnRef, outcome: outcome(extra) });
+    await turnOf('req-syn-1', { unanswered: true, timeouts: [{ source: 'capability-read' }] });
+    await turnOf('req-syn-2', { timeouts: [{ source: 'tenant-memory' }] });
+    await service.record({ tenantId: 'synthetic-a', kind: 'skill_degraded', reason: 'x' });
+    const rows = await broker.call('failure-signals.window', {
+      tenantId: 'synthetic-a',
+      from: '2000-01-01T00:00:00.000Z',
+      to: '9999-01-01T00:00:00.000Z',
+    });
+    // Signals of one millisecond may come in either order; only the grouping is fixed.
+    const turnBy = (kind, source) =>
+      rows.find((row) => row.kind === kind && (!source || row.sources.includes(source)))?.turn;
+    expect(rows).toHaveLength(4);
+    expect(turnBy('unanswered')).toBe(turnBy('source_timeout', 'capability-read'));
+    expect(
+      [turnBy('unanswered'), turnBy('source_timeout', 'tenant-memory')].sort((a, b) => a - b)
+    ).toEqual([1, 2]);
+    expect(turnBy('skill_degraded')).toBeUndefined();
+    expect(JSON.stringify(rows)).not.toContain('req-syn');
+  });
+
   test('retention removes old signals and stale trails', async () => {
     const service = broker.getLocalService('failure-signals');
     await observe('chat-1', { unanswered: true });
