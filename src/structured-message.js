@@ -143,6 +143,12 @@ async function structuredTurn(service, ctx, p) {
       continue;
     }
     let record = records.find((r) => r.hash === hash);
+    const refreshed =
+      record && adapter.implementation.refreshResolutions?.(record.structured, document.text);
+    if (refreshed) {
+      record = { ...record, structured: { ...record.structured, resolutions: refreshed } };
+      await ctx.call('datapoint.datasetCatalog', { operation: 'put', record });
+    }
     if (!record) {
       const parsed = adapter.implementation.parse(document.text, document.name);
       if (parsed.rows.length > datasetSetting('MAX_ROWS', 50000))

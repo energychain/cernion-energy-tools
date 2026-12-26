@@ -187,6 +187,7 @@ describe('Workbench understands, answers with evidence, and keeps the case in th
           scopeCoreMs: expect.any(Number),
           scopeCoreCandidatesMs: expect.any(Number),
           scopeCoreCaseSourceMs: expect.any(Number),
+          scopeCoreCaseIndexMs: expect.any(Number),
           scopeCoreMemorySourceMs: expect.any(Number),
         })
       );

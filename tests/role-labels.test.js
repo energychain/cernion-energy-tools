@@ -1,6 +1,6 @@
 'use strict';
 
-const { withReadableRoles } = require('../src/role-labels');
+const { withReadableRoles, roleLabel, roleLabels } = require('../src/role-labels');
 
 describe('readable role names', () => {
   test('a known role id becomes the label of its most specific product role', () => {
@@ -13,5 +13,11 @@ describe('readable role names', () => {
     expect(withReadableRoles('an ROLE_UNKNOWN_X')).toBe('an zuständige Funktion');
     expect(withReadableRoles('Teamleitung Abrechnung')).toBe('Teamleitung Abrechnung');
     expect(withReadableRoles(undefined)).toBe('');
+  });
+
+  test('single roles and role lists read the same way, duplicates named once', () => {
+    expect(roleLabel('ROLE_TENANT_ADMIN')).toBe('Mandantenverantwortung');
+    expect(roleLabel(' Teamleitung Abrechnung ')).toBe('Teamleitung Abrechnung');
+    expect(roleLabels(['ROLE_UNKNOWN_A', 'ROLE_UNKNOWN_B', ''])).toEqual(['zuständige Funktion']);
   });
 });

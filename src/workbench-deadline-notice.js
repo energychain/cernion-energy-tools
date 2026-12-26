@@ -7,6 +7,8 @@
 // stay in the case's own conversation (CTX-01) and are only given for dates known before this
 // turn, never as an echo of what the person just said.
 
+const { roleLabel } = require('./role-labels');
+
 const DAY_MS = 86400000;
 const ZONE = 'Europe/Berlin';
 const MAX_FOLLOW_UPS = 3;
@@ -40,6 +42,29 @@ function stageOf(day, now) {
   const days = daysUntil(day, now);
   if (!Number.isFinite(days) || days > 1) return null;
   return { days, stage: days < 0 ? 'passed' : 'due' };
+}
+
+// The deadline's standing on the calendar day of `now`, for every prompt that sees the case (K5:
+// an answer must never set a passed deadline as a target still to meet). A date fact, not a reading.
+function deadlineStatus(day, now = new Date()) {
+  const days = daysUntil(String(day || ''), now);
+  if (!day || !Number.isFinite(days)) return null;
+  let status = 'offen';
+  if (days < 0) status = 'abgelaufen';
+  else if (days === 0) status = 'heute fällig';
+  else if (days === 1) status = 'morgen fällig';
+  return {
+    today: calendarDay(now),
+    deadlineStatus: status,
+    ...(days < 0 ? { daysOverdue: -days } : {}),
+  };
+}
+
+// The work intent as prompts see it: with today's date and the deadline status when a date is known.
+function withDeadlineStatus(intent, now = new Date()) {
+  if (!intent || typeof intent !== 'object' || !intent.deadlineDate) return intent;
+  const status = deadlineStatus(intent.deadlineDate, now);
+  return status ? { ...intent, ...status } : intent;
 }
 
 function dueText(day, days, { soon, passed }) {
@@ -78,7 +103,7 @@ function followUpNotices(caseState, { previous = null, now = new Date() } = {}) 
     if (!stage) continue;
     const key = `${row.actionId}:${row.controlDay}:${stage.stage}`;
     if (said.has(key)) continue;
-    const who = row.role ? ` (${row.role})` : '';
+    const who = row.role ? ` (${roleLabel(row.role)})` : '';
     const when = dueText(row.controlDay, stage.days, { soon: 'fällig', passed: 'war fällig' });
     notices.push({ key, text: `Wiedervorlage: ${row.action}${who}, ${when}.` });
   }
@@ -104,4 +129,11 @@ function caseNotices(caseState, options = {}) {
   };
 }
 
-module.exports = { deadlineNotice, followUpNotices, caseNotices, calendarDay };
+module.exports = {
+  deadlineNotice,
+  followUpNotices,
+  caseNotices,
+  calendarDay,
+  deadlineStatus,
+  withDeadlineStatus,
+};
