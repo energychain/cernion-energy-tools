@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — Companion: large files and screenshots get through, downloads outside a flow reach a case
+
+- A proxy in front of CET may refuse requests of 1 MB or more (HTTP 413). A companion flow then
+  stopped with "CET 413: Payload Too Large" as soon as a screenshot or a downloaded file was
+  larger. Files now reach a job in parts (`POST /api/companion/jobs/{jobId}/parts`, at most
+  700 KB base64 each). `POST /api/companion/jobs/{jobId}/files` puts them together with `uploadId`
+  and `parts`; small files can still go in the body. Parts are kept only until the file is together
+  or the job ends.
+- Files the person downloads in the companion outside a flow can now go into a case.
+  `GET /api/companion/cases` lists the person's own cases that are not discarded.
+  `POST /api/companion/cases/{caseId}/hand-overs` opens a hand-over job for one of them. The
+  companion sends the files with it and finishes it, and the case chat hears which files arrived.
+  A hand-over job is never offered to a companion as work. A colleague's case cannot be chosen;
+  the companion token needs no energy role for its own cases.
+
 ## Unreleased — Antwortentwurf auch, wenn die Frage im laufenden Fall als Wissensfrage gelesen wird
 
 Nachspiel des Praxisfalls nach dem Klärfall-Paket: Das Verständnis las „Was soll ich nun antworten?“ einmal als Wissensfrage, und der Entwurf blieb aus. Ist ein Schreiben an das Gegenüber das Ergebnis und läuft ein Arbeitsfall, dessen Fallstand eine Aufgabe nennt, liefert CET den Entwurf jetzt trotzdem. Das Verständnis ist zudem angewiesen, eine solche Frage als Arbeitsaufgabe zu lesen. Die Fallfortschreibung kennt das heutige Datum, damit eine erst in diesem Turn genannte Frist schon als verstrichen gilt, etwa unter „Wert der Klärung“.

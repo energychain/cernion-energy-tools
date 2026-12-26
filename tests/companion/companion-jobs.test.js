@@ -65,12 +65,32 @@ describe('companion jobs from a case', () => {
     name: 'workbench',
     created() {
       this.store = {
+        existingDisplayRef: async ({ caseId }) => (caseId === 'case-9' ? 'F-9' : null),
         listEvidence: async () => [],
         saveEvidence: async (evidence) => {
           attached.push(evidence);
           return { ...evidence, evidenceId: `ev-${attached.length}` };
         },
       };
+    },
+  });
+  // The person's cases: one of their own, one of a colleague, one discarded.
+  const caseStates = [
+    { cetCaseId: 'case-9', tenantId: TENANT, actorId: PERSON, updatedAt: '2026-12-26T10:00:00Z' },
+    { cetCaseId: 'case-8', tenantId: TENANT, actorId: 'colleague', updatedAt: '2026-12-26T11:00Z' },
+    { cetCaseId: 'case-7', tenantId: TENANT, actorId: PERSON, disposition: 'discarded' },
+  ];
+  broker.createService({
+    name: 'domain-router',
+    methods: {
+      async visibleStates(p) {
+        return caseStates.filter((s) => s.tenantId === p.tenantId && s.disposition !== 'discarded');
+      },
+      async loadCase(p, id) {
+        const state = caseStates.find((s) => s.cetCaseId === id && s.tenantId === p.tenantId);
+        if (!state) throw Object.assign(new Error('missing'), { status: 404 });
+        return state;
+      },
     },
   });
   broker.createService({
@@ -253,6 +273,148 @@ describe('companion jobs from a case', () => {
     await expect(
       broker.call('companion.finishJob', { jobId: job.id, status: 'done' }, authed('other-tenant'))
     ).rejects.toMatchObject({ code: 404 });
+  });
+
+  const worker = (tenantId = TENANT, userId = PERSON) => ({
+    meta: { tenantId, authUser: { userId, tenantId, roles: ['ROLE_CASE_WORKER'] } },
+  });
+
+  test('a large file reaches the case in parts', async () => {
+    const created = await create({ caseId: 'case-3', values: { MaLo: '50412345670' } });
+    const jobId = created.job.id;
+    const uploadId = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+    // Parts need not end on a base64 boundary: each is decoded on its own.
+    const bytes = Buffer.from('a;b;c;d;e;f;g');
+    const pieces = [bytes.subarray(0, 5), bytes.subarray(5, 9), bytes.subarray(9)];
+    stored.length = 0;
+    await broker.call(
+      'companion.addJobFilePart',
+      { jobId, uploadId, index: 1, contentBase64: pieces[1].toString('base64') },
+      authed()
+    );
+    await expect(
+      broker.call('companion.addJobFile', { jobId, name: 'Akte.csv', uploadId, parts: 3 }, authed())
+    ).rejects.toMatchObject({ code: 422, type: 'UPLOAD_INCOMPLETE' });
+    await expect(
+      broker.call(
+        'companion.addJobFile',
+        { jobId, name: 'Akte.csv', uploadId, parts: 3, contentBase64: 'AAAA' },
+        authed()
+      )
+    ).rejects.toMatchObject({ code: 422, type: 'JOB_FILE_CONTENT' });
+    for (const index of [0, 2, 1])
+      await broker.call(
+        'companion.addJobFilePart',
+        { jobId, uploadId, index, contentBase64: pieces[index].toString('base64') },
+        authed()
+      );
+    const entry = await broker.call(
+      'companion.addJobFile',
+      { jobId, name: 'Akte.csv', mimeType: 'text/csv', uploadId, parts: 3 },
+      authed()
+    );
+    expect(entry).toMatchObject({ name: 'Akte.csv', accepted: true });
+    expect(Buffer.from(stored[0].input.contentBase64, 'base64').toString()).toBe('a;b;c;d;e;f;g');
+    // The parts are gone once the file is together.
+    const service = broker.getLocalService('companion');
+    expect(
+      await service.findDocs(TENANT, 'companion_upload_part', null, { jobId: `cjb:${jobId}` })
+    ).toEqual([]);
+    // Another tenant cannot send parts to the job.
+    await expect(
+      broker.call(
+        'companion.addJobFilePart',
+        { jobId, uploadId, index: 0, contentBase64: 'AAAA' },
+        authed('other-tenant')
+      )
+    ).rejects.toMatchObject({ code: 404 });
+    // Parts left over when the job ends are removed with it.
+    await broker.call(
+      'companion.addJobFilePart',
+      { jobId, uploadId, index: 0, contentBase64: 'AAAA' },
+      authed()
+    );
+    await broker.call('companion.finishJob', { jobId, status: 'failed' }, authed());
+    expect(
+      await service.findDocs(TENANT, 'companion_upload_part', null, { jobId: `cjb:${jobId}` })
+    ).toEqual([]);
+  });
+
+  test('files downloaded outside a flow go into a case the person picks', async () => {
+    expect(await broker.call('companion.listCases', {}, worker())).toEqual({
+      cases: [
+        expect.objectContaining({
+          caseId: 'case-9',
+          caseRef: 'F-9',
+          updatedAt: '2026-12-26T10:00:00Z',
+        }),
+      ],
+    });
+    // A colleague's case is not offered and cannot be chosen; neither can a missing one.
+    await expect(
+      broker.call('companion.startHandOver', { caseId: 'case-8', connectionKey: CONN }, worker())
+    ).rejects.toMatchObject({ code: 404, type: 'CASE_NOT_FOUND' });
+    await expect(
+      broker.call('companion.startHandOver', { caseId: 'nope', connectionKey: CONN }, worker())
+    ).rejects.toMatchObject({ code: 404, type: 'CASE_NOT_FOUND' });
+    // A companion token needs no energy role; another tenant sees none of the cases.
+    expect(
+      (await broker.call('companion.listCases', {}, authed(TENANT, PERSON))).cases
+    ).toHaveLength(1);
+    expect(await broker.call('companion.listCases', {}, authed('other-tenant', PERSON))).toEqual({
+      cases: [],
+    });
+    const { job } = await broker.call(
+      'companion.startHandOver',
+      { caseId: 'case-9', connectionKey: CONN },
+      worker()
+    );
+    expect(job).toMatchObject({
+      kind: 'hand_over',
+      status: 'claimed',
+      caseRef: 'F-9',
+      flow: { id: null, name: 'Übergabe aus dem Companion' },
+    });
+    // It is never handed out as work.
+    const offered = await broker.call(
+      'companion.nextJob',
+      { connectionKey: CONN },
+      authed(TENANT, PERSON)
+    );
+    expect(offered.job?.id).not.toBe(job.id);
+    stored.length = 0;
+    const before = enqueued.length;
+    await broker.call(
+      'companion.addJobFile',
+      { jobId: job.id, name: 'Lageplan.csv', contentBase64: Buffer.from('x').toString('base64') },
+      worker()
+    );
+    expect(stored[0].p).toMatchObject({ tenantId: TENANT, actorId: PERSON });
+    await broker.call('companion.finishJob', { jobId: job.id, status: 'done' }, worker());
+    // No chat of the case known yet: the file is in the case, no message is sent.
+    expect(enqueued).toHaveLength(before);
+  });
+
+  test('a hand-over tells the case chat when the case has one', async () => {
+    const created = await create({ caseId: 'case-9', values: { MaLo: '50412345671' } });
+    await broker.call('companion.finishJob', { jobId: created.job.id, status: 'failed' }, authed());
+    const before = enqueued.length;
+    const { job } = await broker.call(
+      'companion.startHandOver',
+      { caseId: 'case-9', connectionKey: CONN },
+      worker()
+    );
+    await broker.call(
+      'companion.addJobFile',
+      { jobId: job.id, name: 'Lageplan.csv', contentBase64: Buffer.from('x').toString('base64') },
+      worker()
+    );
+    await broker.call('companion.finishJob', { jobId: job.id, status: 'done' }, worker());
+    const message = enqueued[enqueued.length - 1];
+    expect(enqueued.length).toBe(before + 1);
+    expect(message).toMatchObject({ conversationId: 'conv-1', kind: 'companion_result' });
+    expect(message.text).toContain('Aus dem Companion übergeben: 1 Datei liegt');
+    expect(message.text).toContain('- Lageplan.csv');
   });
 
   const conn = 'origin-test';
