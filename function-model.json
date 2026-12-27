@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "eb1e90e6876af101fdd741c560c6dadd675269549252171d21139ef8701ca584",
+  "sourceHash": "c8c323898a98ba8e7f18627c15cf09882d51586f9ec8c7fd839208941f834477",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -10106,6 +10106,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -14104,6 +14108,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -22815,6 +22823,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -33840,6 +33852,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -38164,6 +38180,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -58612,6 +58632,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -69290,6 +69314,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -75281,6 +75309,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -81093,6 +81125,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -87488,6 +87524,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -90790,6 +90830,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -93830,6 +93874,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -103041,6 +103089,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -117171,6 +117223,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -130339,6 +130395,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -133693,6 +133753,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -139218,6 +139282,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -144084,6 +144152,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -149049,6 +149121,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -154077,6 +154153,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -169152,6 +169232,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-tenant-evidence.js"
         },
         {
@@ -179208,6 +179292,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-system-map.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-thread.js"
         },
         {
@@ -186748,6 +186836,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",
@@ -209484,6 +209576,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-skills.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-system-map.js"
         },
         {
           "kind": "service",

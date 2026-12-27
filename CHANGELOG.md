@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — Kollegen-Antwort: Wegweiser im eigenen System, ehrliche Herkunft, natürlicher Ton
+
+- Fehlte für eine Antwort eine Angabe aus dem Fachsystem der Person, verwies CET allgemein auf ein
+  „Netznutzungs- oder Abrechnungssystem“. Die Antwort bekommt jetzt die Anwendungen, die das
+  Unternehmen seinem CET Companion beigebracht hat (Masken, aufgezeichnete Wege und Abläufe, nur
+  Namen), und sagt damit konkret, in welcher Maske die Person die Angabe findet, wie sie dorthin
+  kommt und welcher Ablauf die Unterlage in den Fall holt (`src/workbench-system-map.js`).
+- Eine Unterlage, die die Person nur erwähnt, war in einer Antwort als gelesene Quelle zitiert
+  („laut der Akte …“), obwohl sie nie im Fall lag. Erwähntes Material gilt jetzt als Angabe der
+  Person; CET sagt offen, dass es die Unterlage im Fall nicht sieht, und mit Companion, wie sie über
+  „An einen Fall übergeben …“ in den Fall kommt.
+- Ton: Die Fallregeln legen fest, was in die Antwort gehört, nicht ihren Ton. Antworten mit
+  Fallstand sprechen jetzt wie ein mithelfender Kollege (du, aktiv, kurze Sätze) statt in
+  Gutachtenformeln, und erklären keine ungefragten Abkürzungen.
+- Gängige Abkürzungen von Fachbegriffen, Kundengruppen, Registern oder Organisationsteilen sowie
+  Angaben aus Signaturen und Weiterleitungsvermerken gelten nicht mehr als ungeklärte Fachcodes; sie
+  erzeugten Rückfragen wie „Code … kann ich nicht sicher zuordnen“.
+
 ## Unreleased — Turn-Protokoll nennt die offenen Rückfragen
 
 - Stellte CET in mehreren Turns dieselbe Rückfrage, war im Turn-Protokoll nicht zu sehen, warum.

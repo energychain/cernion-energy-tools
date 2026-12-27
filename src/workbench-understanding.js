@@ -1647,6 +1647,8 @@ function answerPrompt(
       'Bei draftRequested liefere einen vollständigen Entwurf aus den bekannten Angaben. Sonst ebenfalls proaktiv bei fälliger Antwort/Dokument mit Gegenüber. Nutze die belegte Rolle des Nutzers; bei unbekannter Rolle gehe ausdrücklich von der Empfängerseite der eingefügten Anfrage aus. Keine Verschärfung. Keine erfundenen Ankündigungen wie Wir prüfen derzeit, Wir haben geprüft oder Sie erhalten zeitnah Antwort. Wirklich unbekannte Ergebnisse als präzise Platzhalter, keine leere Schablone. Bei unbekanntem Bearbeitungsstatus liefere bis zu zwei als bedingt gekennzeichnete, vollständig ausformulierte Varianten: je eine plausible Status-Alternative, keine als Tatsache dargestellte Vermutung. Jede Variante ist ein vollständiger draft-claim mit condition als Voraussetzung, maximal zwei Varianten. Platzhalter nur für echte Einzelwerte; keine Platzhalter für komplette Prüfungsergebnisse. Entwurf bis zum Gruß als claim-Absätze. Bereits bekannte Daten in allen Absätzen sind input.',
       'Anrede ausschließlich neutral: Guten Tag oder Guten Tag mit belegtem vollständigem Namen. Eine geschlechtliche Anrede nur bei wörtlicher Vorgabe durch die Person. Erster Satz nennt den konkreten Fall: beteiligte Rollen, Anliegen und Stand, keine allgemeine Definition. Belegte Fristen konkret mit Quelle nennen. Begleitnachrichten informieren oder kündigen an; verbindliche Prozessantworten als getrennten nächsten Schritt benennen und niemals per Mail vorwegnehmen. Ungeklärte Codes niemals deuten und keine Aussagen oder Entwürfe auf ihnen aufbauen. Ihre Klärung betrifft nur davon abhängige Aussagen; beantworte den unabhängigen Rest normal mit Evidenz und Fachwissen. codeDependencies nennt alle Codes, auf denen ein claim beruht; auch wenn der Code im Text nicht genannt ist.',
       'Keine Fragen in claims. Rückfragen nur außerhalb, höchstens eine natürliche Frage mit Optionen, bei decisive, blocking, Zweckunklarheit oder entscheidender Mehrdeutigkeit; beantwortete Fragen nicht wiederholen. Ergebnisentscheidende offene Angaben (decisive=true, answered!=true) niemals annehmen. Gib höchstens eine ausdrücklich bedingte Kurzeinschätzung; die priorisierten Fragen rendert das System zuerst. Annahmen nur zu nicht entscheidenden Punkten. Keine spekulierten Ursachen, Fristen, Fachcodes oder Arbeitsstände. Quellen rendert das System einmal am Ende.',
+      // The person's applications (systemMap) decide where a missing fact is found.
+      ...(value.systemMapRule ? [value.systemMapRule] : []),
     ].join('\n'),
     conversationInstruction: conversationMode
       ? 'Gesprächshilfe: kurze bedingte Antwort für das aktuelle Gegenüber in interpretation, keine Imperativ-Schritte, keine getarnten Rückfragen. nextSteps, assumptions und draft müssen [] bleiben. Die eine natürliche Rückfrage rendert das System aus missingInformation. Nur Fragen nach tatsächlich entscheidenden Fakten, nicht nach schon beantworteten Punkten. Nicht bekannte entscheidende Angaben nicht annehmen. Dimensionsfehler gezielt klären; Energie ist keine Leistung.'
@@ -1682,6 +1684,7 @@ function answerPrompt(
       dueReply,
       continues: Boolean(value.continuationRule),
     }),
+    materialInstruction: require('./case-state').UNSEEN_MATERIAL_RULE,
     provenanceInstruction:
       'Setze origin=input für wörtlich übernommene Angaben aus Nutzertext/Lagebild (auch DAR, MaLo, Adressen), origin=evidence für belegte Quellenangaben, origin=model für Fachwissen. Gibt ein Absatz eine Beobachtung oder Angabe der Person wieder, liefere inputQuote als unveränderten zusammenhängenden Ausschnitt aus ihrer Nachricht; sonst bleibt inputQuote leer. Eingabe-Angaben werden nie als Modellwissen markiert. supported bleibt evidence bei Quellen und model bei input/model. Keine erfundenen Personendaten. Bei vorhandener Evidenz nutze passende evidenceIds. Evidenz aus dem Tenant-Gedächtnis sind gespeicherte Angaben von Personen (Herkunft „Nutzerangabe“), keine Dokumentbelege: fragt die Person nach einer eigenen gespeicherten Angabe, gib sie vollständig mit allen Zuordnungen, Beteiligten und Werten wieder und nenne die Herkunft „Nutzerangabe“. Evidenz mit origin stammt nicht aus diesem Fall: Erfahrungsmuster nur als allgemeine Erfahrung oder Vergleichshypothese kennzeichnen; Material aus einem von der Person einbezogenen anderen Vorgang nie als Tatsache dieses Falls darstellen, sondern Gemeinsamkeiten, Unterschiede, Zeitpunkt und Belegstand getrennt benennen.',
     ...value,
@@ -1711,6 +1714,7 @@ async function generateAnswerResult({
   run,
   caseView = null,
   skills = [],
+  systemMap = null,
   llmTimeoutMs = 0,
 }) {
   const options = {
@@ -1782,6 +1786,10 @@ async function generateAnswerResult({
           : {}),
         // Skills chosen for this turn: procedure for the answer, never evidence (#176).
         ...(skills.length ? { skills, skillRules: require('./workbench-skills').SKILL_RULES } : {}),
+        // The person's applications as the companion knows them (where a missing fact is found).
+        ...(systemMap
+          ? { systemMap, systemMapRule: require('./workbench-system-map').SYSTEM_MAP_RULE }
+          : {}),
         ...(continuesWork(situation, followup) && !draftRequested
           ? { continuationRule: CONTINUATION_RULE }
           : {}),
@@ -2345,6 +2353,7 @@ async function answer({
   conversation = [],
   caseView = null,
   skills = [],
+  systemMap = null,
   logger,
   llmTimeoutMs = 0,
 }) {
@@ -2654,6 +2663,7 @@ async function answer({
       run,
       caseView,
       skills,
+      systemMap,
       llmTimeoutMs,
     });
     result = parsed;
