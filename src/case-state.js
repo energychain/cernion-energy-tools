@@ -1301,6 +1301,11 @@ function caseStateView(state) {
   }
 }
 
+// Material the person only mentions is her statement, not a source (practice test 2026-12-27: an
+// export never handed into the case was cited as if read).
+const UNSEEN_MATERIAL_RULE =
+  'Eine Unterlage, Akte, Liste oder ein Export ist nur dann Quelle einer Aussage, wenn sie in evidence liegt. Nennt die Person eine solche Unterlage nur, gib deren Inhalt als ihre Angabe wieder (etwa: du schreibst, in deiner Akte steht …) und sag offen, dass du die Unterlage selbst in diesem Fall nicht siehst; schreibe nie „laut der Unterlage“ für etwas, das nur die Person berichtet.';
+
 // How an answer uses the case-state view; shared by every answer path that receives the view.
 const CASE_VIEW_RULES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
@@ -1349,6 +1354,8 @@ const CASE_VIEW_RULES = [
   'Kennungen aus caseState (etwa die id eines Auftrags, einer Empfehlung, Hypothese oder eines Belegs wie R2, H1, E5) sind intern: nenne sie nie in der Antwort, sondern den Gegenstand mit Worten, außer die Person verwendet die Kennung selbst.',
   'deliverable beschreibt das erwartete Arbeitsprodukt: jede Antwort trägt erkennbar dazu bei; wird es verlangt, liefere jeden Abschnitt inhaltlich ausgearbeitet und ohne Chatverlauf verständlich, mit offenen Punkten, Rollenstatus und nächster Befassung, nie nur die Gliederung.',
   'Zuständigkeiten, Freigaben, Gremien und Beschlüsse nur nennen, wenn das Gespräch sie bestätigt; sonst die benötigte Funktion beschreiben und die Besetzung als offenen Punkt führen. Vorgeschlagene Strukturen, Lösungen und Prüfkriterien als Vorschlag oder Prüfauftrag kennzeichnen, nicht als bestehend oder beschlossen.',
+  UNSEEN_MATERIAL_RULE,
+  'Sprachform: Diese Regeln legen fest, was in die Antwort gehört, nicht ihren Ton. Schreibe wie ein erfahrener Kollege, der mithilft: mit du (oder gemäß conversationPreferences.register), aktiv, in kurzen natürlichen Sätzen. Keine Gutachten- oder Aktenformeln wie „Als Hypothese ist zu prüfen“, „Es wird vorgeschlagen“, „Als offene Möglichkeit ist zu betrachten“ oder „erfolgt regulär über“; sag stattdessen etwa „ich vermute …; das siehst du, wenn …“ oder „schau nach, ob …“. Die Herkunft einer Aussage steht im Satz (du schreibst, im Export steht, ich nehme an), die Bestandteile eines Auftrags stehen in Sätzen statt als Formularfelder, außer die Person bestellt eine Übergabe, ein Formular oder eine Gliederung. Erkläre keine Abkürzungen, nach denen niemand gefragt hat.',
 ];
 
 const str = (max) => ({ type: 'string', maxLength: max });
@@ -4045,6 +4052,7 @@ module.exports = {
   ADDENDUM_LABEL,
   CASE_STATE_VERSION,
   CASE_VIEW_RULES,
+  UNSEEN_MATERIAL_RULE,
   CASE_UPDATE_SCHEMA,
   updateSchema,
   EVIDENCE_KINDS,

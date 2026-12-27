@@ -11,6 +11,31 @@
   finds the visible input fields whose label fits a value and returns where each field is, which
   value belongs there, and whether it is filled already. The companion offers each assignment,
   and enters it only when the person clicks.
+## Unreleased — Kollegen-Antwort: Wegweiser im eigenen System, ehrliche Herkunft, natürlicher Ton
+
+- Fehlte für eine Antwort eine Angabe aus dem Fachsystem der Person, verwies CET allgemein auf ein
+  „Netznutzungs- oder Abrechnungssystem“. Die Antwort bekommt jetzt die Anwendungen, die das
+  Unternehmen seinem CET Companion beigebracht hat (Masken, aufgezeichnete Wege und Abläufe, nur
+  Namen), und sagt damit konkret, in welcher Maske die Person die Angabe findet, wie sie dorthin
+  kommt und welcher Ablauf die Unterlage in den Fall holt (`src/workbench-system-map.js`).
+- Eine Unterlage, die die Person nur erwähnt, war in einer Antwort als gelesene Quelle zitiert
+  („laut der Akte …“), obwohl sie nie im Fall lag. Erwähntes Material gilt jetzt als Angabe der
+  Person; CET sagt offen, dass es die Unterlage im Fall nicht sieht, und mit Companion, wie sie über
+  „An einen Fall übergeben …“ in den Fall kommt.
+- Ton: Die Fallregeln legen fest, was in die Antwort gehört, nicht ihren Ton. Antworten mit
+  Fallstand sprechen jetzt wie ein mithelfender Kollege (du, aktiv, kurze Sätze) statt in
+  Gutachtenformeln, und erklären keine ungefragten Abkürzungen.
+- Gängige Abkürzungen von Fachbegriffen, Kundengruppen, Registern oder Organisationsteilen sowie
+  Angaben aus Signaturen und Weiterleitungsvermerken gelten nicht mehr als ungeklärte Fachcodes; sie
+  erzeugten Rückfragen wie „Code … kann ich nicht sicher zuordnen“.
+## Unreleased — Tempo T1: abgelegtes Material parallel abrufen
+
+- Der Abruf des abgelegten Materials (Gesprächskern) lief erst, nachdem Wissensabruf, Gedächtnis
+  und Dokumentwissen fertig waren, und durfte danach bis zu seinem vollen Budget von 20 s dauern.
+  Er hängt nur vom fertigen Lagebild, der Nachricht und dem Fallstand ab und startet jetzt neben
+  diesen Abrufen. Sein Budget endet zusätzlich mit der Zeit, die dem Turn vor der Antwort bleibt
+  (mindestens 1 s). Ergebnis, Bereichs- und Fallprüfung sowie die Quellenmeldung bei
+  Zeitüberschreitung bleiben unverändert; `scopeCoreMs` zählt nur noch die Restwartezeit.
 
 ## Unreleased — Turn-Protokoll nennt die offenen Rückfragen
 

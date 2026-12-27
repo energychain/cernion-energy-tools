@@ -192,8 +192,11 @@ describe('Workbench understands, answers with evidence, and keeps the case in th
           scopeCoreMemorySourceMs: expect.any(Number),
         })
       );
-      // Sub-laps lie within the step they split.
-      expect(phaseTimes.scopeCoreCandidatesMs).toBeLessThanOrEqual(phaseTimes.scopeCoreMs + 1);
+      // The step runs beside the retrieval and the memory reads (Tempo T1): scopeCoreMs is only
+      // the wait left when its result is joined, so its sub-laps lie within retrieval and scope.
+      expect(phaseTimes.scopeCoreCandidatesMs).toBeLessThanOrEqual(
+        phaseTimes.retrieveMs + phaseTimes.scopeMs + 1
+      );
     } finally {
       delete process.env.WORKBENCH_CONVERSATION_CORE;
     }
