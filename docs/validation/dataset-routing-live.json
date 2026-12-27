@@ -10,11 +10,7 @@
     "energyMWh": 3478.874,
     "missingValues": 4,
     "timezone": "Europe/Berlin",
-    "formats": [
-      "csv",
-      "markdown",
-      "pairs"
-    ]
+    "formats": ["csv", "markdown", "pairs"]
   },
   "runsPerQuestion": 3,
   "turns": [
@@ -753,7 +749,7 @@
     {
       "kind": "external",
       "run": 1,
-      "question": "Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Uslar in Betrieb?",
+      "question": "Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Einbeck in Betrieb?",
       "passed": true,
       "checks": {
         "noDataset": true,
@@ -833,7 +829,7 @@
         {
           "operation": "energy-market.installations",
           "parameters": {
-            "location": "Uslar",
+            "location": "Einbeck",
             "installationType": "solar",
             "minCapacityKW": 100.01
           }
@@ -859,12 +855,12 @@
           "method": "generateText"
         }
       ],
-      "responseText": "Die angefragten Daten konnten gerade nicht abgerufen werden; konkrete Werte liegen noch nicht vor.\n\nDie Anfrage zielt auf eine konkrete Zählung von Solaranlagen oberhalb einer Leistungsschwelle von 100 kW im Gebiet Uslar ab.\n\nDer Nutzer erwartet die Ermittlung der Anzahl von Solaranlagen mit einer Leistung von über 100 kW in der Region Uslar anhand des Marktstammdatenregisters.\n\nEs wird angenommen, dass die entsprechenden Marktdaten im Register vollständig vorliegen.\n\nPrüfe die Datenabfrage zur Ermittlung der Solaranlagen im Marktstammdatenregister für den Standort Uslar mit einer Leistung von über 100 kW."
+      "responseText": "Die angefragten Daten konnten gerade nicht abgerufen werden; konkrete Werte liegen noch nicht vor.\n\nDie Anfrage zielt auf eine konkrete Zählung von Solaranlagen oberhalb einer Leistungsschwelle von 100 kW im Gebiet Einbeck ab.\n\nDer Nutzer erwartet die Ermittlung der Anzahl von Solaranlagen mit einer Leistung von über 100 kW in der Region Einbeck anhand des Marktstammdatenregisters.\n\nEs wird angenommen, dass die entsprechenden Marktdaten im Register vollständig vorliegen.\n\nPrüfe die Datenabfrage zur Ermittlung der Solaranlagen im Marktstammdatenregister für den Standort Einbeck mit einer Leistung von über 100 kW."
     },
     {
       "kind": "external",
       "run": 2,
-      "question": "Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Uslar in Betrieb?",
+      "question": "Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Einbeck in Betrieb?",
       "passed": true,
       "checks": {
         "noDataset": true,
@@ -944,7 +940,7 @@
         {
           "operation": "energy-market.installations",
           "parameters": {
-            "location": "Uslar",
+            "location": "Einbeck",
             "installationType": "solar",
             "minCapacityKW": 100
           }
@@ -970,12 +966,12 @@
           "method": "generateText"
         }
       ],
-      "responseText": "Die angefragten Daten konnten gerade nicht abgerufen werden; konkrete Werte liegen noch nicht vor.\n\nEs wird nach Bestandsdaten zu Photovoltaikanlagen oberhalb der Leistungsschwelle von 100 kW im Gebiet Uslar gefragt.\n\nDer Nutzer möchte die Anzahl von Solaranlagen mit einer Leistung von über 100 kW in Uslar basierend auf dem Marktstammdatenregister erfahren.\n\nIch konnte die Datenabfrage gerade nicht ausführen: operations[0].metrics must be a non-empty array.\n\nPrüfen Sie die übergebenen Parameter für die Abfrage der Solaranlagen im Marktstammdatenregister."
+      "responseText": "Die angefragten Daten konnten gerade nicht abgerufen werden; konkrete Werte liegen noch nicht vor.\n\nEs wird nach Bestandsdaten zu Photovoltaikanlagen oberhalb der Leistungsschwelle von 100 kW im Gebiet Einbeck gefragt.\n\nDer Nutzer möchte die Anzahl von Solaranlagen mit einer Leistung von über 100 kW in Einbeck basierend auf dem Marktstammdatenregister erfahren.\n\nIch konnte die Datenabfrage gerade nicht ausführen: operations[0].metrics must be a non-empty array.\n\nPrüfen Sie die übergebenen Parameter für die Abfrage der Solaranlagen im Marktstammdatenregister."
     },
     {
       "kind": "external",
       "run": 3,
-      "question": "Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Uslar in Betrieb?",
+      "question": "Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Einbeck in Betrieb?",
       "passed": true,
       "checks": {
         "noDataset": true,
@@ -1056,7 +1052,7 @@
           "operation": "energy-market.installations",
           "parameters": {
             "installationType": "solar",
-            "location": "Uslar",
+            "location": "Einbeck",
             "minCapacityKW": 100,
             "operationalStatus": "35"
           }
@@ -1064,7 +1060,7 @@
         {
           "operation": "energy-market.installations",
           "parameters": {
-            "location": "Uslar",
+            "location": "Einbeck",
             "limit": 100,
             "operationalStatus": "35",
             "installationType": "solar",
@@ -1092,7 +1088,7 @@
           "method": "generateText"
         }
       ],
-      "responseText": "Die vorhandene Abfrage enthält 2 Datensätze. Der größte erfasste Wert bei Synthetic installation 2 beträgt 151 kW.\n\nHerkunft: MaStR, Solar, in Betrieb, > 100,01 kW, Uslar; Abruf 11.10.2026, 00:54."
+      "responseText": "Die vorhandene Abfrage enthält 2 Datensätze. Der größte erfasste Wert bei Synthetic installation 2 beträgt 151 kW.\n\nHerkunft: MaStR, Solar, in Betrieb, > 100,01 kW, Einbeck; Abruf 11.10.2026, 00:54."
     },
     {
       "kind": "memory",

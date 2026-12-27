@@ -330,7 +330,7 @@ async function listedSettlements(ctx, period) {
 }
 
 // Versioned analysis rules of the pack (billing chain, register kinds, interim answer), one fact
-// per group whose wording the answer reads as a whole (Uslar practice run on 91a5b6be: the
+// per group whose wording the answer reads as a whole (practice run on 2026-12-14: the
 // meter-to-cash check path was missing and a zero in a maximum register was weighed as a cause).
 const ANALYSIS_RULES = require('./rules/abrechnung.analysis.json');
 

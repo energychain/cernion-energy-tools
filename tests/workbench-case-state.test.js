@@ -154,7 +154,7 @@ test('review and authority gate read the company method the answer read whole, n
   }
 });
 
-test('a skill reaches review and gate whole, all sections in order (Uslar UAT 2026-12-14)', async () => {
+test('a skill reaches review and gate whole, all sections in order (pilot UAT 2026-12-14)', async () => {
   const state = applyCaseUpdate(createCaseState(), emptyDelta);
   const reply = { responseText: 'Freigabe durch die Abteilungsleitung.', draft: '', questions: [] };
   llm.generateStructured.mockResolvedValueOnce({ issues: [], revisedReply: '' });

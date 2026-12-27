@@ -257,7 +257,7 @@ describe('handover notice in an ordinary Open WebUI chat turn', () => {
     }
   });
 
-  // Uslar replay 4, turn 4: in a running case "Muss ich irgend etwas machen?" was read as asking
+  // Practice replay 4, turn 4: in a running case "Muss ich irgend etwas machen?" was read as asking
   // what waits for the person and got "nothing waits" instead of the case answer.
   test('a next-step question in a running case stays a case turn, not the notices answer', async () => {
     process.env.WORKBENCH_CONVERSATION_CORE = 'all';

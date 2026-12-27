@@ -181,8 +181,8 @@ async function updateTurnCaseState({
 // pack): the review and the authority gate see it, since the case update ran without it.
 // One item per source, its sections in order under their titles: the review and the gate take a
 // few items only, and a skill arrives as one hit per section, so its later sections (procedure,
-// rules, deadlines) never reached them and its steps were struck as unsupported (Uslar UAT skill
-// turns on 36760701, 2026-12-14).
+// rules, deadlines) never reached them and its steps were struck as unsupported (pilot UAT skill
+// turns, 2026-12-14).
 // A case found by the turn (its number, record of notes and tasks, also those taken over from a
 // merged case) reaches the answer whole, so it reaches the review too, first: without it a note
 // taken over from another case was struck as unbacked (UAT COR-004 after #276, F-361 0 of 3).

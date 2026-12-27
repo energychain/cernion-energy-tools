@@ -114,7 +114,7 @@ test('a broker route judged unrelated to the task does not frame the answer', ()
   expect(service.alignBrokerWithCaseState(broker, null)).toBe(broker);
 });
 
-test('the route fit decides whether a receipt may answer instead of the consultation (USL-SYN-02)', () => {
+test('the route fit decides whether a receipt may answer instead of the consultation (PRX-SYN-02)', () => {
   const broker = { capability: 'cap-x', recommendedCapabilities: [{ capability: 'cap-x' }] };
   const judged = (fit) =>
     applyCaseUpdate(createCaseState(), { routeFit: [{ candidateId: 'cap-x', fit, reason: 'r' }] });

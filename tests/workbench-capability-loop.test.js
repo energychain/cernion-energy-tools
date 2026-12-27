@@ -882,7 +882,7 @@ test('a later read can bind a protected reference discovered in an earlier tool 
 });
 
 const registryQuestion =
-  'Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Uslar in Betrieb?';
+  'Wie viele Solaranlagen über 100 kW sind laut Marktstammdatenregister in Einbeck in Betrieb?';
 const refinementQuestion = 'Und welche davon ist die größte?';
 
 test.each([registryQuestion, refinementQuestion])(
@@ -893,7 +893,7 @@ test.each([registryQuestion, refinementQuestion])(
     expect(need.reason).toBe('capability_match');
     expect(need.candidates.map((entry) => entry.operation.action)).toContain(operation.action);
     llm.generateChat.mockResolvedValueOnce({
-      toolCalls: [call({ installationType: 'solar', minCapacityKW: 100, location: 'Uslar' })],
+      toolCalls: [call({ installationType: 'solar', minCapacityKW: 100, location: 'Einbeck' })],
     });
     const result = await run({ situation: empty, message, previous: empty });
     expect(ctx.call).toHaveBeenCalledTimes(1);
@@ -1052,7 +1052,7 @@ test('fallback turns log exactly once and follow-up planner reuses authorized pr
         call({
           installationType: 'solar',
           minCapacityKW: 100,
-          location: 'Uslar',
+          location: 'Einbeck',
           operationalStatus: '35',
         }),
       ],
@@ -1076,7 +1076,7 @@ test('fallback turns log exactly once and follow-up planner reuses authorized pr
               input: {
                 installationType: 'solar',
                 minCapacityKW: 100,
-                location: 'Uslar',
+                location: 'Einbeck',
                 operationalStatus: '35',
               },
               projection: {
@@ -1135,7 +1135,7 @@ test('fallback turns log exactly once and follow-up planner reuses authorized pr
         operations: [],
       }),
     ]);
-    expect(JSON.stringify(loopLogs)).not.toContain('Uslar');
+    expect(JSON.stringify(loopLogs)).not.toContain('Einbeck');
     const knowledge = await environment.call(
       'workbench.chat',
       { ...input, message: 'Was ist das Marktstammdatenregister?' },
@@ -1222,7 +1222,7 @@ test('HTTP-e2e: empty dataNeeds triggers registry query and refinement with dele
       toolCalls: [
         call({
           installationType: 'solar',
-          location: 'Uslar',
+          location: 'Einbeck',
           minCapacityKW: 100,
           operationalStatus: '35',
         }),
@@ -1234,7 +1234,7 @@ test('HTTP-e2e: empty dataNeeds triggers registry query and refinement with dele
         call(
           {
             installationType: 'solar',
-            location: 'Uslar',
+            location: 'Einbeck',
             minCapacityKW: 100,
             operationalStatus: '35',
           },
@@ -1253,7 +1253,7 @@ test('HTTP-e2e: empty dataNeeds triggers registry query and refinement with dele
         claim(
           JSON.parse(prompt).message.includes('davon')
             ? 'Die größte davon ist Synthetic B mit 900 kW.'
-            : 'In Uslar enthält die MaStR-Abfrage zwei Solaranlagen über 100 kW in Betrieb.',
+            : 'In Einbeck enthält die MaStR-Abfrage zwei Solaranlagen über 100 kW in Betrieb.',
           ['E1']
         ),
       ],

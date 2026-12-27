@@ -272,7 +272,7 @@ test('tool provenance uses executed filters and German retrieval time', () => {
         installationType: 'solar',
         operationalStatus: '35',
         minCapacityKW: 100,
-        location: 'Uslar',
+        location: 'Einbeck',
       },
     },
   };
@@ -289,7 +289,7 @@ test('tool provenance uses executed filters and German retrieval time', () => {
     [hit],
     'Wieviele gibt es?'
   );
-  expect(text).toContain('MaStR, Solar, in Betrieb, > 100 kW, Uslar');
+  expect(text).toContain('MaStR, Solar, in Betrieb, > 100 kW, Einbeck');
   expect(text).toContain('10.10.2026, 10:28');
   expect(text).not.toMatch(/Wieviele|35|operationalStatus/);
 });

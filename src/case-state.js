@@ -1930,7 +1930,7 @@ const REVIEW_ISSUES = [
   'overstated_evidence',
   'missed_contradiction',
   'off_task',
-  // Uslar UAT (USL-SYN-01..05): inference presented as a case fact.
+  // Pilot UAT (PRX-SYN-01..05): inference presented as a case fact.
   'unsupported_rule',
   'invented_link',
   'premature_cause',
@@ -1978,7 +1978,7 @@ const REVIEW_ISSUES = [
   'search_report',
   // Iserlohn run on 8444143: internal source numbers (E14, E2) and rule content as case facts.
   'internal_reference',
-  // BM-003 T2 (Uslar practice run, 2026-12-13): a correction turn left an open alternative out.
+  // BM-003 T2 (practice run, 2026-12-13): a correction turn left an open alternative out.
   'dropped_hypothesis',
   // Iserlohn reviewer run (F-31, 2026-12-16): a method note and a work-step block around an
   // ordered output; an order of the person turned into a prohibition; a correction that blamed
@@ -2837,8 +2837,8 @@ async function authorityGate(reply, state, options = {}) {
 }
 
 // Each section of a rewrite keeps at least half of its text: the rewrite of two status sentences
-// left a requested interim letter with salutation and closing only (Uslar practice run on
-// 91a5b6be, 2026-12-14). A format check on Markdown sections, no word list.
+// left a requested interim letter with salutation and closing only (practice run on
+// 2026-12-14). A format check on Markdown sections, no word list.
 const MIN_SECTION_TEXT = 200;
 
 function sectionsOf(value) {
