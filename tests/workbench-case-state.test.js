@@ -154,6 +154,37 @@ test('the answer receives the system map with its rule, and material only mentio
   expect(JSON.parse(llm.generateText.mock.calls[1][0])).not.toHaveProperty('systemMap');
 });
 
+test('the answer reads a receipt by its direction and corrects an earlier recommendation aloud', async () => {
+  llm.generateText.mockResolvedValueOnce(
+    JSON.stringify({ expectation: [], interpretation: [claim('x')], nextSteps: [], draft: [] })
+  );
+  await understanding.answer({
+    situation,
+    retrieval: { evidence: [] },
+    caseView: { workIntent: { task: 'Anfrage des Lieferanten beantworten' } },
+  });
+  const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
+  for (const text of [prompt.materialInstruction, prompt.caseStateRules.join(' ')]) {
+    expect(text).toContain('Richtung (Eingang oder Ausgang)');
+    expect(text).toContain('Meine Empfehlung von vorhin trägt nicht');
+  }
+  expect(prompt.instruction).toContain('höchstens drei');
+  expect(prompt.instruction).not.toContain('maximal zwei Varianten');
+});
+
+test('a draft keeps one variant per possible check result, up to three', () => {
+  const variant = (condition, text) => ({ text, condition, origin: 'model', supported: 'model' });
+  const draft = understanding.renderDraft([
+    variant('unsere Antwort ist versandt und quittiert', 'Text A'),
+    variant('unsere Antwort ist versandt, aber nicht quittiert', 'Text B'),
+    variant('es gibt keine Antwort von uns', 'Text C'),
+    variant('ein vierter Fall', 'Text D'),
+  ]);
+  expect(draft).toContain('Variante C – wenn es gibt keine Antwort von uns');
+  expect(draft).toContain('Text C');
+  expect(draft).not.toContain('Text D');
+});
+
 test('review and authority gate read the company method the answer read whole, nothing else', async () => {
   const state = applyCaseUpdate(createCaseState(), emptyDelta);
   const reply = { responseText: 'Die Testprüfung liefert den Nachweis.', draft: '', questions: [] };
