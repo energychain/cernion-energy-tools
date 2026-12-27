@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Fallregeln nur, wenn sie zum Fall passen
+
+- Jede Antwort mit Fallstand bekam alle 48 Fallregeln (rund 18 000 Zeichen), auch Regeln zu Teilen,
+  die der Fall gar nicht hat (vorläufige Route, Lieferstand, Korrekturen, Aufträge, Rollen …). Eine
+  Regel, die einen Teil des Fallstands betrifft, trägt jetzt eine Prüfung auf diesen Teil und geht
+  nur mit, wenn er vorhanden ist (`caseViewRules` in `src/case-state.js`). Allgemeine Regeln zu
+  Herkunft, Grenzen und Ton bleiben immer. Bei einem frischen Fall sinkt der Regeltext um rund
+  40 %; die Prüfung liest nur die Struktur des Fallstands, nie den Nachrichtentext.
+
 ## Unreleased — Kollegen-Antwort: Wegweiser im eigenen System, ehrliche Herkunft, natürlicher Ton
 
 - Fehlte für eine Antwort eine Angabe aus dem Fachsystem der Person, verwies CET allgemein auf ein
