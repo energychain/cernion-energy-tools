@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Companion: fill input fields with the identifiers of a case
+
+- A person working on a case in the companion can now fill input fields of the remote
+  application with the identifiers the case knows, for example a market location id or a data
+  exchange reference. `GET /api/companion/cases/{caseId}/values` returns the identifiers of one of
+  the person's own cases: kind, what they belong to, and value, as the case state holds them.
+  Foreign, superseded or rejected identifiers are left out.
+- `POST /api/companion/screen/analyze` has a new task `fill_fields`. Given these values, it
+  finds the visible input fields whose label fits a value and returns where each field is, which
+  value belongs there, and whether it is filled already. The companion offers each assignment,
+  and enters it only when the person clicks.
 ## Unreleased — Kollegen-Antwort: Wegweiser im eigenen System, ehrliche Herkunft, natürlicher Ton
 
 - Fehlte für eine Antwort eine Angabe aus dem Fachsystem der Person, verwies CET allgemein auf ein

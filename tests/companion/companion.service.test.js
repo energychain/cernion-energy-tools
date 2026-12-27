@@ -113,6 +113,9 @@ describe('companion service', () => {
     await expect(
       broker.call('companion.analyze', analyzeParams({ task: 'verify' }), authed())
     ).rejects.toMatchObject({ type: 'EXPECTATION_REQUIRED' });
+    await expect(
+      broker.call('companion.analyze', analyzeParams({ task: 'fill_fields' }), authed())
+    ).rejects.toMatchObject({ type: 'VALUES_REQUIRED' });
   });
 
   const CONN = 'rds.example.test / ||Abrechnung';
