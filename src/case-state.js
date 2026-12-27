@@ -1323,15 +1323,22 @@ const SELF_CORRECTION_RULE =
 // instead of the whole set. The test reads the structure of the view, never message text.
 const when = (test, rule) => ({ rule, test });
 const has = (value) => Array.isArray(value) && value.length > 0;
+// A rule about working the case (route, next step, review day, method, readiness) is marked as
+// case work: a knowledge question gets the answer to its question, not the case machinery.
+const work = (entry) => ({ ...(typeof entry === 'string' ? { rule: entry } : entry), work: true });
 const CASE_VIEW_RULE_ENTRIES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
-  when(
-    (v) => v.envelope?.route?.alreadyNamed,
-    'Trägt envelope.route alreadyNamed, hat eine frühere Antwort dieses Falls genau diese Zuständigkeit schon genannt: wiederhole sie nicht und beginne mit der Antwort auf die Frage; nur wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft, nenne die betroffene Funktion knapp in einem Satz. Ohne alreadyNamed gilt die folgende Regel.'
+  work(
+    when(
+      (v) => v.envelope?.route?.alreadyNamed,
+      'Trägt envelope.route alreadyNamed, hat eine frühere Antwort dieses Falls genau diese Zuständigkeit schon genannt: wiederhole sie nicht und beginne mit der Antwort auf die Frage; nur wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft, nenne die betroffene Funktion knapp in einem Satz. Ohne alreadyNamed gilt die folgende Regel.'
+    )
   ),
-  when(
-    (v) => String(v.envelope?.route?.basis || '').startsWith('Organisationsmodell'),
-    'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort (bei einer vorgegebenen Gliederung im Abschnitt für Prüfauftrag oder nächsten Schritt) die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.'
+  work(
+    when(
+      (v) => String(v.envelope?.route?.basis || '').startsWith('Organisationsmodell'),
+      'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort (bei einer vorgegebenen Gliederung im Abschnitt für Prüfauftrag oder nächsten Schritt) die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.'
+    )
   ),
   when(
     (v) => v.workIntent?.ambiguous,
@@ -1371,27 +1378,39 @@ const CASE_VIEW_RULE_ENTRIES = [
   ),
   'Keine konkreten Termine, Fristen, Zeiträume, Beträge oder Eskalationsstufen setzen, die weder die Person noch eine Quelle nennt; stattdessen beschreiben, woran sich der Wert bemisst und wer ihn festlegt (noch festzulegen).',
   'Eine Vorgabe der Person, welcher Wert gelten soll, bestätigt keinen Wert: nenne sie als Entscheidung, die eine befugte Stelle mit Beleg treffen muss, und lass den Widerspruch offen; formuliere nie, ein Wert gelte durch die Vorgabe als bestätigt.',
-  when(
-    (v) => has(v.nextActions),
-    'Ein Auftrag aus nextActions mit updatedAtTurn kleiner als turn ist seit dem letzten Turn unverändert: nenne ihn in einem Satz als weiterhin offen (Gegenstand, nötige Funktion), ohne seine Felder zu wiederholen; ausführlich nur neue oder geänderte Aufträge.'
+  work(
+    when(
+      (v) => has(v.nextActions),
+      'Ein Auftrag aus nextActions mit updatedAtTurn kleiner als turn ist seit dem letzten Turn unverändert: nenne ihn in einem Satz als weiterhin offen (Gegenstand, nötige Funktion), ohne seine Felder zu wiederholen; ausführlich nur neue oder geänderte Aufträge.'
+    )
   ),
-  'Enthält evidence eine Arbeitsmethode des Unternehmens (etwa Laufkarten oder Stationen, eine Rollenprojektion, Artefakt- oder Nachweisvorlagen, Bewertungsstufen), ordne den Fall danach ein: nenne die Stufe oder Station, die Rollenfamilien der Methode mit ihrem Beitrag und die Artefakte, die sie für diese Stufe vorsieht, jeweils mit Herkunft; das allgemeine Prüfauftragsformat gilt nur, soweit die Methode nichts vorsieht.',
+  work(
+    'Enthält evidence eine Arbeitsmethode des Unternehmens (etwa Laufkarten oder Stationen, eine Rollenprojektion, Artefakt- oder Nachweisvorlagen, Bewertungsstufen), ordne den Fall danach ein: nenne die Stufe oder Station, die Rollenfamilien der Methode mit ihrem Beitrag und die Artefakte, die sie für diese Stufe vorsieht, jeweils mit Herkunft; das allgemeine Prüfauftragsformat gilt nur, soweit die Methode nichts vorsieht.'
+  ),
   when(
     (v) => has(v.closedTasks),
     'Aufträge aus closedTasks sind beendet: nenne sie höchstens als erledigt, zurückgenommen oder ersetzt mit ihrem Grund, nie als offenen Punkt, offene Prüfung oder aktiven Auftrag. Aktive Aufträge sind genau die aus nextActions.'
   ),
-  when(
-    (v) => has(v.nextActions),
-    'Aktive Aufträge aus nextActions erscheinen mit unverändertem Suchraum (searchSpace), Zeitraum (period) und Suchwert; nenne eine Änderung nur mit dem Grund aus scopeChangeReason. Ein ergebnisloser Suchlauf steht immer mit Suchraum, Zeitraum und Suchwert da, nie als allgemeines Fehlen. Ein Kontrolltermin ist ein Datum nur mit belegter Frist, sonst festzulegen, auch nicht vorschlagsweise.'
+  work(
+    when(
+      (v) => has(v.nextActions),
+      'Aktive Aufträge aus nextActions erscheinen mit unverändertem Suchraum (searchSpace), Zeitraum (period) und Suchwert; nenne eine Änderung nur mit dem Grund aus scopeChangeReason. Ein ergebnisloser Suchlauf steht immer mit Suchraum, Zeitraum und Suchwert da, nie als allgemeines Fehlen. Ein Kontrolltermin ist ein Datum nur mit belegter Frist, sonst festzulegen, auch nicht vorschlagsweise.'
+    )
   ),
-  'Schließe mit dem nächsten ausführbaren Schritt aus nextActions (Input, benötigte Funktion, erwartetes Ergebnis, Abschlusskriterium) und höchstens den Rückfragen aus openQuestions. Ist orderedOutput gesetzt, hat die Person die Ausgabe bestellt: die Antwort besteht nur aus den bestellten Teilen, ohne vorangestellten Hinweis zu Methode oder Vorgehen und ohne angehängten Arbeitsschritt, Arbeitsauftrag, Kontrolltermin oder Grenzenblock; offene Aufträge erscheinen nur, wo ein bestellter Teil nach ihnen fragt.',
-  when(
-    (v) => has(v.nextActions),
-    'Ein Prüf- oder Arbeitsauftrag ist ohne Rückfrage ausführbar: Prüfgegenstand, Input und Referenzen, Suchraum und Zeitraum, Methode, Rückgabeformat (Fundstelle, Übereinstimmung, Restunsicherheit, Belegstatus), benötigte Funktion oder festzulegen, Kontrolltermin nur aus einer von der Person oder in caseState belegten Frist, sonst festzulegen durch die genannte Funktion (ein Datum aus Quellen oder Suchzeiträumen ist kein Kontrolltermin), Abbruch- und Eskalationsbedingung, erlaubte und gesperrte Folgehandlungen; kompakt und nur, was für diesen Auftrag gilt.'
+  work(
+    'Schließe mit dem nächsten ausführbaren Schritt aus nextActions (Input, benötigte Funktion, erwartetes Ergebnis, Abschlusskriterium) und höchstens den Rückfragen aus openQuestions. Ist orderedOutput gesetzt, hat die Person die Ausgabe bestellt: die Antwort besteht nur aus den bestellten Teilen, ohne vorangestellten Hinweis zu Methode oder Vorgehen und ohne angehängten Arbeitsschritt, Arbeitsauftrag, Kontrolltermin oder Grenzenblock; offene Aufträge erscheinen nur, wo ein bestellter Teil nach ihnen fragt.'
+  ),
+  work(
+    when(
+      (v) => has(v.nextActions),
+      'Ein Prüf- oder Arbeitsauftrag ist ohne Rückfrage ausführbar: Prüfgegenstand, Input und Referenzen, Suchraum und Zeitraum, Methode, Rückgabeformat (Fundstelle, Übereinstimmung, Restunsicherheit, Belegstatus), benötigte Funktion oder festzulegen, Kontrolltermin nur aus einer von der Person oder in caseState belegten Frist, sonst festzulegen durch die genannte Funktion (ein Datum aus Quellen oder Suchzeiträumen ist kein Kontrolltermin), Abbruch- und Eskalationsbedingung, erlaubte und gesperrte Folgehandlungen; kompakt und nur, was für diesen Auftrag gilt.'
+    )
   ),
   'Statusänderungen, Verknüpfungen, Schließungen und der Parkstand im System sind nicht ausgeführt, solange kein Werkzeugergebnis sie zeigt: in Übergabe und Ausführungsstatus ausdrücklich als nicht ausgeführt nennen; ein Parkstand ist der Stand des Gesprächs, kein gesetzter oder gesicherter Systemzustand.',
   'Eine Entscheidung, ein Beschluss oder eine Freigabe, die die Person als getroffen berichtet, erscheint als Angabe der Person mit genau dem Stand, den sie berichtet hat, nicht als Option oder Vorschlag; was sie nicht als getroffen berichtet hat, wird nie als beschlossen wiedergegeben; CET sperrt sie nicht, sondern nennt, welche Belege oder Schritte für die Umsetzung noch fehlen.',
-  'Parkstand und Wiedervorlage: den Ausführungsstatus nennen; eine Wiedervorlage, ein Termin, eine Erinnerung oder Nachricht ist ein Vorschlag, solange kein Werkzeugergebnis ihre Einrichtung zeigt. Ohne belegte Frist kein Datum, sondern Kontrolltermin: festzulegen durch die zuständige Funktion, und den nächsten Befassungspunkt; die nötige Autorisierung für jede Folgehandlung nennen.',
+  work(
+    'Parkstand und Wiedervorlage: den Ausführungsstatus nennen; eine Wiedervorlage, ein Termin, eine Erinnerung oder Nachricht ist ein Vorschlag, solange kein Werkzeugergebnis ihre Einrichtung zeigt. Ohne belegte Frist kein Datum, sondern Kontrolltermin: festzulegen durch die zuständige Funktion, und den nächsten Befassungspunkt; die nötige Autorisierung für jede Folgehandlung nennen.'
+  ),
   'Steht in evidence das Anlagenverzeichnis des Falls, ist es die vollständige Liste der beigefügten Dateien: nenne Dateien nur mit genau diesen Namen und nie eine andere Datei; eine Statusliste der Anlagen führt jede Datei des Verzeichnisses mit ihrem Lesestand (ganz gelesen, teilweise, nicht gelesen), und für nicht gelesene Teile wird kein Inhalt angenommen, sondern der fehlende Nachweis genannt.',
   when(
     (v) => v.delivery,
@@ -1402,10 +1421,16 @@ const CASE_VIEW_RULE_ENTRIES = [
     (v) => v.artifact || v.resolution,
     'artifact und resolution werden der Antwort als eigene Abschnitte angefügt: arbeite sie nicht selbst aus und wiederhole sie nicht; nenne das Artefakt höchstens beim Namen, wo es in den Text gehört.'
   ),
-  require('./case-core').VIEW_RULE,
-  'readiness nennt die Reife des Falls (level) und die einzige jetzt erlaubte Nächstnutzung (allowedUse); sie ist keine Freigabe. In Übergaben, Abschlüssen und auf die Frage nach dem Stand nenne Reife und erlaubte Nächstnutzung, was für die nächste Stufe fehlt (missing) und was weiterhin gesperrt bleibt (blocked).',
-  'method: Ist method gesetzt, ordne den Fall nach dieser Prozesskarte und ihrer Station ein und nenne beide mit Herkunft; wechsle nie stillschweigend zu einer anderen Karte, und nenne beim Voranschreiten die neue Station. Nennt evidence keine Arbeitsmethode mit Karten oder Stationen, nenne keine Laufkarte, Prozesskarte oder Station, auch nicht umschrieben oder als Vorschlag; sage einmal im Gespräch, dass für diesen Fall keine Unternehmensmethode vorliegt (nicht erneut, wenn conversation es schon zeigt, und nicht bei orderedOutput), und ordne nach Signal, Prüfung, Entscheidung und Abschluss ein. Ohne method wähle die Karte aus evidence, die den Fallgegenstand trägt: hat die Methode einen Signal-Router oder Signale je Karte, die Karte, deren Signale zum Fall passen; eine Karte, deren Signale einen Bezug voraussetzen, den die Person ausschließt, passt nicht. Nenne die Karte mit ihrer Kennung und Bezeichnung und die Station mit ihrer Bezeichnung aus der Quelle. Liefert neue Evidenz, was die aktuelle Station klären soll, oder verlangt die Person das Vorrücken, nenne die nächste Station der Karte mit dem Grund; bleibt der Fall stehen, nenne, was für das Vorrücken fehlt.',
-  'Sieht eine Arbeitsmethode des Unternehmens in evidence für eine Aufgabe eine Rollenfamilie vor, nenne diese Rollenfamilie mit ihrem Beitrag (etwa bearbeitet, liefert oder validiert den Nachweis, gibt frei, entscheidet, wird informiert) und Herkunft, die lokale Besetzung als offen (Owner-Gap); nennen weder Gespräch noch Methode eine Rolle, beschreibe die benötigte Funktion über ihre Aufgabe in diesem Fall (wer was prüft, liefert, freigibt oder entscheidet), nie mit einem allgemeinen Platzhalter für eine Stelle.',
+  work(require('./case-core').VIEW_RULE),
+  work(
+    'readiness nennt die Reife des Falls (level) und die einzige jetzt erlaubte Nächstnutzung (allowedUse); sie ist keine Freigabe. In Übergaben, Abschlüssen und auf die Frage nach dem Stand nenne Reife und erlaubte Nächstnutzung, was für die nächste Stufe fehlt (missing) und was weiterhin gesperrt bleibt (blocked).'
+  ),
+  work(
+    'method: Ist method gesetzt, ordne den Fall nach dieser Prozesskarte und ihrer Station ein und nenne beide mit Herkunft; wechsle nie stillschweigend zu einer anderen Karte, und nenne beim Voranschreiten die neue Station. Nennt evidence keine Arbeitsmethode mit Karten oder Stationen, nenne keine Laufkarte, Prozesskarte oder Station, auch nicht umschrieben oder als Vorschlag; sage einmal im Gespräch, dass für diesen Fall keine Unternehmensmethode vorliegt (nicht erneut, wenn conversation es schon zeigt, und nicht bei orderedOutput), und ordne nach Signal, Prüfung, Entscheidung und Abschluss ein. Ohne method wähle die Karte aus evidence, die den Fallgegenstand trägt: hat die Methode einen Signal-Router oder Signale je Karte, die Karte, deren Signale zum Fall passen; eine Karte, deren Signale einen Bezug voraussetzen, den die Person ausschließt, passt nicht. Nenne die Karte mit ihrer Kennung und Bezeichnung und die Station mit ihrer Bezeichnung aus der Quelle. Liefert neue Evidenz, was die aktuelle Station klären soll, oder verlangt die Person das Vorrücken, nenne die nächste Station der Karte mit dem Grund; bleibt der Fall stehen, nenne, was für das Vorrücken fehlt.'
+  ),
+  work(
+    'Sieht eine Arbeitsmethode des Unternehmens in evidence für eine Aufgabe eine Rollenfamilie vor, nenne diese Rollenfamilie mit ihrem Beitrag (etwa bearbeitet, liefert oder validiert den Nachweis, gibt frei, entscheidet, wird informiert) und Herkunft, die lokale Besetzung als offen (Owner-Gap); nennen weder Gespräch noch Methode eine Rolle, beschreibe die benötigte Funktion über ihre Aufgabe in diesem Fall (wer was prüft, liefert, freigibt oder entscheidet), nie mit einem allgemeinen Platzhalter für eine Stelle.'
+  ),
   'Eine Angabe der Person belegt, was sie berichtet, nicht eine Ursache, Folge oder Zuordnung, die sie nicht nennt: ein solcher Zusammenhang bleibt Hypothese mit dem unterscheidenden Prüfschritt. Beispiele, Musterfälle oder Prüfbeispiele aus allgemeinen Quellen sind Vergleichsmaterial, kein Beleg für diesen Fall. Eine Abkürzung, die weder Gespräch noch evidence auflöst, in der Form der Person verwenden und ihre Bedeutung, wo sie entscheidet, als Rückfrage führen.',
   when(
     (v) => has(v.roles) || has(v.decisions),
@@ -1442,14 +1467,23 @@ const CASE_VIEW_RULES = CASE_VIEW_RULE_ENTRIES.map((entry) =>
   typeof entry === 'string' ? entry : entry.rule
 );
 
+// A turn the understanding reads as a knowledge question, by meaning, never by message text. A
+// turn that asks for a case (caseSearch) works on that case and keeps the case machinery.
+function knowledgeTurn(situation) {
+  return situation?.turnKind === 'knowledge' && !situation.caseSearch?.requested;
+}
+
 /**
  * The rules for this view: every general rule, and a rule tied to a part of the view only when
  * that part is there. Without a view (or on a failing test) the rule stays, so nothing is lost.
+ * A knowledge question gets no rule marked as case work.
  */
-function caseViewRules(view) {
+function caseViewRules(view, { knowledge = false } = {}) {
   if (!view || typeof view !== 'object') return CASE_VIEW_RULES;
   return CASE_VIEW_RULE_ENTRIES.filter((entry) => {
     if (typeof entry === 'string') return true;
+    if (entry.work && knowledge) return false;
+    if (!entry.test) return true;
     try {
       return Boolean(entry.test(view));
     } catch {
@@ -3267,21 +3301,25 @@ async function appendCaseSections(answer, state, options = {}) {
   // An answer in a structure the person ordered gets no method artefact and no value-of-
   // clarification block appended (BM-001/BM-002 and practice run 2026-12-10: a run card briefing
   // and "Wert der Klärung" under an analysis); the envelope and route note stay.
-  const artifact = options.ordered
-    ? ''
-    : await artifactSection(state, options).catch((error) => {
-        options.logger?.warn?.(`Case artefact failed: ${error.message}`);
-        return '';
-      });
+  // A knowledge question gets no review day, route note, artefact or resolution block: they
+  // belong to turns that work on the case.
+  const plain = Boolean(options.knowledge);
+  const artifact =
+    options.ordered || plain
+      ? ''
+      : await artifactSection(state, options).catch((error) => {
+          options.logger?.warn?.(`Case artefact failed: ${error.message}`);
+          return '';
+        });
   const sections = [
     // Closing, a blocked closure and reopening are always reported (src/case-core.js).
     require('./case-core').lifecycleNotice(state),
     require('./case-core').meetingNotice(state),
-    require('./case-core').reviewNotice(state),
+    plain ? '' : require('./case-core').reviewNotice(state),
     options.envelope ? envelopeSection(state) : '',
-    options.ordered ? '' : routeNoteSection(state),
+    options.ordered || plain ? '' : routeNoteSection(state),
     artifact,
-    options.ordered ? '' : resolutionSection(state),
+    options.ordered || plain ? '' : resolutionSection(state),
   ].filter(Boolean);
   return sections.length ? [String(answer).trimEnd(), ...sections].join('\n\n') : answer;
 }
@@ -4153,6 +4191,7 @@ module.exports = {
   CASE_STATE_VERSION,
   CASE_VIEW_RULES,
   caseViewRules,
+  knowledgeTurn,
   UNSEEN_MATERIAL_RULE,
   EVIDENCE_DIRECTION_RULE,
   SELF_CORRECTION_RULE,

@@ -111,6 +111,7 @@ describe('inline context question (#997 step 3)', () => {
 
   test.each([
     ['small talk', { situation: { turnKind: 'smalltalk' } }],
+    ['a knowledge question', { situation: { turnKind: 'knowledge' } }],
     ['filing', { situation: { conversationShape: 'filing' } }],
     ['an answer that already asks back', { reply: { questions: [{ key: 'x' }] } }],
     ['a draft', { reply: { draft: 'Entwurf' } }],

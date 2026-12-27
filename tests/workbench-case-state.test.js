@@ -488,3 +488,48 @@ test('a rule tied to a part of the case view is sent only when that part is ther
   const empty = caseViewRules(caseStateView(createCaseState())).join('\n').length;
   expect(empty).toBeLessThan(CASE_VIEW_RULES.join('\n').length * 0.7);
 });
+
+test('a knowledge question gets no case-work rules and no appended case blocks', async () => {
+  const {
+    caseViewRules,
+    knowledgeTurn,
+    appendCaseSections,
+    createCaseState,
+  } = require('../src/case-state');
+  const view = {
+    envelope: { route: { basis: 'Organisationsmodell v1', primary: 'Funktion A' } },
+    nextActions: [{ action: 'Prüfen' }],
+  };
+  const work = caseViewRules(view).join(' ');
+  const knowledge = caseViewRules(view, { knowledge: true }).join(' ');
+  expect(work).toContain('basis Organisationsmodell');
+  expect(work).toContain('keine Unternehmensmethode');
+  expect(knowledge).not.toContain('basis Organisationsmodell');
+  expect(knowledge).not.toContain('keine Unternehmensmethode');
+  expect(knowledge).not.toContain('Schließe mit dem nächsten ausführbaren Schritt');
+  expect(knowledge).not.toContain('Parkstand und Wiedervorlage');
+  // Provenance and tone stay.
+  expect(knowledge).toContain('claims.basis');
+  expect(knowledge).toContain('Sprachform');
+  // The turn kind comes from the understanding; a turn that asks for a case stays case work.
+  expect(knowledgeTurn({ turnKind: 'knowledge' })).toBe(true);
+  expect(knowledgeTurn({ turnKind: 'work' })).toBe(false);
+  expect(knowledgeTurn({ turnKind: 'knowledge', caseSearch: { requested: true } })).toBe(false);
+  // A review day proposed in this turn and a provisional route are not appended.
+  const state = {
+    ...createCaseState(),
+    turn: 2,
+    core: {
+      primaryNextAction: {
+        action: 'Zählerstand prüfen',
+        reviewDay: '2027-01-11',
+        reviewDayProposed: true,
+        reviewDayProposedTurn: 2,
+      },
+    },
+    envelope: { route: { provisional: true, primary: 'Funktion A', confidence: 0.4 } },
+  };
+  const worked = await appendCaseSections('Antwort.', state, {});
+  expect(worked).toContain('Wiedervorlage vorgeschlagen');
+  expect(await appendCaseSections('Antwort.', state, { knowledge: true })).toBe('Antwort.');
+});

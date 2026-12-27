@@ -90,6 +90,8 @@ async function inlineAsk(
     incomingDocuments ||
     envelope.datasetIds?.length ||
     ['smalltalk', 'review'].includes(situation.turnKind) ||
+    // A knowledge question gets its answer without a role or context question (2026-12-27).
+    require('./case-state').knowledgeTurn(situation) ||
     ['filing', 'orientation'].includes(situation.conversationShape) ||
     require('./workbench-thread').isThreadInput(envelope.userRequest) ||
     reply.questions?.length ||

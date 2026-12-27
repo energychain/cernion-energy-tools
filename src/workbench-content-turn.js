@@ -532,6 +532,7 @@ function completionPath(service, p, envelope, ctx, turn) {
       conversation: conversation(),
       questions: require('./answer-frame').outlineQuestions(requestedOutput, []),
       ordered: true,
+      knowledge: require('./case-state').knowledgeTurn(turn.situation),
     });
   };
 }
@@ -2022,20 +2023,25 @@ async function runContentTurn(
   // An open responsibility goes to human triage once per case (RFP FR-ROU-003/004, AI-004); an
   // analysis in an ordered structure asks for no routing and gets no unrequested hand-over
   // (Iserlohn practice run 2026-12-12).
-  const triage = situation.requestedOutput?.requested
+  // A knowledge question hands nothing over: triage and decision requests wait for case work.
+  const knowledgeQuestion = require('./case-state').knowledgeTurn(situation);
+  const triage =
+    situation.requestedOutput?.requested || knowledgeQuestion
+      ? { caseState, note: '' }
+      : await require('./routing-triage').requestTriage(ctx, meta, {
+          caseId: caseId || conversation?.cetCaseId,
+          caseState,
+          logger: service.logger,
+        });
+  caseState = triage.caseState;
+  // A decision the organisation model assigns goes to its deciding function once (FR-ROU-005).
+  const decision = knowledgeQuestion
     ? { caseState, note: '' }
-    : await require('./routing-triage').requestTriage(ctx, meta, {
+    : await require('./routing-triage').requestDecision(ctx, meta, {
         caseId: caseId || conversation?.cetCaseId,
         caseState,
         logger: service.logger,
       });
-  caseState = triage.caseState;
-  // A decision the organisation model assigns goes to its deciding function once (FR-ROU-005).
-  const decision = await require('./routing-triage').requestDecision(ctx, meta, {
-    caseId: caseId || conversation?.cetCaseId,
-    caseState,
-    logger: service.logger,
-  });
   caseState = decision.caseState;
   // An open input clarification that is overdue or has nobody responsible goes to a person once
   // per issue (RFP FR-INT-005); checked on each turn of the case.
@@ -2309,6 +2315,8 @@ async function runContentTurn(
       envelopeShown: Boolean(situation.envelopeQuestion?.asked || envelope.envelopeCorrected),
       // A structure the person ordered gets no appended method blocks.
       ordered: Boolean(situation.requestedOutput?.requested),
+      // A knowledge question gets no case blocks (review day, route note, artefact).
+      knowledge: require('./case-state').knowledgeTurn(situation),
     });
     phaseTimes.reviewMs = Math.round(performance.now() - reviewStarted);
     // Mitdenken 1.4: the delivery record of an outlined artifact, before notes are appended.
