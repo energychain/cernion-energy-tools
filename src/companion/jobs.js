@@ -148,6 +148,34 @@ function assembleParts(parts, count) {
   return Buffer.concat(buffers).toString('base64');
 }
 
+const CLOSED_IDENTIFIERS = new Set(['foreign', 'superseded', 'rejected']);
+const MAX_CASE_VALUES = 20;
+
+/**
+ * The identifiers of a case to fill input fields with: from the case state (kind, what they
+ * belong to, value; closed ones left out) and the case situation, each value once.
+ */
+function caseValues(situation, caseState) {
+  const out = [];
+  const seen = new Set();
+  const add = (kind, entity, value) => {
+    const text = String(value ?? '').trim();
+    if (!text || text.length > 120 || seen.has(text)) return;
+    seen.add(text);
+    out.push({
+      kind: String(kind || '').slice(0, 80),
+      entity: String(entity || '').slice(0, 200),
+      value: text,
+    });
+  };
+  for (const entry of caseState?.identifiers || []) {
+    if (!CLOSED_IDENTIFIERS.has(entry?.status))
+      add(entry?.kind, entry?.entity, entry?.observedValue ?? entry?.value);
+  }
+  for (const entry of situation?.identifiers || []) add(entry?.kind, '', entry?.value);
+  return out.slice(0, MAX_CASE_VALUES);
+}
+
 /** The chat message a finished job leaves in its case. Names and counts only, no values. */
 function resultText(job) {
   const flow = `„${job.flowName}“`;
@@ -179,6 +207,7 @@ module.exports = {
   presenceId,
   partId,
   assembleParts,
+  caseValues,
   valuesKey,
   duplicateOf,
   claimable,

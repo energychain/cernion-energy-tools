@@ -2,14 +2,14 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "3ff4ef85ae58184211c689e0b462d0483861ac000f584844e98ed50885846ac3",
+  "sourceOpenApiHash": "3d475b463198c0743da7333cdd7b93d12d5068c2b26c13f7544b82e14a94efdb",
   "coverage": {
-    "rawOperationCount": 1418,
-    "operationCount": 1153,
-    "agentableCount": 1151,
+    "rawOperationCount": 1419,
+    "operationCount": 1154,
+    "agentableCount": 1152,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 513,
+      "data_read": 514,
       "admin": 28,
       "object_store_write": 310,
       "process_step": 29,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1133,
+    "resolvedActionCount": 1134,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -12227,6 +12227,83 @@
       "aliases": []
     },
     {
+      "operationId": "companion_caseValues",
+      "method": "GET",
+      "path": "/api/companion/cases/:caseId/values",
+      "service": "companion",
+      "action": "companion.caseValues",
+      "summary": "The identifiers known in one of my cases, to fill input fields with",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.case_values"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case"
+      ],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "case",
+          "values",
+          "identifiers",
+          "known",
+          "in",
+          "one",
+          "my",
+          "cases,",
+          "to",
+          "fill",
+          "input",
+          "fields",
+          "with"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me the identifiers known in one of my cases, to fill input fields with"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "companion_listFlows",
       "method": "GET",
       "path": "/api/companion/flows",
@@ -12960,6 +13037,13 @@
             "in": "body",
             "type": "boolean",
             "description": "instruct only: a block is currently being recorded",
+            "extractionHint": null
+          },
+          {
+            "name": "values",
+            "in": "body",
+            "type": "array",
+            "description": "fill_fields only: values of the case (GET /cases/{caseId}/values) to assign to input fields",
             "extractionHint": null
           }
         ]

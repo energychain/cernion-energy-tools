@@ -200,6 +200,43 @@ describe('companion screen interpretation', () => {
     expect(scrolled).toMatch(/den scrollbaren Bereich, in dem der Punkt liegt/);
   });
 
+  test('fill_fields names the case values and keeps only fields with a valid value', () => {
+    const values = [
+      { kind: 'Marktlokations-ID', entity: 'Anschluss Musterweg', value: '50412345678' },
+      { kind: 'Datenaustauschreferenz', value: 'DAR-4711' },
+    ];
+    const prompt = screen.buildPrompt('fill_fields', { values }, SIZE, 'pixel');
+    expect(prompt).toContain('1. Marktlokations-ID, Anschluss Musterweg: 50412345678');
+    expect(prompt).toContain('2. Datenaustauschreferenz: DAR-4711');
+    const result = screen.interpret(
+      'fill_fields',
+      JSON.stringify({
+        fields: [
+          { label: 'MaLo', point: [400, 160], value: 1, filled: false },
+          { label: 'Referenz', point: [400, 200], value: 2, filled: true },
+          // Same field twice, an unknown value number, a point off screen: dropped.
+          { label: 'MaLo', point: [401, 161], value: 1 },
+          { label: 'Kunde', point: [400, 240], value: 3 },
+          { label: 'Weit weg', point: [5000, 10], value: 1 },
+        ],
+      }),
+      SIZE,
+      'pixel',
+      { values }
+    );
+    expect(result).toEqual({
+      ok: true,
+      fields: [
+        { label: 'MaLo', point: { x: 400, y: 160 }, value: 0, filled: false },
+        { label: 'Referenz', point: { x: 400, y: 200 }, value: 1, filled: true },
+      ],
+    });
+    expect(screen.interpret('fill_fields', '{"fields": []}', SIZE, 'pixel', { values })).toEqual({
+      ok: true,
+      fields: [],
+    });
+  });
+
   test('verify reports a match only when the model is sure', () => {
     const verify = (data) => screen.interpret('verify', JSON.stringify(data), SIZE, 'pixel');
     expect(verify({ matches: true, observed: '12345' })).toMatchObject({ matches: true });
