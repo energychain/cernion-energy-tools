@@ -230,6 +230,7 @@ async function reviewTurnReply(
     questions = [],
     assignments = [],
     ordered = false,
+    knowledge = false,
   } = {}
 ) {
   // A fallback is no answer to correct: a revision would turn it into an invented one (TWL).
@@ -307,6 +308,7 @@ async function reviewTurnReply(
           logger,
           envelope: envelopeShown,
           ordered,
+          knowledge,
         });
     return text === reply.responseText ? reply : { ...reply, responseText: text };
   } catch (error) {

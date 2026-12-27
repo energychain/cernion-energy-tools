@@ -1779,7 +1779,9 @@ async function generateAnswerResult({
         ...(caseView
           ? {
               caseState: caseView,
-              caseStateRules: require('./case-state').caseViewRules(caseView),
+              caseStateRules: require('./case-state').caseViewRules(caseView, {
+                knowledge: require('./case-state').knowledgeTurn(situation),
+              }),
               // An ordered output gets no blocks around its parts (Iserlohn reviewer run).
               ...(situation.requestedOutput?.requested ? { orderedOutput: true } : {}),
             }

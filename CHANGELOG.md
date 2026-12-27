@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Wissensfragen ohne Fallmaschinerie
+
+- Eine reine Wissensfrage bekam Teile der Fallbearbeitung mit: einen Wiedervorlage-Vorschlag, einen
+  Satz zur Zuständigkeit, den Hinweis, dass keine Unternehmensmethode vorliegt, und eine Rückfrage
+  zur Rolle oder für künftige Anfragen. Liest das Verstehen den Turn als Wissensfrage (`turnKind`
+  `knowledge`, nach Bedeutung, nicht nach Signalwörtern), entfallen jetzt die Fallregeln zu Route,
+  nächstem Schritt, Wiedervorlage, Methode und Reife (`caseViewRules` mit `knowledge`), die
+  angehängten Fallabschnitte (Wiedervorlage, Routing-Hinweis, Artefakt, Wert der Klärung), Triage-
+  und Entscheidungsanfragen sowie die Kontext- und Rollenrückfrage. Fragt die Person nach einem
+  Fall, bleibt es Fallarbeit. Regeln zu Herkunft, Grenzen und Ton gelten unverändert.
+
 ## Unreleased — Fallregeln nur, wenn sie zum Fall passen
 
 - Jede Antwort mit Fallstand bekam alle 48 Fallregeln (rund 18 000 Zeichen), auch Regeln zu Teilen,
