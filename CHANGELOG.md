@@ -7,6 +7,17 @@
   Pilotkunden oder Marktpartnern. Die Kennungen der synthetischen Pilotfälle heißen PRX-SYN-01..05.
   Keine Verhaltensänderung.
 
+## Unreleased — Offene Punkte nennen Fall und Gegenstand
+
+- Unter „Noch offen für dich“ stand bei jeder Entscheidungsfreigabe derselbe Grund („Entscheidung
+  liegt laut Organisationsmodell bei der genannten Funktion“); die Einträge waren nicht zu
+  unterscheiden. Jetzt nennt jeder Eintrag zuerst, worum es geht (Titel, Zusammenfassung oder der
+  zu entscheidende Gegenstand, gekürzt an einer Wortgrenze), und den Fall mit seiner F-Nummer,
+  z. B. „- Fall F-11: Freigabe (Gutschrift an den Lieferanten freigeben), Frist 28.12.2026“. Der
+  Grund bleibt nur, wenn sonst nichts vorliegt.
+- Die F-Nummern der gezeigten Einträge werden in einem Schritt aufgelöst; schlägt die Auflösung
+  fehl, steht der Eintrag ohne F-Nummer da.
+
 ## Unreleased — Hinweise stehen hinter der Antwort
 
 - „Hinweise für dich“ (neue Vorschläge, Übergaben, Hinweise zu anderen Fällen) stehen jetzt hinter

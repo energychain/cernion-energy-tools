@@ -190,3 +190,47 @@ test('rendering without a HITL reading never claims that nothing waits', () => {
     })
   ).toContain('Noch offen für dich:\n- Freigabe, Frist 29.12.2026');
 });
+
+// Items of one kind share the same routing reason; each line names its case and what is to be
+// decided, so the person can tell them apart.
+test('open items name their case and what is to be decided, not the shared reason', async () => {
+  const refs = { 'case-a': 'F-11', 'case-b': 'F-12' };
+  broker.createService({
+    name: 'workbench',
+    created() {
+      this.store = {
+        caseDisplayRef: async ({ caseId }) => {
+          if (caseId === 'case-c') throw new Error('synthetic lookup failure');
+          return refs[caseId];
+        },
+      };
+    },
+  });
+  await broker.waitForServices(['workbench']);
+  const shared = 'Entscheidung liegt laut Organisationsmodell bei der genannten Funktion';
+  const open = (caseId, scope, dueAt) =>
+    broker.call(
+      'hitl.create',
+      {
+        kind: 'decision-escalation',
+        governance: true,
+        responsibleRole: ROLE,
+        originService: 'synthetic',
+        originAction: 'test',
+        dueAt,
+        payload: { caseId, scope, reason: shared },
+      },
+      lead('synthetic')
+    );
+  await open('case-a', 'Gutschrift an den Lieferanten freigeben', '2026-12-28T10:00:00.000Z');
+  await open('case-b', 'Abschlag für März anpassen', '2026-12-29T10:00:00.000Z');
+  await open('case-c', 'Rückfrage beim Messstellenbetreiber stellen', '2026-12-30T10:00:00.000Z');
+  await broker.getLocalService('notices').settle();
+  const answer = await answerSystemActivity(askingCtx('named'), 'Was gibt es Neues?');
+  expect(answer.openApprovals.items.map((item) => item.text)).toEqual([
+    '- Fall F-11: Freigabe (Gutschrift an den Lieferanten freigeben), Frist 28.12.2026',
+    '- Fall F-12: Freigabe (Abschlag für März anpassen), Frist 29.12.2026',
+    // A failed case lookup leaves the line without a reference; the subject still names it.
+    '- Freigabe (Rückfrage beim Messstellenbetreiber stellen), Frist 30.12.2026',
+  ]);
+});
