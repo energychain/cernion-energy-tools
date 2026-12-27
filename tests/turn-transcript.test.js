@@ -124,6 +124,53 @@ describe('turn transcripts', () => {
     });
   });
 
+  test('the open questions are kept with their stable keys and flags', () => {
+    const doc = transcripts.transcriptOf({
+      p,
+      envelope,
+      response: {
+        ...response,
+        situation: {
+          ...response.situation,
+          missingInformation: [
+            {
+              key: 'synthetic_case',
+              question: 'Welcher synthetische Vorgang ist gemeint?',
+              answered: false,
+              blocking: true,
+              decisive: true,
+              reason: 'decisive',
+              extra: 'nicht übernommen',
+            },
+            { key: 'synthetic_role', question: 'Welche Rolle?', answered: true },
+          ],
+        },
+      },
+      build: 'cet-test',
+      at: '2026-12-10T10:00:00.000Z',
+      id: 'tt:tenant-a:q',
+      retentionDays: 14,
+    });
+    expect(doc.situation.missingInformation).toEqual([
+      {
+        key: 'synthetic_case',
+        question: 'Welcher synthetische Vorgang ist gemeint?',
+        answered: false,
+        blocking: true,
+        decisive: true,
+        reason: 'decisive',
+      },
+      {
+        key: 'synthetic_role',
+        question: 'Welche Rolle?',
+        answered: true,
+        blocking: false,
+        decisive: false,
+        reason: '',
+      },
+    ]);
+  });
+
   test('a checks fallback names the rejecting rules as counts, never text', () => {
     const doc = transcripts.transcriptOf({
       p,
