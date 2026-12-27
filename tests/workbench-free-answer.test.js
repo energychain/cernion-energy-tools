@@ -3,7 +3,7 @@
 jest.mock('../src/llm-client', () => ({ generateText: jest.fn(), generateStructured: jest.fn() }));
 const llm = require('../src/llm-client');
 const { answer } = require('../src/workbench-understanding');
-const { freeAnswerEnabled, paragraphs } = require('../src/workbench-free-answer');
+const { freeAnswerEnabled, freeAnswerPrompt, paragraphs } = require('../src/workbench-free-answer');
 
 const situation = {
   concern: 'Fehlende fachliche Rückmeldung zu einem Vorgang',
@@ -38,6 +38,12 @@ test('the switch enables all tenants or listed ones only', () => {
   expect(freeAnswerEnabled('t', { WORKBENCH_FREE_ANSWER: 'all' })).toBe(true);
   expect(freeAnswerEnabled('t', { WORKBENCH_FREE_ANSWER: 'a, t' })).toBe(true);
   expect(freeAnswerEnabled('t', { WORKBENCH_FREE_ANSWER: 'a' })).toBe(false);
+});
+
+test('a free answer reads receipts by direction and corrects an earlier recommendation aloud', () => {
+  const { instruction } = JSON.parse(freeAnswerPrompt({ message: 'x' }));
+  expect(instruction).toContain('Richtung (Eingang oder Ausgang)');
+  expect(instruction).toContain('Meine Empfehlung von vorhin trägt nicht');
 });
 
 test('headings stay with the block that follows them', () => {
