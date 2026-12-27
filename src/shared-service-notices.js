@@ -54,11 +54,14 @@ function readableReason(raw) {
 }
 
 // A HITL item that now lies with the person's role (Mitdenken 2.2c): escalated after its due
-// date or redirected to it. Reason only when it reads as plain German for a person.
+// date or redirected to it. A redirect names the comment of the person who redirected it; an
+// item past its due date names what is to be decided, like the open items list (the routing
+// reason that every such item carries alike told them apart nowhere). Plain German only.
 function handoverText(item, row) {
   const due = dueDateText(row?.dueAt);
   const dueText = due ? `, Frist ${due}` : '';
-  const reason = readableReason(item.action === 'redirected' ? item.reason : row?.payload?.reason);
+  const reason =
+    item.action === 'redirected' ? readableReason(item.reason) : openApprovalReason(row);
   const head =
     item.action === 'escalated'
       ? 'Eine Freigabe ist nach Fristablauf an deine Rolle eskaliert'
