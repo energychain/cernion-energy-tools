@@ -27,7 +27,11 @@ const TASKS = Object.freeze([
   'instruct',
   'verify',
   'capture_state',
+  'fill_fields',
 ]);
+// fill_fields: the values of the person's case (e.g. market location id, data exchange
+// reference) the model may assign to input fields on screen.
+const MAX_FILL_VALUES = 20;
 // What a chat message is: concrete steps the user names, an open goal, or a question about the
 // screen. The model decides this from the wording; no keyword rules.
 const MESSAGE_KINDS = Object.freeze([
@@ -300,7 +304,29 @@ function nextStepPrompt({ request, hint }) {
   ].join('\n');
 }
 
+function fillValuesBlock(values = []) {
+  return (Array.isArray(values) ? values : [])
+    .slice(0, MAX_FILL_VALUES)
+    .map((entry, i) => {
+      const what = [clip(entry?.kind, 80), clip(entry?.entity, 120)].filter(Boolean).join(', ');
+      return `${i + 1}. ${what || 'Kennung'}: ${clip(entry?.value, 120)}`;
+    })
+    .join('\n');
+}
+
+function fillFieldsPrompt({ request, hint }) {
+  return [
+    'Du siehst ein Bildschirmfoto einer Anwendung. Die Person bearbeitet einen Fall, zu dem diese Werte bekannt sind:',
+    fillValuesBlock(request.values),
+    DATA_NOTICE,
+    'Finde die sichtbaren Eingabefelder, in die einer dieser Werte gehört: Die Beschriftung des Feldes (daneben, darüber oder als Platzhalter) muss zur Art des Wertes passen, und das Format des Wertes zum Feld. Ein Feld ohne passende Beschriftung lässt du weg; rate nicht.',
+    `Antworte nur mit JSON: {"fields": [{"label": "Beschriftung des Feldes wörtlich", "point": [x, y], "value": "der passende Wert aus der Liste, wörtlich", "filled": true|false}]}. point ist die Mitte des Eingabefeldes selbst (die Fläche, in die man tippt), nicht seine Beschriftung. filled=true, wenn genau dieser Wert schon im Feld steht. ${hint}`,
+    'Ohne passendes Feld: {"fields": []}.',
+  ].join('\n');
+}
+
 const PROMPTS = {
+  fill_fields: fillFieldsPrompt,
   describe: describePrompt,
   locate: locatePrompt,
   describe_point: describePointPrompt,
@@ -494,6 +520,40 @@ function interpretState(data, request) {
   };
 }
 
+// Which case value the model means: the value itself (literally, spaces ignored) or, failing
+// that, its number in the list (counted from 1). -1 when it names none of them.
+function fillValueIndex(named, values) {
+  const text = String(named ?? '').replace(/\s+/gu, '');
+  const byValue = values.findIndex(
+    (entry) => String(entry?.value ?? '').replace(/\s+/gu, '') === text
+  );
+  if (byValue >= 0 && text) return byValue;
+  const number = Number(named);
+  return Number.isInteger(number) && number >= 1 && number <= values.length ? number - 1 : -1;
+}
+
+// Fields the model assigned a case value to: on screen, a valid value number, one per field.
+function interpretFields(data, screen, mode, request) {
+  const values = (request.values || []).slice(0, MAX_FILL_VALUES);
+  const seen = new Set();
+  const fields = [];
+  for (const field of Array.isArray(data.fields) ? data.fields.slice(0, MAX_FILL_VALUES) : []) {
+    const point = pointFromModel(field?.point ?? [field?.x, field?.y], screen, mode);
+    const value = fillValueIndex(field?.value, values);
+    if (!point || value < 0) continue;
+    const key = `${Math.round(point.x / 8)}:${Math.round(point.y / 8)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    fields.push({
+      label: clip(field.label, MAX_LABEL),
+      point,
+      value,
+      filled: field.filled === true,
+    });
+  }
+  return { ok: true, fields };
+}
+
 /** Turns raw model output into a validated result for the given task. */
 function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
   const data = parseModelJson(raw);
@@ -527,6 +587,7 @@ function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
       point,
     };
   }
+  if (task === 'fill_fields') return interpretFields(data, screen, mode, request);
   if (task === 'instruct') return interpretInstruct(data);
   if (task === 'capture_state') return interpretState(data, request);
   if (task === 'verify') {

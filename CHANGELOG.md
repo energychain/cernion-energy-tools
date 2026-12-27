@@ -9,6 +9,34 @@
   Herkunft, Grenzen und Ton bleiben immer. Bei einem frischen Fall sinkt der Regeltext um rund
   40 %; die Prüfung liest nur die Struktur des Fallstands, nie den Nachrichtentext.
 
+## Unreleased — Belege nach Richtung lesen, Empfehlungen ausdrücklich korrigieren, Antwortentwurf mit Ergebnis
+
+- Ein Übertragungsprotokoll zeigte nur den Eingang der Anmeldung eines Marktpartners samt
+  technischer Quittung; CET empfahl, genau diese Quittung dem Marktpartner als Nachweis unserer
+  Antwort zu schicken, und übernahm das in den Antwortentwurf. Antworten lesen einen Protokoll-,
+  Quittungs-, Versand- oder Statusbeleg jetzt zuerst nach Richtung, Absender und Empfänger, nennen
+  nur das als belegt, was der Beleg zeigt, und sagen, welcher Beleg die eigentliche Frage
+  beantwortet. Aussagen der eigenen Seite aus früheren Nachrichten gelten als Behauptung, bis ein
+  Beleg sie trägt.
+- Erkannte CET in einem späteren Turn, dass eine frühere Empfehlung nicht trägt, ließ es sie
+  unkommentiert stehen. Die Antwort sagt das jetzt ausdrücklich und nennt, was stattdessen gilt.
+- Antwortentwürfe an ein Gegenüber: Eine aus den Belegen begründete Einschätzung steht mit ihrem
+  Grund im Entwurf statt als Platzhalter. Hängt die Antwort von einem Prüfergebnis ab, gibt es je
+  möglichem Ergebnis eine ausformulierte Variante (höchstens drei statt zwei), jede mit eigener
+  Aussage und Begründung; ein bloßer Zwischenbescheid zählt nicht als Variante. Eine verstrichene
+  Frist des Gegenübers räumt der Entwurf als Verspätung ein.
+
+## Unreleased — Companion: fill input fields with the identifiers of a case
+
+- A person working on a case in the companion can now fill input fields of the remote
+  application with the identifiers the case knows, for example a market location id or a data
+  exchange reference. `GET /api/companion/cases/{caseId}/values` returns the identifiers of one of
+  the person's own cases: kind, what they belong to, and value, as the case state holds them.
+  Foreign, superseded or rejected identifiers are left out.
+- `POST /api/companion/screen/analyze` has a new task `fill_fields`. Given these values, it
+  finds the visible input fields whose label fits a value and returns where each field is, which
+  value belongs there, and whether it is filled already. The companion offers each assignment,
+  and enters it only when the person clicks.
 ## Unreleased — Kollegen-Antwort: Wegweiser im eigenen System, ehrliche Herkunft, natürlicher Ton
 
 - Fehlte für eine Antwort eine Angabe aus dem Fachsystem der Person, verwies CET allgemein auf ein

@@ -77,6 +77,12 @@ const ANALYZE_NEEDS = [
   ['instruct', (p) => !p.instruction, 'instruct needs the instruction.', 'INSTRUCTION_REQUIRED'],
   ['verify', (p) => !p.expectation, 'verify needs an expectation.', 'EXPECTATION_REQUIRED'],
   [
+    'fill_fields',
+    (p) => !p.values?.length,
+    'fill_fields needs the case values.',
+    'VALUES_REQUIRED',
+  ],
+  [
     'describe_point',
     (p) => !p.point || p.point.x >= p.screen.width || p.point.y >= p.screen.height,
     'describe_point needs a point on the screen.',
@@ -398,11 +404,25 @@ module.exports = {
         },
         // instruct: a block is being recorded, so "fertig" can mean ending it.
         blockOpen: { type: 'boolean', optional: true },
+        // fill_fields: the values of the person's case to assign to input fields.
+        values: {
+          type: 'array',
+          optional: true,
+          max: 20,
+          items: {
+            type: 'object',
+            props: {
+              kind: { type: 'string', optional: true, max: 80 },
+              entity: { type: 'string', optional: true, max: 200 },
+              value: { type: 'string', min: 1, max: 120 },
+            },
+          },
+        },
       },
       openapi: {
         summary: 'Read a shared application screen and propose one step (CET Companion)',
         description:
-          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -474,6 +494,19 @@ module.exports = {
                   blockOpen: {
                     type: 'boolean',
                     description: 'instruct only: a block is currently being recorded',
+                  },
+                  values: {
+                    type: 'array',
+                    description:
+                      'fill_fields only: values of the case (GET /cases/{caseId}/values) to assign to input fields',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        kind: { type: 'string', example: 'Marktlokations-ID' },
+                        entity: { type: 'string' },
+                        value: { type: 'string' },
+                      },
+                    },
                   },
                 },
               },
@@ -1873,6 +1906,32 @@ module.exports = {
       },
     },
 
+    caseValues: {
+      rest: 'GET /cases/:caseId/values',
+      params: { caseId: { type: 'string', min: 1, max: 120 } },
+      openapi: {
+        summary: 'The identifiers known in one of my cases, to fill input fields with',
+        description:
+          'Identifiers of a case of the CET person the token was issued for, as the case state holds them (kind, what they belong to, value), without closed ones (foreign, superseded, rejected). The companion offers them for input fields on screen (POST /screen/analyze with task fill_fields).',
+        tags: [OPENAPI_TAG],
+        parameters: [{ name: 'caseId', in: 'path', required: true, schema: { type: 'string' } }],
+      },
+      async handler(ctx) {
+        const p = casePrincipal(ctx);
+        const state = await this.ownCase(p, ctx.params.caseId);
+        const store = this.broker.getLocalService('workbench')?.store;
+        const caseState = store?.getCaseState
+          ? await store.getCaseState({ tenantId: p.tenantId, caseId: ctx.params.caseId })
+          : null;
+        return {
+          caseId: ctx.params.caseId,
+          caseRef: await this.caseRefOf(p.tenantId, ctx.params.caseId),
+          title: require('../src/workbench-case-presenter').presentCaseListItem(state).title,
+          values: jobs.caseValues(state.knownContext?.situation, caseState),
+        };
+      },
+    },
+
     startHandOver: {
       rest: 'POST /cases/:caseId/hand-overs',
       params: {
@@ -1901,15 +1960,7 @@ module.exports = {
       async handler(ctx) {
         const p = casePrincipal(ctx);
         const { tenantId, actorId: userId } = p;
-        const router = this.broker.getLocalService('domain-router');
-        if (!router)
-          throw new MoleculerClientError('Case store unavailable.', 503, 'CASES_UNAVAILABLE');
-        const state = await router.loadCase(p, ctx.params.caseId).catch((err) => {
-          if (err.status === 404) return null;
-          throw err;
-        });
-        if (!state || state.actorId !== p.actorId)
-          throw new MoleculerClientError('Case not found.', 404, 'CASE_NOT_FOUND');
+        await this.ownCase(p, ctx.params.caseId);
         const caseRef = await this.caseRefOf(tenantId, ctx.params.caseId);
         const now = Date.now();
         const doc = {
@@ -2107,6 +2158,20 @@ module.exports = {
       );
       await this.tellCase(closed);
       return closed;
+    },
+
+    // A case of the person themselves (their own, visible to them); 404 for any other.
+    async ownCase(p, caseId) {
+      const router = this.broker.getLocalService('domain-router');
+      if (!router)
+        throw new MoleculerClientError('Case store unavailable.', 503, 'CASES_UNAVAILABLE');
+      const state = await router.loadCase(p, caseId).catch((err) => {
+        if (err.status === 404) return null;
+        throw err;
+      });
+      if (!state || state.actorId !== p.actorId)
+        throw new MoleculerClientError('Case not found.', 404, 'CASE_NOT_FOUND');
+      return state;
     },
 
     // The case number shown to people, if the case has one (never allocates one).
