@@ -320,7 +320,7 @@ function fillFieldsPrompt({ request, hint }) {
     fillValuesBlock(request.values),
     DATA_NOTICE,
     'Finde die sichtbaren Eingabefelder, in die einer dieser Werte gehört: Die Beschriftung des Feldes (daneben, darüber oder als Platzhalter) muss zur Art des Wertes passen, und das Format des Wertes zum Feld. Ein Feld ohne passende Beschriftung lässt du weg; rate nicht.',
-    `Antworte nur mit JSON: {"fields": [{"label": "Beschriftung des Feldes wörtlich", "point": [x, y], "value": Nummer des Wertes, "filled": true|false}]}. point ist die Mitte des Eingabefeldes selbst (die Fläche, in die man tippt), nicht seine Beschriftung. filled=true, wenn genau dieser Wert schon im Feld steht. ${hint}`,
+    `Antworte nur mit JSON: {"fields": [{"label": "Beschriftung des Feldes wörtlich", "point": [x, y], "value": "der passende Wert aus der Liste, wörtlich", "filled": true|false}]}. point ist die Mitte des Eingabefeldes selbst (die Fläche, in die man tippt), nicht seine Beschriftung. filled=true, wenn genau dieser Wert schon im Feld steht. ${hint}`,
     'Ohne passendes Feld: {"fields": []}.',
   ].join('\n');
 }
@@ -520,22 +520,34 @@ function interpretState(data, request) {
   };
 }
 
+// Which case value the model means: the value itself (literally, spaces ignored) or, failing
+// that, its number in the list (counted from 1). -1 when it names none of them.
+function fillValueIndex(named, values) {
+  const text = String(named ?? '').replace(/\s+/gu, '');
+  const byValue = values.findIndex(
+    (entry) => String(entry?.value ?? '').replace(/\s+/gu, '') === text
+  );
+  if (byValue >= 0 && text) return byValue;
+  const number = Number(named);
+  return Number.isInteger(number) && number >= 1 && number <= values.length ? number - 1 : -1;
+}
+
 // Fields the model assigned a case value to: on screen, a valid value number, one per field.
 function interpretFields(data, screen, mode, request) {
-  const count = Math.min((request.values || []).length, MAX_FILL_VALUES);
+  const values = (request.values || []).slice(0, MAX_FILL_VALUES);
   const seen = new Set();
   const fields = [];
   for (const field of Array.isArray(data.fields) ? data.fields.slice(0, MAX_FILL_VALUES) : []) {
     const point = pointFromModel(field?.point ?? [field?.x, field?.y], screen, mode);
-    const value = Number(field?.value);
-    if (!point || !Number.isInteger(value) || value < 1 || value > count) continue;
+    const value = fillValueIndex(field?.value, values);
+    if (!point || value < 0) continue;
     const key = `${Math.round(point.x / 8)}:${Math.round(point.y / 8)}`;
     if (seen.has(key)) continue;
     seen.add(key);
     fields.push({
       label: clip(field.label, MAX_LABEL),
       point,
-      value: value - 1,
+      value,
       filled: field.filled === true,
     });
   }

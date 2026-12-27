@@ -212,11 +212,12 @@ describe('companion screen interpretation', () => {
       'fill_fields',
       JSON.stringify({
         fields: [
-          { label: 'MaLo', point: [400, 160], value: 1, filled: false },
+          { label: 'MaLo', point: [400, 160], value: '504 1234 5678', filled: false },
           { label: 'Referenz', point: [400, 200], value: 2, filled: true },
           // Same field twice, an unknown value number, a point off screen: dropped.
           { label: 'MaLo', point: [401, 161], value: 1 },
           { label: 'Kunde', point: [400, 240], value: 3 },
+          { label: 'Name', point: [400, 280], value: 'Meier' },
           { label: 'Weit weg', point: [5000, 10], value: 1 },
         ],
       }),
