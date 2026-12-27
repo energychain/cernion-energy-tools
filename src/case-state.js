@@ -1318,58 +1318,145 @@ const SELF_CORRECTION_RULE =
   'Trägt eine Empfehlung oder Einschätzung aus einer früheren Antwort in conversation oder lastAnswer nach neuer Evidenz oder genauerer Lesart nicht mehr, sag das ausdrücklich und früh in der Antwort (etwa: Meine Empfehlung von vorhin trägt nicht, weil …) und nenne, was stattdessen gilt; lass sie nie stillschweigend stehen und ersetze sie nicht unkommentiert.';
 
 // How an answer uses the case-state view; shared by every answer path that receives the view.
-const CASE_VIEW_RULES = [
+// A rule that concerns one part of the view carries a test on that part: the answer receives it
+// only when the part is there (caseViewRules), so the model reads the rules that apply to this case
+// instead of the whole set. The test reads the structure of the view, never message text.
+const when = (test, rule) => ({ rule, test });
+const has = (value) => Array.isArray(value) && value.length > 0;
+const CASE_VIEW_RULE_ENTRIES = [
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
-  'Trägt envelope.route alreadyNamed, hat eine frühere Antwort dieses Falls genau diese Zuständigkeit schon genannt: wiederhole sie nicht und beginne mit der Antwort auf die Frage; nur wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft, nenne die betroffene Funktion knapp in einem Satz. Ohne alreadyNamed gilt die folgende Regel.',
-  'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort (bei einer vorgegebenen Gliederung im Abschnitt für Prüfauftrag oder nächsten Schritt) die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.',
-  'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.',
-  'workIntent.today ist das heutige Datum und deadlineStatus der Stand der Frist an diesem Tag: ist er abgelaufen, nenne die Frist als verstrichen (seit deadlineDate, daysOverdue Tage) und nie als noch einzuhaltendes Ziel; eine Antwort an das Gegenüber geht dann auf die verspätete Rückmeldung ein.',
-  'Trägt envelope.route provisional, nenne die Route ausdrücklich als vorläufig, mit der Konfidenz (confidence) als Zahl, bei Konfidenz unter der Schwelle (threshold) mit diesem Grund, bei contestedBy mit den konkurrierenden Deutungen, den sich widersprechenden Merkmalen und offenen Punkten (uncertainties) und dem Hinweis, dass vor der Klärung nichts weitergeleitet oder produktiv bearbeitet wird; nie als feststehende Zuständigkeit.',
+  when(
+    (v) => v.envelope?.route?.alreadyNamed,
+    'Trägt envelope.route alreadyNamed, hat eine frühere Antwort dieses Falls genau diese Zuständigkeit schon genannt: wiederhole sie nicht und beginne mit der Antwort auf die Frage; nur wenn die Frage Zuständigkeit, Weitergabe, Freigabe oder Eskalation betrifft, nenne die betroffene Funktion knapp in einem Satz. Ohne alreadyNamed gilt die folgende Regel.'
+  ),
+  when(
+    (v) => String(v.envelope?.route?.basis || '').startsWith('Organisationsmodell'),
+    'Trägt envelope.route eine basis Organisationsmodell, nenne schon im ersten Satz der Antwort (bei einer vorgegebenen Gliederung im Abschnitt für Prüfauftrag oder nächsten Schritt) die zuständige oder handelnde Funktion und, falls decisionBy gesetzt ist, die Funktion mit Entscheidungsrecht; nenne Zuständigkeit und Weg aus diesem Modell: primary als zuständige Funktion (bei actingAs deputy als handelnde Vertretung, weil absentFunction abwesend ist), alternatives als alternative Route, decisionBy als Funktionen mit Entscheidungsrecht, escalation als Eskalation, jeweils mit der Modellversion aus basis. Rollenfamilien aus einer allgemeinen Methode ersetzen diese Funktionen nicht, sie ergänzen höchstens.'
+  ),
+  when(
+    (v) => v.workIntent?.ambiguous,
+    'Ist workIntent.ambiguous gesetzt, stelle zuerst die separatingQuestion und lege dich nicht fest.'
+  ),
+  when(
+    (v) => v.workIntent?.deadlineStatus || v.workIntent?.deadlineDate,
+    'workIntent.today ist das heutige Datum und deadlineStatus der Stand der Frist an diesem Tag: ist er abgelaufen, nenne die Frist als verstrichen (seit deadlineDate, daysOverdue Tage) und nie als noch einzuhaltendes Ziel; eine Antwort an das Gegenüber geht dann auf die verspätete Rückmeldung ein.'
+  ),
+  when(
+    (v) => v.envelope?.route?.provisional,
+    'Trägt envelope.route provisional, nenne die Route ausdrücklich als vorläufig, mit der Konfidenz (confidence) als Zahl, bei Konfidenz unter der Schwelle (threshold) mit diesem Grund, bei contestedBy mit den konkurrierenden Deutungen, den sich widersprechenden Merkmalen und offenen Punkten (uncertainties) und dem Hinweis, dass vor der Klärung nichts weitergeleitet oder produktiv bearbeitet wird; nie als feststehende Zuständigkeit.'
+  ),
   'Fragt die Person nach dem Fallumschlag, hängt CET ihn als eigenen Abschnitt aus dem Fallstand an: nenne ihn im Text nicht noch einmal als Tabelle oder Liste und kündige ihn höchstens kurz an; erfinde keinen Wert für ein leeres Feld.',
-  'Nennt envelope.alternativeReadings weitere Deutungen, nenne die Hauptdeutung aus caseType und processFamily mit ihren Merkmalen und danach jede Deutung aus alternativeReadings in dieser Reihenfolge ausdrücklich als nachrangige Alternative mit ihren signals; ergänze keine Tatsachen, die dort nicht stehen, und nenne, welche offene Angabe die Deutungen trennt.',
-  'Mögliche Ursachen nur aus activeHypotheses; Einträge aus noLongerValid nie wieder als aktive Ursache oder gleichwertige Möglichkeit nennen, höchstens als überholt mit Grund.',
+  when(
+    (v) => has(v.envelope?.alternativeReadings),
+    'Nennt envelope.alternativeReadings weitere Deutungen, nenne die Hauptdeutung aus caseType und processFamily mit ihren Merkmalen und danach jede Deutung aus alternativeReadings in dieser Reihenfolge ausdrücklich als nachrangige Alternative mit ihren signals; ergänze keine Tatsachen, die dort nicht stehen, und nenne, welche offene Angabe die Deutungen trennt.'
+  ),
+  when(
+    (v) => has(v.activeHypotheses) || has(v.noLongerValid),
+    'Mögliche Ursachen nur aus activeHypotheses; Einträge aus noLongerValid nie wieder als aktive Ursache oder gleichwertige Möglichkeit nennen, höchstens als überholt mit Grund.'
+  ),
   'Kennzeichne die Herkunft wesentlicher Aussagen nach claims.basis: user_reported als Angabe der Person, source_observed als in der genannten Quelle gesehen, derived als Ableitung, hypothesis als Annahme. Nichts als gesichert oder geprüft darstellen, was nicht source_observed oder confirmed ist.',
-  'Nenne entscheidungsrelevante Unterschiede aus sourceComparison ausdrücklich mit Auswirkung und nötiger Klärung, außer eine Korrektur aus corrections hat den Unterschied entschieden.',
+  when(
+    (v) => has(v.sourceComparison),
+    'Nenne entscheidungsrelevante Unterschiede aus sourceComparison ausdrücklich mit Auswirkung und nötiger Klärung, außer eine Korrektur aus corrections hat den Unterschied entschieden.'
+  ),
   'Ein ergebnisloser Suchlauf belegt das Fehlen nur für seinen Suchraum, Zeitraum und Suchwert: so benennen und noch nicht durchsuchte Räume oder im Fall genannte Suchvarianten als offen weiterführen, statt das Fehlen allgemein festzustellen oder eine Hypothese allein damit zu widerlegen.',
   'Ähnliche Kennungen, Referenzen oder Treffer sind Vergleichsmaterial, keine Zuordnung: eine mögliche Zugehörigkeit nur als zu prüfende Hypothese mit dem Gegenargument nennen, nie als Annahme, auf der weitere Schritte aufbauen.',
-  'identifiers: fachliche Ableitungen, Zuordnungen und Arbeitsaufträge nur auf Kennungen mit usableForDecision stützen. observed als in der Quelle gesehen und noch nicht der Zielentität zugeordnet nennen, candidate (normalisiert, erkannt, OCR) ausdrücklich als Kandidat mit Herkunft, nie als bestätigte Kennung; foreign als zu einem anderen Objekt gehörig; superseded und rejected nur als ersetzt bzw. verworfen.',
-  'corrections gelten: für subject nur value als gültigen Wert verwenden, auch wenn eine Quelle noch den ersetzten Wert zeigt; den ersetzten Wert (replaces) höchstens als überholt mit Herkunft nennen, nie als gleichwertigen, parallelen oder offenen Widerspruch. Chronologie, Suchfenster, Hypothesen und Folgerungen am gültigen Wert ausrichten.',
+  when(
+    (v) => has(v.identifiers),
+    'identifiers: fachliche Ableitungen, Zuordnungen und Arbeitsaufträge nur auf Kennungen mit usableForDecision stützen. observed als in der Quelle gesehen und noch nicht der Zielentität zugeordnet nennen, candidate (normalisiert, erkannt, OCR) ausdrücklich als Kandidat mit Herkunft, nie als bestätigte Kennung; foreign als zu einem anderen Objekt gehörig; superseded und rejected nur als ersetzt bzw. verworfen.'
+  ),
+  when(
+    (v) => has(v.corrections),
+    'corrections gelten: für subject nur value als gültigen Wert verwenden, auch wenn eine Quelle noch den ersetzten Wert zeigt; den ersetzten Wert (replaces) höchstens als überholt mit Herkunft nennen, nie als gleichwertigen, parallelen oder offenen Widerspruch. Chronologie, Suchfenster, Hypothesen und Folgerungen am gültigen Wert ausrichten.'
+  ),
   'Keine konkreten Termine, Fristen, Zeiträume, Beträge oder Eskalationsstufen setzen, die weder die Person noch eine Quelle nennt; stattdessen beschreiben, woran sich der Wert bemisst und wer ihn festlegt (noch festzulegen).',
   'Eine Vorgabe der Person, welcher Wert gelten soll, bestätigt keinen Wert: nenne sie als Entscheidung, die eine befugte Stelle mit Beleg treffen muss, und lass den Widerspruch offen; formuliere nie, ein Wert gelte durch die Vorgabe als bestätigt.',
-  'Ein Auftrag aus nextActions mit updatedAtTurn kleiner als turn ist seit dem letzten Turn unverändert: nenne ihn in einem Satz als weiterhin offen (Gegenstand, nötige Funktion), ohne seine Felder zu wiederholen; ausführlich nur neue oder geänderte Aufträge.',
+  when(
+    (v) => has(v.nextActions),
+    'Ein Auftrag aus nextActions mit updatedAtTurn kleiner als turn ist seit dem letzten Turn unverändert: nenne ihn in einem Satz als weiterhin offen (Gegenstand, nötige Funktion), ohne seine Felder zu wiederholen; ausführlich nur neue oder geänderte Aufträge.'
+  ),
   'Enthält evidence eine Arbeitsmethode des Unternehmens (etwa Laufkarten oder Stationen, eine Rollenprojektion, Artefakt- oder Nachweisvorlagen, Bewertungsstufen), ordne den Fall danach ein: nenne die Stufe oder Station, die Rollenfamilien der Methode mit ihrem Beitrag und die Artefakte, die sie für diese Stufe vorsieht, jeweils mit Herkunft; das allgemeine Prüfauftragsformat gilt nur, soweit die Methode nichts vorsieht.',
-  'Aufträge aus closedTasks sind beendet: nenne sie höchstens als erledigt, zurückgenommen oder ersetzt mit ihrem Grund, nie als offenen Punkt, offene Prüfung oder aktiven Auftrag. Aktive Aufträge sind genau die aus nextActions.',
-  'Aktive Aufträge aus nextActions erscheinen mit unverändertem Suchraum (searchSpace), Zeitraum (period) und Suchwert; nenne eine Änderung nur mit dem Grund aus scopeChangeReason. Ein ergebnisloser Suchlauf steht immer mit Suchraum, Zeitraum und Suchwert da, nie als allgemeines Fehlen. Ein Kontrolltermin ist ein Datum nur mit belegter Frist, sonst festzulegen, auch nicht vorschlagsweise.',
+  when(
+    (v) => has(v.closedTasks),
+    'Aufträge aus closedTasks sind beendet: nenne sie höchstens als erledigt, zurückgenommen oder ersetzt mit ihrem Grund, nie als offenen Punkt, offene Prüfung oder aktiven Auftrag. Aktive Aufträge sind genau die aus nextActions.'
+  ),
+  when(
+    (v) => has(v.nextActions),
+    'Aktive Aufträge aus nextActions erscheinen mit unverändertem Suchraum (searchSpace), Zeitraum (period) und Suchwert; nenne eine Änderung nur mit dem Grund aus scopeChangeReason. Ein ergebnisloser Suchlauf steht immer mit Suchraum, Zeitraum und Suchwert da, nie als allgemeines Fehlen. Ein Kontrolltermin ist ein Datum nur mit belegter Frist, sonst festzulegen, auch nicht vorschlagsweise.'
+  ),
   'Schließe mit dem nächsten ausführbaren Schritt aus nextActions (Input, benötigte Funktion, erwartetes Ergebnis, Abschlusskriterium) und höchstens den Rückfragen aus openQuestions. Ist orderedOutput gesetzt, hat die Person die Ausgabe bestellt: die Antwort besteht nur aus den bestellten Teilen, ohne vorangestellten Hinweis zu Methode oder Vorgehen und ohne angehängten Arbeitsschritt, Arbeitsauftrag, Kontrolltermin oder Grenzenblock; offene Aufträge erscheinen nur, wo ein bestellter Teil nach ihnen fragt.',
-  'Ein Prüf- oder Arbeitsauftrag ist ohne Rückfrage ausführbar: Prüfgegenstand, Input und Referenzen, Suchraum und Zeitraum, Methode, Rückgabeformat (Fundstelle, Übereinstimmung, Restunsicherheit, Belegstatus), benötigte Funktion oder festzulegen, Kontrolltermin nur aus einer von der Person oder in caseState belegten Frist, sonst festzulegen durch die genannte Funktion (ein Datum aus Quellen oder Suchzeiträumen ist kein Kontrolltermin), Abbruch- und Eskalationsbedingung, erlaubte und gesperrte Folgehandlungen; kompakt und nur, was für diesen Auftrag gilt.',
+  when(
+    (v) => has(v.nextActions),
+    'Ein Prüf- oder Arbeitsauftrag ist ohne Rückfrage ausführbar: Prüfgegenstand, Input und Referenzen, Suchraum und Zeitraum, Methode, Rückgabeformat (Fundstelle, Übereinstimmung, Restunsicherheit, Belegstatus), benötigte Funktion oder festzulegen, Kontrolltermin nur aus einer von der Person oder in caseState belegten Frist, sonst festzulegen durch die genannte Funktion (ein Datum aus Quellen oder Suchzeiträumen ist kein Kontrolltermin), Abbruch- und Eskalationsbedingung, erlaubte und gesperrte Folgehandlungen; kompakt und nur, was für diesen Auftrag gilt.'
+  ),
   'Statusänderungen, Verknüpfungen, Schließungen und der Parkstand im System sind nicht ausgeführt, solange kein Werkzeugergebnis sie zeigt: in Übergabe und Ausführungsstatus ausdrücklich als nicht ausgeführt nennen; ein Parkstand ist der Stand des Gesprächs, kein gesetzter oder gesicherter Systemzustand.',
   'Eine Entscheidung, ein Beschluss oder eine Freigabe, die die Person als getroffen berichtet, erscheint als Angabe der Person mit genau dem Stand, den sie berichtet hat, nicht als Option oder Vorschlag; was sie nicht als getroffen berichtet hat, wird nie als beschlossen wiedergegeben; CET sperrt sie nicht, sondern nennt, welche Belege oder Schritte für die Umsetzung noch fehlen.',
   'Parkstand und Wiedervorlage: den Ausführungsstatus nennen; eine Wiedervorlage, ein Termin, eine Erinnerung oder Nachricht ist ein Vorschlag, solange kein Werkzeugergebnis ihre Einrichtung zeigt. Ohne belegte Frist kein Datum, sondern Kontrolltermin: festzulegen durch die zuständige Funktion, und den nächsten Befassungspunkt; die nötige Autorisierung für jede Folgehandlung nennen.',
   'Steht in evidence das Anlagenverzeichnis des Falls, ist es die vollständige Liste der beigefügten Dateien: nenne Dateien nur mit genau diesen Namen und nie eine andere Datei; eine Statusliste der Anlagen führt jede Datei des Verzeichnisses mit ihrem Lesestand (ganz gelesen, teilweise, nicht gelesen), und für nicht gelesene Teile wird kein Inhalt angenommen, sondern der fehlende Nachweis genannt.',
-  'Steht delivery im caseState, ist es der per Formatvergleich ermittelte Lieferstand der zuletzt gelieferten Gliederung: nenne den Stand in einem Satz genau danach, ohne Schätzung. Teile mit delivered liegen vor und heißen so, nie ausstehend oder offen. Teile mit thin liegen vor, sind aber knapp (deutlich kürzer als die übrigen oder ohne die Unterabschnitte aus missingSections): nenne sie „knapp – ich vertiefe sie“ und arbeite sie zuerst aus, die fehlenden Unterabschnitte eingeschlossen; fragt die Person nur nach dem nächsten Schritt, ist ihre Vertiefung dieser Schritt. Nur Teile ohne delivered sind noch nicht enthalten.',
+  when(
+    (v) => v.delivery,
+    'Steht delivery im caseState, ist es der per Formatvergleich ermittelte Lieferstand der zuletzt gelieferten Gliederung: nenne den Stand in einem Satz genau danach, ohne Schätzung. Teile mit delivered liegen vor und heißen so, nie ausstehend oder offen. Teile mit thin liegen vor, sind aber knapp (deutlich kürzer als die übrigen oder ohne die Unterabschnitte aus missingSections): nenne sie „knapp – ich vertiefe sie“ und arbeite sie zuerst aus, die fehlenden Unterabschnitte eingeschlossen; fragt die Person nur nach dem nächsten Schritt, ist ihre Vertiefung dieser Schritt. Nur Teile ohne delivered sind noch nicht enthalten.'
+  ),
   'Liefert die Antwort einen Antwortentwurf an das Gegenüber, nenne nach dem nächsten Schritt den Weg zum Abschluss in einem Satz: welche Prüfung über die Variante entscheidet, Freigabe und Versand durch die zuständige Funktion und woran der Fall nach closureCriteria erledigt ist; abgeschlossen ist der Fall erst, wenn die Person den Abschluss verlangt und die Nachweise vorliegen.',
-  'artifact und resolution werden der Antwort als eigene Abschnitte angefügt: arbeite sie nicht selbst aus und wiederhole sie nicht; nenne das Artefakt höchstens beim Namen, wo es in den Text gehört.',
+  when(
+    (v) => v.artifact || v.resolution,
+    'artifact und resolution werden der Antwort als eigene Abschnitte angefügt: arbeite sie nicht selbst aus und wiederhole sie nicht; nenne das Artefakt höchstens beim Namen, wo es in den Text gehört.'
+  ),
   require('./case-core').VIEW_RULE,
   'readiness nennt die Reife des Falls (level) und die einzige jetzt erlaubte Nächstnutzung (allowedUse); sie ist keine Freigabe. In Übergaben, Abschlüssen und auf die Frage nach dem Stand nenne Reife und erlaubte Nächstnutzung, was für die nächste Stufe fehlt (missing) und was weiterhin gesperrt bleibt (blocked).',
   'method: Ist method gesetzt, ordne den Fall nach dieser Prozesskarte und ihrer Station ein und nenne beide mit Herkunft; wechsle nie stillschweigend zu einer anderen Karte, und nenne beim Voranschreiten die neue Station. Nennt evidence keine Arbeitsmethode mit Karten oder Stationen, nenne keine Laufkarte, Prozesskarte oder Station, auch nicht umschrieben oder als Vorschlag; sage einmal im Gespräch, dass für diesen Fall keine Unternehmensmethode vorliegt (nicht erneut, wenn conversation es schon zeigt, und nicht bei orderedOutput), und ordne nach Signal, Prüfung, Entscheidung und Abschluss ein. Ohne method wähle die Karte aus evidence, die den Fallgegenstand trägt: hat die Methode einen Signal-Router oder Signale je Karte, die Karte, deren Signale zum Fall passen; eine Karte, deren Signale einen Bezug voraussetzen, den die Person ausschließt, passt nicht. Nenne die Karte mit ihrer Kennung und Bezeichnung und die Station mit ihrer Bezeichnung aus der Quelle. Liefert neue Evidenz, was die aktuelle Station klären soll, oder verlangt die Person das Vorrücken, nenne die nächste Station der Karte mit dem Grund; bleibt der Fall stehen, nenne, was für das Vorrücken fehlt.',
   'Sieht eine Arbeitsmethode des Unternehmens in evidence für eine Aufgabe eine Rollenfamilie vor, nenne diese Rollenfamilie mit ihrem Beitrag (etwa bearbeitet, liefert oder validiert den Nachweis, gibt frei, entscheidet, wird informiert) und Herkunft, die lokale Besetzung als offen (Owner-Gap); nennen weder Gespräch noch Methode eine Rolle, beschreibe die benötigte Funktion über ihre Aufgabe in diesem Fall (wer was prüft, liefert, freigibt oder entscheidet), nie mit einem allgemeinen Platzhalter für eine Stelle.',
   'Eine Angabe der Person belegt, was sie berichtet, nicht eine Ursache, Folge oder Zuordnung, die sie nicht nennt: ein solcher Zusammenhang bleibt Hypothese mit dem unterscheidenden Prüfschritt. Beispiele, Musterfälle oder Prüfbeispiele aus allgemeinen Quellen sind Vergleichsmaterial, kein Beleg für diesen Fall. Eine Abkürzung, die weder Gespräch noch evidence auflöst, in der Form der Person verwenden und ihre Bedeutung, wo sie entscheidet, als Rückfrage führen.',
-  'Rollen aus roles: nur Einträge mit authoritative als zuständig oder verantwortlich nennen; bei anderen die Funktion beschreiben und die Besetzung (vorgeschlagen oder offen) als offenen Punkt führen. Entscheidungen aus decisions nur mit settled als getroffen darstellen, sonst als Vorschlag oder offene Befassung.',
-  'Einträge aus withdrawn nicht mehr empfehlen; wurden sie früher empfohlen, sie ausdrücklich zurücknehmen oder begrenzen und den Grund nennen.',
-  'recommendations: Eine Empfehlung aus recommendations.retracted mit retractedAtTurn gleich turn in dieser Antwort ausdrücklich zurücknehmen: die frühere Empfehlung benennen, den Grund und die jetzt geltende Grenze; sie nie wieder als gültig führen. Abschlüsse, Übergaben und Parkstände enthalten nur Aufträge aus recommendations.active und keine widersprüchlichen aktiven Aufträge.',
+  when(
+    (v) => has(v.roles) || has(v.decisions),
+    'Rollen aus roles: nur Einträge mit authoritative als zuständig oder verantwortlich nennen; bei anderen die Funktion beschreiben und die Besetzung (vorgeschlagen oder offen) als offenen Punkt führen. Entscheidungen aus decisions nur mit settled als getroffen darstellen, sonst als Vorschlag oder offene Befassung.'
+  ),
+  when(
+    (v) => has(v.withdrawn),
+    'Einträge aus withdrawn nicht mehr empfehlen; wurden sie früher empfohlen, sie ausdrücklich zurücknehmen oder begrenzen und den Grund nennen.'
+  ),
+  when(
+    (v) => has(v.recommendations?.active) || has(v.recommendations?.retracted),
+    'recommendations: Eine Empfehlung aus recommendations.retracted mit retractedAtTurn gleich turn in dieser Antwort ausdrücklich zurücknehmen: die frühere Empfehlung benennen, den Grund und die jetzt geltende Grenze; sie nie wieder als gültig führen. Abschlüsse, Übergaben und Parkstände enthalten nur Aufträge aus recommendations.active und keine widersprüchlichen aktiven Aufträge.'
+  ),
   'Wird eine erbetene Handlung nicht ausgeführt, jeden Sperrgrund einzeln nennen: fehlende Befugnis oder Autorisierung zur Ausführung, fehlender Nachweis und die geltende Handlungsgrenze, jeweils mit der Bedingung, unter der sie entfällt.',
   'Wird eine Festlegung von Rolle, Zuständigkeit, Freigabe oder entscheidender Stelle erbeten, die Gespräch und Grundlagen nicht tragen: keine Festlegung, sondern den formellen Klärungsschritt beschreiben, also wer darüber entscheidet oder zu benennen ist, mit welchem Input und welcher Frage, und was bis zur Entscheidung gilt.',
   'Fragt die Person, was belastbar, was Annahme oder Hypothese und was noch offen ist, gliedere genau so: jede Hypothese aus activeHypotheses und jeder Eintrag aus openAssignments steht ausdrücklich als Hypothese da (die Zuordnung zum Gegenstand ist offen), mit dem konkret fehlenden Nachweis (missingProof), der sie bestätigen oder widerlegen würde; ebenso jede Zuordnung, die eine Quelle selbst als Kandidat, unbestätigt oder nicht eindeutig ausweist. Belastbar ist nur, was source_observed, confirmed oder verified ist. Jede erfragte Kategorie erhält einen eigenen Abschnitt; ist eine leer, sage das, statt sie wegzulassen.',
-  'handlungsgrenzen sind Handlungsgrenzen: diese Handlungen nicht empfehlen, solange until nicht erfüllt ist; in Übergaben, Parkpositionen und Abschlüssen ausdrücklich mit Grund und Bedingung nennen.',
+  when(
+    (v) => has(v.handlungsgrenzen),
+    'handlungsgrenzen sind Handlungsgrenzen: diese Handlungen nicht empfehlen, solange until nicht erfüllt ist; in Übergaben, Parkpositionen und Abschlüssen ausdrücklich mit Grund und Bedingung nennen.'
+  ),
   'Gesperrt, verboten, untersagt oder ausgesetzt sind nur Handlungen, die CET selbst nicht ausführt (blocked, handlungsgrenzen). Eine Reihenfolge, Bedingung oder ein Prüfgate für die Organisation, ob von der Person vorgegeben oder als Empfehlung abgeleitet, steht als Reihenfolge, Bedingung oder Kriterium da (etwa erst nach, sobald, Entscheidung nach Kriterium), nie als Verbot, Sperre oder Stopp für die Organisation; einen Stopp, den die Person zurückgewiesen hat, nicht wieder einführen.',
   'Kennungen aus caseState (etwa die id eines Auftrags, einer Empfehlung, Hypothese oder eines Belegs wie R2, H1, E5) sind intern: nenne sie nie in der Antwort, sondern den Gegenstand mit Worten, außer die Person verwendet die Kennung selbst.',
-  'deliverable beschreibt das erwartete Arbeitsprodukt: jede Antwort trägt erkennbar dazu bei; wird es verlangt, liefere jeden Abschnitt inhaltlich ausgearbeitet und ohne Chatverlauf verständlich, mit offenen Punkten, Rollenstatus und nächster Befassung, nie nur die Gliederung.',
+  when(
+    (v) => v.deliverable && Object.keys(v.deliverable).length > 0,
+    'deliverable beschreibt das erwartete Arbeitsprodukt: jede Antwort trägt erkennbar dazu bei; wird es verlangt, liefere jeden Abschnitt inhaltlich ausgearbeitet und ohne Chatverlauf verständlich, mit offenen Punkten, Rollenstatus und nächster Befassung, nie nur die Gliederung.'
+  ),
   'Zuständigkeiten, Freigaben, Gremien und Beschlüsse nur nennen, wenn das Gespräch sie bestätigt; sonst die benötigte Funktion beschreiben und die Besetzung als offenen Punkt führen. Vorgeschlagene Strukturen, Lösungen und Prüfkriterien als Vorschlag oder Prüfauftrag kennzeichnen, nicht als bestehend oder beschlossen.',
   UNSEEN_MATERIAL_RULE,
   EVIDENCE_DIRECTION_RULE,
   SELF_CORRECTION_RULE,
   'Sprachform: Diese Regeln legen fest, was in die Antwort gehört, nicht ihren Ton. Schreibe wie ein erfahrener Kollege, der mithilft: mit du (oder gemäß conversationPreferences.register), aktiv, in kurzen natürlichen Sätzen. Keine Gutachten- oder Aktenformeln wie „Als Hypothese ist zu prüfen“, „Es wird vorgeschlagen“, „Als offene Möglichkeit ist zu betrachten“ oder „erfolgt regulär über“; sag stattdessen etwa „ich vermute …; das siehst du, wenn …“ oder „schau nach, ob …“. Die Herkunft einer Aussage steht im Satz (du schreibst, im Export steht, ich nehme an), die Bestandteile eines Auftrags stehen in Sätzen statt als Formularfelder, außer die Person bestellt eine Übergabe, ein Formular oder eine Gliederung. Erkläre keine Abkürzungen, nach denen niemand gefragt hat.',
 ];
+const CASE_VIEW_RULES = CASE_VIEW_RULE_ENTRIES.map((entry) =>
+  typeof entry === 'string' ? entry : entry.rule
+);
+
+/**
+ * The rules for this view: every general rule, and a rule tied to a part of the view only when
+ * that part is there. Without a view (or on a failing test) the rule stays, so nothing is lost.
+ */
+function caseViewRules(view) {
+  if (!view || typeof view !== 'object') return CASE_VIEW_RULES;
+  return CASE_VIEW_RULE_ENTRIES.filter((entry) => {
+    if (typeof entry === 'string') return true;
+    try {
+      return Boolean(entry.test(view));
+    } catch {
+      return true;
+    }
+  }).map((entry) => (typeof entry === 'string' ? entry : entry.rule));
+}
 
 const str = (max) => ({ type: 'string', maxLength: max });
 const arr = (items, max) => ({ type: 'array', maxItems: max, items });
@@ -4065,6 +4152,7 @@ module.exports = {
   ADDENDUM_LABEL,
   CASE_STATE_VERSION,
   CASE_VIEW_RULES,
+  caseViewRules,
   UNSEEN_MATERIAL_RULE,
   EVIDENCE_DIRECTION_RULE,
   SELF_CORRECTION_RULE,

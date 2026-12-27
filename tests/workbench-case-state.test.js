@@ -114,11 +114,15 @@ test('the answer receives the case-state view and its rules', async () => {
       draft: [],
     })
   );
-  const caseView = { workIntent: { task: 'Abweichung einordnen' }, activeHypotheses: [] };
+  const caseView = {
+    workIntent: { task: 'Abweichung einordnen' },
+    activeHypotheses: [{ id: 'H1', statement: 'Verwechslung', status: 'open' }],
+  };
   await understanding.answer({ situation, retrieval: { evidence: [] }, caseView });
   const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
   expect(prompt.caseState).toEqual(caseView);
   expect(prompt.caseStateRules.join(' ')).toContain('noLongerValid');
+  expect(prompt.caseStateRules.join(' ')).not.toContain('Steht delivery im caseState');
   llm.generateText.mockResolvedValueOnce(
     JSON.stringify({ expectation: [], interpretation: [claim('x')], nextSteps: [], draft: [] })
   );
@@ -462,4 +466,25 @@ test('a fallback answer is not revised by the case review', async () => {
     { evidence: [], claims: [], hypothesisUpdates: [] }
   );
   await expect(workbenchCaseState.reviewTurnReply(reply, state, {})).resolves.toBe(reply);
+});
+
+test('a rule tied to a part of the case view is sent only when that part is there', () => {
+  const {
+    CASE_VIEW_RULES,
+    caseViewRules,
+    caseStateView,
+    createCaseState,
+  } = require('../src/case-state');
+  const general = caseViewRules({});
+  expect(general.length).toBeLessThan(CASE_VIEW_RULES.length);
+  expect(general.join(' ')).not.toContain('envelope.route provisional');
+  expect(general.join(' ')).toContain('Sprachform');
+  const provisional = caseViewRules({ envelope: { route: { provisional: true } } });
+  expect(provisional.join(' ')).toContain('envelope.route provisional');
+  expect(caseViewRules({ delivery: { parts: [] } }).join(' ')).toContain('Steht delivery');
+  // Without a view every rule stays.
+  expect(caseViewRules(null)).toEqual(CASE_VIEW_RULES);
+  // An empty case gets clearly fewer rules than the whole set.
+  const empty = caseViewRules(caseStateView(createCaseState())).join('\n').length;
+  expect(empty).toBeLessThan(CASE_VIEW_RULES.join('\n').length * 0.7);
 });
