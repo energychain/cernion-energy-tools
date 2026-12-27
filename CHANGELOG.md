@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Hinweis auf eine eskalierte Freigabe nennt den Gegenstand
+
+- Der Hinweis „Eine Freigabe ist nach Fristablauf an deine Rolle eskaliert“ nannte als Grund den
+  Routinggrund, den jede eskalierte Freigabe gleich trägt („Entscheidung liegt laut
+  Organisationsmodell bei der genannten Funktion“). Er nennt jetzt wie die Liste „Noch offen für
+  dich“, worum es geht (Titel, Zusammenfassung oder der zu entscheidende Gegenstand); der
+  Routinggrund bleibt nur, wenn sonst nichts vorliegt. Weitergeleitete Freigaben nennen weiter den
+  Kommentar der weiterleitenden Person.
+
 ## Unreleased — Neutrale Bezeichnungen für Praxistests
 
 - Code-Kommentare, Testnamen, Validierungsdokumente und synthetische Testfragen verweisen auf

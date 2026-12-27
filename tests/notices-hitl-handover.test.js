@@ -80,6 +80,37 @@ test('escalated item is announced once to the escalation role, not to others', a
   expect((await turn('person-lead', ['ROLE_SYNTH_LEAD'], 't3')).block).toBe('');
 });
 
+test('an escalated item names what is to be decided, not the routing reason all items share', async () => {
+  items.set('item-9', {
+    id: 'item-9',
+    tenantId: 'synthetic',
+    status: 'pending',
+    responsibleRole: 'ROLE_SYNTH_TEAM',
+    requiredResolverRoles: ['ROLE_SYNTH_TEAM', 'ROLE_SYNTH_LEAD'],
+    dueAt: '2027-01-05T10:00:00.000Z',
+    payload: {
+      title: 'Synthetische Gutschrift über der Befugnisgrenze freigeben',
+      reason: 'Entscheidung liegt laut Organisationsmodell bei der genannten Funktion',
+    },
+  });
+  broker.emit('hitl.item.escalated', {
+    eventId: 'ev-9',
+    itemId: 'item-9',
+    tenantId: 'synthetic',
+    escalationLevel: 1,
+    escalationRole: 'ROLE_SYNTH_LEAD',
+    toRole: 'ROLE_SYNTH_LEAD',
+    timestamp: new Date().toISOString(),
+  });
+  await settle();
+
+  const lead = await turn('person-lead', ['ROLE_SYNTH_LEAD'], 't9');
+  expect(lead.block).toContain(
+    'eskaliert (Synthetische Gutschrift über der Befugnisgrenze freigeben)'
+  );
+  expect(lead.block).not.toContain('laut Organisationsmodell');
+});
+
 test('redirected item is announced to the new role and dropped once decided', async () => {
   items.set('item-2', {
     id: 'item-2',
