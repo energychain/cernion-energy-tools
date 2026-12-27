@@ -1768,7 +1768,7 @@ async function runContentTurn(
   scopeLap('scopeDocumentsMs');
   // The stored material (started above) is judged by the scope and the cross-case gate below,
   // never the answer itself; it answers this turn only, the stored turn keeps none of it (#1137).
-  if (storedJob) {
+  if (storedJob !== null) {
     retrieval.evidence.push(
       ...(await storedJob).map((hit) => ({
         ...hit,
