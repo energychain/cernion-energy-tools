@@ -61,13 +61,23 @@ function budgetLaps(laps) {
   return bounded;
 }
 
+// The configured budget, cut to the time the caller has left (at least one second, so a late
+// start still gets a bounded attempt instead of none).
+function cappedBudgetMs(configured, remaining) {
+  return Number.isFinite(remaining) ? Math.max(1000, Math.min(configured, remaining)) : configured;
+}
+
 /**
  * Stored tenant material as evidence for the content turn. Material of another conversation is
  * labelled with its origin, so the cross-case gate judges it like every other foreign item.
  * `laps` (optional) starts sub-laps in the turn's phaseTimes; `trace` (optional) receives the
  * source fault when the step exceeds its budget (RFP IR-005, NFR-003).
  */
-async function storedEvidence(service, ctx, { envelope, pending, meta, situation, laps, trace }) {
+async function storedEvidence(
+  service,
+  ctx,
+  { envelope, pending, meta, situation, laps, trace, budgetMs }
+) {
   if (!wantsStoredMaterial(situation)) return [];
   const safe = Object.assign(Object.create(ctx), {
     meta,
@@ -89,7 +99,7 @@ async function storedEvidence(service, ctx, { envelope, pending, meta, situation
           },
           laps: boundedLaps,
         }),
-      storedEvidenceBudgetMs(service)
+      cappedBudgetMs(storedEvidenceBudgetMs(service), budgetMs)
     );
   } catch (error) {
     boundedLaps?.expire();
@@ -120,6 +130,7 @@ module.exports = {
   conversationCoreEnabled,
   storedEvidence,
   storedEvidenceBudgetMs,
+  cappedBudgetMs,
   wantsStoredMaterial,
   budgetLaps,
 };
