@@ -2375,3 +2375,36 @@ describe('a contradiction within one evidence item', () => {
     expect(compare('agrees').contradictions).toHaveLength(0);
   });
 });
+
+describe('material the person only mentions is not quoted as read (practice test 2026-12-27)', () => {
+  const { reviewAnswer } = require('../src/case-state');
+  test('mentioned_as_read is a review kind; its replacement names the statement as the person’s', async () => {
+    const state = applyCaseUpdate(createCaseState(), {
+      workIntent: { object: 'Netzanmeldung', task: 'klären' },
+    });
+    const draft = 'Laut der abgelegten Akte ist die Anmeldung bestätigt. Prüfe die Frist.';
+    const llm = {
+      generateStructured: jest.fn(async () => ({
+        issues: [
+          {
+            kind: 'mentioned_as_read',
+            excerpt: 'Laut der abgelegten Akte ist die Anmeldung bestätigt.',
+            fix: 'als Angabe der Person',
+            replacement:
+              'Du schreibst, in deiner Akte sei die Anmeldung bestätigt; die Akte selbst sehe ich hier nicht.',
+          },
+        ],
+        revisedReply: '',
+      })),
+    };
+    const review = await reviewAnswer(draft, state, {
+      llm,
+      personMessages: ['Die Akte liegt bei mir, dort steht die Bestätigung.'],
+    });
+    expect(review.issues.map((issue) => issue.kind)).toEqual(['mentioned_as_read']);
+    expect(review.reply).toContain('die Akte selbst sehe ich hier nicht');
+    expect(review.reply).not.toContain('Laut der abgelegten Akte');
+    const prompt = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+    expect(String(prompt.instruction)).toContain('mentioned_as_read');
+  });
+});
