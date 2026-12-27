@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Turn-Protokoll nennt die offenen Rückfragen
+
+- Stellte CET in mehreren Turns dieselbe Rückfrage, war im Turn-Protokoll nicht zu sehen, warum.
+  Das Protokoll führt jetzt unter `situation.missingInformation` die offenen Fragen des Turns mit
+  ihrem festen Schlüssel, der Frage und den Merkmalen beantwortet, blockierend, entscheidend und
+  Grund (höchstens 10). So lässt sich über Turns verfolgen, ob ein Schlüssel offen geblieben ist.
+
 ## Unreleased — Hinweis auf eine eskalierte Freigabe nennt den Gegenstand
 
 - Der Hinweis „Eine Freigabe ist nach Fristablauf an deine Rolle eskaliert“ nannte als Grund den

@@ -59,6 +59,19 @@ function situationView(situation = {}) {
     hypotheses: list(situation.hypotheses)
       .map((row) => row?.id || row)
       .slice(0, 10),
+    // The open questions of the turn with their stable keys: a question asked again in later turns
+    // shows whether its key stayed unanswered (practice replay 26.12.: three turns opened with the
+    // same question, the cause was not visible).
+    missingInformation: list(situation.missingInformation)
+      .slice(0, 10)
+      .map((row) => ({
+        key: clip(row?.key, 80),
+        question: clip(row?.question, 300),
+        answered: Boolean(row?.answered),
+        blocking: Boolean(row?.blocking),
+        decisive: Boolean(row?.decisive),
+        reason: clip(row?.reason, 40),
+      })),
   };
 }
 
