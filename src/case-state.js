@@ -1306,6 +1306,17 @@ function caseStateView(state) {
 const UNSEEN_MATERIAL_RULE =
   'Eine Unterlage, Akte, Liste oder ein Export ist nur dann Quelle einer Aussage, wenn sie in evidence liegt. Nennt die Person eine solche Unterlage nur, gib deren Inhalt als ihre Angabe wieder (etwa: du schreibst, in deiner Akte steht …) und sag offen, dass du die Unterlage selbst in diesem Fall nicht siehst; schreibe nie „laut der Unterlage“ für etwas, das nur die Person berichtet.';
 
+// A log, receipt or status entry proves only the message it shows, in the direction it shows
+// (practice test 2026-12-26: the counterpart's own registration, received and acknowledged by us,
+// was offered to the counterpart as proof of our answer).
+const EVIDENCE_DIRECTION_RULE =
+  'Ein Protokoll-, Quittungs-, Versand- oder Statusbeleg beweist nur die Nachricht, die er zeigt: lies zuerst Richtung (Eingang oder Ausgang), Absender und Empfänger. Ein Eingang ist eine Nachricht des Gegenübers an uns, und seine Quittung bestätigt nur deren technischen Empfang, nicht unsere fachliche Antwort darauf. Bevor du einen Beleg als Nachweis gegenüber einem Gegenüber empfiehlst oder in einen Entwurf übernimmst, prüfe, ob er genau das zeigt, was das Gegenüber vermisst; sonst sag, was er belegt, was nicht, und welcher Beleg die eigentliche Frage beantwortet (Richtung, Absender, Empfänger, Bezug). Aussagen der eigenen Seite in früheren Nachrichten (etwa: wurde bestätigt, wurde versandt) sind Behauptungen, bis ein Beleg sie trägt.';
+
+// A later turn that overturns an earlier recommendation says so (practice test 2026-12-26: the
+// answer noticed its error but let the earlier advice stand).
+const SELF_CORRECTION_RULE =
+  'Trägt eine Empfehlung oder Einschätzung aus einer früheren Antwort in conversation oder lastAnswer nach neuer Evidenz oder genauerer Lesart nicht mehr, sag das ausdrücklich und früh in der Antwort (etwa: Meine Empfehlung von vorhin trägt nicht, weil …) und nenne, was stattdessen gilt; lass sie nie stillschweigend stehen und ersetze sie nicht unkommentiert.';
+
 // How an answer uses the case-state view; shared by every answer path that receives the view.
 // A rule that concerns one part of the view carries a test on that part: the answer receives it
 // only when the part is there (caseViewRules), so the model reads the rules that apply to this case
@@ -1448,6 +1459,8 @@ const CASE_VIEW_RULE_ENTRIES = [
   ),
   'Zuständigkeiten, Freigaben, Gremien und Beschlüsse nur nennen, wenn das Gespräch sie bestätigt; sonst die benötigte Funktion beschreiben und die Besetzung als offenen Punkt führen. Vorgeschlagene Strukturen, Lösungen und Prüfkriterien als Vorschlag oder Prüfauftrag kennzeichnen, nicht als bestehend oder beschlossen.',
   UNSEEN_MATERIAL_RULE,
+  EVIDENCE_DIRECTION_RULE,
+  SELF_CORRECTION_RULE,
   'Sprachform: Diese Regeln legen fest, was in die Antwort gehört, nicht ihren Ton. Schreibe wie ein erfahrener Kollege, der mithilft: mit du (oder gemäß conversationPreferences.register), aktiv, in kurzen natürlichen Sätzen. Keine Gutachten- oder Aktenformeln wie „Als Hypothese ist zu prüfen“, „Es wird vorgeschlagen“, „Als offene Möglichkeit ist zu betrachten“ oder „erfolgt regulär über“; sag stattdessen etwa „ich vermute …; das siehst du, wenn …“ oder „schau nach, ob …“. Die Herkunft einer Aussage steht im Satz (du schreibst, im Export steht, ich nehme an), die Bestandteile eines Auftrags stehen in Sätzen statt als Formularfelder, außer die Person bestellt eine Übergabe, ein Formular oder eine Gliederung. Erkläre keine Abkürzungen, nach denen niemand gefragt hat.',
 ];
 const CASE_VIEW_RULES = CASE_VIEW_RULE_ENTRIES.map((entry) =>
@@ -4180,6 +4193,8 @@ module.exports = {
   caseViewRules,
   knowledgeTurn,
   UNSEEN_MATERIAL_RULE,
+  EVIDENCE_DIRECTION_RULE,
+  SELF_CORRECTION_RULE,
   CASE_UPDATE_SCHEMA,
   updateSchema,
   EVIDENCE_KINDS,

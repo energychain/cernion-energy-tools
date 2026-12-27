@@ -395,6 +395,47 @@ describe('companion jobs from a case', () => {
     expect(enqueued).toHaveLength(before);
   });
 
+  test("the identifiers of one's own case come for filling fields, closed ones not", async () => {
+    caseStates[0].knownContext = {
+      situation: {
+        identifiers: [
+          { kind: 'DAR', value: 'DAR-4711' },
+          { kind: 'MaLo', value: '50412345678' },
+        ],
+      },
+    };
+    const service = broker.getLocalService('workbench');
+    service.store.getCaseState = async ({ caseId }) =>
+      caseId === 'case-9'
+        ? {
+            identifiers: [
+              {
+                kind: 'Marktlokations-ID',
+                entity: 'Anschluss',
+                observedValue: '50412345678',
+                status: 'verified',
+              },
+              {
+                kind: 'Marktlokations-ID',
+                entity: 'Nachbar',
+                observedValue: '50499999999',
+                status: 'foreign',
+              },
+            ],
+          }
+        : null;
+    const result = await broker.call('companion.caseValues', { caseId: 'case-9' }, worker());
+    expect(result).toMatchObject({ caseId: 'case-9', caseRef: 'F-9' });
+    expect(result.values).toEqual([
+      { kind: 'Marktlokations-ID', entity: 'Anschluss', value: '50412345678' },
+      { kind: 'DAR', entity: '', value: 'DAR-4711' },
+    ]);
+    await expect(
+      broker.call('companion.caseValues', { caseId: 'case-8' }, worker())
+    ).rejects.toMatchObject({ code: 404, type: 'CASE_NOT_FOUND' });
+    delete caseStates[0].knownContext;
+  });
+
   test('a hand-over tells the case chat when the case has one', async () => {
     const created = await create({ caseId: 'case-9', values: { MaLo: '50412345671' } });
     await broker.call('companion.finishJob', { jobId: created.job.id, status: 'failed' }, authed());

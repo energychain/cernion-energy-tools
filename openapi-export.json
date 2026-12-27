@@ -7310,7 +7310,7 @@
             }
           }
         },
-        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7333,7 +7333,8 @@
                       "describe_point",
                       "instruct",
                       "verify",
-                      "capture_state"
+                      "capture_state",
+                      "fill_fields"
                     ],
                     "example": "locate"
                   },
@@ -7455,6 +7456,25 @@
                   "blockOpen": {
                     "type": "boolean",
                     "description": "instruct only: a block is currently being recorded"
+                  },
+                  "values": {
+                    "type": "array",
+                    "description": "fill_fields only: values of the case (GET /cases/{caseId}/values) to assign to input fields",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "example": "Marktlokations-ID"
+                        },
+                        "entity": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -8658,6 +8678,38 @@
           }
         },
         "description": "Cases of the CET person the token was issued for that are not discarded, newest first (at most 30): case id, case number, title. The companion offers them when the person hands files over that were downloaded outside a flow."
+      }
+    },
+    "/api/companion/cases/:caseId/values": {
+      "get": {
+        "operationId": "companion_caseValues",
+        "summary": "The identifiers known in one of my cases, to fill input fields with",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Identifiers of a case of the CET person the token was issued for, as the case state holds them (kind, what they belong to, value), without closed ones (foreign, superseded, rejected). The companion offers them for input fields on screen (POST /screen/analyze with task fill_fields).",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/companion/cases/:caseId/hand-overs": {
