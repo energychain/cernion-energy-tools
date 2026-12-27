@@ -88,6 +88,30 @@ describe('stored material within its time budget (scope phase tempo)', () => {
     expect(storedEvidenceBudgetMs({}, { WORKBENCH_CONVERSATION_CORE_BUDGET_MS: 'x' })).toBe(20000);
   });
 
+  test('the budget ends with the time the turn has left, never below one second (Tempo T1)', () => {
+    const { cappedBudgetMs } = require('../src/workbench-conversation-core');
+    expect(cappedBudgetMs(20000, 7000)).toBe(7000);
+    expect(cappedBudgetMs(20000, 45000)).toBe(20000);
+    expect(cappedBudgetMs(20000, -500)).toBe(1000);
+    expect(cappedBudgetMs(20000, undefined)).toBe(20000);
+  });
+
+  test('a caller budget shorter than the configured one ends the step at the caller budget', async () => {
+    evidence.projectManifestAnswer.mockImplementation(async () => new Promise(() => {}));
+    const trace = [];
+    const started = performance.now();
+    const result = await storedEvidence(
+      { settings: { conversationCore: { budgetMs: 60000 } }, logger: { warn: jest.fn() } },
+      { call: jest.fn() },
+      args({ trace, budgetMs: 1000 })
+    );
+    expect(performance.now() - started).toBeLessThan(3000);
+    expect(result).toEqual([]);
+    expect(trace).toEqual([
+      expect.objectContaining({ source: 'stored-material', status: 'timeout' }),
+    ]);
+  });
+
   test('an exhausted budget is a timeout fault of the source, never an empty finding', async () => {
     let lateLap = null;
     evidence.projectManifestAnswer.mockImplementation(async (_ctx, _question, options) => {

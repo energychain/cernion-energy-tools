@@ -1441,6 +1441,30 @@ async function runContentTurn(
     }
   }
   if (result.primaryDomain) situation = { ...situation, primaryDomain: result.primaryDomain };
+  // Conversation core (AP2): stored material the understanding asks for is evidence of this
+  // answer. It depends only on the final situation, the message and the case state, so it starts
+  // here, beside the retrieval and the memory reads, instead of after them (Tempo T1: it waited
+  // for both and then took up to its full budget on top). Its budget ends with the time left
+  // for the turn before the answer.
+  const conversationCore = require('./workbench-conversation-core');
+  const coreMode = conversationCore.conversationCoreEnabled(p.tenantId);
+  const storedTrace = [];
+  const storedJob =
+    coreMode && !incomingDocuments
+      ? conversationCore
+          .storedEvidence(service, ctx, {
+            p,
+            envelope,
+            pending,
+            meta,
+            situation,
+            // Sub-laps of scopeCoreMs (candidates per source, resolution, scope, gate, reads).
+            laps: (start) => phaseLaps(phaseTimes, start),
+            trace: storedTrace,
+            budgetMs: started + turnBudget - answerReserve - performance.now(),
+          })
+          .catch(() => [])
+      : null;
   const prefetched = prefetchedKnowledge ? await prefetchedKnowledge : null;
   const prefetchTrace = prefetched?.trace?.find((entry) => entry.source === 'knowledge-rag');
   const knowledgeCache = prefetchTrace
@@ -1742,26 +1766,17 @@ async function runContentTurn(
   if (!incomingDocuments && !draftRequest)
     retrieval.evidence.push(...(await documentKnowledge.evidence(memoryCtx, envelope.userRequest)));
   scopeLap('scopeDocumentsMs');
-  // Conversation core (AP2): stored material the understanding asks for is evidence of this
-  // answer, judged by the scope and the cross-case gate below, never the answer itself.
-  const conversationCore = require('./workbench-conversation-core');
-  const coreMode = conversationCore.conversationCoreEnabled(p.tenantId);
-  // It answers this turn only; the stored turn keeps none of it (#1137).
-  if (coreMode && !incomingDocuments)
+  // The stored material (started above) is judged by the scope and the cross-case gate below,
+  // never the answer itself; it answers this turn only, the stored turn keeps none of it (#1137).
+  if (storedJob !== null) {
     retrieval.evidence.push(
-      ...(
-        await conversationCore.storedEvidence(service, ctx, {
-          p,
-          envelope,
-          pending,
-          meta,
-          situation,
-          // Sub-laps of scopeCoreMs (candidates per source, resolution, scope, gate, reads).
-          laps: (start) => phaseLaps(phaseTimes, start),
-          trace: retrieval.trace,
-        })
-      ).map((hit) => ({ ...hit, metadata: { ...hit.metadata, answerOnly: 'conversation-core' } }))
+      ...(await storedJob).map((hit) => ({
+        ...hit,
+        metadata: { ...hit.metadata, answerOnly: 'conversation-core' },
+      }))
     );
+    retrieval.trace.push(...storedTrace);
+  }
   scopeLap('scopeCoreMs');
   if (selfKnowledgeJob !== null) {
     const searched = await selfKnowledgeJob;
