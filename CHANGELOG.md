@@ -17,6 +17,14 @@
 - Gängige Abkürzungen von Fachbegriffen, Kundengruppen, Registern oder Organisationsteilen sowie
   Angaben aus Signaturen und Weiterleitungsvermerken gelten nicht mehr als ungeklärte Fachcodes; sie
   erzeugten Rückfragen wie „Code … kann ich nicht sicher zuordnen“.
+## Unreleased — Tempo T1: abgelegtes Material parallel abrufen
+
+- Der Abruf des abgelegten Materials (Gesprächskern) lief erst, nachdem Wissensabruf, Gedächtnis
+  und Dokumentwissen fertig waren, und durfte danach bis zu seinem vollen Budget von 20 s dauern.
+  Er hängt nur vom fertigen Lagebild, der Nachricht und dem Fallstand ab und startet jetzt neben
+  diesen Abrufen. Sein Budget endet zusätzlich mit der Zeit, die dem Turn vor der Antwort bleibt
+  (mindestens 1 s). Ergebnis, Bereichs- und Fallprüfung sowie die Quellenmeldung bei
+  Zeitüberschreitung bleiben unverändert; `scopeCoreMs` zählt nur noch die Restwartezeit.
 
 ## Unreleased — Turn-Protokoll nennt die offenen Rückfragen
 
