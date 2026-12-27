@@ -2058,6 +2058,10 @@ async function runContentTurn(
       require('./workbench-companion-turn').caseDocumentNames(service.store, p, companionCaseId),
     logger: service.logger,
   });
+  // The tenant's applications as its companion knows them: where a missing fact is found.
+  const systemMapJob = require('./workbench-system-map').systemMap(ctx, p.tenantId, {
+    logger: service.logger,
+  });
   phaseTimes.caseStateMs = Math.max(1, Math.round(performance.now() - caseStateStarted));
   const turnSkills = await skillJob;
   if (caseState) caseState = { ...caseState, activeSkills: turnSkills.active };
@@ -2231,6 +2235,7 @@ async function runContentTurn(
               }
             : null,
           skills: restricted ? [] : turnSkills.skills,
+          systemMap: restricted ? null : await systemMapJob,
           logger: service.logger,
         });
     if (!documentResult)

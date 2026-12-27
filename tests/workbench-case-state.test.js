@@ -126,6 +126,34 @@ test('the answer receives the case-state view and its rules', async () => {
   expect(JSON.parse(llm.generateText.mock.calls[1][0])).not.toHaveProperty('caseState');
 });
 
+test('the answer receives the system map with its rule, and material only mentioned is no source', async () => {
+  llm.generateText.mockResolvedValueOnce(
+    JSON.stringify({ expectation: [], interpretation: [claim('x')], nextSteps: [], draft: [] })
+  );
+  const systemMap = {
+    systems: [{ screens: ['App: Verträge Suche'], steps: [], flows: [] }],
+  };
+  await understanding.answer({
+    situation,
+    retrieval: { evidence: [] },
+    caseView: { workIntent: { task: 'Abweichung einordnen' } },
+    systemMap,
+  });
+  const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
+  expect(prompt.systemMap).toEqual(systemMap);
+  expect(prompt.systemMapRule).toContain('An einen Fall übergeben');
+  expect(prompt.materialInstruction).toContain('nur dann Quelle');
+  const rules = prompt.caseStateRules.join(' ');
+  expect(rules).toContain('Sprachform');
+  expect(rules).toContain('nur dann Quelle');
+
+  llm.generateText.mockResolvedValueOnce(
+    JSON.stringify({ expectation: [], interpretation: [claim('x')], nextSteps: [], draft: [] })
+  );
+  await understanding.answer({ situation, retrieval: { evidence: [] } });
+  expect(JSON.parse(llm.generateText.mock.calls[1][0])).not.toHaveProperty('systemMap');
+});
+
 test('review and authority gate read the company method the answer read whole, nothing else', async () => {
   const state = applyCaseUpdate(createCaseState(), emptyDelta);
   const reply = { responseText: 'Die Testprüfung liefert den Nachweis.', draft: '', questions: [] };
