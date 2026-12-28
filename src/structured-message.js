@@ -42,18 +42,21 @@ function foreignRecord(record, p, conversationId) {
 
 function originText(record) {
   const origin = record.provenance || {};
-  const day = origin.at ? new Date(origin.at).toLocaleDateString('de-DE') : '';
-  return `abgelegt von ${origin.person || origin.actorId}${day ? ` am ${day}` : ''}`;
+  const by = `abgelegt von ${origin.person || origin.actorId}`;
+  if (!origin.at) return by;
+  return `${by} am ${new Date(origin.at).toLocaleDateString('de-DE')}`;
 }
 
 // The consent answer is a fixed reply format, like the case selection ("neu", "1"): a safety
 // gate, not an interpretation of the message.
+const CONSENT_YES = new Set(['ja', 'ja bitte', 'ja heranziehen', 'heranziehen']);
+const CONSENT_NO = new Set(['nein', 'nein danke', 'nicht heranziehen']);
+
 function consentReply(question) {
-  const text = String(question)
-    .trim()
-    .replace(/[.!]+$/u, '');
-  if (/^(?:ja|ja,? bitte|ja,? heranziehen|heranziehen)$/iu.test(text)) return 'yes';
-  if (/^(?:nein|nein,? danke|nicht heranziehen)$/iu.test(text)) return 'no';
+  let text = String(question).trim().toLowerCase().replaceAll(',', '');
+  while (text.endsWith('.') || text.endsWith('!')) text = text.slice(0, -1);
+  if (CONSENT_YES.has(text)) return 'yes';
+  if (CONSENT_NO.has(text)) return 'no';
   return null;
 }
 
