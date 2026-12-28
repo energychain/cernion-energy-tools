@@ -2338,9 +2338,11 @@ module.exports = {
           // Micro-agent tier: an uploaded message or extract the dataset service read is evidence
           // of the regular answer, where the domain packs expand it (BK-01: an APERAK was answered
           // as "Bedeutung ungeklärt: ERC TZ07" by the storage receipt alone).
+          // A consent question about another person's stored message is asked as it is (S-1).
           if (
             datasetTurn.handled &&
             datasetTurn.responseText &&
+            !datasetTurn.consent &&
             require('../src/workbench-conversation-core').conversationCoreEnabled(p.tenantId) &&
             require('../src/micro-agents/orchestrator').microAgentsEnabled(p.tenantId)
           ) {
@@ -2365,13 +2367,23 @@ module.exports = {
                 datasetTurn
               );
             if (combined) return combined;
-            return require('../src/workbench-dataset-reply').datasetTurnReply(
+            const datasetReply = await require('../src/workbench-dataset-reply').datasetTurnReply(
               this,
               p,
               envelope,
               pending,
               datasetTurn
             );
+            // The shortcut answer is a chat turn like any other: it gets a transcript (S-1).
+            require('../src/turn-record').recordTurn(this, ctx, {
+              p,
+              envelope,
+              response: {
+                ...datasetReply,
+                answerStatus: datasetTurn.consent ? 'consent_question' : 'dataset_answer',
+              },
+            });
+            return datasetReply;
           }
           if (datasetTurn.documents) {
             // The attached tables leave the documents for the dataset store; in a running case
