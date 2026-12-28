@@ -28,6 +28,25 @@ const PART_PREFIX = 'cup:';
 const MAX_PART_BASE64 = 700 * 1024;
 const MAX_PARTS = 40;
 
+const MAX_VIEWS = 8;
+
+/** The distinct end states of a flow's blocks, in order (at most 8 names). */
+function flowViews(blocks = []) {
+  const names = [];
+  for (const block of blocks) {
+    const name = String(block?.end?.name || '').trim();
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names.slice(0, MAX_VIEWS);
+}
+
+/** An input name for comparison: case and whitespace ignored. */
+function inputKey(name) {
+  return String(name ?? '')
+    .replace(/\s+/gu, '')
+    .toLowerCase();
+}
+
 /** The presence document of one person's companion on one connection. */
 function presenceId(tenantId, actorId, connectionKey) {
   const hash = require('node:crypto')
@@ -205,6 +224,8 @@ module.exports = {
   MAX_PART_BASE64,
   MAX_PARTS,
   presenceId,
+  flowViews,
+  inputKey,
   partId,
   assembleParts,
   caseValues,
