@@ -100,9 +100,12 @@ function startedNote(flow, values, connected = true) {
   // Without a connected companion the person can still help at once: screenshots of the screens
   // the flow would have visited.
   const views = (flow.views || []).map((name) => `„${name}“`);
-  const shots = views.length
-    ? ` Wenn es schneller gehen soll: Schick mir Screenshots ${views.length === 1 ? 'der Ansicht' : 'der Ansichten'} ${views.join(', ')}${forValues}, dann arbeite ich gleich damit.`
-    : ' Wenn es schneller gehen soll: Schick mir Screenshots der Ansichten, die du dafür öffnen würdest, dann arbeite ich gleich damit.';
+  let shots =
+    ' Wenn es schneller gehen soll: Schick mir Screenshots der Ansichten, die du dafür öffnen würdest, dann arbeite ich gleich damit.';
+  if (views.length) {
+    const noun = views.length === 1 ? 'der Ansicht' : 'der Ansichten';
+    shots = ` Wenn es schneller gehen soll: Schick mir Screenshots ${noun} ${views.join(', ')}${forValues}, dann arbeite ich gleich damit.`;
+  }
   return `Dein Companion ist gerade nicht mit diesem System verbunden, deshalb habe ich ${what} für ihn bereitgestellt; sobald du ihn verbindest (mit deinem eigenen CET-Zugang), läuft der Ablauf an und ich melde mich hier mit den Unterlagen.${shots}`;
 }
 
