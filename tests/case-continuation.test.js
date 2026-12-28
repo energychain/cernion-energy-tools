@@ -553,12 +553,20 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     state.disposition = 'closed';
     await app.router.saveState(principal({ meta: auth() }), state);
     expect((await candidates()).items).toEqual([]);
-    const [first, second] = await Promise.all([
-      chat('parallel-a'),
-      chat('parallel-b', undefined, auth('actor-b', ['ROLE_OTHER'])),
+    const metas = [auth(), auth('actor-b', ['ROLE_OTHER'])];
+    const turns = await Promise.all([
+      chat('parallel-a', undefined, metas[0]),
+      chat('parallel-b', undefined, metas[1]),
     ]);
-    expect(first.cetCaseId).toBe(second.cetCaseId);
-    expect(first.cetCaseId).not.toBe(old.cetCaseId);
+    const opened = turns.findIndex((turn) => turn.cetCaseId);
+    const asked = 1 - opened;
+    expect(turns[opened].cetCaseId).not.toBe(old.cetCaseId);
+    // The colleague who comes second is asked before joining the case the first one opened.
+    expect(turns[asked].cetCaseId).toBeUndefined();
+    expect(turns[asked].responseText).toContain('Soll ich dort weitermachen');
+    const joined = await chat(['parallel-a', 'parallel-b'][asked], '1', metas[asked]);
+    expect(joined.cetCaseId).toBe(turns[opened].cetCaseId);
+    expect((await candidates()).items).toHaveLength(1);
   });
 
   test('unknown generic attributes do not auto-continue unrelated cases', async () => {
@@ -656,7 +664,11 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     delete legacy.caseVisibility;
     await app.router.db.put(legacy);
     const other = auth('actor-b', ['ROLE_OTHER']);
-    const result = await chat('colleague', undefined, other);
+    const question = await chat('colleague', undefined, other);
+    expect(question.cetCaseId).toBeUndefined();
+    expect(question.responseText).toContain('angelegt von actor-a');
+    expect(question.responseText).toContain('Soll ich dort weitermachen');
+    const result = await chat('colleague', '1', other);
     expect(result.cetCaseId).toBe(first.cetCaseId);
     expect(result.responseText).toContain('angelegt von actor-a');
     expect((await app.router.loadCase(principal({ meta: other }), first.cetCaseId)).actorId).toBe(

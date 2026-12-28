@@ -30,6 +30,94 @@ function referenceCandidates(question) {
   return [...candidates];
 }
 
+// A stored message another person filed in another conversation is theirs: it is read for this
+// conversation only after the person here agrees, and its origin is named (S-1, 2026-12-28: a
+// document number in a message returned a colleague's file without asking or naming its origin).
+function foreignRecord(record, p, conversationId) {
+  const origin = record.provenance || {};
+  if (origin.conversationId && origin.conversationId === conversationId) return false;
+  if (record.structured?.conversations?.includes(conversationId)) return false;
+  return Boolean(origin.actorId) && origin.actorId !== p.actorId;
+}
+
+function originText(record) {
+  const origin = record.provenance || {};
+  const day = origin.at ? new Date(origin.at).toLocaleDateString('de-DE') : '';
+  return `abgelegt von ${origin.person || origin.actorId}${day ? ` am ${day}` : ''}`;
+}
+
+// The consent answer is a fixed reply format, like the case selection ("neu", "1"): a safety
+// gate, not an interpretation of the message.
+function consentReply(question) {
+  const text = String(question)
+    .trim()
+    .replace(/[.!]+$/u, '');
+  if (/^(?:ja|ja,? bitte|ja,? heranziehen|heranziehen)$/iu.test(text)) return 'yes';
+  if (/^(?:nein|nein,? danke|nicht heranziehen)$/iu.test(text)) return 'no';
+  return null;
+}
+
+async function askForeignUse(ctx, record, conversationId, question, p) {
+  const clarification = {
+    id: `foreign-use:${conversationId}`,
+    kind: 'foreign-use',
+    conversationId,
+    question: String(question).slice(0, 4000),
+    askedBy: p.actorId,
+    at: new Date().toISOString(),
+  };
+  await ctx.call('datapoint.datasetCatalog', {
+    operation: 'put',
+    record: {
+      ...record,
+      clarifications: [
+        ...(record.clarifications || []).filter((entry) => entry.id !== clarification.id),
+        clarification,
+      ],
+    },
+  });
+  return {
+    handled: true,
+    consent: true,
+    datasetIds: [record.id],
+    selectionDatasetIds: [record.id],
+    sources: [{ source: 'dataset.query', status: 'skipped', called: false }],
+    responseText: `Zu „${record.sourceName}“ liegt eine abgelegte Nachricht vor, ${originText(record)} in einem anderen Gespräch. Soll ich sie für deine Frage heranziehen? Antworte mit „ja“ oder „nein“.`,
+  };
+}
+
+// The answer to an open consent question of this conversation: on yes the record joins the
+// conversation (with an audit entry) and the original question is answered from it.
+async function foreignUseAnswer(ctx, records, question, conversationId, p) {
+  const reply = consentReply(question);
+  const selected = ctx.params.selectionDatasetIds || [];
+  if (!reply || selected.length !== 1) return null;
+  const record = records.find((entry) => entry.id === selected[0]);
+  const open = record?.clarifications?.find(
+    (entry) => entry.kind === 'foreign-use' && entry.conversationId === conversationId
+  );
+  if (!open) return null;
+  const now = new Date().toISOString();
+  const updated = {
+    ...record,
+    clarifications: record.clarifications.filter((entry) => entry !== open),
+    ...(reply === 'yes'
+      ? {
+          structured: {
+            ...record.structured,
+            conversations: [...(record.structured.conversations || []), conversationId],
+          },
+          audit: [
+            ...(record.audit || []),
+            { kind: 'used-in-conversation', actorId: p.actorId, conversationId, at: now },
+          ],
+        }
+      : {}),
+  };
+  await ctx.call('datapoint.datasetCatalog', { operation: 'put', record: updated });
+  return { reply, record: updated, question: open.question };
+}
+
 async function structuredTurn(service, ctx, p) {
   const { question, documents, conversationId } = ctx.params;
   const candidates = documents.length
@@ -52,6 +140,29 @@ async function structuredTurn(service, ctx, p) {
     const records = (await ctx.call('datapoint.datasetCatalog', { operation: 'list' })).filter(
       (record) => !record.provenance?.projectId
     );
+    const consent = await foreignUseAnswer(ctx, records, question, conversationId, p);
+    if (consent?.reply === 'no')
+      return {
+        handled: true,
+        consent: true,
+        datasetIds: [],
+        selectionDatasetIds: [],
+        sources: [],
+        responseText: 'In Ordnung, ich ziehe die Nachricht nicht heran.',
+      };
+    if (consent?.reply === 'yes') {
+      const input = { question: consent.question, id: consent.record.id, conversationId };
+      const read = await ctx.call('dataset.query', input);
+      const shown = await presentStructured(ctx, consent.record, input, read);
+      return {
+        handled: true,
+        answerMs: shown.answerMs || 0,
+        datasetIds: [consent.record.id],
+        responseText: `Ich ziehe „${consent.record.sourceName}“ heran (${originText(consent.record)}).\n\n${shown.responseText}`,
+        sources: [{ source: 'dataset.query', status: 'available', called: true }],
+        documents,
+      };
+    }
     const named = new Map();
     const explicitlyNamed = (record) => {
       if (named.has(record.id)) return named.get(record.id);
@@ -105,6 +216,8 @@ async function structuredTurn(service, ctx, p) {
     )
       return null;
     if (/lösch|loesch|delete|korrigier/iu.test(question)) return null;
+    if (foreignRecord(associated[0], p, conversationId))
+      return askForeignUse(ctx, associated[0], conversationId, question, p);
     const result = await ctx.call('dataset.query', {
       question,
       id: associated[0].id,
@@ -311,4 +424,4 @@ async function presentStructured(ctx, record, request, result) {
   };
 }
 
-module.exports = { structuredTurn, queryStructured };
+module.exports = { structuredTurn, queryStructured, foreignRecord, consentReply };
