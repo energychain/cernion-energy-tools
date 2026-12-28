@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Nur erwähnte Unterlagen nicht als gelesen zitieren
+
+- Nannte die Person eine Unterlage (Akte, Liste, Export), die CET nicht vorlag, gab die Antwort
+  deren Inhalt teils so wieder, als hätte CET sie gelesen („laut der Akte …“). Die bestehende
+  Prüfung auf erfundene Quellen griff nicht, weil die Person die Unterlage selbst genannt hatte.
+  Die Antwortprüfung kennt dafür jetzt die Art `mentioned_as_read`: Sie formuliert solche Stellen
+  als Angabe der Person um, sagt offen, dass die Unterlage nicht vorliegt, und streicht Inhalte,
+  die die Person nicht genannt hat. Das ist der erste Schritt, Herkunftsregeln aus dem Prompt in
+  harte Prüfungen zu überführen.
+
 ## Unreleased — Wissensfragen ohne Fallmaschinerie
 
 - Eine reine Wissensfrage bekam Teile der Fallbearbeitung mit: einen Wiedervorlage-Vorschlag, einen

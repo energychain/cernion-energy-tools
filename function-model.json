@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "e295871719caf058023a94cc1f4112b2f95780a389953ed06979a31da52fdb50",
+  "sourceHash": "628ae6aa0ad66826b39325be8d786d196083c32629c8a1c0639172aa11b8a5d6",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
