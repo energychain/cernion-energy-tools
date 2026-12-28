@@ -11,6 +11,19 @@
   freigegebene Abläufe nach dem Namen ihrer Eingabe (`flowsForInput`, z. B. „DAR“), Groß- und
   Kleinschreibung sowie Leerzeichen ignoriert, damit CET einen Ablauf nicht aus seinem Titel erraten
   muss.
+## Unreleased — Fremdes Material nur nach Rückfrage
+
+- Nannte eine Person eine Belegnummer aus einer Nachricht, die eine Kollegin oder ein Kollege in
+  einem anderen Gespräch abgelegt hatte, las CET diese Nachricht ohne Rückfrage und ohne Hinweis
+  auf ihre Herkunft aus. Jetzt fragt CET zuerst („abgelegt von … am …, Soll ich sie für deine Frage
+  heranziehen?“); erst auf „ja“ wird die Nachricht gelesen, mit Herkunftsangabe beantwortet und
+  dem Gespräch zugeordnet (Audit-Eintrag `used-in-conversation`), auf „nein“ bleibt sie außen
+  vor. Eigene Nachrichten und Nachrichten aus demselben Gespräch werden weiter direkt gelesen.
+  Die Antworten dieses Kurzwegs bekommen jetzt ein Turn-Protokoll wie jeder andere Chat-Turn.
+- Passt das Material eindeutig zu einem Fall, den eine andere Person angelegt hat, setzt CET
+  diesen Fall nicht mehr stillschweigend fort, sondern fragt, ob dort weitergemacht werden soll
+  (Fallnummer oder „1“) oder ein neuer Fall entsteht. Eigene Fälle und ausdrücklich per Nummer
+  genannte Fälle werden weiter direkt fortgesetzt.
 
 ## Unreleased — Nur erwähnte Unterlagen nicht als gelesen zitieren
 

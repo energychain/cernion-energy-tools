@@ -193,6 +193,50 @@ describe('structured messages in tenant dataset catalog', () => {
     );
     expect(full.some((record) => record.sourceName === privateDoc.name)).toBe(true);
   });
+  test('a message a colleague filed in another chat is read only after consent and names its origin', async () => {
+    await call('dataset.turn', {
+      question: 'Was kannst Du mir zu dieser Nachricht sagen?',
+      documents: [{ name: 'Synthetic.txt', text: generateEdifactFixture() }],
+      conversationId: 'synthetic-chat',
+    });
+    const colleague = {
+      authUser: { ...meta().authUser, userId: 'synthetic-colleague', name: 'Synthetic Colleague' },
+    };
+    const ask = (question, selectionDatasetIds = []) =>
+      call(
+        'dataset.turn',
+        { question, documents: [], conversationId: 'colleague-chat', selectionDatasetIds },
+        colleague
+      );
+    const question = await ask('Schlüssele Rechnung SYN-INV-002 auf');
+    expect(question.consent).toBe(true);
+    expect(question.responseText).toContain('abgelegt von Synthetic Person');
+    expect(question.responseText).toContain('Soll ich sie für deine Frage heranziehen?');
+    expect(question.responseText).not.toContain('MOA 203');
+    const declined = await ask('nein', question.selectionDatasetIds);
+    expect(declined.responseText).toContain('nicht heran');
+    expect(declined.responseText).not.toContain('MOA 203');
+    const again = await ask('Schlüssele Rechnung SYN-INV-002 auf');
+    expect(again.consent).toBe(true);
+    const used = await ask('ja', again.selectionDatasetIds);
+    expect(used.responseText).toContain('abgelegt von Synthetic Person');
+    expect(used.responseText).toContain('MOA 203');
+    const [record] = (await call('datapoint.datasetCatalog', { operation: 'list' })).filter(
+      (entry) => entry.sourceName === 'Synthetic.txt'
+    );
+    expect(record.audit).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'used-in-conversation',
+          actorId: 'synthetic-colleague',
+          conversationId: 'colleague-chat',
+        }),
+      ])
+    );
+    const later = await ask('Schlüssele Rechnung SYN-INV-002 auf');
+    expect(later.consent).toBeUndefined();
+    expect(later.responseText).toContain('MOA 203');
+  });
 });
 
 describe('structured messages preserve ordinary dataset routing', () => {
@@ -234,6 +278,16 @@ describe('structured messages preserve ordinary dataset routing', () => {
     );
     expect(result).toBeNull();
     expect(call).toHaveBeenCalledTimes(1);
+  });
+  test('only the fixed reply formats count as consent', () => {
+    const { consentReply } = require('../src/structured-message');
+    expect(['ja', 'Ja, bitte.', 'heranziehen'].map(consentReply)).toEqual(['yes', 'yes', 'yes']);
+    expect(['nein', 'Nein danke', 'nicht heranziehen'].map(consentReply)).toEqual([
+      'no',
+      'no',
+      'no',
+    ]);
+    expect(consentReply('ja, aber nur die Summe')).toBeNull();
   });
   test('a newly pasted generated table takes precedence over prior messages', async () => {
     const question =

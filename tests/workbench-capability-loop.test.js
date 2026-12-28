@@ -542,7 +542,7 @@ test('combined case continuation, delegated read, document upload and passage fo
       apiToken: { id: 'synthetic-author', tenantId: 'synthetic', roles: ['ROLE_GRID_OPERATOR'] },
     });
     const input = { channel: 'open-webui', conversationId: 'combined-tools-document' };
-    const first = await environment.call(
+    const question = await environment.call(
       'workbench.chat',
       {
         ...input,
@@ -550,14 +550,19 @@ test('combined case continuation, delegated read, document upload and passage fo
       },
       meta
     );
-    expect(first.cetCaseId).toBe(existing.cetCaseId);
-    expect(first.responseText).toContain('angelegt von synthetic-author');
+    // A colleague's case is joined only after the person confirms it.
+    expect(question.cetCaseId).toBeUndefined();
+    expect(question.responseText).toContain('Soll ich dort weitermachen');
+    // The person's own delegated read still answers the question turn.
     expect(reads).toHaveBeenCalledTimes(1);
-    expect(first.sources).toEqual(
+    expect(question.sources).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: operation.action, status: 'available' }),
       ])
     );
+    const first = await environment.call('workbench.chat', { ...input, message: '1' }, meta);
+    expect(first.cetCaseId).toBe(existing.cetCaseId);
+    expect(first.responseText).toContain('angelegt von synthetic-author');
     const document = 'Seite 12\nSynthetischer Prüfstand: Ausgangszahl 42.\n';
     const callsBeforeDocument = llm.generateChat.mock.calls.length;
     const uploaded = await environment.call(

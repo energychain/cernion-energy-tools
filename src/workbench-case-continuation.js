@@ -127,7 +127,20 @@ async function assignCase(service, ctx, p, envelope, situation, pending, meta) {
       )
     )
   ) {
-    selected = items[0];
+    selected = items.find((item) => item.own) || items[0];
+    // A case another person opened is continued only after the person here confirms; until then
+    // its material stays out of this turn (2026-12-28).
+    if (selected.own === false)
+      return {
+        deferred: true,
+        caseSelection: {
+          items: [selected],
+          message: envelope.userRequest,
+          situation,
+          remainingTurns: 2,
+        },
+        question: `Das sieht nach ${caseLabel(selected)} aus. Soll ich dort weitermachen (Fallnummer oder 1), oder möchtest du „neu“?`,
+      };
   } else if (!choice?.newCase && items.length) {
     const types = service.broker.getLocalService('domain-router').casePolicy(p).identifierTypes;
     const distinct = [];
