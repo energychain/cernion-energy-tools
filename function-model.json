@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "c526a850a18fb4c8470f3dd95b073f61533a5d4d68c7778c9a45f1570fca6e0f",
+  "sourceHash": "67cdf268aec22ec4a861f9f1cfd1c9e5d42e7e417923feb99e3393edc165061b",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1154,
+    "indexOperationCount": 1157,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,

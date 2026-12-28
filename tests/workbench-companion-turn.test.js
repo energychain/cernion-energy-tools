@@ -42,6 +42,29 @@ function context({ available = flows, createJob } = {}) {
 }
 const answer = (raw) => ({ generateStructured: jest.fn().mockResolvedValue(raw) });
 
+describe('the note when no companion is connected', () => {
+  test('it names the screens of the flow and asks for screenshots of them', () => {
+    const note = turn.startedNote(
+      {
+        name: 'Anschlussakte',
+        views: ['Netznutzungsverträge Suche', 'Marktmeldungen verwalten'],
+      },
+      { MaLo: '50412345678' },
+      false
+    );
+    expect(note).toContain('Dein Companion ist gerade nicht mit diesem System verbunden');
+    expect(note).toContain(
+      'Schick mir Screenshots der Ansichten „Netznutzungsverträge Suche“, „Marktmeldungen verwalten“ für 50412345678'
+    );
+  });
+
+  test('without known screens it still asks for screenshots', () => {
+    expect(turn.startedNote({ name: 'DAR Herunterladen' }, {}, false)).toContain(
+      'Schick mir Screenshots der Ansichten, die du dafür öffnen würdest'
+    );
+  });
+});
+
 describe('companion flows started from a case', () => {
   const previous = { ...process.env };
   beforeEach(() => {
