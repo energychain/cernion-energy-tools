@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "3d475b463198c0743da7333cdd7b93d12d5068c2b26c13f7544b82e14a94efdb",
+  "sourceOpenApiHash": "229cf4b10d751748dcf963f989f863c365a2f494343449de9e826f309a26cdd1",
   "coverage": {
-    "rawOperationCount": 1419,
-    "operationCount": 1154,
-    "agentableCount": 1152,
+    "rawOperationCount": 1422,
+    "operationCount": 1157,
+    "agentableCount": 1155,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 514,
-      "admin": 28,
-      "object_store_write": 310,
+      "data_read": 515,
+      "admin": 29,
+      "object_store_write": 311,
       "process_step": 29,
       "process_start": 65,
       "advisory_plan": 52,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1134,
+    "resolvedActionCount": 1137,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -11510,6 +11510,214 @@
       "aliases": [
         "PUT /api/company/companies/:id/confirm"
       ]
+    },
+    {
+      "operationId": "companion-memory_forget",
+      "method": "DELETE",
+      "path": "/api/companion-memory/observations",
+      "service": "companion-memory",
+      "action": "companion-memory.forget",
+      "summary": "Delete the application memory of one connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion-memory.forget"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion-memory:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion-memory"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "memory",
+          "forget",
+          "delete",
+          "application",
+          "one",
+          "connection"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please delete the application memory of one connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-memory_list",
+      "method": "GET",
+      "path": "/api/companion-memory/observations",
+      "service": "companion-memory",
+      "action": "companion-memory.list",
+      "summary": "What the application memory holds for one connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion-memory.list"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion-memory:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "memory",
+          "list",
+          "what",
+          "application",
+          "holds",
+          "one",
+          "connection"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me what the application memory holds for one connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-memory_record",
+      "method": "POST",
+      "path": "/api/companion-memory/observations",
+      "service": "companion-memory",
+      "action": "companion-memory.record",
+      "summary": "Record what the companion saw on a connection (application memory)",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "admin",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion-memory.record"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion-memory:write",
+        "admin"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion-memory"
+      ],
+      "sideEffects": [
+        "privileged_configuration_change"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "May not be reversible via API - verify with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "memory",
+          "record",
+          "what",
+          "saw",
+          "on",
+          "connection",
+          "(application",
+          "memory)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please record what the companion saw on a connection (application memory)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
     },
     {
       "operationId": "companion_listBlocks",
