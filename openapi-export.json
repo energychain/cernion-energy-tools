@@ -8466,6 +8466,34 @@
                   },
                   "note": {
                     "type": "string"
+                  },
+                  "vision": {
+                    "type": "object",
+                    "description": "Vision model answers during the run (counts and durations in ms).",
+                    "properties": {
+                      "calls": {
+                        "type": "integer"
+                      },
+                      "failures": {
+                        "type": "integer"
+                      },
+                      "p50Ms": {
+                        "type": "number"
+                      },
+                      "p95Ms": {
+                        "type": "number"
+                      },
+                      "maxMs": {
+                        "type": "number"
+                      }
+                    },
+                    "example": {
+                      "calls": 84,
+                      "failures": 1,
+                      "p50Ms": 1900,
+                      "p95Ms": 7400,
+                      "maxMs": 9800
+                    }
                   }
                 }
               }

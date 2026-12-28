@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Companion: Bilderkennung je Lauf im Protokoll
+
+- Beim Abschluss eines Ablaufs kann der Companion mitschicken, wie die Bilderkennung während des
+  Laufs geantwortet hat: Anzahl der Aufrufe, fehlgeschlagene Aufrufe (5xx, Zeitüberschreitung)
+  sowie Median, 95. Perzentil und Höchstwert der Antwortzeit in Millisekunden. Das Lauf-Protokoll
+  (`GET /api/companion/flows/:id/runs`) zeigt diese Werte (`vision`), damit sich die
+  Zuverlässigkeit der Bilderkennung über Läufe hinweg beurteilen lässt. Andere Angaben in diesem
+  Feld werden verworfen.
 ## Unreleased — Companion nicht verbunden: Screenshots statt Warten
 
 - Startete ein Fall einen freigegebenen Companion-Ablauf, während der Companion der Person nicht
