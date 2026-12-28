@@ -555,3 +555,13 @@ test('a paragraph labelled as a question stays in the answer unless it asks some
   ]);
   expect(result.questions).toEqual(['Welche Quelle ist maßgeblich?']);
 });
+
+test('answers stay short with the next step in front; context from the application is fetched first', () => {
+  const { BRIEF_ANSWER_RULE } = require('../src/workbench-free-answer');
+  const { instruction } = JSON.parse(freeAnswerPrompt({ message: 'x' }));
+  expect(instruction).toContain(BRIEF_ANSWER_RULE);
+  expect(BRIEF_ANSWER_RULE).toContain('höchstens etwa 120 Wörter');
+  expect(BRIEF_ANSWER_RULE).toContain('über den Companion');
+  expect(BRIEF_ANSWER_RULE).toContain('Bildschirmfoto oder Datei');
+  expect(instruction).not.toContain('nenne Grenzen und offene Punkte');
+});
