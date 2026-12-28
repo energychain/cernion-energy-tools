@@ -377,7 +377,12 @@ describe('Case linking #753 through authenticated gateway HTTP', () => {
     try {
       const message = 'Bitte bearbeite ANON-764-HTTP und LOC-764-HTTP.';
       const first = await request('person-a', message, '764-first');
-      const second = await request('person-b', message, '764-second');
+      // The colleague is asked before joining the case another person opened.
+      const question = await request('person-b', message, '764-second');
+      expect(question.status).toBe(200);
+      expect(question.body.metadata.cetCaseId).toBeFalsy();
+      expect(question.body.choices[0].message.content).toContain('Soll ich dort weitermachen');
+      const second = await request('person-b', '1', '764-second');
       expect(first.status).toBe(200);
       expect(second.status).toBe(200);
       expect(second.body.metadata.cetCaseId).toBe(first.body.metadata.cetCaseId);
