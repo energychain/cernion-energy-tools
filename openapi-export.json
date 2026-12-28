@@ -7291,6 +7291,90 @@
         "description": "Primary entrypoint for consumer-oriented queries regarding PV, balcony solar, dynamic tariffs, and §14a EnWG."
       }
     },
+    "/api/companion-memory/observations": {
+      "post": {
+        "operationId": "companion-memory_record",
+        "summary": "Record what the companion saw on a connection (application memory)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "After each settled screen change the companion sends a screenshot of the connected application and what was done before it (clicks with their point, typed text, keys, scrolls). Stored per tenant and connection for the background pass that learns the application's screens, fields and navigation; deletable per connection (DELETE) and removed after the retention period. Images up to about 760 KB base64."
+      },
+      "get": {
+        "operationId": "companion-memory_list",
+        "summary": "What the application memory holds for one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Count, oldest and newest time and the latest observations (without images) of the caller’s tenant on this connection.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "companion-memory_forget",
+        "summary": "Delete the application memory of one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Removes every observation (metadata and image) of the caller’s tenant on this connection.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      }
+    },
     "/api/companion/screen/analyze": {
       "post": {
         "operationId": "companion_analyze",

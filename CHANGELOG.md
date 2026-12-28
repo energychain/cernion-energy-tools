@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Companion: Anwendungsgedächtnis, Aufzeichnung
+
+- Neuer Dienst `companion-memory`: Der Companion schickt nach jedem Bildschirmwechsel, sobald das
+  Bild steht, einen Screenshot der verbundenen Anwendung mit dem, was davor geschah (Klicks mit
+  Position, Eingaben, Tasten, Scrollen), an `POST /api/companion-memory/observations`. Gespeichert
+  wird je Mandant und Verbindung (Metadaten in PouchDB, Bilder als Dateien unter gehashten
+  Verzeichnisnamen). `GET` zeigt den Bestand ohne Bilder, `DELETE` löscht alles einer Verbindung;
+  nach `COMPANION_MEMORY_RETENTION_DAYS` (Standard 30) wird aufgeräumt. Abschaltbar mit
+  `COMPANION_MEMORY=false`. Das ist die Grundlage, damit Companion und CET die Masken, Felder und
+  Wege einer Anwendung im Hintergrund lernen.
+
 ## Unreleased — Nur erwähnte Unterlagen nicht als gelesen zitieren
 
 - Nannte die Person eine Unterlage (Akte, Liste, Export), die CET nicht vorlag, gab die Antwort
