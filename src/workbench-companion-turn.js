@@ -95,9 +95,18 @@ function startedNote(flow, values, connected = true) {
   const named = Object.values(values);
   const forValues = named.length ? ` für ${named.join(', ')}` : '';
   const what = `den Ablauf „${flow.name}“${forValues}`;
-  return connected
-    ? `Ich habe im Companion ${what} gestartet; sobald er durchgelaufen ist, liegen seine Unterlagen in diesem Fall und ich melde mich hier.`
-    : `Ich habe ${what} für deinen Companion bereitgestellt. Er ist gerade nicht mit diesem System verbunden; sobald du ihn verbindest (mit deinem eigenen CET-Zugang), läuft der Ablauf an und ich melde mich hier mit den Unterlagen.`;
+  if (connected)
+    return `Ich habe im Companion ${what} gestartet; sobald er durchgelaufen ist, liegen seine Unterlagen in diesem Fall und ich melde mich hier.`;
+  // Without a connected companion the person can still help at once: screenshots of the screens
+  // the flow would have visited.
+  const views = (flow.views || []).map((name) => `„${name}“`);
+  let shots =
+    ' Wenn es schneller gehen soll: Schick mir Screenshots der Ansichten, die du dafür öffnen würdest, dann arbeite ich gleich damit.';
+  if (views.length) {
+    const noun = views.length === 1 ? 'der Ansicht' : 'der Ansichten';
+    shots = ` Wenn es schneller gehen soll: Schick mir Screenshots ${noun} ${views.join(', ')}${forValues}, dann arbeite ich gleich damit.`;
+  }
+  return `Dein Companion ist gerade nicht mit diesem System verbunden, deshalb habe ich ${what} für ihn bereitgestellt; sobald du ihn verbindest (mit deinem eigenen CET-Zugang), läuft der Ablauf an und ich melde mich hier mit den Unterlagen.${shots}`;
 }
 
 /**

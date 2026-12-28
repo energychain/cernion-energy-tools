@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Companion nicht verbunden: Screenshots statt Warten
+
+- Startete ein Fall einen freigegebenen Companion-Ablauf, während der Companion der Person nicht
+  verbunden war, hieß es nur, der Ablauf laufe an, sobald er verbunden wird. Jetzt nennt die
+  Antwort zusätzlich die Ansichten, die der Ablauf öffnen würde (die Endzustände seiner Bausteine),
+  und bittet um Screenshots davon, damit die Fallarbeit sofort weitergehen kann. Der Auftrag bleibt
+  für den Companion bestehen.
+- Der Companion-Dienst liefert zu jedem freigegebenen Ablauf diese Ansichten (`views`) und sucht
+  freigegebene Abläufe nach dem Namen ihrer Eingabe (`flowsForInput`, z. B. „DAR“), Groß- und
+  Kleinschreibung sowie Leerzeichen ignoriert, damit CET einen Ablauf nicht aus seinem Titel erraten
+  muss.
 ## Unreleased — Companion: Anwendungsgedächtnis, Aufzeichnung
 
 - Neuer Dienst `companion-memory`: Der Companion schickt nach jedem Bildschirmwechsel, sobald das

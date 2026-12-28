@@ -165,9 +165,13 @@ describe('companion jobs from a case', () => {
       },
       authed()
     );
-    expect(await service.automatableFlows(TENANT)).toEqual([
-      expect.objectContaining({ id: flowId, name: 'Anschlussakte', inputs: ['MaLo'] }),
-    ]);
+    const [approved] = await service.automatableFlows(TENANT);
+    expect(approved).toMatchObject({ id: flowId, name: 'Anschlussakte', inputs: ['MaLo'] });
+    expect(approved.views.length).toBeGreaterThan(0);
+    expect(approved.views).toEqual([...new Set(approved.views)]);
+    expect(await service.flowsForInput(TENANT, ' malo ')).toEqual([approved]);
+    expect(await service.flowsForInput(TENANT, 'DAR')).toEqual([]);
+    expect(await service.flowsForInput(TENANT, 'MaLo', 'other / connection')).toEqual([]);
     expect(await create({ values: {} })).toMatchObject({
       created: false,
       reason: 'value_missing',

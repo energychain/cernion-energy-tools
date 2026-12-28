@@ -2046,13 +2046,28 @@ module.exports = {
       );
       return views
         .filter((view) => view.automatable && !view.missing.length)
-        .map(({ id, name, description, inputs, connectionKey }) => ({
+        .map(({ id, name, description, inputs, connectionKey, blocks }) => ({
           id,
           name,
           description,
           inputs,
           connectionKey,
+          // The screens the flow passes through (its blocks' end states, in order): what the
+          // person can send as screenshots when no companion is connected.
+          views: jobs.flowViews(blocks),
         }));
+    },
+
+    // The approved flows that take an input of this name (e.g. "DAR"), on one connection or all:
+    // a flow with just this input first. Input names are matched as written, case and spacing
+    // ignored, so CET need not guess a flow from its title.
+    async flowsForInput(tenantId, input, connectionKey = null) {
+      const wanted = jobs.inputKey(input);
+      if (!wanted) return [];
+      return (await this.automatableFlows(tenantId))
+        .filter((flow) => !connectionKey || flow.connectionKey === connectionKey)
+        .filter((flow) => flow.inputs.some((name) => jobs.inputKey(name) === wanted))
+        .sort((a, b) => a.inputs.length - b.inputs.length);
     },
 
     // When a person's companion last asked for work on a connection (presence), as ISO time.
