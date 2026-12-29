@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Routinen: Lauf mit Companion-Ablauf (nur lesend)
+
+- Eine fällige Routine startet jetzt ihren Lauf: CET öffnet je Routine und Fenster einen Fall und gibt den Quellablauf mit den Fensterwerten an den Companion der Person (`requireReadOnly`).
+- Quelle einer Routine kann nur ein Ablauf sein, den der Companion als „nur lesend“ bestätigt hat; das wird beim Anlegen und vor jedem Lauf geprüft. Fehlt die Bestätigung, ist der Ablauf nicht mehr freigegeben oder fehlt ein Eingabewert, startet nichts.
+- Was einen Lauf aufhält, erfährt die Person einmal je Fenster im Gespräch, in dem sie die Routine angelegt hat (neue Zustellart `routine_notice`); ist ihr Companion nicht verbunden, wartet der Lauf, bis sie ihn verbindet.
+
 ## Unreleased — Wiederkehrende Routinen (Grundgerüst)
 
 - Neuer Dienst `routines`: Eine Person kann CET eine wiederkehrende Aufgabe „heute für gestern“ geben – mit Zeitplan (Cron, Zeitzone), Fenster „vorheriger Arbeitstag“ (Montag schaut auf Freitag, Feiertage je Routine), einem freigegebenen Companion-Ablauf als Quelle (Platzhalter `{date_from}`/`{date_to}`) und einer Auswertungsfrage. Ergebnis zunächst nur als Vorschlag.
