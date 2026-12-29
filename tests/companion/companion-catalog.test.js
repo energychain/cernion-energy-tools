@@ -18,6 +18,45 @@ const authed = (tenantId = 'tenant-a', userId = 'user-1') => ({
 });
 
 describe('companion: reading menus and views while exploring', () => {
+  test('a menu answer cut off by the output limit keeps its complete entries', () => {
+    const full = JSON.stringify({
+      menuOpen: true,
+      trigger: null,
+      entries: [
+        { label: 'Aufgaben {neu}', kind: 'group', point: [20, 40] },
+        {
+          label: 'Aufgaben verwalten',
+          kind: 'entry',
+          opens: 'view',
+          parent: 'Aufgaben {neu}',
+          point: [60, 70],
+        },
+        { label: 'Abrechnung', kind: 'entry', opens: 'view', point: [20, 100] },
+      ],
+    });
+    const cutAt = full.indexOf('Abrechnung') + 4;
+    const result = screen.interpret('menu_entries', full.slice(0, cutAt), SIZE, 'pixel');
+    expect(result).toMatchObject({ ok: true, menuOpen: true, cut: true });
+    expect(result.entries.map((e) => [e.label, e.parent])).toEqual([
+      ['Aufgaben {neu}', null],
+      ['Aufgaben verwalten', 'Aufgaben {neu}'],
+    ]);
+    // Complete answers are not marked; other tasks are not salvaged.
+    expect(screen.interpret('menu_entries', full, SIZE, 'pixel').cut).toBeUndefined();
+    expect(screen.interpret('describe_mask', full.slice(0, cutAt), SIZE, 'pixel')).toEqual({
+      ok: false,
+      error: 'model_output_unreadable',
+    });
+    expect(screen.interpret('menu_entries', '{"menuOpen": true, "entr', SIZE, 'pixel').ok).toBe(
+      false
+    );
+    // A menu read writes less than the minute a proxy waits allows.
+    expect(screen.maxTokens('menu_entries')).toBeLessThan(screen.maxTokens('describe_mask'));
+    expect(screen.buildPrompt('menu_entries', { path: [] }, SIZE, 'pixel')).toMatch(
+      /Nur bei action und unclear begründet "reason"/
+    );
+  });
+
   test('menu entries: only an explicit "view" counts as opening a view', () => {
     const raw = JSON.stringify({
       menuOpen: true,

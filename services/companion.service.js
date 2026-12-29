@@ -121,6 +121,17 @@ const MAX_GROUP = 5;
 // Vision answers of one run (see finishFlowRun).
 const VISION_COUNT = { type: 'number', integer: true, min: 0, max: 100000, convert: true };
 const VISION_MS = { type: 'number', min: 0, max: 600000, convert: true, optional: true };
+// How long one screen reading may take: below the minute a proxy in front of CET waits.
+const VISION_CALL_MS = 55 * 1000;
+
+// The vision call ran out of time (the client's own limit or the HTTP request's).
+function visionTimedOut(err) {
+  return (
+    err?.code === 'ECONNABORTED' ||
+    err?.code === 'ETIMEDOUT' ||
+    String(err?.message || '').startsWith('LLM timeout after')
+  );
+}
 // PouchDB find returns 25 documents unless a limit is given.
 const FIND_LIMIT = 10000;
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
@@ -593,10 +604,18 @@ module.exports = {
           raw = await llm.describeImage({ data: bytes, mimeType: p.mimeType }, prompt, {
             tenantId,
             logger: this.logger,
-            maxTokens: 2000,
+            maxTokens: screen.maxTokens(p.task),
+            // Below the time a proxy in front of CET waits, and not repeated: a second try
+            // would outlast it.
+            timeoutMs: VISION_CALL_MS,
+            maxRetries: 1,
           });
         } catch (err) {
           if (err instanceof MoleculerError) throw err;
+          if (visionTimedOut(err)) {
+            this.logger.warn('companion: vision call timed out', { task: p.task });
+            throw new MoleculerError('Vision model did not answer in time.', 504, 'VISION_TIMEOUT');
+          }
           this.logger.warn('companion: vision provider failed', {
             task: p.task,
             status: err.response?.status ?? err.status ?? null,
@@ -606,6 +625,15 @@ module.exports = {
           throw new MoleculerError('Vision provider failed.', 502, 'VISION_FAILED');
         }
         const result = screen.interpret(p.task, raw, p.screen, mode, p);
+        if (!result.ok || result.cut) {
+          // Length only, never the content (screen data): shows whether the output limit was hit.
+          this.logger.warn('companion: vision answer unreadable or cut off', {
+            task: p.task,
+            chars: String(raw || '').length,
+            maxTokens: screen.maxTokens(p.task),
+            cut: Boolean(result.cut),
+          });
+        }
         if (!result.ok) {
           throw new MoleculerError('Vision model answer was unreadable.', 502, result.error);
         }
