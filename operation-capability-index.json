@@ -2,7 +2,7 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "229cf4b10d751748dcf963f989f863c365a2f494343449de9e826f309a26cdd1",
+  "sourceOpenApiHash": "27c75fd389ba466acb247bbda237b8bf302fb8dc97379dd1afcc9a7e35cc41b7",
   "coverage": {
     "rawOperationCount": 1422,
     "operationCount": 1157,
@@ -13085,6 +13085,13 @@
             "in": "body",
             "type": "string",
             "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "vision",
+            "in": "body",
+            "type": "object",
+            "description": "Vision model answers during the run (counts and durations in ms).",
             "extractionHint": null
           }
         ]

@@ -12,6 +12,30 @@
 - Eine Routine läuft erst nach Freigabe (HITL `routine-approval`, Mandanten-Admin); nur die Entscheidung über genau das angeforderte Element zählt. Pausieren und Fortsetzen durch die Person selbst oder den Admin; ohne frühere Freigabe wartet eine fortgesetzte Routine erneut auf Freigabe.
 - Fällige Routinen laufen einmal je Fenster; der Dienst meldet `routines.due` mit dem Fenster. Der Minutentakt startet nur mit `ROUTINES_ENABLED=true` (Standard aus).
 - Der Cron-Abgleich (Listen, Bereiche, Schritte, Zeitzone) liegt jetzt in `src/cron-schedule.js`; der MaStR-Monitor nutzt ihn mit unverändertem Verhalten.
+## Unreleased — Companion-Abläufe als Gruppe
+
+- Braucht ein Anliegen mehrere freigegebene Companion-Abläufe für denselben Wert (z. B. eine Akte aus zwei Abläufen zur selben MaLo), wählt die Antwortplanung bis zu drei Abläufe aus dem Ablaufkatalog und legt sie als eine Auftragsgruppe an (`group: {id, index, size, label}` je Auftrag). Die Person bekommt eine Startnachricht für alle Abläufe; ohne verbundenen Companion fragt CET einmal nach Screenshots aller benötigten Ansichten.
+- Alles oder nichts: Passt ein Wert in einem der gewählten Abläufe nicht, startet keiner. Ein einzelner Ablauf läuft unverändert ohne Gruppe.
+- Die Gruppenbezeichnung enthält nie einen Eingabewert, weil sie nach Abschluss der Aufträge als Überschrift der Ergebnisnachricht erhalten bleibt.
+## Unreleased — Companion: mehrere Abläufe für einen Fall als Gruppe
+
+- Ein Fall kann mehrere freigegebene Companion-Abläufe zusammen starten, etwa eine Anschlussakte
+  und die Aufgaben derselben MaLo. Jeder Auftrag trägt dazu dieselbe Gruppe (`group`: Kennung,
+  Position, Größe, optional eine Überschrift). Der Companion bekommt die Aufträge einer Gruppe der
+  Reihe nach: einen erst, wenn die davor abgeschlossen sind, auch wenn ein zweites Gerät derselben
+  Person fragt. Ein fehlgeschlagener Auftrag hält die übrigen nicht auf. Die Dateien kommen wie
+  bisher sofort in den Fall; im Fall-Chat erscheint aber nur eine Nachricht, sobald kein Auftrag
+  der Gruppe mehr offen ist: die Überschrift, wie viele Abläufe durchgelaufen sind, darunter das
+  Ergebnis jedes Ablaufs.
+
+## Unreleased — Companion: Bilderkennung je Lauf im Protokoll
+
+- Beim Abschluss eines Ablaufs kann der Companion mitschicken, wie die Bilderkennung während des
+  Laufs geantwortet hat: Anzahl der Aufrufe, fehlgeschlagene Aufrufe (5xx, Zeitüberschreitung)
+  sowie Median, 95. Perzentil und Höchstwert der Antwortzeit in Millisekunden. Das Lauf-Protokoll
+  (`GET /api/companion/flows/:id/runs`) zeigt diese Werte (`vision`), damit sich die
+  Zuverlässigkeit der Bilderkennung über Läufe hinweg beurteilen lässt. Andere Angaben in diesem
+  Feld werden verworfen.
 
 ## Unreleased — Kurze Antworten, nächster Schritt vorn
 
