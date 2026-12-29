@@ -254,8 +254,11 @@ describe('companion catalog service', () => {
   test('a wish is routed to a known view; unclear wishes route nowhere', async () => {
     const spy = jest
       .spyOn(llm, 'generateStructured')
-      .mockResolvedValueOnce({ maskNumber: 1, reason: 'gemeint sind die Übertragungen' })
-      .mockResolvedValueOnce({ maskNumber: 0 });
+      .mockResolvedValueOnce({
+        maskTitle: '„Übertragungen verwalten“',
+        reason: 'gemeint sind die Übertragungen',
+      })
+      .mockResolvedValueOnce({ maskTitle: '' });
     const routed = await broker.call(
       'companion.routeToMask',
       { connectionKey: CONN, goal: 'Öffne die Übertragungen' },
@@ -263,7 +266,7 @@ describe('companion catalog service', () => {
     );
     expect(routed.mask.title).toBe('Übertragungen verwalten');
     expect(routed.mask.routes[0].via).toBe('menu');
-    expect(spy.mock.calls[0][1]).toMatch(/1\. Übertragungen verwalten/u);
+    expect(spy.mock.calls[0][1]).toMatch(/- „Übertragungen verwalten“/u);
     const none = await broker.call(
       'companion.routeToMask',
       { connectionKey: CONN, goal: 'Mach Kaffee' },

@@ -241,17 +241,17 @@ function view(entryDocs, maskDocs) {
 const ROUTE_SCHEMA = {
   type: 'object',
   properties: {
-    maskNumber: { type: 'integer' },
+    maskTitle: { type: 'string' },
     reason: { type: 'string' },
   },
-  required: ['maskNumber'],
+  required: ['maskTitle'],
 };
 
 /** Asks which known view a goal like "öffne die Übertragungen" means. */
 function buildRoutePrompt(goal, masks) {
   const list = masks
     .slice(0, MAX_ROUTE_MASKS)
-    .map((mask, i) => {
+    .map((mask) => {
       const what = [
         mask.summary,
         mask.criteria?.length ? `sucht nach ${mask.criteria.map((c) => c.label).join(', ')}` : '',
@@ -259,23 +259,28 @@ function buildRoutePrompt(goal, masks) {
         .filter(Boolean)
         .join('; ');
       const detail = what ? ` – ${what}` : '';
-      return `${i + 1}. ${mask.title}${detail}`;
+      return `- „${mask.title}“${detail}`;
     })
     .join('\n');
   return [
     'Eine Person möchte in einer Anwendung eine bestimmte Ansicht öffnen. Bekannt sind diese Ansichten:',
     list,
     `Wunsch der Person: ${clip(goal, 1000)}`,
-    'Welche Ansicht ist gemeint? Antworte mit ihrer Nummer in "maskNumber" und einem kurzen Satz in "reason". Ist keine davon gemeint oder ist es nicht eindeutig, ist "maskNumber" 0.',
+    'Welche Ansicht ist gemeint? Antworte in "maskTitle" mit ihrem Titel wörtlich wie in der Liste (ohne Anführungszeichen) und mit einem kurzen Satz in "reason". Ist keine davon gemeint oder ist es nicht eindeutig, ist "maskTitle" leer.',
   ].join('\n');
 }
 
+const QUOTES = '„“”"';
+
+// The view the model named, by its title; the model names the view, it does not count.
 function readRoute(data, masks) {
-  const number = Number(data?.maskNumber);
-  if (!Number.isInteger(number) || number < 1 || number > Math.min(masks.length, MAX_ROUTE_MASKS)) {
-    return { mask: null, reason: clip(data?.reason, 300) };
-  }
-  return { mask: masks[number - 1], reason: clip(data?.reason, 300) };
+  let wanted = clip(data?.maskTitle).toLowerCase();
+  while (wanted && QUOTES.includes(wanted.charAt(0))) wanted = wanted.slice(1);
+  while (wanted && QUOTES.includes(wanted.at(-1))) wanted = wanted.slice(0, -1);
+  const mask = wanted
+    ? masks.slice(0, MAX_ROUTE_MASKS).find((item) => item.title.toLowerCase() === wanted)
+    : null;
+  return { mask: mask || null, reason: clip(data?.reason, 300) };
 }
 
 module.exports = {
