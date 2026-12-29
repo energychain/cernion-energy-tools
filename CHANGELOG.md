@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Wiederkehrende Routinen (Grundgerüst)
+
+- Neuer Dienst `routines`: Eine Person kann CET eine wiederkehrende Aufgabe „heute für gestern“ geben – mit Zeitplan (Cron, Zeitzone), Fenster „vorheriger Arbeitstag“ (Montag schaut auf Freitag, Feiertage je Routine), einem freigegebenen Companion-Ablauf als Quelle (Platzhalter `{date_from}`/`{date_to}`) und einer Auswertungsfrage. Ergebnis zunächst nur als Vorschlag.
+- Eine Routine läuft erst nach Freigabe (HITL `routine-approval`, Mandanten-Admin); nur die Entscheidung über genau das angeforderte Element zählt. Pausieren und Fortsetzen durch die Person selbst oder den Admin; ohne frühere Freigabe wartet eine fortgesetzte Routine erneut auf Freigabe.
+- Fällige Routinen laufen einmal je Fenster; der Dienst meldet `routines.due` mit dem Fenster. Der Minutentakt startet nur mit `ROUTINES_ENABLED=true` (Standard aus).
+- Der Cron-Abgleich (Listen, Bereiche, Schritte, Zeitzone) liegt jetzt in `src/cron-schedule.js`; der MaStR-Monitor nutzt ihn mit unverändertem Verhalten.
+
 ## Unreleased — Kurze Antworten, nächster Schritt vorn
 
 - Antworten fielen oft lang aus: Sie wiederholten das Anliegen, stellten allgemein Regeln und
