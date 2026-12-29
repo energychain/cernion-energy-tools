@@ -5,6 +5,7 @@
 - Eine Bitte in einem Gespräch ohne Fall, die genau das braucht, was ein freigegebener Companion-Ablauf liefert (etwa „hol mir die Anschlussakte zur MaLo …“), startet den Ablauf jetzt auch dann. Vorher hielt CET sie für eine Wissensfrage, eröffnete keinen Fall und startete deshalb nichts. Jetzt entscheidet das Modell schon vor der Fallanlage, ob ein Ablauf gebraucht wird. Wenn ja, eröffnet CET einen Fall und startet den Ablauf darin.
 - Es gibt nur eine Entscheidung je Turn: Der Fallweg übernimmt die schon getroffene. Wie im Fall müssen alle Eingabewerte Kennungen aus der Nachricht sein.
 - Die Antwort weiß, welche Abläufe CET in diesem Turn gestartet hat. Sie bietet diese nicht mehr zum Selbststarten an und sagt nicht mehr, dass ihr das Werkzeug fehlt.
+- Die Entscheidung kennt jetzt die Abläufe, die in diesem Fall schon erfolgreich gelaufen sind, mit Zeitpunkt und gelieferten Dateien. Sie startet einen davon nur erneut, wenn die Person ausdrücklich einen neuen Stand will.
 
 ## Unreleased — Companion-Abläufe als Gruppe
 

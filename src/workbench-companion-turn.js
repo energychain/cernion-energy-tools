@@ -16,7 +16,7 @@ const MAX_FLOWS = 20;
 const MAX_GROUP = 3;
 
 const INSTRUCTION =
-  'Entscheide, ob CET für die aktuelle Bitte der Person jetzt freigegebene Companion-Abläufe ausführen soll. Ein Ablauf bedient ein Fremdsystem automatisch und legt dessen Ergebnisse (z. B. heruntergeladene Unterlagen) in diesen Fall. run=true nur, wenn die aktuelle Bitte genau das braucht, was die Abläufe laut Name und Beschreibung liefern, und jeder Eingabewert der Abläufe als Kennung in references steht. flowIds sind alle Abläufe, die die Bitte zusammen braucht (höchstens drei, in sinnvoller Reihenfolge), meist einer; mehrere nur, wenn sie zusammen das Erbetene liefern und mit denselben Eingabewerten laufen. label ist eine kurze Bezeichnung dessen, was zusammen geholt wird, ohne Eingabewerte (höchstens der Name der Eingabe). Eingabewerte ausschließlich wörtlich aus references übernehmen, nie erfinden, ergänzen oder umformen. Kein Ablauf für reine Wissensfragen, Entwürfe, Zusammenfassungen oder wenn die Unterlagen schon im Fall liegen (caseDocuments). basis ist das wörtliche Belegstück der Bitte. Sonst run=false, flowIds=[], values=[], label="", basis="".';
+  'Entscheide, ob CET für die aktuelle Bitte der Person jetzt freigegebene Companion-Abläufe ausführen soll. Ein Ablauf bedient ein Fremdsystem automatisch und legt dessen Ergebnisse (z. B. heruntergeladene Unterlagen) in diesen Fall. run=true nur, wenn die aktuelle Bitte genau das braucht, was die Abläufe laut Name und Beschreibung liefern, und jeder Eingabewert der Abläufe als Kennung in references steht. flowIds sind alle Abläufe, die die Bitte zusammen braucht (höchstens drei, in sinnvoller Reihenfolge), meist einer; mehrere nur, wenn sie zusammen das Erbetene liefern und mit denselben Eingabewerten laufen. label ist eine kurze Bezeichnung dessen, was zusammen geholt wird, ohne Eingabewerte (höchstens der Name der Eingabe). Eingabewerte ausschließlich wörtlich aus references übernehmen, nie erfinden, ergänzen oder umformen. Kein Ablauf für reine Wissensfragen, Entwürfe, Zusammenfassungen oder wenn die Unterlagen schon im Fall liegen (caseDocuments). caseRuns nennt, welcher Ablauf wann welche Dateien in diesen Fall gelegt hat: einen Ablauf, der dort schon erfolgreich gelaufen ist, nur erneut, wenn die Person ausdrücklich einen neuen oder aktualisierten Stand will. basis ist das wörtliche Belegstück der Bitte. Sonst run=false, flowIds=[], values=[], label="", basis="".';
 
 function schema(flowIds) {
   return {
@@ -210,17 +210,44 @@ function jobBase({ p, caseId, caseRef, envelope }) {
   };
 }
 
+// The flows that already ran for this case: name, end and the files they delivered, newest first.
+async function caseRuns(ctx, tenantId, caseId) {
+  const companion = ctx.broker?.getLocalService?.('companion');
+  if (!companion?.findDocs || !caseId) return [];
+  const jobs = await companion.findDocs(tenantId, 'companion_job', null, { caseId });
+  return jobs
+    .filter((job) => job.caseId === caseId && job.status === 'done' && job.flowName)
+    .sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt)))
+    .slice(0, 10)
+    .map((job) => ({
+      flow: job.flowName,
+      finishedAt: job.finishedAt || null,
+      files: (job.files || [])
+        .filter((file) => file.accepted)
+        .map((file) => file.name)
+        .slice(0, 10),
+    }));
+}
+
+// Material the decision reads lazily; an unavailable source is left out, not fatal.
+async function lazy(source, label, logger) {
+  try {
+    return (typeof source === 'function' ? await source() : source) || [];
+  } catch (error) {
+    logger?.warn?.(`${label} unavailable for the companion decision: ${error.message}`);
+    return [];
+  }
+}
+
 // Asks the model which of the usable flows this request needs; null when none or on failure.
 async function decideRuns(
-  { p, situation, envelope, documents, logger, usable, references },
+  { p, situation, envelope, documents, runs = [], logger, usable, references },
   client
 ) {
-  let names = [];
-  try {
-    names = typeof documents === 'function' ? await documents() : documents;
-  } catch (error) {
-    logger?.warn?.(`Case documents unavailable for the companion decision: ${error.message}`);
-  }
+  const [names, previousRuns] = await Promise.all([
+    lazy(documents, 'Case documents', logger),
+    lazy(runs, 'Case runs', logger),
+  ]);
   let raw;
   try {
     raw = await client.generateStructured(
@@ -230,7 +257,8 @@ async function decideRuns(
         request: String(envelope?.userRequest || '').slice(0, 4000),
         concern: situation?.concern || '',
         references,
-        caseDocuments: (names || []).slice(0, 30),
+        caseDocuments: names.slice(0, 30),
+        caseRuns: previousRuns,
         flows: usable.map(({ id, name, description, inputs }) => ({
           id,
           name,
@@ -301,7 +329,18 @@ async function requestCompanionRun(
   if (!chosen) {
     const options = await usableFlows(ctx, { p, situation, caseState, logger });
     if (!options) return none;
-    chosen = await decideRuns({ p, situation, envelope, documents, logger, ...options }, client);
+    chosen = await decideRuns(
+      {
+        p,
+        situation,
+        envelope,
+        documents,
+        runs: () => caseRuns(ctx, p.tenantId, caseId),
+        logger,
+        ...options,
+      },
+      client
+    );
   }
   if (!chosen) return none;
   const base = jobBase({ p, caseId, caseRef, envelope });

@@ -379,3 +379,58 @@ describe('flows started in this turn are marked for the answer', () => {
     expect(withStartedFlows(null, ['Anschlussakte'])).toBe(null);
   });
 });
+
+describe('the decision knows which flows already delivered into the case', () => {
+  const previous = { ...process.env };
+  beforeEach(() => {
+    process.env.COMPANION_ENABLED = 'true';
+    delete process.env.COMPANION_CASE_JOBS;
+  });
+  afterAll(() => {
+    process.env = previous;
+  });
+
+  test('done runs of this case reach the model with their files; others do not', async () => {
+    const lookups = [];
+    const ctx = {
+      broker: {
+        getLocalService: () => ({
+          automatableFlows: async () => flows,
+          async findDocs(tenantId, type, connectionKey, selector) {
+            lookups.push({ tenantId, type, selector });
+            return [
+              {
+                caseId: 'case-1',
+                status: 'done',
+                flowName: 'Anschlussakte',
+                finishedAt: '2026-12-29T09:20:00Z',
+                files: [
+                  { name: 'NNV.xlsx', accepted: true },
+                  { name: 'tool.exe', accepted: false },
+                ],
+              },
+              { caseId: 'case-1', status: 'failed', flowName: 'Anschlussakte', files: [] },
+              { caseId: 'case-2', status: 'done', flowName: 'Anschlussakte', files: [] },
+            ];
+          },
+        }),
+      },
+      call: jest.fn(),
+    };
+    const client = answer({ run: false, flowIds: [], values: [], label: '', basis: '' });
+    await turn.requestCompanionRun(
+      ctx,
+      { p, caseId: 'case-1', situation, caseState: null, envelope },
+      client
+    );
+    expect(lookups).toEqual([
+      { tenantId: 't1', type: 'companion_job', selector: { caseId: 'case-1' } },
+    ]);
+    const sent = JSON.parse(client.generateStructured.mock.calls[0][1]);
+    expect(sent.caseRuns).toEqual([
+      { flow: 'Anschlussakte', finishedAt: '2026-12-29T09:20:00Z', files: ['NNV.xlsx'] },
+    ]);
+    expect(sent.instruction).toContain('caseRuns');
+    expect(ctx.call).not.toHaveBeenCalled();
+  });
+});
