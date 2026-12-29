@@ -158,31 +158,63 @@ function startedNote(flow, values, connected = true, { more = [], label = '' } =
   return `${intro}Dein Companion ist gerade nicht mit diesem System verbunden, deshalb habe ich ${what} für ihn bereitgestellt; sobald du ihn verbindest (mit deinem eigenen CET-Zugang), ${runs} an und ich melde mich hier mit den Unterlagen.${shots}`;
 }
 
-/**
- * Queues an approved flow for this case when the request needs it. Returns { note, job } (the
- * note joins the answer) or { note: '' }.
- */
-async function requestCompanionRun(
-  ctx,
-  { p, caseId, caseRef, situation, caseState, envelope, documents = [], logger },
-  client = require('./llm-client')
-) {
-  const none = { note: '' };
-  if (!companionCaseJobsEnabled() || !caseId || !p?.tenantId) return none;
-  const companion = ctx.broker?.getLocalService?.('companion');
-  if (!companion?.automatableFlows) return none;
-  let flows;
-  try {
-    flows = (await companion.automatableFlows(p.tenantId)).slice(0, MAX_FLOWS);
-  } catch (error) {
-    logger?.warn?.(`Companion flows unavailable: ${error.message}`);
-    return none;
+// Creates one job per chosen run, as one group when there are several; collects what started.
+async function createJobs(ctx, base, chosen, logger) {
+  const group =
+    chosen.runs.length > 1
+      ? { id: require('node:crypto').randomUUID(), size: chosen.runs.length, label: chosen.label }
+      : null;
+  const started = [];
+  const notes = [];
+  let connected = true;
+  for (const [index, run] of chosen.runs.entries()) {
+    try {
+      const result = await ctx.call('companion.createJob', {
+        ...base,
+        flowId: run.flow.id,
+        values: run.values,
+        ...(group ? { group: { ...group, index } } : {}),
+      });
+      if (result?.created) {
+        started.push({ run, job: result.job });
+        if (result.companionConnected === false) connected = false;
+      } else if (result?.reason === 'duplicate')
+        notes.push(
+          `Der Ablauf „${run.flow.name}“ für diesen Fall läuft bereits oder ist gerade gelaufen; ich starte ihn nicht noch einmal.`
+        );
+    } catch (error) {
+      logger?.warn?.(`Companion job not queued: ${error.message}`);
+    }
   }
-  if (!flows.length) return none;
-  const references = caseReferences(situation, caseState);
-  // A flow with inputs needs a reference of the case; without any, only flows without inputs.
-  const usable = flows.filter((flow) => !flow.inputs.length || references.length);
-  if (!usable.length) return none;
+  return { group, started, notes, connected };
+}
+
+// What every job of this turn carries: case, principal and where the result is delivered.
+function jobBase({ p, caseId, caseRef, envelope }) {
+  return {
+    caseId,
+    ...(caseRef ? { caseRef: String(caseRef).slice(0, 40) } : {}),
+    principal: {
+      tenantId: p.tenantId,
+      actorId: p.actorId,
+      roles: p.roles || [],
+      clearance: p.clearance || [],
+    },
+    delivery: {
+      channel: envelope?.channel || null,
+      conversationId: envelope?.conversationId || null,
+      openWebuiOrgId: envelope?.openWebuiOrgId || null,
+      openWebuiUserId: envelope?.openWebuiUserId || null,
+      openWebuiUserEmail: envelope?.openWebuiUserEmail || null,
+    },
+  };
+}
+
+// Asks the model which of the usable flows this request needs; null when none or on failure.
+async function decideRuns(
+  { p, situation, envelope, documents, logger, usable, references },
+  client
+) {
   let names = [];
   try {
     names = typeof documents === 'function' ? await documents() : documents;
@@ -214,53 +246,43 @@ async function requestCompanionRun(
     );
   } catch (error) {
     logger?.warn?.(`Companion job decision failed: ${error.message}`);
+    return null;
+  }
+  return chosenRuns(raw, usable, references);
+}
+
+/**
+ * Queues an approved flow for this case when the request needs it. Returns { note, job } (the
+ * note joins the answer) or { note: '' }.
+ */
+async function requestCompanionRun(
+  ctx,
+  { p, caseId, caseRef, situation, caseState, envelope, documents = [], logger },
+  client = require('./llm-client')
+) {
+  const none = { note: '' };
+  if (!companionCaseJobsEnabled() || !caseId || !p?.tenantId) return none;
+  const companion = ctx.broker?.getLocalService?.('companion');
+  if (!companion?.automatableFlows) return none;
+  let flows;
+  try {
+    flows = (await companion.automatableFlows(p.tenantId)).slice(0, MAX_FLOWS);
+  } catch (error) {
+    logger?.warn?.(`Companion flows unavailable: ${error.message}`);
     return none;
   }
-  const chosen = chosenRuns(raw, usable, references);
+  if (!flows.length) return none;
+  const references = caseReferences(situation, caseState);
+  // A flow with inputs needs a reference of the case; without any, only flows without inputs.
+  const usable = flows.filter((flow) => !flow.inputs.length || references.length);
+  if (!usable.length) return none;
+  const chosen = await decideRuns(
+    { p, situation, envelope, documents, logger, usable, references },
+    client
+  );
   if (!chosen) return none;
-  const base = {
-    caseId,
-    ...(caseRef ? { caseRef: String(caseRef).slice(0, 40) } : {}),
-    principal: {
-      tenantId: p.tenantId,
-      actorId: p.actorId,
-      roles: p.roles || [],
-      clearance: p.clearance || [],
-    },
-    delivery: {
-      channel: envelope?.channel || null,
-      conversationId: envelope?.conversationId || null,
-      openWebuiOrgId: envelope?.openWebuiOrgId || null,
-      openWebuiUserId: envelope?.openWebuiUserId || null,
-      openWebuiUserEmail: envelope?.openWebuiUserEmail || null,
-    },
-  };
-  const group =
-    chosen.runs.length > 1
-      ? { id: require('node:crypto').randomUUID(), size: chosen.runs.length, label: chosen.label }
-      : null;
-  const started = [];
-  const notes = [];
-  let connected = true;
-  for (const [index, run] of chosen.runs.entries()) {
-    try {
-      const result = await ctx.call('companion.createJob', {
-        ...base,
-        flowId: run.flow.id,
-        values: run.values,
-        ...(group ? { group: { ...group, index } } : {}),
-      });
-      if (result?.created) {
-        started.push({ run, job: result.job });
-        if (result.companionConnected === false) connected = false;
-      } else if (result?.reason === 'duplicate')
-        notes.push(
-          `Der Ablauf „${run.flow.name}“ für diesen Fall läuft bereits oder ist gerade gelaufen; ich starte ihn nicht noch einmal.`
-        );
-    } catch (error) {
-      logger?.warn?.(`Companion job not queued: ${error.message}`);
-    }
-  }
+  const base = jobBase({ p, caseId, caseRef, envelope });
+  const { group, started, notes, connected } = await createJobs(ctx, base, chosen, logger);
   if (!started.length) return notes.length ? { note: notes.join(' ') } : none;
   const [first, ...rest] = started;
   const note = startedNote(first.run.flow, first.run.values, connected, {
