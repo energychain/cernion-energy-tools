@@ -726,28 +726,34 @@ function maxTokens(task) {
   return MAX_TOKENS[task] ?? DEFAULT_MAX_TOKENS;
 }
 
+// The index just after the string that starts with the quote at index i (or the end of text).
+function skipString(text, i) {
+  let j = i + 1;
+  while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+  return j + 1;
+}
+
 // The complete objects of a JSON array whose text was cut off (the model ran out of tokens),
 // starting at the "[" at index start. Strings are skipped, so braces inside labels do not count.
 function completeObjects(text, start) {
   const objects = [];
   let depth = 0;
   let from = -1;
-  let inString = false;
-  for (let i = start + 1; i < text.length; i += 1) {
+  let i = start + 1;
+  while (i < text.length && !(depth === 0 && text[i] === ']')) {
     const ch = text[i];
-    if (inString) {
-      if (ch === '\\') i += 1;
-      else if (ch === '"') inString = false;
+    if (ch === '"') {
+      i = skipString(text, i);
       continue;
     }
-    if (ch === '"') inString = true;
-    else if (ch === '{') {
+    if (ch === '{') {
       if (depth === 0) from = i;
       depth += 1;
     } else if (ch === '}' && depth > 0) {
       depth -= 1;
       if (depth === 0) objects.push(tryJson(text.slice(from, i + 1)));
-    } else if (ch === ']' && depth === 0) break;
+    }
+    i += 1;
   }
   return objects.filter((item) => item && typeof item === 'object');
 }
