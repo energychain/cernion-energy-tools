@@ -34,7 +34,16 @@ describe('companion jobs from a case', () => {
   const stored = [];
   const attached = [];
   const enqueued = [];
+  const ended = [];
   broker.createService(CompanionService);
+  broker.createService({
+    name: 'job-end-listener',
+    events: {
+      'companion.job.closed'(ctx) {
+        ended.push(ctx.params);
+      },
+    },
+  });
   // Stand-ins for the file channel, the case store and the chat delivery queue.
   broker.createService({
     name: 'files',
@@ -270,6 +279,23 @@ describe('companion jobs from a case', () => {
     expect(enqueued[0].text).toContain('- Marktmeldungen.csv');
     expect(enqueued[0].text).toContain('tool.exe – Dateityp nicht erlaubt');
     expect(enqueued[0].text).not.toContain('50412345678');
+    // Other services hear that the job ended: which files arrived, never values or contents.
+    await new Promise((done) => setTimeout(done, 20));
+    expect(ended).toEqual([
+      {
+        jobId: job.id,
+        tenantId: TENANT,
+        actorId: 'owui-actor',
+        caseId: 'case-1',
+        flowId,
+        status: 'done',
+        files: [
+          { name: 'Marktmeldungen.csv', accepted: true },
+          { name: 'tool.exe', accepted: false },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(ended)).not.toContain('50412345678');
 
     await expect(
       broker.call('companion.finishJob', { jobId: job.id, status: 'failed' }, authed())

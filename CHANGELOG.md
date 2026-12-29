@@ -12,6 +12,18 @@
   Läuft er ab, antwortet CET mit 504 `VISION_TIMEOUT` statt einer Proxy-Fehlerseite. Die
   HTTP-Anfrage an das Bildmodell endet zur selben Zeit. Eine unlesbare oder abgeschnittene
   Antwort wird mit Aufgabe und Länge protokolliert, ohne Inhalt.
+## Unreleased — Routinen: Auswertung des Laufs
+
+- Endet ein Companion-Auftrag, meldet der Companion-Dienst jetzt `companion.job.closed`: Auftrag, Fall, Ablauf, Status und welche Dateien angekommen sind. Eingabewerte und Dateiinhalte stehen nicht darin.
+- Gehört der Auftrag zum letzten Lauf einer Routine (gleicher Mandant, gleiche Person, gleicher Fall), wird die gelieferte Datei über denselben Weg wie ein Tabellen-Upload im Chat zur Tabelle. Eine lesende Abfrage gruppiert die Zeilen nach Grund, ausgehend von der Auswertungsfrage der Routine.
+- Die Person bekommt eine kurze Zusammenfassung (höchstens 120 Wörter) mit den Gruppen als Tabelle. Sie kommt als neue Zustellart `routine_digest`, einmal je Fenster. Mehrfach vorkommende Kennungen werden einmal gezählt. Es entstehen keine Fälle je Zeile und keine Zuweisungen.
+- Ist der Ablauf fehlgeschlagen oder abgelaufen, fehlt eine auswertbare Tabelle oder scheitert die Auswertung, kommt stattdessen ein Hinweis. Die Tabelle bleibt dann im Fall der Routine.
+
+## Unreleased — Routinen: Lauf mit Companion-Ablauf (nur lesend)
+
+- Eine fällige Routine startet jetzt ihren Lauf: CET öffnet je Routine und Fenster einen Fall und gibt den Quellablauf mit den Fensterwerten an den Companion der Person (`requireReadOnly`).
+- Quelle einer Routine kann nur ein Ablauf sein, den der Companion als „nur lesend“ bestätigt hat; das wird beim Anlegen und vor jedem Lauf geprüft. Fehlt die Bestätigung, ist der Ablauf nicht mehr freigegeben oder fehlt ein Eingabewert, startet nichts.
+- Was einen Lauf aufhält, erfährt die Person einmal je Fenster im Gespräch, in dem sie die Routine angelegt hat (neue Zustellart `routine_notice`); ist ihr Companion nicht verbunden, wartet der Lauf, bis sie ihn verbindet.
 
 ## Unreleased — Wiederkehrende Routinen (Grundgerüst)
 
