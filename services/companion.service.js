@@ -28,8 +28,12 @@
  * downloaded files into the case; the case chat then hears how it went. The input values the
  * case named stay on the job only until it is finished.
  *
+ * Exploring an application fills its catalog (per connection): the entries of its main menu,
+ * whether each opens a view or starts an action, every opening, and the views behind them with
+ * their search criteria and the ways to reach them. "Open view X" then needs no recording.
+ *
  * Persistence: PouchDB at data/companion/ (doc prefixes cb: blocks, cs: states, cf: flows,
- * cr: flow runs, cj: journal, cjb: jobs).
+ * cr: flow runs, cj: journal, cjb: jobs, cme: catalog menu entries, cmk: catalog views).
  *
  * Actions:
  *   analyze         POST   /api/companion/screen/analyze
@@ -53,6 +57,12 @@
  *   startFlowRun    POST   /api/companion/flows/:id/runs
  *   finishFlowRun   POST   /api/companion/flows/:id/runs/:runId/finish
  *   listFlowRuns    GET    /api/companion/flows/:id/runs
+ *   catalogEntries  POST   /api/companion/catalog/entries
+ *   catalogOpening  POST   /api/companion/catalog/openings
+ *   releaseEntry    POST   /api/companion/catalog/entries/release
+ *   getCatalog      GET    /api/companion/catalog
+ *   forgetCatalog   DELETE /api/companion/catalog
+ *   routeToMask     POST   /api/companion/catalog/route
  *   recordStep      POST   /api/companion/sessions/:sessionId/steps
  *   listSteps       GET    /api/companion/sessions/:sessionId/steps
  *   createJob       (internal: a case turn queues an approved flow)
@@ -70,6 +80,7 @@ const screen = require('../src/companion/screen');
 const compare = require('../src/companion/compare');
 const flows = require('../src/companion/flows');
 const jobs = require('../src/companion/jobs');
+const catalog = require('../src/companion/catalog');
 
 // What each analyze task needs besides the image; [task, missing(params), message, code].
 const ANALYZE_NEEDS = [
@@ -129,6 +140,20 @@ const MAX_FEATURES = 8;
 // Further ways a state was seen (e.g. a main page with or without its task list): learned when
 // the user confirms a state that was not recognised. Only view features, never data values.
 const MAX_VARIANTS = 3;
+const CATALOG_LABEL = { type: 'string', min: 1, max: 160, trim: true };
+const CATALOG_PATH = { type: 'array', min: 1, max: catalog.MAX_PATH, items: CATALOG_LABEL };
+const CATALOG_LABELS = {
+  type: 'array',
+  optional: true,
+  max: 30,
+  items: { type: 'string', max: 160 },
+};
+const CONNECTION_QUERY = {
+  name: 'connectionKey',
+  in: 'query',
+  required: true,
+  schema: { type: 'string', example: 'rds.example.test / ||Abrechnung' },
+};
 const FEATURE_LIST = {
   type: 'array',
   max: MAX_FEATURES,
@@ -410,6 +435,15 @@ module.exports = {
         },
         // instruct: a block is being recorded, so "fertig" can mean ending it.
         blockOpen: { type: 'boolean', optional: true },
+        // menu_entries: the opened menu path, and the views wanted first.
+        path: {
+          type: 'array',
+          optional: true,
+          max: catalog.MAX_PATH,
+          items: { type: 'string', max: 160 },
+        },
+        targets: { type: 'array', optional: true, max: 20, items: { type: 'string', max: 160 } },
+        menu: { type: 'string', optional: true, max: 200 },
         // fill_fields: the values of the person's case to assign to input fields.
         values: {
           type: 'array',
@@ -428,7 +462,7 @@ module.exports = {
       openapi: {
         summary: 'Read a shared application screen and propose one step (CET Companion)',
         description:
-          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them), menu_entries (read the entries of the application's main menu below the given path, or where a collapsed menu unfolds; judge for each entry whether it opens a view, starts an action or is unclear), describe_mask (an opened view: an open dialog and how to cancel it, title, search criteria, buttons, result columns, the close cross of its tab inside the application, recognisable features; no data). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -500,6 +534,24 @@ module.exports = {
                   blockOpen: {
                     type: 'boolean',
                     description: 'instruct only: a block is currently being recorded',
+                  },
+                  path: {
+                    type: 'array',
+                    description:
+                      'menu_entries only: labels of the menu groups opened so far (empty: top level)',
+                    items: { type: 'string' },
+                    example: ['Marktkommunikation'],
+                  },
+                  menu: {
+                    type: 'string',
+                    description:
+                      'menu_entries only: which menu is meant when the application has several',
+                    example: 'das eingeklappte Menü am linken Rand',
+                  },
+                  targets: {
+                    type: 'array',
+                    description: 'menu_entries only: views to explore first',
+                    items: { type: 'string' },
                   },
                   values: {
                     type: 'array',
@@ -1627,6 +1679,331 @@ module.exports = {
       },
     },
 
+    catalogEntries: {
+      rest: 'POST /catalog/entries',
+      params: {
+        connectionKey: CONNECTION_KEY,
+        entries: {
+          type: 'array',
+          min: 1,
+          max: 40,
+          items: {
+            type: 'object',
+            props: {
+              path: CATALOG_PATH,
+              kind: { type: 'enum', values: ['group', 'entry'] },
+              opens: { type: 'enum', values: screen.MENU_OPENS, optional: true },
+              reason: { type: 'string', optional: true, max: 300 },
+            },
+          },
+        },
+      },
+      openapi: {
+        summary: 'Note menu entries the companion read while exploring an application',
+        description:
+          'Each entry is a path of menu labels (groups, then the entry) with what it does when chosen: opens a view, starts an action, or unclear. An entry once judged to start an action stays so. Entries that do not open a view are never opened by the companion and are listed for the person (GET /catalog, forPerson).',
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['connectionKey', 'entries'],
+                properties: {
+                  connectionKey: { type: 'string' },
+                  entries: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        path: {
+                          type: 'array',
+                          items: { type: 'string' },
+                          example: ['Marktkommunikation', 'Übertragungen verwalten'],
+                        },
+                        kind: { type: 'string', enum: ['group', 'entry'] },
+                        opens: { type: 'string', enum: screen.MENU_OPENS },
+                        reason: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const { connectionKey } = ctx.params;
+        const now = new Date().toISOString();
+        const saved = [];
+        for (const entry of ctx.params.entries) {
+          const existing = await this.catalogDoc(
+            catalog.entryId(tenantId, connectionKey, entry.path)
+          );
+          const doc = catalog.mergeEntry(existing, entry, { tenantId, connectionKey, now });
+          await this.db.put(doc);
+          saved.push(catalog.publicEntry(doc));
+        }
+        return { saved: saved.length, entries: saved };
+      },
+    },
+
+    catalogOpening: {
+      rest: 'POST /catalog/openings',
+      params: {
+        connectionKey: CONNECTION_KEY,
+        path: { ...CATALOG_PATH, optional: true },
+        result: { type: 'enum', values: catalog.OPENING_RESULTS },
+        note: { type: 'string', optional: true, max: 300 },
+        via: { type: 'enum', values: ['menu', 'search'], optional: true },
+        searchTerm: { type: 'string', optional: true, max: 160 },
+        mask: {
+          type: 'object',
+          optional: true,
+          props: {
+            title: CATALOG_LABEL,
+            kind: { type: 'enum', values: screen.MASK_KINDS, optional: true },
+            criteria: {
+              type: 'array',
+              optional: true,
+              max: 30,
+              items: {
+                type: 'object',
+                props: {
+                  label: { type: 'string', max: 160 },
+                  input: { type: 'enum', values: screen.INPUT_KINDS, optional: true },
+                },
+              },
+            },
+            buttons: CATALOG_LABELS,
+            columns: CATALOG_LABELS,
+            features: CATALOG_LABELS,
+            summary: { type: 'string', optional: true, max: 500 },
+          },
+        },
+      },
+      openapi: {
+        summary: 'Log one opening of a menu entry and what view it showed',
+        description:
+          'The exploration log: every opening (opened, a dialog that was cancelled, not opened, failed, closed again) is noted on its menu entry with the time. A described view is added to the catalog with the way it was reached (menu path, or search term when reached through the application search).',
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['connectionKey', 'result'],
+                properties: {
+                  connectionKey: { type: 'string' },
+                  path: { type: 'array', items: { type: 'string' } },
+                  result: { type: 'string', enum: catalog.OPENING_RESULTS },
+                  note: { type: 'string' },
+                  via: { type: 'string', enum: ['menu', 'search'] },
+                  searchTerm: { type: 'string' },
+                  mask: {
+                    type: 'object',
+                    properties: {
+                      title: { type: 'string', example: 'Übertragungen verwalten' },
+                      kind: { type: 'string', enum: screen.MASK_KINDS },
+                      criteria: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            label: { type: 'string' },
+                            input: { type: 'string', enum: screen.INPUT_KINDS },
+                          },
+                        },
+                      },
+                      buttons: { type: 'array', items: { type: 'string' } },
+                      columns: { type: 'array', items: { type: 'string' } },
+                      features: { type: 'array', items: { type: 'string' } },
+                      summary: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const p = ctx.params;
+        if (!p.path && !p.mask) {
+          throw new MoleculerClientError(
+            'An opening needs a path or a view.',
+            422,
+            'OPENING_EMPTY'
+          );
+        }
+        const now = new Date().toISOString();
+        const scope = { tenantId, connectionKey: p.connectionKey, now };
+        let entry = null;
+        if (p.path) {
+          const existing = await this.catalogDoc(
+            catalog.entryId(tenantId, p.connectionKey, p.path)
+          );
+          const base = existing || catalog.mergeEntry(null, { path: p.path, kind: 'entry' }, scope);
+          entry = catalog.noteOpening(base, {
+            result: p.result,
+            note: p.note,
+            maskTitle: p.mask?.title,
+            now,
+          });
+          await this.db.put(entry);
+        }
+        let mask = null;
+        if (p.mask) {
+          const existing = await this.catalogDoc(
+            catalog.maskId(tenantId, p.connectionKey, p.mask.title)
+          );
+          mask = catalog.mergeMask(existing, p.mask, {
+            ...scope,
+            path: p.path,
+            via: p.via,
+            searchTerm: p.searchTerm,
+          });
+          await this.db.put(mask);
+        }
+        return {
+          entry: entry ? catalog.publicEntry(entry) : null,
+          mask: mask ? catalog.publicMask(mask) : null,
+        };
+      },
+    },
+
+    releaseEntry: {
+      rest: 'POST /catalog/entries/release',
+      params: { connectionKey: CONNECTION_KEY, path: CATALOG_PATH },
+      openapi: {
+        summary: 'The person releases a held-back menu entry as only opening a view',
+        description:
+          'An entry the companion did not open (it may start an action, or it was unclear) is released by the person: it opens only a view, so exploring may open it. A later reading of the entry does not hold it back again.',
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['connectionKey', 'path'],
+                properties: {
+                  connectionKey: { type: 'string' },
+                  path: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    example: ['Marktkommunikation', 'Übertragungen verwalten'],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const doc = await this.catalogDoc(
+          catalog.entryId(tenantId, ctx.params.connectionKey, ctx.params.path)
+        );
+        if (doc?.kind !== 'entry') {
+          throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+        }
+        const released = catalog.releaseEntry(doc, { userId, now: new Date().toISOString() });
+        await this.db.put(released);
+        return { entry: catalog.publicEntry(released) };
+      },
+    },
+
+    getCatalog: {
+      rest: 'GET /catalog',
+      params: { connectionKey: CONNECTION_KEY },
+      openapi: {
+        summary: 'What exploring taught about one connection’s application',
+        description:
+          'Menu entries (path, opens a view or starts an action, status), the views with search criteria, buttons, result columns and routes, the entries left for the person (forPerson) and the exploration log (latest openings first).',
+        tags: [OPENAPI_TAG],
+        parameters: [CONNECTION_QUERY],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const entries = await this.findDocs(tenantId, 'catalog_entry', ctx.params.connectionKey);
+        const masks = await this.findDocs(tenantId, 'catalog_mask', ctx.params.connectionKey);
+        return catalog.view(entries, masks);
+      },
+    },
+
+    forgetCatalog: {
+      rest: 'DELETE /catalog',
+      params: { connectionKey: CONNECTION_KEY },
+      openapi: {
+        summary: 'Delete the application catalog of one connection',
+        tags: [OPENAPI_TAG],
+        parameters: [CONNECTION_QUERY],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        let deleted = 0;
+        for (const type of ['catalog_entry', 'catalog_mask']) {
+          for (const doc of await this.findDocs(tenantId, type, ctx.params.connectionKey)) {
+            await this.db.remove(doc);
+            deleted += 1;
+          }
+        }
+        return { deleted };
+      },
+    },
+
+    routeToMask: {
+      rest: 'POST /catalog/route',
+      params: { connectionKey: CONNECTION_KEY, goal: { type: 'string', min: 1, max: 1000 } },
+      openapi: {
+        summary: 'Which known view a wish like "open the transfers" means, and how to get there',
+        description:
+          'Picks the view of the catalog the wish means (judged by the language model from titles, summaries and search criteria) and returns it with its routes (menu path, search term). No view when the catalog has none or the wish is not clear.',
+        tags: [OPENAPI_TAG],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['connectionKey', 'goal'],
+                properties: {
+                  connectionKey: { type: 'string' },
+                  goal: { type: 'string', example: 'Öffne die Übertragungen' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const docs = await this.findDocs(tenantId, 'catalog_mask', ctx.params.connectionKey);
+        const masks = docs.map(catalog.publicMask).filter((mask) => mask.routes?.length);
+        if (!masks.length) return { mask: null, reason: 'no_views_known' };
+        try {
+          const data = await llm.generateStructured(
+            catalog.ROUTE_SCHEMA,
+            catalog.buildRoutePrompt(ctx.params.goal, masks),
+            { tenantId, logger: this.logger }
+          );
+          return catalog.readRoute(data, masks);
+        } catch (err) {
+          if (err.type === 'LLM_QUOTA_EXCEEDED' || err.code === 429) throw err;
+          this.logger.warn('companion: view routing failed', {
+            message: String(err.message || '').slice(0, 200),
+          });
+          return { mask: null, reason: 'routing_unavailable' };
+        }
+      },
+    },
+
     recordStep: {
       rest: 'POST /sessions/:sessionId/steps',
       params: {
@@ -2463,6 +2840,16 @@ module.exports = {
         if (err.status !== 404) throw err;
       }
       throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+    },
+
+    // A catalog document by its id, or null; ids carry the tenant, so no other tenant's doc.
+    async catalogDoc(id) {
+      try {
+        return await this.db.get(id);
+      } catch (err) {
+        if (err.status === 404) return null;
+        throw err;
+      }
     },
 
     async findDocs(tenantId, type, connectionKey, extra = {}) {

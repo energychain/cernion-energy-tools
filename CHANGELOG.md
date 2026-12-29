@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Companion: Anwendung erkunden, Ansichtenkatalog
+
+- Der Companion kann jetzt das Hauptmenü einer Anwendung selbst erkunden, solange die Person
+  zusieht. Neue Bildschirmaufgaben: `menu_entries` liest Gruppen und Einträge, auch aus einem
+  eingeklappten Menü, das erst beim Darüberfahren aufklappt (neue Aktion `hover`). Je Eintrag
+  steht dabei, in welcher Gruppe er liegt und ob schon seine Auswahl nur eine Ansicht öffnet oder
+  etwas auslöst. `describe_mask` beschreibt eine geöffnete Ansicht: Suchkriterien, Schaltflächen,
+  Spalten, wie man sie schließt und ob eine Rückfrage offen ist.
+- Neuer Ansichtenkatalog je Mandant und Verbindung (`/api/companion/catalog`): Menüeinträge mit
+  Einschätzung, beschriebene Ansichten mit ihren Wegen (Menüpfad), ein Protokoll jedes Öffnens,
+  die Liste der Einträge, die die Person selbst prüfen soll, und Löschen. Ein Eintrag, der einmal
+  als auslösend eingeschätzt wurde, bleibt das, bis die Person ihn als Ansicht freigibt
+  (`/catalog/entries/release`). `/catalog/route` ordnet einen Wunsch wie „öffne die
+  Übertragungen“ über das LLM einer bekannten Ansicht zu.
 ## Unreleased — Companion: Abläufe als „nur lesend“ markieren
 
 - Eine Person kann einen freigegebenen Companion-Ablauf als „nur lesend“ markieren

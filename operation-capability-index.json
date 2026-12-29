@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "b71a2faf0dd9df21045743c8745effe4b1af8e02026bf08725a94cc41081e6f6",
+  "sourceOpenApiHash": "e2eb6199cc51c0fd231aed3a7e47707caa5d2dc620802b281e0e2c4ace9db452",
   "coverage": {
-    "rawOperationCount": 1423,
-    "operationCount": 1158,
-    "agentableCount": 1156,
+    "rawOperationCount": 1429,
+    "operationCount": 1164,
+    "agentableCount": 1162,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 515,
+      "data_read": 516,
       "admin": 29,
-      "object_store_write": 311,
+      "object_store_write": 314,
       "process_step": 29,
-      "process_start": 65,
+      "process_start": 67,
       "advisory_plan": 53,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1138,
+    "resolvedActionCount": 1144,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -12512,6 +12512,519 @@
       "aliases": []
     },
     {
+      "operationId": "companion_forgetCatalog",
+      "method": "DELETE",
+      "path": "/api/companion/catalog",
+      "service": "companion",
+      "action": "companion.forgetCatalog",
+      "summary": "Delete the application catalog of one connection",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.forget_catalog"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "forget",
+          "catalog",
+          "delete",
+          "application",
+          "one",
+          "connection"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please delete the application catalog of one connection"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_getCatalog",
+      "method": "GET",
+      "path": "/api/companion/catalog",
+      "service": "companion",
+      "action": "companion.getCatalog",
+      "summary": "What exploring taught about one connection’s application",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.get_catalog"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "catalog",
+          "what",
+          "exploring",
+          "taught",
+          "about",
+          "one",
+          "connection’s",
+          "application"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me what exploring taught about one connection’s application"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_catalogEntries",
+      "method": "POST",
+      "path": "/api/companion/catalog/entries",
+      "service": "companion",
+      "action": "companion.catalogEntries",
+      "summary": "Note menu entries the companion read while exploring an application",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.catalog_entries"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "entries",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "catalog",
+          "entries",
+          "note",
+          "menu",
+          "read",
+          "while",
+          "exploring",
+          "an",
+          "application"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please note menu entries the companion read while exploring an application"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_releaseEntry",
+      "method": "POST",
+      "path": "/api/companion/catalog/entries/release",
+      "service": "companion",
+      "action": "companion.releaseEntry",
+      "summary": "The person releases a held-back menu entry as only opening a view",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.release_entry"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "path",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "release",
+          "entry",
+          "person",
+          "releases",
+          "held",
+          "back",
+          "menu",
+          "as",
+          "only",
+          "opening",
+          "view"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please the person releases a held-back menu entry as only opening a view"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_catalogOpening",
+      "method": "POST",
+      "path": "/api/companion/catalog/openings",
+      "service": "companion",
+      "action": "companion.catalogOpening",
+      "summary": "Log one opening of a menu entry and what view it showed",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.catalog_opening"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "result",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "path",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "note",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "via",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "searchTerm",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "mask",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "catalog",
+          "opening",
+          "log",
+          "one",
+          "menu",
+          "entry",
+          "what",
+          "view",
+          "it",
+          "showed"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please log one opening of a menu entry and what view it showed"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_routeToMask",
+      "method": "POST",
+      "path": "/api/companion/catalog/route",
+      "service": "companion",
+      "action": "companion.routeToMask",
+      "summary": "Which known view a wish like \"open the transfers\" means, and how to get there",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.route_to_mask"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "goal",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "route",
+          "to",
+          "mask",
+          "which",
+          "known",
+          "view",
+          "wish",
+          "like",
+          "\"open",
+          "transfers\"",
+          "means,",
+          "how",
+          "there"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please which known view a wish like \"open the transfers\" means, and how to get there"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
       "operationId": "companion_listFlows",
       "method": "GET",
       "path": "/api/companion/flows",
@@ -13332,6 +13845,27 @@
             "in": "body",
             "type": "boolean",
             "description": "instruct only: a block is currently being recorded",
+            "extractionHint": null
+          },
+          {
+            "name": "path",
+            "in": "body",
+            "type": "array",
+            "description": "menu_entries only: labels of the menu groups opened so far (empty: top level)",
+            "extractionHint": null
+          },
+          {
+            "name": "menu",
+            "in": "body",
+            "type": "string",
+            "description": "menu_entries only: which menu is meant when the application has several",
+            "extractionHint": null
+          },
+          {
+            "name": "targets",
+            "in": "body",
+            "type": "array",
+            "description": "menu_entries only: views to explore first",
             "extractionHint": null
           },
           {
