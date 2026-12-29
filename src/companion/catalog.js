@@ -1,0 +1,297 @@
+'use strict';
+
+// Application catalog of the CET Companion: what exploring an application taught about it. Per
+// tenant and connection: the entries of its main menu (path of labels, whether an entry opens a
+// view or starts an action, what happened when it was opened) and the views (masks) behind them
+// (title, search criteria, buttons, result columns, the ways to reach them). Data only, no
+// knowledge of a particular application; the companion reads screens and fills it.
+
+const crypto = require('node:crypto');
+
+const ENTRY_PREFIX = 'cme:';
+const MASK_PREFIX = 'cmk:';
+// "released" is noted when the person releases an entry; it is not sent as an opening.
+const OPENING_RESULTS = Object.freeze([
+  'opened',
+  'dialog_cancelled',
+  'not_opened',
+  'failed',
+  'closed',
+]);
+const MAX_PATH = 8;
+const MAX_LABEL = 160;
+const MAX_ITEMS = 30;
+const MAX_EVENTS = 20;
+const MAX_ROUTES = 5;
+const MAX_LOG = 100;
+const MAX_ROUTE_MASKS = 200;
+
+function clip(value, max = MAX_LABEL) {
+  const text = String(value ?? '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function hash(...parts) {
+  return crypto.createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 32);
+}
+
+function normal(label) {
+  return clip(label).toLowerCase();
+}
+
+/** A menu path as stored: labels clipped, empty ones dropped, at most MAX_PATH levels. */
+function cleanPath(path) {
+  return (Array.isArray(path) ? path : [])
+    .map((label) => clip(label))
+    .filter(Boolean)
+    .slice(0, MAX_PATH);
+}
+
+function sameText(a, b) {
+  return normal(a) === normal(b);
+}
+
+function samePath(a = [], b = []) {
+  return a.length === b.length && a.every((label, i) => sameText(label, b[i]));
+}
+
+function entryId(tenantId, connectionKey, path) {
+  const key = cleanPath(path).map(normal).join('\u0001');
+  return `${ENTRY_PREFIX}${hash(tenantId, String(connectionKey).toLowerCase(), key)}`;
+}
+
+function maskId(tenantId, connectionKey, title) {
+  return `${MASK_PREFIX}${hash(tenantId, String(connectionKey).toLowerCase(), normal(title))}`;
+}
+
+/** A menu entry as read from the screen, merged into what the catalog already holds. */
+function mergeEntry(existing, incoming, { tenantId, connectionKey, now }) {
+  const path = cleanPath(incoming.path);
+  return {
+    ...(existing || {}),
+    _id: entryId(tenantId, connectionKey, path),
+    type: 'catalog_entry',
+    tenantId,
+    connectionKey,
+    path,
+    kind: incoming.kind === 'group' ? 'group' : 'entry',
+    // An entry once judged to start an action stays so: a later, laxer reading never opens it.
+    // Only the person can release it as a view (releaseEntry).
+    opens: entryOpens(existing, incoming),
+    reason: clip(incoming.reason, 300) || existing?.reason || '',
+    status: existing?.status || 'seen',
+    events: existing?.events || [],
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+  };
+}
+
+function entryOpens(existing, incoming) {
+  if (incoming.kind === 'group') return null;
+  if (existing?.releasedBy) return 'view';
+  return strictestOpens(existing?.opens, incoming.opens || null);
+}
+
+/** The person says an entry only opens a view: from now on it may be opened while exploring. */
+function releaseEntry(entry, { userId, now }) {
+  return {
+    ...entry,
+    opens: 'view',
+    releasedBy: userId || 'person',
+    releasedAt: now,
+    events: [...(entry.events || []), { at: now, result: 'released' }].slice(-MAX_EVENTS),
+    updatedAt: now,
+  };
+}
+
+// action beats unclear beats view; anything unknown counts as unclear.
+function strictestOpens(before, after) {
+  const rank = { view: 0, unclear: 1, action: 2 };
+  const known = [before, after].filter((value) => value != null);
+  if (!known.length) return 'unclear';
+  return known
+    .map((value) => (value in rank ? value : 'unclear'))
+    .reduce((a, b) => (rank[b] > rank[a] ? b : a));
+}
+
+/** Notes one opening of an entry (or why it was not opened) on the entry. */
+function noteOpening(entry, { result, note, maskTitle, now }) {
+  const event = {
+    at: now,
+    result,
+    ...(note ? { note: clip(note, 300) } : {}),
+    ...(maskTitle ? { mask: clip(maskTitle) } : {}),
+  };
+  const status = result === 'closed' ? entry.status : result;
+  return { ...entry, status, events: [...(entry.events || []), event].slice(-MAX_EVENTS) };
+}
+
+function cleanCriteria(criteria) {
+  return (
+    (Array.isArray(criteria) ? criteria : [])
+      .slice(0, MAX_ITEMS)
+      // "Datum:" and "Datum" are the same criterion.
+      .map((item) => ({
+        label: clip(item?.label).replace(/\s*:$/u, ''),
+        input: clip(item?.input, 20) || 'other',
+      }))
+      .filter((item) => item.label)
+  );
+}
+
+function cleanLabels(values, max = MAX_ITEMS) {
+  return (Array.isArray(values) ? values : [])
+    .map((value) => clip(value))
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+function addRoute(routes, route) {
+  if (routes.some((known) => known.via === route.via && samePath(known.path, route.path))) {
+    return routes;
+  }
+  return [...routes, route].slice(-MAX_ROUTES);
+}
+
+/** A view as described after opening it, merged with what the catalog knew about it. */
+function mergeMask(existing, mask, { tenantId, connectionKey, path, via, searchTerm, now }) {
+  const title = clip(mask.title);
+  let routes = existing?.routes || [];
+  if (via === 'search' && searchTerm) {
+    routes = addRoute(routes, { via: 'search', path: [clip(searchTerm)] });
+  } else if (path?.length) {
+    routes = addRoute(routes, { via: 'menu', path: cleanPath(path) });
+  }
+  return {
+    ...(existing || {}),
+    _id: maskId(tenantId, connectionKey, title),
+    type: 'catalog_mask',
+    tenantId,
+    connectionKey,
+    title,
+    kind: clip(mask.kind, 20) || existing?.kind || 'other',
+    criteria: mask.criteria?.length ? cleanCriteria(mask.criteria) : existing?.criteria || [],
+    buttons: mask.buttons?.length ? cleanLabels(mask.buttons) : existing?.buttons || [],
+    columns: mask.columns?.length ? cleanLabels(mask.columns) : existing?.columns || [],
+    features: mask.features?.length ? cleanLabels(mask.features, 8) : existing?.features || [],
+    summary: clip(mask.summary, 500) || existing?.summary || '',
+    routes,
+    opened: (existing?.opened || 0) + 1,
+    createdAt: existing?.createdAt || now,
+    lastSeenAt: now,
+  };
+}
+
+function publicEntry(doc) {
+  return {
+    id: doc._id.slice(ENTRY_PREFIX.length),
+    path: doc.path,
+    kind: doc.kind,
+    opens: doc.opens,
+    reason: doc.reason,
+    status: doc.status,
+    ...(doc.releasedBy ? { released: true } : {}),
+    lastEvent: doc.events?.at(-1) || null,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+function publicMask(doc) {
+  return {
+    id: doc._id.slice(MASK_PREFIX.length),
+    title: doc.title,
+    kind: doc.kind,
+    criteria: doc.criteria,
+    buttons: doc.buttons,
+    columns: doc.columns,
+    features: doc.features,
+    summary: doc.summary,
+    routes: doc.routes,
+    opened: doc.opened,
+    lastSeenAt: doc.lastSeenAt,
+  };
+}
+
+/** Every opening noted on the entries, newest first: the exploration log. */
+function openingLog(entries) {
+  return entries
+    .flatMap((doc) => (doc.events || []).map((event) => ({ path: doc.path, ...event })))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .slice(0, MAX_LOG);
+}
+
+/** The catalog as the companion and the person see it. */
+function view(entryDocs, maskDocs) {
+  const byPath = (a, b) => a.path.join(' › ').localeCompare(b.path.join(' › '), 'de');
+  const entries = entryDocs.map(publicEntry).sort(byPath);
+  return {
+    entries,
+    masks: maskDocs.map(publicMask).sort((a, b) => a.title.localeCompare(b.title, 'de')),
+    // Entries that were not opened because they may start something: for the person to look at.
+    forPerson: entries.filter((entry) => entry.kind === 'entry' && entry.opens !== 'view'),
+    log: openingLog(entryDocs),
+  };
+}
+
+const ROUTE_SCHEMA = {
+  type: 'object',
+  properties: {
+    maskNumber: { type: 'integer' },
+    reason: { type: 'string' },
+  },
+  required: ['maskNumber'],
+};
+
+/** Asks which known view a goal like "öffne die Übertragungen" means. */
+function buildRoutePrompt(goal, masks) {
+  const list = masks
+    .slice(0, MAX_ROUTE_MASKS)
+    .map((mask, i) => {
+      const what = [
+        mask.summary,
+        mask.criteria?.length ? `sucht nach ${mask.criteria.map((c) => c.label).join(', ')}` : '',
+      ]
+        .filter(Boolean)
+        .join('; ');
+      return `${i + 1}. ${mask.title}${what ? ` – ${what}` : ''}`;
+    })
+    .join('\n');
+  return [
+    'Eine Person möchte in einer Anwendung eine bestimmte Ansicht öffnen. Bekannt sind diese Ansichten:',
+    list,
+    `Wunsch der Person: ${clip(goal, 1000)}`,
+    'Welche Ansicht ist gemeint? Antworte mit ihrer Nummer in "maskNumber" und einem kurzen Satz in "reason". Ist keine davon gemeint oder ist es nicht eindeutig, ist "maskNumber" 0.',
+  ].join('\n');
+}
+
+function readRoute(data, masks) {
+  const number = Number(data?.maskNumber);
+  if (!Number.isInteger(number) || number < 1 || number > Math.min(masks.length, MAX_ROUTE_MASKS)) {
+    return { mask: null, reason: clip(data?.reason, 300) };
+  }
+  return { mask: masks[number - 1], reason: clip(data?.reason, 300) };
+}
+
+module.exports = {
+  ENTRY_PREFIX,
+  MASK_PREFIX,
+  OPENING_RESULTS,
+  MAX_PATH,
+  ROUTE_SCHEMA,
+  buildRoutePrompt,
+  cleanPath,
+  entryId,
+  maskId,
+  mergeEntry,
+  mergeMask,
+  noteOpening,
+  openingLog,
+  publicEntry,
+  publicMask,
+  readRoute,
+  releaseEntry,
+  strictestOpens,
+  view,
+};
