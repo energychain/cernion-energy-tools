@@ -267,6 +267,10 @@ describe('routine runs', () => {
   let jobs;
   let notices;
   let jobResult;
+  let evidence;
+  let stored;
+  let analyses;
+  let analysis;
   const owner = { authUser: { userId: 'u1', tenantId: 't1', roles: ['ROLE_SACHBEARBEITUNG'] } };
   const withDelivery = {
     ...input,
@@ -279,7 +283,41 @@ describe('routine runs', () => {
     jobs = [];
     notices = [];
     jobResult = () => ({ created: true, job: { id: 'job-1' }, companionConnected: true });
+    evidence = [];
+    stored = [];
+    analyses = [];
+    analysis = () => ({
+      parts: [
+        {
+          purpose: 'Gruppen',
+          columns: ['grund', 'anzahl', 'dubletten', 'beispiele'],
+          rows: [
+            { grund: 'Zählerstand fehlt', anzahl: 120, dubletten: 1, beispiele: 'A1, A2, A3' },
+            { grund: 'Frist überschritten', anzahl: 80, dubletten: 0, beispiele: 'B1' },
+          ],
+        },
+      ],
+    });
     broker = new ServiceBroker({ logger: false });
+    broker.createService({
+      name: 'workbench',
+      created() {
+        this.store = { listEvidence: async () => evidence };
+      },
+    });
+    broker.createService({
+      name: 'dataset',
+      actions: {
+        turn(ctx) {
+          stored.push({ params: ctx.params, meta: ctx.meta });
+          return { handled: false, datasetIds: ['ds_' + 'a'.repeat(32)] };
+        },
+        analyze(ctx) {
+          analyses.push({ params: ctx.params, meta: ctx.meta });
+          return analysis();
+        },
+      },
+    });
     broker.createService({
       ...RoutinesService,
       settings: { ...RoutinesService.settings, dbPath, clock: () => MONDAY },
@@ -417,5 +455,115 @@ describe('routine runs', () => {
     await settle();
     expect(await outcome(other)).toMatchObject({ outcome: 'skipped', reason: 'value_missing' });
     expect(jobs).toEqual([]);
+  });
+
+  const resultEvidence = [
+    {
+      extracts: { document: { name: 'aufgaben.csv', text: 'Kennung;Grund\nA1;Zählerstand fehlt' } },
+    },
+    { extracts: { document: { name: 'fremd.csv', text: 'Kennung;Grund\nX1;anders' } } },
+  ];
+  const closed = (routine, change = {}) => ({
+    jobId: 'job-1',
+    tenantId: 't1',
+    actorId: 'u1',
+    caseId: `case-routine:${routine._id}:2027-01-01`,
+    flowId: 'flow-1',
+    status: 'done',
+    files: [{ name: 'aufgaben.csv', accepted: true }],
+    ...change,
+  });
+  const ranRoutine = async () => {
+    const routine = await approved();
+    await broker.call('routines.tick');
+    await settle();
+    return routine;
+  };
+
+  test('a finished run turns its delivered file into a table and sends one digest', async () => {
+    evidence = resultEvidence;
+    const routine = await ranRoutine();
+    broker.emit('companion.job.closed', closed(routine));
+    await settle();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].params.documents).toEqual([
+      { name: 'aufgaben.csv', text: 'Kennung;Grund\nA1;Zählerstand fehlt' },
+    ]);
+    expect(stored[0].params.conversationId).toBe(`routine:${routine._id}:2027-01-01`);
+    expect(stored[0].meta.authUser).toMatchObject({ userId: 'u1', tenantId: 't1' });
+    expect(analyses[0].params).toMatchObject({ ids: ['ds_' + 'a'.repeat(32)], phrase: false });
+    expect(analyses[0].params.question).toContain(input.evaluation.question);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
+      kind: 'routine_digest',
+      dedupKey: `routine:${routine._id}:2027-01-01:digest`,
+    });
+    const [paragraph, table] = notices[0].text.split('\n\n');
+    expect(paragraph).toContain('200 Einträge in 2 Gruppen');
+    expect(paragraph).toContain('1 Kennungen kamen mehrfach vor');
+    expect(paragraph.split(/\s+/u).length).toBeLessThanOrEqual(120);
+    expect(table).toContain('| Zählerstand fehlt | 120 | A1, A2, A3 |');
+    expect(await outcome(routine)).toMatchObject({
+      evaluation: 'digest',
+      groups: [
+        { reason: 'Zählerstand fehlt', count: 120, duplicates: 1 },
+        { reason: 'Frist überschritten', count: 80, duplicates: 0 },
+      ],
+    });
+  });
+
+  test('a job of another case, owner or tenant evaluates nothing, and a run is evaluated once', async () => {
+    evidence = resultEvidence;
+    const routine = await ranRoutine();
+    broker.emit('companion.job.closed', closed(routine, { caseId: 'case-other' }));
+    broker.emit('companion.job.closed', closed(routine, { actorId: 'u2' }));
+    broker.emit('companion.job.closed', closed(routine, { tenantId: 't2' }));
+    await settle();
+    expect(stored).toEqual([]);
+    broker.emit('companion.job.closed', closed(routine));
+    await settle();
+    broker.emit('companion.job.closed', closed(routine));
+    await settle();
+    expect(stored).toHaveLength(1);
+    expect(notices).toHaveLength(1);
+  });
+
+  test('a failed or expired job, or one without a table, tells the owner instead', async () => {
+    const routine = await ranRoutine();
+    broker.emit('companion.job.closed', closed(routine, { status: 'expired' }));
+    await settle();
+    expect(await outcome(routine)).toMatchObject({ evaluation: 'failed' });
+    expect(notices[0]).toMatchObject({
+      kind: 'routine_notice',
+      dedupKey: `routine:${routine._id}:2027-01-01:expired`,
+    });
+    expect(stored).toEqual([]);
+
+    const other = await approved({ ...withDelivery, title: 'Zweite Routine' });
+    jobResult = () => ({ created: true, job: { id: 'job-2' }, companionConnected: true });
+    await broker.call('routines.tick');
+    await settle();
+    broker.emit(
+      'companion.job.closed',
+      closed(other, { jobId: 'job-2', files: [{ name: 'aufgaben.csv', accepted: false }] })
+    );
+    await settle();
+    expect(await outcome(other)).toMatchObject({ evaluation: 'no_result' });
+    expect(notices.at(-1).text).toContain('keine auswertbare Tabelle');
+  });
+
+  test('an analysis that fails leaves the table in the case and says so', async () => {
+    evidence = resultEvidence;
+    analysis = () => {
+      throw new Error('SQL rejected');
+    };
+    const routine = await ranRoutine();
+    broker.emit('companion.job.closed', closed(routine));
+    await settle();
+    expect(await outcome(routine)).toMatchObject({
+      evaluation: 'not_evaluated',
+      datasetIds: ['ds_' + 'a'.repeat(32)],
+    });
+    expect(notices[0].text).toContain('Auswertung ist aber gescheitert');
   });
 });

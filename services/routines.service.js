@@ -28,6 +28,7 @@ const { MoleculerClientError } = require('moleculer').Errors;
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { normalizeRoutine, runWindow, dueRoutines } = require('../src/routines');
 const { sourceFlow, runRoutine } = require('../src/routine-run');
+const { evaluateRun } = require('../src/routine-evaluate');
 
 const APPROVAL_KIND = 'routine-approval';
 const APPROVER_ROLE = 'ROLE_TENANT_ADMIN';
@@ -171,6 +172,13 @@ module.exports = {
         );
       },
     },
+    'companion.job.closed': {
+      handler(ctx) {
+        return this.evaluate(ctx.params).catch((error) =>
+          this.logger.warn(`Routine evaluation failed: ${error.message}`)
+        );
+      },
+    },
   },
 
   methods: {
@@ -285,6 +293,47 @@ module.exports = {
       await this.save({
         ...fresh,
         lastOutcome: { window: window.from, at: this.now().toISOString(), ...result },
+      });
+      return result;
+    },
+
+    // The routine whose last run started this very job, in its tenant, for its owner and case.
+    async runOf(event) {
+      if (!event?.jobId || !event.tenantId || !event.caseId) return null;
+      const { docs } = await this.db.find({
+        selector: { type: 'routine', tenantId: event.tenantId, 'lastOutcome.jobId': event.jobId },
+      });
+      return (
+        docs.find(
+          (routine) =>
+            routine.lastOutcome.caseId === event.caseId &&
+            routine.ownerId === event.actorId &&
+            !routine.lastOutcome.evaluation
+        ) || null
+      );
+    },
+
+    // Evaluates a run once its companion job has ended; the result stays on the routine.
+    async evaluate(event) {
+      const routine = await this.runOf(event);
+      if (!routine) return null;
+      const result = await evaluateRun(
+        this.broker,
+        routine,
+        { ...event, window: routine.lastOutcome.window },
+        this.logger
+      );
+      const fresh = await this.own(routine._id, routine.tenantId);
+      if (fresh.lastOutcome?.jobId !== event.jobId) return result;
+      await this.save({
+        ...fresh,
+        lastOutcome: {
+          ...fresh.lastOutcome,
+          evaluation: result.evaluation,
+          evaluatedAt: this.now().toISOString(),
+          ...(result.groups ? { groups: result.groups } : {}),
+          ...(result.datasetIds ? { datasetIds: result.datasetIds } : {}),
+        },
       });
       return result;
     },
