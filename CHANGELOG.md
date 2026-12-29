@@ -11,6 +11,11 @@
   mit `requireReadOnly` wird nur für so markierte Abläufe angelegt (sonst
   `flow_not_read_only`). Grundlage für Routinen, die nur lesende Abläufe starten dürfen.
 
+## Unreleased — Companion-Abläufe als Gruppe
+
+- Braucht ein Anliegen mehrere freigegebene Companion-Abläufe für denselben Wert (z. B. eine Akte aus zwei Abläufen zur selben MaLo), wählt die Antwortplanung bis zu drei Abläufe aus dem Ablaufkatalog und legt sie als eine Auftragsgruppe an (`group: {id, index, size, label}` je Auftrag). Die Person bekommt eine Startnachricht für alle Abläufe; ohne verbundenen Companion fragt CET einmal nach Screenshots aller benötigten Ansichten.
+- Alles oder nichts: Passt ein Wert in einem der gewählten Abläufe nicht, startet keiner. Ein einzelner Ablauf läuft unverändert ohne Gruppe.
+- Die Gruppenbezeichnung enthält nie einen Eingabewert, weil sie nach Abschluss der Aufträge als Überschrift der Ergebnisnachricht erhalten bleibt.
 ## Unreleased — Companion: mehrere Abläufe für einen Fall als Gruppe
 
 - Ein Fall kann mehrere freigegebene Companion-Abläufe zusammen starten, etwa eine Anschlussakte
