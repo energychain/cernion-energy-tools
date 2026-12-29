@@ -106,12 +106,14 @@ function stallText({ flowName, blockName, block, step, phase, seconds }) {
   if (step !== null && step !== undefined) where.push(`Schritt ${step + 1}`);
   const doing = PHASE_TEXT[phase] || '';
   const since = seconds ? ` – seit ${seconds} s` : '';
-  const lead = `⏳ Der Companion hängt im Ablauf „${flowName}“${where.length ? ` ${where.join(', ')}` : ''}`;
+  const place = where.length ? ` ${where.join(', ')}` : '';
+  const lead = `⏳ Der Companion hängt im Ablauf „${flowName}“${place}`;
   const tail =
     phase === 'ask'
       ? 'Bitte im Companion nachsehen; „Stopp“ bricht den Ablauf ab.'
       : 'Er wartet weiter; „Stopp“ im Companion bricht den Ablauf ab.';
-  return `${lead}${doing ? ` (${doing})` : ''}${since}. ${tail}`;
+  const activity = doing ? ` (${doing})` : '';
+  return `${lead}${activity}${since}. ${tail}`;
 }
 
 module.exports = {
