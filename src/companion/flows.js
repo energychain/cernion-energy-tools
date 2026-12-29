@@ -107,12 +107,19 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, stateDetails, prefi
   const missing = blocks.filter((block) => block.missing).map((block) => block.name);
   const ids = blocks.map((block) => block.id || null);
   const automatable = missing.length === 0 && approvedFor(flow.approval, ids);
+  const readOnlyBlockers = blockersOfReadOnly(blocks);
+  // Read-only only as the person marked it, for exactly these versions, and never with a step
+  // that by itself confirms, deletes or opens something for editing.
+  const readOnly =
+    missing.length === 0 && !readOnlyBlockers.length && approvedFor(flow.readOnly, ids);
   return {
     blocks,
     gaps,
     inputs,
     missing,
     automatable,
+    readOnly,
+    readOnlyBlockers,
     prepare: prepare?.summary || null,
     finish,
   };
@@ -155,6 +162,40 @@ function gapBefore(previous, block, index, returnPaths, prefix) {
     next: block.start,
     bridge: bridge ? { id: blockId(bridge, prefix), name: bridge.name } : null,
   };
+}
+
+// Steps that rule out "read-only" whatever the person says: a double click runs a list's
+// default action (often "edit", i.e. taking a task over), Enter the default button, Delete
+// deletes. Fixed safety rule on the action type, not on any label.
+const KEYS_NOT_READ_ONLY = new Set(['enter', 'delete']);
+
+function blocksReadOnly(action) {
+  if (action?.type === 'double_click') return 'double_click';
+  if (action?.type !== 'key') return null;
+  const last = String(action.key || '')
+    .split('+')
+    .pop()
+    .trim()
+    .toLowerCase();
+  return KEYS_NOT_READ_ONLY.has(last) ? 'key' : null;
+}
+
+/** Every step of the run's blocks that rules out marking the flow read-only. */
+function blockersOfReadOnly(blocks) {
+  const found = [];
+  for (const block of blocks) {
+    for (const [index, step] of (block.steps || []).entries()) {
+      const reason = blocksReadOnly(step.action);
+      if (reason) found.push({ block: block.name, step: index + 1, reason });
+    }
+  }
+  return found;
+}
+
+/** The person's read-only mark for these block versions (null with blockers or gaps). */
+function readOnlyMark(resolved, { by, at }) {
+  if (resolved.missing.length || resolved.readOnlyBlockers.length) return null;
+  return { blockIds: resolved.blocks.map((block) => block.id), by, at };
 }
 
 /** Learned for exactly these versions: a new active version needs a manual run again. */
@@ -215,5 +256,6 @@ module.exports = {
   MAX_PAUSE_MS,
   RUN_STATUSES,
   normalizePauses,
+  readOnlyMark,
   resolveFlow,
 };

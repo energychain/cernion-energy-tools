@@ -8276,6 +8276,57 @@
         ]
       }
     },
+    "/api/companion/flows/:id/read-only": {
+      "post": {
+        "operationId": "companion_markFlowReadOnly",
+        "summary": "Mark a flow as only reading (or take the mark back)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The person confirms that the flow only reads (searches, opens, downloads) and changes nothing. The mark holds for the current block versions; any new version, or a changed list of blocks, removes it. Refused (422 READ_ONLY_BLOCKED, with the steps) when a step double-clicks or presses Enter or Delete, and (422 FLOW_INCOMPLETE) while blocks are missing. readOnly=false takes the mark back.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "readOnly"
+                ],
+                "properties": {
+                  "readOnly": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companion/flows/:id/runs": {
       "post": {
         "operationId": "companion_startFlowRun",

@@ -81,3 +81,44 @@ describe('companion flows: origin and skipped blocks', () => {
     expect(flows.mergeSkippedPauses([[5]], ['ok'], null, runBlocks)).toEqual([[5]]);
   });
 });
+
+describe('companion flows: marked as only reading', () => {
+  const step = (action) => ({ action, target: 'irgendwo' });
+  const docs = [
+    doc('Suchen', 'main', 'liste', {
+      steps: [
+        step({ type: 'click' }),
+        step({ type: 'type', text: 'x' }),
+        step({ type: 'key', key: 'Tab' }),
+      ],
+    }),
+    doc('Bestätigen', 'liste', 'fertig', {
+      steps: [step({ type: 'key', key: 'ctrl+Enter' }), step({ type: 'key', key: 'Delete' })],
+    }),
+  ];
+
+  test('read-only holds for the marked block versions and only without blockers', () => {
+    const plain = resolve({ blocks: ['Suchen'] }, docs);
+    expect(plain).toMatchObject({ readOnly: false, readOnlyBlockers: [] });
+    const mark = flows.readOnlyMark(plain, { by: 'u', at: 't' });
+    expect(mark).toEqual({ blockIds: ['Suchen'], by: 'u', at: 't' });
+    expect(resolve({ blocks: ['Suchen'], readOnly: mark }, docs).readOnly).toBe(true);
+    // Another list of blocks (or another version) is not what was marked.
+    expect(resolve({ blocks: ['Suchen', 'Bestätigen'], readOnly: mark }, docs).readOnly).toBe(
+      false
+    );
+  });
+
+  test('Enter, Delete and double clicks rule it out, whatever was marked', () => {
+    const view = resolve({ blocks: ['Suchen', 'Bestätigen'] }, docs);
+    expect(view.readOnlyBlockers).toEqual([
+      { block: 'Bestätigen', step: 1, reason: 'key' },
+      { block: 'Bestätigen', step: 2, reason: 'key' },
+    ]);
+    expect(flows.readOnlyMark(view, { by: 'u', at: 't' })).toBeNull();
+    const forged = { blockIds: ['Suchen', 'Bestätigen'], by: 'u', at: 't' };
+    expect(resolve({ blocks: ['Suchen', 'Bestätigen'], readOnly: forged }, docs).readOnly).toBe(
+      false
+    );
+  });
+});

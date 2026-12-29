@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Companion: Abläufe als „nur lesend“ markieren
+
+- Eine Person kann einen freigegebenen Companion-Ablauf als „nur lesend“ markieren
+  (`POST /api/companion/flows/:id/read-only`): Er sucht, öffnet und lädt herunter, ändert aber
+  nichts. Die Markierung gilt für genau die aktuellen Bausteinversionen; eine neue Version oder
+  eine geänderte Bausteinliste nimmt sie weg. Ein Schritt mit Doppelklick, Enter oder Entf schließt
+  sie aus (`READ_ONLY_BLOCKED`, mit den Schritten), weil diese Schritte die Standardaktion
+  auslösen oder löschen. Ablauf-Ansicht und freigegebene Abläufe zeigen `readOnly`; ein Auftrag
+  mit `requireReadOnly` wird nur für so markierte Abläufe angelegt (sonst
+  `flow_not_read_only`). Grundlage für Routinen, die nur lesende Abläufe starten dürfen.
+
 ## Unreleased — Companion: mehrere Abläufe für einen Fall als Gruppe
 
 - Ein Fall kann mehrere freigegebene Companion-Abläufe zusammen starten, etwa eine Anschlussakte
