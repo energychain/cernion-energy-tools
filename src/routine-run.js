@@ -23,7 +23,7 @@ const NOTICES = {
     `Die Routine „${r.title}“ für ${w.from} wartet: Dein Companion ist gerade nicht verbunden. Sobald du ihn verbindest, läuft der Ablauf, und ich melde mich hier mit dem Ergebnis.`,
 };
 
-function meta(routine) {
+function ownerMeta(routine) {
   return {
     tenantId: routine.tenantId,
     authUser: {
@@ -51,12 +51,11 @@ async function sourceFlow(broker, routine) {
   return { flow };
 }
 
-// Tell the owner in the routine's conversation; once per routine, window and reason.
-async function notify(broker, routine, window, reason, logger) {
+/** Queues one message to the owner in the routine's conversation; false when none can be sent. */
+async function notifyOwner(broker, routine, { text, dedupKey, kind = 'routine_notice', logger }) {
   const delivery = routine.delivery || {};
-  const text = NOTICES[reason]?.(routine, window);
   if (!text || !delivery.conversationId || !delivery.openWebuiOrgId) {
-    logger?.info?.(`Routine ${routine._id} not started (${reason}); no conversation to tell`);
+    logger?.info?.(`Routine ${routine._id}: no conversation to tell`);
     return false;
   }
   if (!delivery.openWebuiUserId && !delivery.openWebuiUserEmail) return false;
@@ -70,17 +69,26 @@ async function notify(broker, routine, window, reason, logger) {
         ...(delivery.openWebuiUserId ? { externalUserId: delivery.openWebuiUserId } : {}),
         ...(delivery.openWebuiUserEmail ? { externalUserEmail: delivery.openWebuiUserEmail } : {}),
         conversationId: delivery.conversationId,
-        kind: 'routine_notice',
+        kind,
         text,
-        dedupKey: `routine:${routine._id}:${window.from}:${reason}`,
+        dedupKey,
       },
-      { meta: meta(routine) }
+      { meta: ownerMeta(routine) }
     );
     return Boolean(result?.queued);
   } catch (error) {
-    logger?.warn?.(`Routine notice not queued: ${error.message}`);
+    logger?.warn?.(`Routine message not queued: ${error.message}`);
     return false;
   }
+}
+
+// Tell the owner why a run did not start; once per routine, window and reason.
+function notify(broker, routine, window, reason, logger) {
+  return notifyOwner(broker, routine, {
+    text: NOTICES[reason]?.(routine, window),
+    dedupKey: `routine:${routine._id}:${window.from}:${reason}`,
+    logger,
+  });
 }
 
 // The case a run's material goes into: one per routine and window.
@@ -107,7 +115,7 @@ async function runCase(broker, routine, window) {
         },
       },
     },
-    { meta: meta(routine) }
+    { meta: ownerMeta(routine) }
   );
   return result?.cetCaseId || null;
 }
@@ -134,7 +142,7 @@ async function runRoutine(broker, routine, window, logger) {
     logger?.warn?.(`Routine case not opened: ${error.message}`);
   }
   if (!caseId) return { outcome: 'failed', reason: 'case_not_opened' };
-  const { authUser } = meta(routine);
+  const { authUser } = ownerMeta(routine);
   const result = await broker.call(
     'companion.createJob',
     {
@@ -150,7 +158,7 @@ async function runRoutine(broker, routine, window, logger) {
       },
       delivery: routine.delivery || {},
     },
-    { meta: meta(routine) }
+    { meta: ownerMeta(routine) }
   );
   if (!result?.created) {
     if (result?.reason === 'duplicate') return { outcome: 'skipped', reason: 'duplicate', caseId };
@@ -165,4 +173,4 @@ async function runRoutine(broker, routine, window, logger) {
   };
 }
 
-module.exports = { NOTICES, sourceFlow, runRoutine };
+module.exports = { NOTICES, ownerMeta, notifyOwner, sourceFlow, runRoutine };

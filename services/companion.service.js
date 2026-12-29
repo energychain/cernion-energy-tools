@@ -2646,7 +2646,7 @@ module.exports = {
       }
     },
 
-    // Ends a job: drops its values and tells the case chat.
+    // Ends a job: drops its values, tells the case chat and announces the end.
     async closeJob(job, { status, note = '' }) {
       const closed = await this.updateJob(job._id, (doc) => ({
         ...doc,
@@ -2659,7 +2659,30 @@ module.exports = {
         this.logger.warn(`Companion upload parts not removed: ${err.message}`)
       );
       await this.tellCase(closed);
+      this.announceClosed(closed);
       return closed;
+    },
+
+    // Tells other services that a job ended: who, which case and flow, which files arrived.
+    // No input values and no file contents.
+    announceClosed(job) {
+      Promise.resolve()
+        .then(() =>
+          this.broker.emit('companion.job.closed', {
+            jobId: job._id.slice(jobs.JOB_PREFIX.length),
+            tenantId: job.tenantId,
+            actorId: job.principal?.actorId || null,
+            caseId: job.caseId,
+            flowId: job.flowId,
+            status: job.status,
+            ...(job.group ? { group: job.group } : {}),
+            files: (job.files || []).map(({ name, accepted }) => ({
+              name,
+              accepted: accepted === true,
+            })),
+          })
+        )
+        .catch((err) => this.logger.warn(`Companion job end not announced: ${err.message}`));
     },
 
     // A case of the person themselves (their own, visible to them); 404 for any other.
