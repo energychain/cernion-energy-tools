@@ -7,7 +7,9 @@
  * approved Companion flow, a schedule, a window and an evaluation question. A routine waits for
  * approval (HITL kind `routine-approval`, tenant admin) before it runs; pausing stops it at once.
  * When a routine is due, this service records the run and emits `routines.due` with the window;
- * running the flow and the digest are handled by the consumer of that event.
+ * its own handler runs it (src/routine-run.js): source flow check, run case, companion job.
+ * The routine's source must be a flow the companion has confirmed as only reading, both when it
+ * is set up and on every run.
  *
  * Switch: ROUTINES_ENABLED=true starts the minute tick (default off). Persistence: PouchDB at
  * data/routines (ROUTINES_DB_PATH), doc prefix "rt:".
@@ -25,6 +27,7 @@ const crypto = require('node:crypto');
 const { MoleculerClientError } = require('moleculer').Errors;
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { normalizeRoutine, runWindow, dueRoutines } = require('../src/routines');
+const { sourceFlow, runRoutine } = require('../src/routine-run');
 
 const APPROVAL_KIND = 'routine-approval';
 const APPROVER_ROLE = 'ROLE_TENANT_ADMIN';
@@ -42,7 +45,12 @@ function caller(ctx) {
     throw new MoleculerClientError('Tenant mismatch.', 403, 'TENANT_MISMATCH');
   if (!tenantId || !actorId)
     throw new MoleculerClientError('A token of a CET person is required.', 403, 'PERSON_REQUIRED');
-  return { tenantId, actorId, roles: Array.isArray(auth?.roles) ? auth.roles : [] };
+  return {
+    tenantId,
+    actorId,
+    roles: Array.isArray(auth?.roles) ? auth.roles : [],
+    clearance: Array.isArray(auth?.clearance) ? auth.clearance : [],
+  };
 }
 
 function notFound() {
@@ -72,10 +80,12 @@ module.exports = {
       visibility: 'protected',
       params: { routine: { type: 'object' } },
       async handler(ctx) {
-        const { tenantId, actorId } = caller(ctx);
+        const { tenantId, actorId, roles, clearance } = caller(ctx);
         const result = normalizeRoutine(ctx.params.routine, {
           tenantId,
           actorId,
+          roles,
+          clearance,
           id: `rt:${crypto.randomUUID()}`,
           now: this.now(),
         });
@@ -85,6 +95,15 @@ module.exports = {
             422,
             'ROUTINE_INVALID',
             { errors: result.errors }
+          );
+        // Only a flow confirmed as only reading may become a routine's source (fail closed).
+        const { reason } = await sourceFlow(this.broker, result.routine);
+        if (reason)
+          throw new MoleculerClientError(
+            `Routine source not usable: ${reason}`,
+            422,
+            'ROUTINE_SOURCE_NOT_USABLE',
+            { reason }
           );
         const saved = await this.save(result.routine);
         const itemId = await this.requestApproval(ctx, saved);
@@ -143,6 +162,13 @@ module.exports = {
     'hitl.item.resolved': {
       handler(ctx) {
         return this.decide(ctx.params);
+      },
+    },
+    'routines.due': {
+      handler(ctx) {
+        return this.run(ctx.params).catch((error) =>
+          this.logger.warn(`Routine run failed: ${error.message}`)
+        );
       },
     },
   },
@@ -243,6 +269,24 @@ module.exports = {
         status: approved ? 'active' : 'rejected',
         ...(approved ? { approvedBy: event.resolvedBy, approvedAt: this.now().toISOString() } : {}),
       });
+    },
+
+    // One run of a due routine; the outcome stays on the routine for the next look.
+    async run({ routineId, tenantId, window }) {
+      let routine;
+      try {
+        routine = await this.own(routineId, tenantId);
+      } catch {
+        return null;
+      }
+      if (routine.status !== 'active') return null;
+      const result = await runRoutine(this.broker, routine, window, this.logger);
+      const fresh = await this.own(routineId, tenantId);
+      await this.save({
+        ...fresh,
+        lastOutcome: { window: window.from, at: this.now().toISOString(), ...result },
+      });
+      return result;
     },
 
     // Records each due routine's run and hands it on with its window.

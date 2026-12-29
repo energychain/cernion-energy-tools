@@ -88,6 +88,10 @@ describe('routines service', () => {
   let dbPath;
   let hitlCalls;
   let emitted;
+  let flows;
+  let jobs;
+  let notices;
+  let jobResult;
   const meta = (userId, roles = []) => ({ authUser: { userId, tenantId: 't1', roles } });
 
   beforeEach(async () => {
@@ -105,6 +109,46 @@ describe('routines service', () => {
         create(ctx) {
           hitlCalls.push({ params: ctx.params, meta: ctx.meta });
           return { item: { id: `item-${hitlCalls.length}` } };
+        },
+      },
+    });
+    flows = [{ id: 'flow-1', name: 'Aufgabenliste', inputs: ['Von', 'Bis'], readOnly: true }];
+    jobs = [];
+    notices = [];
+    jobResult = (params) => ({
+      created: true,
+      job: { id: `job-${jobs.length}` },
+      companionConnected: true,
+      params,
+    });
+    broker.createService({
+      name: 'companion',
+      actions: {
+        createJob(ctx) {
+          jobs.push({ params: ctx.params, meta: ctx.meta });
+          return jobResult(ctx.params);
+        },
+      },
+      methods: {
+        async automatableFlows() {
+          return flows;
+        },
+      },
+    });
+    broker.createService({
+      name: 'domain-router',
+      actions: {
+        classify(ctx) {
+          return { cetCaseId: `case-${ctx.params.conversationId}` };
+        },
+      },
+    });
+    broker.createService({
+      name: 'chat-deliveries',
+      actions: {
+        enqueue(ctx) {
+          notices.push(ctx.params);
+          return { queued: true };
         },
       },
     });
@@ -213,5 +257,165 @@ describe('routines service', () => {
       (await broker.call('routines.get', { id: routine._id }, { meta: meta('u1') })).status
     ).toBe('rejected');
     expect(await broker.call('routines.tick')).toEqual({ due: 0 });
+  });
+});
+
+describe('routine runs', () => {
+  let broker;
+  let dbPath;
+  let flows;
+  let jobs;
+  let notices;
+  let jobResult;
+  const owner = { authUser: { userId: 'u1', tenantId: 't1', roles: ['ROLE_SACHBEARBEITUNG'] } };
+  const withDelivery = {
+    ...input,
+    delivery: { conversationId: 'conv-1', openWebuiOrgId: 'org-1', openWebuiUserId: 'ow-1' },
+  };
+
+  beforeEach(async () => {
+    dbPath = path.join(os.tmpdir(), `routine-runs-${Date.now()}-${Math.random()}`);
+    flows = [{ id: 'flow-1', name: 'Aufgabenliste', inputs: ['Von', 'Bis'], readOnly: true }];
+    jobs = [];
+    notices = [];
+    jobResult = () => ({ created: true, job: { id: 'job-1' }, companionConnected: true });
+    broker = new ServiceBroker({ logger: false });
+    broker.createService({
+      ...RoutinesService,
+      settings: { ...RoutinesService.settings, dbPath, clock: () => MONDAY },
+    });
+    broker.createService({
+      name: 'hitl',
+      actions: { create: () => ({ item: { id: 'item-1' } }) },
+    });
+    broker.createService({
+      name: 'companion',
+      actions: {
+        createJob(ctx) {
+          jobs.push(ctx.params);
+          return jobResult(ctx.params);
+        },
+      },
+      methods: {
+        async automatableFlows() {
+          return flows;
+        },
+      },
+    });
+    broker.createService({
+      name: 'domain-router',
+      actions: { classify: (ctx) => ({ cetCaseId: `case-${ctx.params.conversationId}` }) },
+    });
+    broker.createService({
+      name: 'chat-deliveries',
+      actions: {
+        enqueue(ctx) {
+          notices.push(ctx.params);
+          return { queued: true };
+        },
+      },
+    });
+    await broker.start();
+  });
+
+  afterEach(async () => {
+    await broker.stop();
+    fs.rmSync(dbPath, { recursive: true, force: true });
+  });
+
+  const settle = () => new Promise((done) => setTimeout(done, 80));
+  const approved = async (routineInput = withDelivery) => {
+    const routine = await broker.call(
+      'routines.create',
+      { routine: routineInput },
+      { meta: owner }
+    );
+    broker.emit('hitl.item.resolved', {
+      kind: 'routine-approval',
+      itemId: 'item-1',
+      tenantId: 't1',
+      status: 'approved',
+      resolvedBy: 'admin-1',
+      resolverRoles: ['ROLE_TENANT_ADMIN'],
+      payload: { routineId: routine._id },
+    });
+    await settle();
+    return routine;
+  };
+  const outcome = async (routine) =>
+    (await broker.call('routines.get', { id: routine._id }, { meta: owner })).lastOutcome;
+
+  test('a flow not confirmed as only reading cannot become a source', async () => {
+    flows[0].readOnly = false;
+    await expect(
+      broker.call('routines.create', { routine: withDelivery }, { meta: owner })
+    ).rejects.toMatchObject({ code: 422, type: 'ROUTINE_SOURCE_NOT_USABLE' });
+  });
+
+  test('a due run opens its case and starts the flow with the window, read-only required', async () => {
+    const routine = await approved();
+    await broker.call('routines.tick');
+    await settle();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      caseId: `case-routine:${routine._id}:2027-01-01`,
+      flowId: 'flow-1',
+      values: { Von: '2027-01-01', Bis: '2027-01-01' },
+      requireReadOnly: true,
+      principal: { tenantId: 't1', actorId: 'u1', roles: ['ROLE_SACHBEARBEITUNG'] },
+      delivery: { conversationId: 'conv-1' },
+    });
+    expect(await outcome(routine)).toMatchObject({ window: '2027-01-01', outcome: 'started' });
+    expect(notices).toEqual([]);
+  });
+
+  test('a flow that lost its read-only mark is skipped, and the owner hears it once', async () => {
+    const routine = await approved();
+    flows[0].readOnly = false;
+    await broker.call('routines.tick');
+    await settle();
+    expect(jobs).toEqual([]);
+    expect(await outcome(routine)).toMatchObject({
+      outcome: 'skipped',
+      reason: 'flow_not_read_only',
+    });
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
+      kind: 'routine_notice',
+      conversationId: 'conv-1',
+      externalOrgId: 'org-1',
+      dedupKey: `routine:${routine._id}:2027-01-01:flow_not_read_only`,
+    });
+    expect(notices[0].text).toContain('nur lesend');
+  });
+
+  test('without a connected companion the run waits and the owner is told', async () => {
+    jobResult = () => ({ created: true, job: { id: 'job-1' }, companionConnected: false });
+    const routine = await approved();
+    await broker.call('routines.tick');
+    await settle();
+    expect(await outcome(routine)).toMatchObject({ outcome: 'waiting', notified: true });
+    expect(notices[0].text).toContain('nicht verbunden');
+  });
+
+  test('the companion refusing the job is passed on; a missing value starts nothing', async () => {
+    jobResult = () => ({ created: false, reason: 'flow_not_read_only' });
+    const routine = await approved();
+    await broker.call('routines.tick');
+    await settle();
+    expect(await outcome(routine)).toMatchObject({
+      outcome: 'skipped',
+      reason: 'flow_not_read_only',
+    });
+
+    const other = await approved({
+      ...withDelivery,
+      source: { flowId: 'flow-1', values: { Von: '{date_from}' } },
+    });
+    jobs.length = 0;
+    await broker.call('routines.tick');
+    await settle();
+    expect(await outcome(other)).toMatchObject({ outcome: 'skipped', reason: 'value_missing' });
+    expect(jobs).toEqual([]);
   });
 });
