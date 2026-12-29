@@ -251,35 +251,58 @@ async function decideRuns(
   return chosenRuns(raw, usable, references);
 }
 
-/**
- * Queues an approved flow for this case when the request needs it. Returns { note, job } (the
- * note joins the answer) or { note: '' }.
- */
-async function requestCompanionRun(
-  ctx,
-  { p, caseId, caseRef, situation, caseState, envelope, documents = [], logger },
-  client = require('./llm-client')
-) {
-  const none = { note: '' };
-  if (!companionCaseJobsEnabled() || !caseId || !p?.tenantId) return none;
+// The tenant's runnable flows this turn could use, with the references they may receive; null
+// when no flow could run.
+async function usableFlows(ctx, { p, situation, caseState, logger }) {
   const companion = ctx.broker?.getLocalService?.('companion');
-  if (!companion?.automatableFlows) return none;
+  if (!companion?.automatableFlows) return null;
   let flows;
   try {
     flows = (await companion.automatableFlows(p.tenantId)).slice(0, MAX_FLOWS);
   } catch (error) {
     logger?.warn?.(`Companion flows unavailable: ${error.message}`);
-    return none;
+    return null;
   }
-  if (!flows.length) return none;
   const references = caseReferences(situation, caseState);
   // A flow with inputs needs a reference of the case; without any, only flows without inputs.
   const usable = flows.filter((flow) => !flow.inputs.length || references.length);
-  if (!usable.length) return none;
-  const chosen = await decideRuns(
-    { p, situation, envelope, documents, logger, usable, references },
-    client
-  );
+  return usable.length ? { usable, references } : null;
+}
+
+/**
+ * For a conversation without a case: whether the request needs an approved flow. A chosen run
+ * makes the turn case work, so a case opens and the run is queued there (requestCompanionRun
+ * with `decided`). Null when no flow is needed or none could run.
+ */
+async function decideCaseFreeRun(
+  ctx,
+  { p, situation, envelope, logger },
+  client = require('./llm-client')
+) {
+  if (!companionCaseJobsEnabled() || !p?.tenantId) return null;
+  const options = await usableFlows(ctx, { p, situation, caseState: null, logger });
+  if (!options) return null;
+  return decideRuns({ p, situation, envelope, documents: [], logger, ...options }, client);
+}
+
+/**
+ * Queues an approved flow for this case when the request needs it; a run already decided for
+ * this turn (`decided`, see decideCaseFreeRun) is queued without asking again. Returns
+ * { note, job, started } (the note joins the answer; started names the flows) or { note: '' }.
+ */
+async function requestCompanionRun(
+  ctx,
+  { p, caseId, caseRef, situation, caseState, envelope, documents = [], decided = null, logger },
+  client = require('./llm-client')
+) {
+  const none = { note: '' };
+  if (!companionCaseJobsEnabled() || !caseId || !p?.tenantId) return none;
+  let chosen = decided;
+  if (!chosen) {
+    const options = await usableFlows(ctx, { p, situation, caseState, logger });
+    if (!options) return none;
+    chosen = await decideRuns({ p, situation, envelope, documents, logger, ...options }, client);
+  }
   if (!chosen) return none;
   const base = jobBase({ p, caseId, caseRef, envelope });
   const { group, started, notes, connected } = await createJobs(ctx, base, chosen, logger);
@@ -292,6 +315,7 @@ async function requestCompanionRun(
   return {
     note: [note, ...notes].join(' '),
     job: first.job,
+    started: started.map((entry) => entry.run.flow.name),
     ...(started.length > 1 ? { jobs: started.map((entry) => entry.job) } : {}),
   };
 }
@@ -305,5 +329,6 @@ module.exports = {
   chosenRun,
   chosenRuns,
   startedNote,
+  decideCaseFreeRun,
   requestCompanionRun,
 };

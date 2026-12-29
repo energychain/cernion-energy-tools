@@ -290,3 +290,92 @@ describe('several flows for one request run as one job group', () => {
     expect(single.calls[0].params.group).toBeUndefined();
   });
 });
+
+describe('a request without a case can still need a flow', () => {
+  const previous = { ...process.env };
+  beforeEach(() => {
+    process.env.COMPANION_ENABLED = 'true';
+    delete process.env.COMPANION_CASE_JOBS;
+  });
+  afterAll(() => {
+    process.env = previous;
+  });
+  const chose = {
+    run: true,
+    flowIds: [flows[0].id],
+    values: [{ input: 'MaLo', value: '50412345678' }],
+    label: 'die Anschlussakte',
+    basis: 'Hol bitte die Anschlussakte',
+  };
+
+  test('the model decides from the request and its references, before any case exists', async () => {
+    const { ctx, calls } = context();
+    const client = answer(chose);
+    const decided = await turn.decideCaseFreeRun(ctx, { p, situation, envelope }, client);
+    expect(decided.runs).toEqual([{ flow: flows[0], values: { MaLo: '50412345678' } }]);
+    expect(JSON.parse(client.generateStructured.mock.calls[0][1]).caseDocuments).toEqual([]);
+    // Deciding queues nothing; the job follows once the case is open.
+    expect(calls).toEqual([]);
+
+    const again = answer(chose);
+    const result = await turn.requestCompanionRun(
+      ctx,
+      { p, caseId: 'case-new', situation, caseState: null, envelope, decided },
+      again
+    );
+    expect(again.generateStructured).not.toHaveBeenCalled();
+    expect(calls).toEqual([
+      {
+        action: 'companion.createJob',
+        params: expect.objectContaining({ caseId: 'case-new', values: { MaLo: '50412345678' } }),
+      },
+    ]);
+    expect(result.started).toEqual(['Anschlussakte']);
+  });
+
+  test('a knowledge question, a missing reference or a closed switch decides no run', async () => {
+    const declined = answer({ run: false, flowIds: [], values: [], label: '', basis: '' });
+    expect(await turn.decideCaseFreeRun(context().ctx, { p, situation, envelope }, declined)).toBe(
+      null
+    );
+    const unasked = answer(chose);
+    expect(
+      await turn.decideCaseFreeRun(
+        context().ctx,
+        { p, situation: { concern: 'Was ist eine Anschlussakte?', identifiers: [] }, envelope },
+        unasked
+      )
+    ).toBe(null);
+    process.env.COMPANION_CASE_JOBS = 'off';
+    expect(await turn.decideCaseFreeRun(context().ctx, { p, situation, envelope }, unasked)).toBe(
+      null
+    );
+    expect(unasked.generateStructured).not.toHaveBeenCalled();
+  });
+});
+
+describe('flows started in this turn are marked for the answer', () => {
+  const { withStartedFlows } = require('../src/workbench-system-map');
+  const map = {
+    systems: [
+      {
+        screens: [],
+        steps: [],
+        flows: [
+          { name: 'Anschlussakte', runsByItself: true },
+          { name: 'DAR Herunterladen', runsByItself: true },
+        ],
+      },
+    ],
+  };
+
+  test('only the started flow carries startedNow; without a start the map stays as it is', () => {
+    const marked = withStartedFlows(map, ['Anschlussakte']);
+    expect(marked.systems[0].flows).toEqual([
+      { name: 'Anschlussakte', runsByItself: true, startedNow: true },
+      { name: 'DAR Herunterladen', runsByItself: true },
+    ]);
+    expect(withStartedFlows(map, undefined)).toBe(map);
+    expect(withStartedFlows(null, ['Anschlussakte'])).toBe(null);
+  });
+});

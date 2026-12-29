@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Companion-Ablauf auch ohne offenen Fall
+
+- Eine Bitte in einem Gespräch ohne Fall, die genau das braucht, was ein freigegebener Companion-Ablauf liefert (etwa „hol mir die Anschlussakte zur MaLo …“), startet den Ablauf jetzt auch dann. Vorher hielt CET sie für eine Wissensfrage, eröffnete keinen Fall und startete deshalb nichts. Jetzt entscheidet das Modell schon vor der Fallanlage, ob ein Ablauf gebraucht wird. Wenn ja, eröffnet CET einen Fall und startet den Ablauf darin.
+- Es gibt nur eine Entscheidung je Turn: Der Fallweg übernimmt die schon getroffene. Wie im Fall müssen alle Eingabewerte Kennungen aus der Nachricht sein.
+- Die Antwort weiß, welche Abläufe CET in diesem Turn gestartet hat. Sie bietet diese nicht mehr zum Selbststarten an und sagt nicht mehr, dass ihr das Werkzeug fehlt.
+
 ## Unreleased — Companion-Abläufe als Gruppe
 
 - Braucht ein Anliegen mehrere freigegebene Companion-Abläufe für denselben Wert (z. B. eine Akte aus zwei Abläufen zur selben MaLo), wählt die Antwortplanung bis zu drei Abläufe aus dem Ablaufkatalog und legt sie als eine Auftragsgruppe an (`group: {id, index, size, label}` je Auftrag). Die Person bekommt eine Startnachricht für alle Abläufe; ohne verbundenen Companion fragt CET einmal nach Screenshots aller benötigten Ansichten.

@@ -537,6 +537,14 @@ function completionPath(service, p, envelope, ctx, turn) {
   };
 }
 
+// The tenant's system map with the flows CET started in this turn marked, so the answer does not
+// propose them again; the flow decision is awaited only when there is a map to mark.
+async function startedSystemMap(systemMapJob, companionJob) {
+  const map = await systemMapJob;
+  if (!map) return map;
+  return require('./workbench-system-map').withStartedFlows(map, (await companionJob).started);
+}
+
 async function runContentTurn(
   service,
   ctx,
@@ -1308,6 +1316,23 @@ async function runContentTurn(
       latencyMs: Math.round(performance.now() - started),
     };
   }
+  // A request in a conversation without a case can still need an approved companion flow (files
+  // from another application): when the flow decision chooses one, the turn is case work, so a
+  // case opens and the flow runs in it. The decision is the model's, by meaning.
+  const caseFreeRun =
+    !conversation?.cetCaseId &&
+    !caseChoice &&
+    !memoryStatement &&
+    !pending?.caseSuppressed &&
+    require('./case-state').knowledgeTurn(situation)
+      ? await require('./workbench-companion-turn').decideCaseFreeRun(ctx, {
+          p,
+          situation,
+          envelope,
+          logger: service.logger,
+        })
+      : null;
+  if (caseFreeRun) situation = { ...situation, turnKind: 'work' };
   let result = {};
   let previousMemory = null;
   let caseId;
@@ -2060,6 +2085,7 @@ async function runContentTurn(
     situation,
     caseState,
     envelope,
+    decided: caseFreeRun,
     documents: () =>
       require('./workbench-companion-turn').caseDocumentNames(service.store, p, companionCaseId),
     logger: service.logger,
@@ -2241,7 +2267,7 @@ async function runContentTurn(
               }
             : null,
           skills: restricted ? [] : turnSkills.skills,
-          systemMap: restricted ? null : await systemMapJob,
+          systemMap: restricted ? null : await startedSystemMap(systemMapJob, companionJob),
           logger: service.logger,
         });
     if (!documentResult)
