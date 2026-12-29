@@ -49,6 +49,7 @@
  *   listFlows       GET    /api/companion/flows
  *   getFlow         GET    /api/companion/flows/:id
  *   deleteFlow      DELETE /api/companion/flows/:id
+ *   markFlowReadOnly POST  /api/companion/flows/:id/read-only
  *   startFlowRun    POST   /api/companion/flows/:id/runs
  *   finishFlowRun   POST   /api/companion/flows/:id/runs/:runId/finish
  *   listFlowRuns    GET    /api/companion/flows/:id/runs
@@ -1312,6 +1313,61 @@ module.exports = {
       },
     },
 
+    // A routine may only start flows that merely read: the person says so per flow, for its
+    // current block versions; steps that confirm, delete or open for editing rule it out.
+    markFlowReadOnly: {
+      rest: 'POST /flows/:id/read-only',
+      params: { id: { type: 'uuid' }, readOnly: { type: 'boolean' } },
+      openapi: {
+        summary: 'Mark a flow as only reading (or take the mark back)',
+        description:
+          'The person confirms that the flow only reads (searches, opens, downloads) and changes nothing. The mark holds for the current block versions; any new version, or a changed list of blocks, removes it. Refused (422 READ_ONLY_BLOCKED, with the steps) when a step double-clicks or presses Enter or Delete, and (422 FLOW_INCOMPLETE) while blocks are missing. readOnly=false takes the mark back.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['readOnly'],
+                properties: { readOnly: { type: 'boolean' } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const doc = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const at = nowIso();
+        if (!ctx.params.readOnly) {
+          const { readOnly: _r, ...rest } = doc;
+          await this.db.put({ ...rest, updatedAt: at });
+          return this.flowView(await this.db.get(doc._id), tenantId);
+        }
+        const view = await this.flowView(doc, tenantId);
+        if (view.missing.length) {
+          throw new MoleculerClientError('Blocks are missing.', 422, 'FLOW_INCOMPLETE', {
+            missing: view.missing,
+          });
+        }
+        if (view.readOnlyBlockers.length) {
+          throw new MoleculerClientError(
+            'A step double-clicks or presses Enter or Delete.',
+            422,
+            'READ_ONLY_BLOCKED',
+            { blockers: view.readOnlyBlockers }
+          );
+        }
+        const mark = flows.readOnlyMark(view, { by: userId, at });
+        await this.db.put({ ...doc, readOnly: mark, updatedAt: at });
+        return this.flowView(await this.db.get(doc._id), tenantId);
+      },
+    },
+
     startFlowRun: {
       rest: 'POST /flows/:id/runs',
       params: { id: { type: 'uuid' }, mode: { type: 'enum', values: ['manual', 'auto'] } },
@@ -1686,6 +1742,8 @@ module.exports = {
           },
         },
         delivery: { type: 'object', optional: true },
+        // A routine starts only flows marked as only reading; checked again on every job.
+        requireReadOnly: { type: 'boolean', optional: true },
         // Several flows for one case, one after the other (e.g. a file and its tasks for the
         // same MaLo): the caller creates each job with the same group; the companion gets them in
         // index order, and the case gets one result message once none of them is open any more.
@@ -1710,6 +1768,8 @@ module.exports = {
         // Only flows that already run automatically are started from a case.
         if (!view.automatable || view.missing.length)
           return { created: false, reason: 'flow_not_automatable' };
+        if (ctx.params.requireReadOnly && !view.readOnly)
+          return { created: false, reason: 'flow_not_read_only' };
         const values = {};
         for (const input of view.inputs) {
           const value = String(ctx.params.values?.[input] ?? '').trim();
@@ -2095,12 +2155,13 @@ module.exports = {
       );
       return views
         .filter((view) => view.automatable && !view.missing.length)
-        .map(({ id, name, description, inputs, connectionKey, blocks }) => ({
+        .map(({ id, name, description, inputs, connectionKey, blocks, readOnly }) => ({
           id,
           name,
           description,
           inputs,
           connectionKey,
+          readOnly,
           // The screens the flow passes through (its blocks' end states, in order): what the
           // person can send as screenshots when no companion is connected.
           views: jobs.flowViews(blocks),
@@ -2383,6 +2444,10 @@ module.exports = {
         prepare: resolved.prepare,
         finish: resolved.finish,
         automatable: resolved.automatable,
+        // Marked by the person as only reading, for exactly these block versions.
+        readOnly: resolved.readOnly,
+        readOnlyBlockers: resolved.readOnlyBlockers,
+        readOnlyMark: doc.readOnly ? { at: doc.readOnly.at, by: doc.readOnly.by } : null,
         // An approval for older block versions is shown but no longer allows automatic runs.
         approval: approval ? { runId: approval.runId, at: approval.at, by: approval.by } : null,
         createdAt: doc.createdAt,
