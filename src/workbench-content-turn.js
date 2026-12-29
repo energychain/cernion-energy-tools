@@ -2489,6 +2489,7 @@ async function runContentTurn(
       memoryContext.text,
       ...(coreMode ? [] : memory.paragraphs.filter((text) => !memoryContext.text.includes(text))),
       reply.responseText,
+      continuation.existingCaseNote(assignment?.existing),
       memory.ambiguous,
       memory.confirmation,
       ...(envelope.datasetIds?.length &&
@@ -2635,6 +2636,16 @@ async function runContentTurn(
       : pending?.caseSelection && !caseChoice
         ? continuation.advanceSelection(pending)
         : { caseSelection: null }),
+    // The suggestion to continue in an existing own case holds for the next message only.
+    existingCaseSuggestion:
+      assignment?.existing && caseId && operation === 'classify'
+        ? {
+            existingCaseId: assignment.existing.cetCaseId,
+            existingRef: assignment.existing.displayRef || assignment.existing.cetCaseId,
+            newCaseId: caseId,
+            newRef: displayRef || caseId,
+          }
+        : null,
     ...(mergeProposal?.items.length
       ? {
           caseMergeProposal: {

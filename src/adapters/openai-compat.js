@@ -164,12 +164,17 @@ function getVisionModelName() {
   return String(process.env.LLM_VISION_MODEL || '').trim();
 }
 
-function visionConnection() {
+// callTimeoutMs: the time this call may take (the caller's budget); the request is cut off at the
+// shorter of it and LLM_VISION_TIMEOUT_MS, so it does not run on after the caller gave up.
+function visionConnection(callTimeoutMs) {
+  // Reading a full screen can take longer than a text call.
+  const configured = Number(process.env.LLM_VISION_TIMEOUT_MS) || 0;
+  const call = Number(callTimeoutMs) || 0;
+  const timeoutMs = Math.min(configured || Infinity, call || Infinity);
   return {
     baseUrl: process.env.LLM_VISION_BASE_URL || undefined,
     apiKey: process.env.LLM_VISION_API_KEY || undefined,
-    // Reading a full screen can take longer than a text call.
-    timeoutMs: Number(process.env.LLM_VISION_TIMEOUT_MS) || undefined,
+    timeoutMs: Number.isFinite(timeoutMs) ? timeoutMs : undefined,
   };
 }
 
@@ -195,7 +200,7 @@ async function describeImage(image, prompt, options = {}) {
         },
       ],
     },
-    visionConnection()
+    visionConnection(options.timeoutMs)
   );
   return data?.choices?.[0]?.message?.content || '';
 }
