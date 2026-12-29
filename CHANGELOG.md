@@ -7,6 +7,37 @@
 - Fälle anderer Personen werden dabei nicht genannt.
 - Sagt die Person auf diese Frage ja, führt CET den neuen Fall in den bestehenden zusammen. Das Gespräch und die Unterlagen des neuen Falls (Dateien, Companion-Ergebnisse) wechseln dorthin. Der neue Fall ist danach geschlossen („Ich führe das in F-n weiter; F-m ist geschlossen.“), auditiert und rückgängig zu machen. Ein Nein oder eine andere Antwort lässt beide Fälle, wie sie sind. Gefragt wird nur einmal.
 
+## Unreleased — Companion: Menülesen unter der Proxy-Zeit, Zeitgrenze für Bildaufrufe
+
+- Das Lesen eines langen Anwendungsmenüs (`menu_entries`) brach ab: Das Bildmodell schrieb bis
+  an seine Ausgabegrenze, und die abgeschnittene Antwort war nicht lesbar (502). Ein Proxy vor
+  CET hatte zu dem Zeitpunkt schon mit 503 aufgegeben. Die Antwort ist jetzt knapper: Eine
+  Begründung gibt es nur noch für auslösende oder unklare Einträge, leere Felder fallen weg. Die
+  Ausgabegrenze für das Menülesen liegt unter der Zeit, die der Proxy wartet. Eine abgeschnittene
+  Menüantwort zählt mit allen vollständig gelesenen Einträgen (`cut: true`).
+- Ein Bildaufruf des Companions darf höchstens 55 Sekunden dauern und wird nicht wiederholt.
+  Läuft er ab, antwortet CET mit 504 `VISION_TIMEOUT` statt einer Proxy-Fehlerseite. Die
+  HTTP-Anfrage an das Bildmodell endet zur selben Zeit. Eine unlesbare oder abgeschnittene
+  Antwort wird mit Aufgabe und Länge protokolliert, ohne Inhalt.
+## Unreleased — Routinen: Auswertung des Laufs
+
+- Endet ein Companion-Auftrag, meldet der Companion-Dienst jetzt `companion.job.closed`: Auftrag, Fall, Ablauf, Status und welche Dateien angekommen sind. Eingabewerte und Dateiinhalte stehen nicht darin.
+- Gehört der Auftrag zum letzten Lauf einer Routine (gleicher Mandant, gleiche Person, gleicher Fall), wird die gelieferte Datei über denselben Weg wie ein Tabellen-Upload im Chat zur Tabelle. Eine lesende Abfrage gruppiert die Zeilen nach Grund, ausgehend von der Auswertungsfrage der Routine.
+- Die Person bekommt eine kurze Zusammenfassung (höchstens 120 Wörter) mit den Gruppen als Tabelle. Sie kommt als neue Zustellart `routine_digest`, einmal je Fenster. Mehrfach vorkommende Kennungen werden einmal gezählt. Es entstehen keine Fälle je Zeile und keine Zuweisungen.
+- Ist der Ablauf fehlgeschlagen oder abgelaufen, fehlt eine auswertbare Tabelle oder scheitert die Auswertung, kommt stattdessen ein Hinweis. Die Tabelle bleibt dann im Fall der Routine.
+
+## Unreleased — Routinen: Lauf mit Companion-Ablauf (nur lesend)
+
+- Eine fällige Routine startet jetzt ihren Lauf: CET öffnet je Routine und Fenster einen Fall und gibt den Quellablauf mit den Fensterwerten an den Companion der Person (`requireReadOnly`).
+- Quelle einer Routine kann nur ein Ablauf sein, den der Companion als „nur lesend“ bestätigt hat; das wird beim Anlegen und vor jedem Lauf geprüft. Fehlt die Bestätigung, ist der Ablauf nicht mehr freigegeben oder fehlt ein Eingabewert, startet nichts.
+- Was einen Lauf aufhält, erfährt die Person einmal je Fenster im Gespräch, in dem sie die Routine angelegt hat (neue Zustellart `routine_notice`); ist ihr Companion nicht verbunden, wartet der Lauf, bis sie ihn verbindet.
+
+## Unreleased — Wiederkehrende Routinen (Grundgerüst)
+
+- Neuer Dienst `routines`: Eine Person kann CET eine wiederkehrende Aufgabe „heute für gestern“ geben – mit Zeitplan (Cron, Zeitzone), Fenster „vorheriger Arbeitstag“ (Montag schaut auf Freitag, Feiertage je Routine), einem freigegebenen Companion-Ablauf als Quelle (Platzhalter `{date_from}`/`{date_to}`) und einer Auswertungsfrage. Ergebnis zunächst nur als Vorschlag.
+- Eine Routine läuft erst nach Freigabe (HITL `routine-approval`, Mandanten-Admin); nur die Entscheidung über genau das angeforderte Element zählt. Pausieren und Fortsetzen durch die Person selbst oder den Admin; ohne frühere Freigabe wartet eine fortgesetzte Routine erneut auf Freigabe.
+- Fällige Routinen laufen einmal je Fenster; der Dienst meldet `routines.due` mit dem Fenster. Der Minutentakt startet nur mit `ROUTINES_ENABLED=true` (Standard aus).
+- Der Cron-Abgleich (Listen, Bereiche, Schritte, Zeitzone) liegt jetzt in `src/cron-schedule.js`; der MaStR-Monitor nutzt ihn mit unverändertem Verhalten.
 ## Unreleased — Companion: Anwendung erkunden, Ansichtenkatalog
 
 - Der Companion kann jetzt das Hauptmenü einer Anwendung selbst erkunden, solange die Person
