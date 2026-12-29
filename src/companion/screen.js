@@ -685,39 +685,43 @@ function interpretMask(data, screen, mode) {
   };
 }
 
+function interpretDescribe(data, screen, mode) {
+  const elements = (Array.isArray(data.elements) ? data.elements : [])
+    .slice(0, MAX_ELEMENTS)
+    .map((element) => ({
+      label: clip(element?.label, MAX_LABEL),
+      kind: clip(element?.kind, 20) || 'other',
+      point: pointFromModel(element?.point ?? [element?.x, element?.y], screen, mode),
+    }))
+    .filter((element) => element.label && element.point);
+  return {
+    ok: true,
+    summary: clip(data.summary, 1000),
+    visibleText: String(data.visibleText ?? '').slice(0, 8000),
+    elements,
+  };
+}
+
+function interpretLocate(data, screen, mode) {
+  const point = data.found === false ? null : pointFromModel(data.point, screen, mode);
+  return {
+    ok: true,
+    found: Boolean(point),
+    ambiguous: Boolean(data.ambiguous),
+    label: clip(data.label, MAX_LABEL),
+    kind: clip(data.kind, 20) || 'other',
+    point,
+  };
+}
+
 /** Turns raw model output into a validated result for the given task. */
 function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
   const data = parseModelJson(raw);
   if (!data || typeof data !== 'object') {
     return { ok: false, error: 'model_output_unreadable' };
   }
-  if (task === 'describe') {
-    const elements = (Array.isArray(data.elements) ? data.elements : [])
-      .slice(0, MAX_ELEMENTS)
-      .map((element) => ({
-        label: clip(element?.label, MAX_LABEL),
-        kind: clip(element?.kind, 20) || 'other',
-        point: pointFromModel(element?.point ?? [element?.x, element?.y], screen, mode),
-      }))
-      .filter((element) => element.label && element.point);
-    return {
-      ok: true,
-      summary: clip(data.summary, 1000),
-      visibleText: String(data.visibleText ?? '').slice(0, 8000),
-      elements,
-    };
-  }
-  if (task === 'locate') {
-    const point = data.found === false ? null : pointFromModel(data.point, screen, mode);
-    return {
-      ok: true,
-      found: Boolean(point),
-      ambiguous: Boolean(data.ambiguous),
-      label: clip(data.label, MAX_LABEL),
-      kind: clip(data.kind, 20) || 'other',
-      point,
-    };
-  }
+  if (task === 'describe') return interpretDescribe(data, screen, mode);
+  if (task === 'locate') return interpretLocate(data, screen, mode);
   if (task === 'fill_fields') return interpretFields(data, screen, mode, request);
   if (task === 'menu_entries') return interpretMenu(data, screen, mode);
   if (task === 'describe_mask') return interpretMask(data, screen, mode);

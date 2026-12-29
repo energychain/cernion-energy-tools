@@ -70,7 +70,7 @@ function maskId(tenantId, connectionKey, title) {
 function mergeEntry(existing, incoming, { tenantId, connectionKey, now }) {
   const path = cleanPath(incoming.path);
   return {
-    ...(existing || {}),
+    ...existing,
     _id: entryId(tenantId, connectionKey, path),
     type: 'catalog_entry',
     tenantId,
@@ -113,7 +113,7 @@ function strictestOpens(before, after) {
   if (!known.length) return 'unclear';
   return known
     .map((value) => (value in rank ? value : 'unclear'))
-    .reduce((a, b) => (rank[b] > rank[a] ? b : a));
+    .reduce((a, b) => (rank[b] > rank[a] ? b : a), 'view');
 }
 
 /** Notes one opening of an entry (or why it was not opened) on the entry. */
@@ -133,10 +133,13 @@ function cleanCriteria(criteria) {
     (Array.isArray(criteria) ? criteria : [])
       .slice(0, MAX_ITEMS)
       // "Datum:" and "Datum" are the same criterion.
-      .map((item) => ({
-        label: clip(item?.label).replace(/\s*:$/u, ''),
-        input: clip(item?.input, 20) || 'other',
-      }))
+      .map((item) => {
+        const label = clip(item?.label);
+        return {
+          label: label.endsWith(':') ? label.slice(0, -1).trimEnd() : label,
+          input: clip(item?.input, 20) || 'other',
+        };
+      })
       .filter((item) => item.label)
   );
 }
@@ -165,7 +168,7 @@ function mergeMask(existing, mask, { tenantId, connectionKey, path, via, searchT
     routes = addRoute(routes, { via: 'menu', path: cleanPath(path) });
   }
   return {
-    ...(existing || {}),
+    ...existing,
     _id: maskId(tenantId, connectionKey, title),
     type: 'catalog_mask',
     tenantId,
@@ -255,7 +258,8 @@ function buildRoutePrompt(goal, masks) {
       ]
         .filter(Boolean)
         .join('; ');
-      return `${i + 1}. ${mask.title}${what ? ` – ${what}` : ''}`;
+      const detail = what ? ` – ${what}` : '';
+      return `${i + 1}. ${mask.title}${detail}`;
     })
     .join('\n');
   return [

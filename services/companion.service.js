@@ -1852,7 +1852,7 @@ module.exports = {
         const doc = await this.catalogDoc(
           catalog.entryId(tenantId, ctx.params.connectionKey, ctx.params.path)
         );
-        if (!doc || doc.kind !== 'entry') {
+        if (doc?.kind !== 'entry') {
           throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
         }
         const released = catalog.releaseEntry(doc, { userId, now: new Date().toISOString() });
