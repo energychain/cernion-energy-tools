@@ -14,10 +14,12 @@ const ACTION_TYPES = Object.freeze([
   'type',
   'key',
   'scroll',
+  // Moving the pointer onto an element without a click (menus that unfold on mouse-over).
+  'hover',
   'wait',
   'none',
 ]);
-const POINTER_ACTIONS = new Set(['click', 'double_click', 'right_click', 'scroll']);
+const POINTER_ACTIONS = new Set(['click', 'double_click', 'right_click', 'scroll', 'hover']);
 const EFFECTS = Object.freeze(['none', 'navigation', 'data_change', 'unknown']);
 const TASKS = Object.freeze([
   'describe',
@@ -28,7 +30,19 @@ const TASKS = Object.freeze([
   'verify',
   'capture_state',
   'fill_fields',
+  // Exploring an application: the entries of its main menu, and what an opened view offers.
+  'menu_entries',
+  'describe_mask',
 ]);
+// menu_entries: what a menu entry does when chosen. Only "view" entries are ever opened while
+// exploring; anything the model cannot place is "unclear" and left for the person.
+const MENU_OPENS = Object.freeze(['view', 'action', 'unclear']);
+const MASK_KINDS = Object.freeze(['search', 'list', 'form', 'overview', 'other']);
+const INPUT_KINDS = Object.freeze(['text', 'date', 'select', 'checkbox', 'other']);
+const MAX_MENU_ENTRIES = 40;
+const MAX_MASK_ITEMS = 30;
+const MAX_MENU_PATH = 8;
+const MAX_TARGETS = 20;
 // fill_fields: the values of the person's case (e.g. market location id, data exchange
 // reference) the model may assign to input fields on screen.
 const MAX_FILL_VALUES = 20;
@@ -44,7 +58,7 @@ const MESSAGE_KINDS = Object.freeze([
 ]);
 const MAX_FEATURES = 8;
 const PLAN_STEP_TYPES = Object.freeze(ACTION_TYPES.filter((type) => type !== 'none'));
-const TARGETED_ACTIONS = new Set(['click', 'double_click', 'right_click']);
+const TARGETED_ACTIONS = new Set(['click', 'double_click', 'right_click', 'hover']);
 const MAX_PLAN_STEPS = 10;
 
 const KEY_NAMES = new Set([
@@ -325,7 +339,56 @@ function fillFieldsPrompt({ request, hint }) {
   ].join('\n');
 }
 
+// A short list of labels from the request (menu path, wanted views), each clipped.
+function labelList(values, max) {
+  return (Array.isArray(values) ? values : [])
+    .slice(0, max)
+    .map((value) => clip(value, MAX_LABEL))
+    .filter(Boolean);
+}
+
+function menuEntriesPrompt({ request, hint }) {
+  const path = labelList(request.path, MAX_MENU_PATH);
+  const targets = labelList(request.targets, MAX_TARGETS);
+  const menu = clip(request.menu, 200);
+  return [
+    'Du siehst ein Bildschirmfoto einer Anwendung. Du erkundest ihr Hauptmenü (die Navigation der Anwendung), um zu lernen, welche Ansichten es gibt.',
+    DATA_NOTICE,
+    menu
+      ? `Gemeint ist dieses Menü: ${menu}. Andere Menüs der Anwendung lässt du weg; ist dieses Menü eingeklappt, gilt es als nicht ausgeklappt.`
+      : '',
+    path.length
+      ? `Aufgeklappt ist der Menüpfad: ${path.join(' › ')}. Nenne die Einträge, die direkt unter „${path.at(-1)}“ stehen.`
+      : 'Nenne die Einträge der obersten Ebene des Hauptmenüs.',
+    'Ist das Hauptmenü nicht ausgeklappt zu sehen, setze menuOpen=false, "entries" leer, und gib in "trigger" den Punkt an, über den man es öffnet: ein Menü-Symbol oder eine schmale, eingeklappte Leiste am Rand, die erst aufklappt, wenn die Maus darüber fährt. Kein Menü des Browsers und keines des Betriebssystems.',
+    'Je Eintrag: "kind" ist group, wenn er weitere Einträge auf- oder zuklappt – meist erkennbar an einem Pfeil- oder Aufklappzeichen (▸, ▾, ›, +) davor oder dahinter oder an eingerückten Einträgen darunter –, sonst entry. "label" ist die Beschriftung ohne dieses Zeichen; "expanded" ist true, wenn die Einträge der Gruppe gerade darunter zu sehen sind. "parent" ist die Beschriftung der Gruppe, unter der der Eintrag eingerückt steht, null auf der obersten Ebene; nenne auch sichtbare Einträge anderer, aufgeklappter Gruppen mit ihrem "parent". Bei entry schätzt du "opens" ein – entscheidend ist, was schon das Auswählen des Eintrags bewirkt: view, wenn es nur eine Ansicht, Suche, Liste, Übersicht oder Maske öffnet, auch eine, in der man danach Daten verwalten oder bearbeiten kann (z. B. „… verwalten“, „… suchen“, „… bearbeiten“ als Maske); action, wenn schon die Auswahl selbst etwas ausführt oder Daten ändert (z. B. jetzt ausführen, Lauf starten, buchen, senden, versenden, löschen, drucken, freigeben, abschließen, Stapel- oder Joblauf); unclear, wenn das aus der Beschriftung nicht sicher hervorgeht. "reason" begründet die Einschätzung in einem kurzen Satz.',
+    targets.length
+      ? `Zuerst gesucht werden diese Ansichten: ${targets.join('; ')}. Setze "towardTarget"=true bei einem Eintrag, der eine davon ist oder (bei group) vermutlich enthält.`
+      : '',
+    `Antworte nur mit JSON: {"menuOpen": true|false, "trigger": [x, y] oder null, "entries": [{"label": "Beschriftung wörtlich", "kind": "group|entry", "opens": "${MENU_OPENS.join('|')}", "reason": "ein Satz", "expanded": true|false, "parent": "Gruppe" oder null, "towardTarget": true|false, "point": [x, y]}]}. ${hint}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function describeMaskPrompt({ request, hint }) {
+  return [
+    'Du siehst ein Bildschirmfoto einer Anwendung, in der gerade eine Ansicht (Maske) geöffnet wurde. Beschreibe sie so, dass man später weiß, wonach man in ihr suchen kann und was sie zeigt. Keine Daten.',
+    DATA_NOTICE,
+    request.target ? `Geöffnet wurde: ${clip(request.target, 300)}` : '',
+    'Ist im Vordergrund ein Dialog, eine Rückfrage oder eine Meldung offen, setze dialog.open=true, gib seinen Text wieder und in "cancel" den Punkt der Schaltfläche, die abbricht oder schließt, ohne etwas auszuführen (z. B. Abbrechen, Nein, Schließen) – nie die bestätigende.',
+    '"criteria" sind die Suchkriterien bzw. Eingabefelder: Beschriftung wörtlich und Art. "buttons" sind die Schaltflächen der Maske, "columns" die Spaltenüberschriften ihrer Ergebnisliste. Keine Feld- und keine Listeninhalte.',
+    '"close" ist das Schließen-Symbol (meist ein x) am Reiter dieser Maske innerhalb der Anwendung – nicht das x eines Browser-Tabs und nicht das Schließen des Programm- oder Browserfensters. Gibt es keines, ist "close" null.',
+    '"features" sind 3 bis 6 dauerhafte Merkmale, an denen man diese Maske wiedererkennt (Titel, Reiter, Überschriften, Feldbeschriftungen).',
+    `Antworte nur mit JSON: {"dialog": {"open": true|false, "text": "Text des Dialogs", "cancel": [x, y] oder null}, "title": "Titel der Maske bzw. ihres Reiters", "kind": "${MASK_KINDS.join('|')}", "criteria": [{"label": "Beschriftung", "input": "${INPUT_KINDS.join('|')}"}], "buttons": ["Beschriftung"], "columns": ["Spaltenüberschrift"], "close": [x, y] oder null, "features": ["Merkmal"], "summary": "ein Satz"}. ${hint}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 const PROMPTS = {
+  menu_entries: menuEntriesPrompt,
+  describe_mask: describeMaskPrompt,
   fill_fields: fillFieldsPrompt,
   describe: describePrompt,
   locate: locatePrompt,
@@ -479,8 +542,8 @@ function interpretInstruct(data) {
 // For a step the user named explicitly, an unknown effect is not flagged: the user asked for it,
 // and flagging every menu click would make the warning meaningless.
 function cautionFor(action, effect, { explicit = false } = {}) {
-  // Scrolling only moves the view.
-  if (action.type === 'scroll') return false;
+  // Scrolling only moves the view; hovering only moves the pointer.
+  if (action.type === 'scroll' || action.type === 'hover') return false;
   if (effect === 'data_change' || (effect === 'unknown' && !explicit)) return true;
   if (action.type === 'type') return true;
   if (action.type === 'key' && /(^|\+)(Enter|Delete)$/u.test(action.key)) return true;
@@ -554,40 +617,114 @@ function interpretFields(data, screen, mode, request) {
   return { ok: true, fields };
 }
 
+// The menu entries the model read: on screen, with a label; "opens" only for entries and only
+// one of the known values, so an unexpected answer never counts as "view". An entry other
+// entries are placed under is a group, whatever the model called it.
+function interpretMenu(data, screen, mode) {
+  const raw = (Array.isArray(data.entries) ? data.entries : []).slice(0, MAX_MENU_ENTRIES);
+  const sameText = (value) => clip(value, MAX_LABEL).toLowerCase();
+  const parents = new Set(raw.map((entry) => sameText(entry?.parent)).filter(Boolean));
+  const entries = raw
+    .map((entry) => {
+      const kind =
+        entry?.kind === 'group' || parents.has(sameText(entry?.label)) ? 'group' : 'entry';
+      let opens = null;
+      if (kind === 'entry') opens = MENU_OPENS.includes(entry?.opens) ? entry.opens : 'unclear';
+      return {
+        label: clip(entry?.label, MAX_LABEL),
+        kind,
+        opens,
+        reason: clip(entry?.reason, 300),
+        expanded: entry?.expanded === true,
+        parent: clip(entry?.parent, MAX_LABEL) || null,
+        towardTarget: entry?.towardTarget === true,
+        point: pointFromModel(entry?.point ?? [entry?.x, entry?.y], screen, mode),
+      };
+    })
+    .filter((entry) => entry.label && entry.point);
+  return {
+    ok: true,
+    menuOpen: data.menuOpen !== false && entries.length > 0,
+    trigger: pointFromModel(data.trigger, screen, mode),
+    entries,
+  };
+}
+
+function labels(values, max = MAX_MASK_ITEMS) {
+  return (Array.isArray(values) ? values : [])
+    .slice(0, max)
+    .map((value) => clip(typeof value === 'object' ? value?.label : value, MAX_LABEL))
+    .filter(Boolean);
+}
+
+// An opened view: an open dialog first (the companion cancels it), then what the view offers.
+function interpretMask(data, screen, mode) {
+  const dialog = data.dialog && typeof data.dialog === 'object' ? data.dialog : {};
+  const criteria = (Array.isArray(data.criteria) ? data.criteria : [])
+    .slice(0, MAX_MASK_ITEMS)
+    .map((item) => ({
+      label: clip(typeof item === 'object' ? item?.label : item, MAX_LABEL),
+      input: INPUT_KINDS.includes(item?.input) ? item.input : 'other',
+    }))
+    .filter((item) => item.label);
+  return {
+    ok: true,
+    dialog: {
+      open: dialog.open === true,
+      text: clip(dialog.text, 500),
+      cancel: pointFromModel(dialog.cancel, screen, mode),
+    },
+    title: clip(data.title, MAX_LABEL),
+    kind: MASK_KINDS.includes(data.kind) ? data.kind : 'other',
+    criteria,
+    buttons: labels(data.buttons),
+    columns: labels(data.columns),
+    close: pointFromModel(data.close, screen, mode),
+    features: labels(data.features, MAX_FEATURES),
+    summary: clip(data.summary, 500),
+  };
+}
+
+function interpretDescribe(data, screen, mode) {
+  const elements = (Array.isArray(data.elements) ? data.elements : [])
+    .slice(0, MAX_ELEMENTS)
+    .map((element) => ({
+      label: clip(element?.label, MAX_LABEL),
+      kind: clip(element?.kind, 20) || 'other',
+      point: pointFromModel(element?.point ?? [element?.x, element?.y], screen, mode),
+    }))
+    .filter((element) => element.label && element.point);
+  return {
+    ok: true,
+    summary: clip(data.summary, 1000),
+    visibleText: String(data.visibleText ?? '').slice(0, 8000),
+    elements,
+  };
+}
+
+function interpretLocate(data, screen, mode) {
+  const point = data.found === false ? null : pointFromModel(data.point, screen, mode);
+  return {
+    ok: true,
+    found: Boolean(point),
+    ambiguous: Boolean(data.ambiguous),
+    label: clip(data.label, MAX_LABEL),
+    kind: clip(data.kind, 20) || 'other',
+    point,
+  };
+}
+
 /** Turns raw model output into a validated result for the given task. */
 function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
   const data = parseModelJson(raw);
   if (!data || typeof data !== 'object') {
     return { ok: false, error: 'model_output_unreadable' };
   }
-  if (task === 'describe') {
-    const elements = (Array.isArray(data.elements) ? data.elements : [])
-      .slice(0, MAX_ELEMENTS)
-      .map((element) => ({
-        label: clip(element?.label, MAX_LABEL),
-        kind: clip(element?.kind, 20) || 'other',
-        point: pointFromModel(element?.point ?? [element?.x, element?.y], screen, mode),
-      }))
-      .filter((element) => element.label && element.point);
-    return {
-      ok: true,
-      summary: clip(data.summary, 1000),
-      visibleText: String(data.visibleText ?? '').slice(0, 8000),
-      elements,
-    };
-  }
-  if (task === 'locate') {
-    const point = data.found === false ? null : pointFromModel(data.point, screen, mode);
-    return {
-      ok: true,
-      found: Boolean(point),
-      ambiguous: Boolean(data.ambiguous),
-      label: clip(data.label, MAX_LABEL),
-      kind: clip(data.kind, 20) || 'other',
-      point,
-    };
-  }
+  if (task === 'describe') return interpretDescribe(data, screen, mode);
+  if (task === 'locate') return interpretLocate(data, screen, mode);
   if (task === 'fill_fields') return interpretFields(data, screen, mode, request);
+  if (task === 'menu_entries') return interpretMenu(data, screen, mode);
+  if (task === 'describe_mask') return interpretMask(data, screen, mode);
   if (task === 'instruct') return interpretInstruct(data);
   if (task === 'capture_state') return interpretState(data, request);
   if (task === 'verify') {
@@ -620,6 +757,9 @@ function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
 module.exports = {
   ACTION_TYPES,
   EFFECTS,
+  INPUT_KINDS,
+  MASK_KINDS,
+  MENU_OPENS,
   MESSAGE_KINDS,
   TASKS,
   buildPrompt,

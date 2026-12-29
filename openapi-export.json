@@ -7394,7 +7394,7 @@
             }
           }
         },
-        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them), menu_entries (read the entries of the application's main menu below the given path, or where a collapsed menu unfolds; judge for each entry whether it opens a view, starts an action or is unclear), describe_mask (an opened view: an open dialog and how to cancel it, title, search criteria, buttons, result columns, the close cross of its tab inside the application, recognisable features; no data). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7418,7 +7418,9 @@
                       "instruct",
                       "verify",
                       "capture_state",
-                      "fill_fields"
+                      "fill_fields",
+                      "menu_entries",
+                      "describe_mask"
                     ],
                     "example": "locate"
                   },
@@ -7540,6 +7542,28 @@
                   "blockOpen": {
                     "type": "boolean",
                     "description": "instruct only: a block is currently being recorded"
+                  },
+                  "path": {
+                    "type": "array",
+                    "description": "menu_entries only: labels of the menu groups opened so far (empty: top level)",
+                    "items": {
+                      "type": "string"
+                    },
+                    "example": [
+                      "Marktkommunikation"
+                    ]
+                  },
+                  "menu": {
+                    "type": "string",
+                    "description": "menu_entries only: which menu is meant when the application has several",
+                    "example": "das eingeklappte Menü am linken Rand"
+                  },
+                  "targets": {
+                    "type": "array",
+                    "description": "menu_entries only: views to explore first",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "values": {
                     "type": "array",
@@ -8276,6 +8300,57 @@
         ]
       }
     },
+    "/api/companion/flows/:id/read-only": {
+      "post": {
+        "operationId": "companion_markFlowReadOnly",
+        "summary": "Mark a flow as only reading (or take the mark back)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The person confirms that the flow only reads (searches, opens, downloads) and changes nothing. The mark holds for the current block versions; any new version, or a changed list of blocks, removes it. Refused (422 READ_ONLY_BLOCKED, with the steps) when a step double-clicks or presses Enter or Delete, and (422 FLOW_INCOMPLETE) while blocks are missing. readOnly=false takes the mark back.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "readOnly"
+                ],
+                "properties": {
+                  "readOnly": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/companion/flows/:id/runs": {
       "post": {
         "operationId": "companion_startFlowRun",
@@ -8494,6 +8569,373 @@
                       "p95Ms": 7400,
                       "maxMs": 9800
                     }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/catalog/entries": {
+      "post": {
+        "operationId": "companion_catalogEntries",
+        "summary": "Note menu entries the companion read while exploring an application",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Each entry is a path of menu labels (groups, then the entry) with what it does when chosen: opens a view, starts an action, or unclear. An entry once judged to start an action stays so. Entries that do not open a view are never opened by the companion and are listed for the person (GET /catalog, forPerson).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionKey",
+                  "entries"
+                ],
+                "properties": {
+                  "connectionKey": {
+                    "type": "string"
+                  },
+                  "entries": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "example": [
+                            "Marktkommunikation",
+                            "Übertragungen verwalten"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "group",
+                            "entry"
+                          ]
+                        },
+                        "opens": {
+                          "type": "string",
+                          "enum": [
+                            "view",
+                            "action",
+                            "unclear"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/catalog/openings": {
+      "post": {
+        "operationId": "companion_catalogOpening",
+        "summary": "Log one opening of a menu entry and what view it showed",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The exploration log: every opening (opened, a dialog that was cancelled, not opened, failed, closed again) is noted on its menu entry with the time. A described view is added to the catalog with the way it was reached (menu path, or search term when reached through the application search).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionKey",
+                  "result"
+                ],
+                "properties": {
+                  "connectionKey": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "opened",
+                      "dialog_cancelled",
+                      "not_opened",
+                      "failed",
+                      "closed"
+                    ]
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "via": {
+                    "type": "string",
+                    "enum": [
+                      "menu",
+                      "search"
+                    ]
+                  },
+                  "searchTerm": {
+                    "type": "string"
+                  },
+                  "mask": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "example": "Übertragungen verwalten"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "search",
+                          "list",
+                          "form",
+                          "overview",
+                          "other"
+                        ]
+                      },
+                      "criteria": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "input": {
+                              "type": "string",
+                              "enum": [
+                                "text",
+                                "date",
+                                "select",
+                                "checkbox",
+                                "other"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "buttons": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "columns": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "features": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "summary": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/catalog/entries/release": {
+      "post": {
+        "operationId": "companion_releaseEntry",
+        "summary": "The person releases a held-back menu entry as only opening a view",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "An entry the companion did not open (it may start an action, or it was unclear) is released by the person: it opens only a view, so exploring may open it. A later reading of the entry does not hold it back again.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionKey",
+                  "path"
+                ],
+                "properties": {
+                  "connectionKey": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "example": [
+                      "Marktkommunikation",
+                      "Übertragungen verwalten"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/catalog": {
+      "get": {
+        "operationId": "companion_getCatalog",
+        "summary": "What exploring taught about one connection’s application",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Menu entries (path, opens a view or starts an action, status), the views with search criteria, buttons, result columns and routes, the entries left for the person (forPerson) and the exploration log (latest openings first).",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "companion_forgetCatalog",
+        "summary": "Delete the application catalog of one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/catalog/route": {
+      "post": {
+        "operationId": "companion_routeToMask",
+        "summary": "Which known view a wish like \"open the transfers\" means, and how to get there",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Picks the view of the catalog the wish means (judged by the language model from titles, summaries and search criteria) and returns it with its routes (menu path, search term). No view when the catalog has none or the wish is not clear.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionKey",
+                  "goal"
+                ],
+                "properties": {
+                  "connectionKey": {
+                    "type": "string"
+                  },
+                  "goal": {
+                    "type": "string",
+                    "example": "Öffne die Übertragungen"
                   }
                 }
               }
