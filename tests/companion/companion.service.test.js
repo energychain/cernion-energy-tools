@@ -96,6 +96,18 @@ describe('companion service', () => {
     );
   });
 
+  test('a vision call that runs out of time is a 504, tried once, below the proxy minute', async () => {
+    const spy = jest
+      .spyOn(llm, 'describeImage')
+      .mockRejectedValue(new Error('LLM timeout after 55000ms'));
+    await expect(broker.call('companion.analyze', analyzeParams(), authed())).rejects.toMatchObject(
+      { code: 504, type: 'VISION_TIMEOUT' }
+    );
+    const options = spy.mock.calls[0][2];
+    expect(options.timeoutMs).toBeLessThan(60000);
+    expect(options.maxRetries).toBe(1);
+  });
+
   test('task-specific inputs are required', async () => {
     await expect(
       broker.call('companion.analyze', analyzeParams({ task: 'locate' }), authed())

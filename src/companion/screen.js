@@ -361,11 +361,11 @@ function menuEntriesPrompt({ request, hint }) {
       ? `Aufgeklappt ist der Menüpfad: ${path.join(' › ')}. Nenne die Einträge, die direkt unter „${path.at(-1)}“ stehen.`
       : 'Nenne die Einträge der obersten Ebene des Hauptmenüs.',
     'Ist das Hauptmenü nicht ausgeklappt zu sehen, setze menuOpen=false, "entries" leer, und gib in "trigger" den Punkt an, über den man es öffnet: ein Menü-Symbol oder eine schmale, eingeklappte Leiste am Rand, die erst aufklappt, wenn die Maus darüber fährt. Kein Menü des Browsers und keines des Betriebssystems.',
-    'Je Eintrag: "kind" ist group, wenn er weitere Einträge auf- oder zuklappt – meist erkennbar an einem Pfeil- oder Aufklappzeichen (▸, ▾, ›, +) davor oder dahinter oder an eingerückten Einträgen darunter –, sonst entry. "label" ist die Beschriftung ohne dieses Zeichen; "expanded" ist true, wenn die Einträge der Gruppe gerade darunter zu sehen sind. "parent" ist die Beschriftung der Gruppe, unter der der Eintrag eingerückt steht, null auf der obersten Ebene; nenne auch sichtbare Einträge anderer, aufgeklappter Gruppen mit ihrem "parent". Bei entry schätzt du "opens" ein – entscheidend ist, was schon das Auswählen des Eintrags bewirkt: view, wenn es nur eine Ansicht, Suche, Liste, Übersicht oder Maske öffnet, auch eine, in der man danach Daten verwalten oder bearbeiten kann (z. B. „… verwalten“, „… suchen“, „… bearbeiten“ als Maske); action, wenn schon die Auswahl selbst etwas ausführt oder Daten ändert (z. B. jetzt ausführen, Lauf starten, buchen, senden, versenden, löschen, drucken, freigeben, abschließen, Stapel- oder Joblauf); unclear, wenn das aus der Beschriftung nicht sicher hervorgeht. "reason" begründet die Einschätzung in einem kurzen Satz.',
+    'Je Eintrag: "kind" ist group, wenn er weitere Einträge auf- oder zuklappt – meist erkennbar an einem Pfeil- oder Aufklappzeichen (▸, ▾, ›, +) davor oder dahinter oder an eingerückten Einträgen darunter –, sonst entry. "label" ist die Beschriftung ohne dieses Zeichen; "expanded" ist true, wenn die Einträge der Gruppe gerade darunter zu sehen sind. "parent" ist die Beschriftung der Gruppe, unter der der Eintrag eingerückt steht, null auf der obersten Ebene; nenne auch sichtbare Einträge anderer, aufgeklappter Gruppen mit ihrem "parent". Bei entry schätzt du "opens" ein – entscheidend ist, was schon das Auswählen des Eintrags bewirkt: view, wenn es nur eine Ansicht, Suche, Liste, Übersicht oder Maske öffnet, auch eine, in der man danach Daten verwalten oder bearbeiten kann (z. B. „… verwalten“, „… suchen“, „… bearbeiten“ als Maske); action, wenn schon die Auswahl selbst etwas ausführt oder Daten ändert (z. B. jetzt ausführen, Lauf starten, buchen, senden, versenden, löschen, drucken, freigeben, abschließen, Stapel- oder Joblauf); unclear, wenn das aus der Beschriftung nicht sicher hervorgeht. Nur bei action und unclear begründet "reason" die Einschätzung in wenigen Worten. Halte die Antwort knapp, auch bei vielen Einträgen: "reason", "expanded", "parent" und "towardTarget" lässt du weg, wenn sie leer, false oder null wären.',
     targets.length
       ? `Zuerst gesucht werden diese Ansichten: ${targets.join('; ')}. Setze "towardTarget"=true bei einem Eintrag, der eine davon ist oder (bei group) vermutlich enthält.`
       : '',
-    `Antworte nur mit JSON: {"menuOpen": true|false, "trigger": [x, y] oder null, "entries": [{"label": "Beschriftung wörtlich", "kind": "group|entry", "opens": "${MENU_OPENS.join('|')}", "reason": "ein Satz", "expanded": true|false, "parent": "Gruppe" oder null, "towardTarget": true|false, "point": [x, y]}]}. ${hint}`,
+    `Antworte nur mit JSON: {"menuOpen": true|false, "trigger": [x, y] oder null, "entries": [{"label": "Beschriftung wörtlich", "kind": "group|entry", "opens": "${MENU_OPENS.join('|')}", "point": [x, y], "reason": "wenige Worte", "expanded": true, "parent": "Gruppe", "towardTarget": true}]}. ${hint}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -647,6 +647,8 @@ function interpretMenu(data, screen, mode) {
     menuOpen: data.menuOpen !== false && entries.length > 0,
     trigger: pointFromModel(data.trigger, screen, mode),
     entries,
+    // The answer was cut off: more entries may follow below the last one.
+    ...(data.cut ? { cut: true } : {}),
   };
 }
 
@@ -715,8 +717,53 @@ function interpretLocate(data, screen, mode) {
 }
 
 /** Turns raw model output into a validated result for the given task. */
+// What the model may write per task. A menu read stays well below the time a proxy in front of
+// CET waits (about a minute): a long menu is cut off and its complete entries still count.
+const MAX_TOKENS = Object.freeze({ menu_entries: 1500 });
+const DEFAULT_MAX_TOKENS = 2000;
+
+function maxTokens(task) {
+  return MAX_TOKENS[task] ?? DEFAULT_MAX_TOKENS;
+}
+
+// The complete objects of a JSON array whose text was cut off (the model ran out of tokens),
+// starting at the "[" at index start. Strings are skipped, so braces inside labels do not count.
+function completeObjects(text, start) {
+  const objects = [];
+  let depth = 0;
+  let from = -1;
+  let inString = false;
+  for (let i = start + 1; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === '\\') i += 1;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') {
+      if (depth === 0) from = i;
+      depth += 1;
+    } else if (ch === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0) objects.push(tryJson(text.slice(from, i + 1)));
+    } else if (ch === ']' && depth === 0) break;
+  }
+  return objects.filter((item) => item && typeof item === 'object');
+}
+
+// A menu answer cut off in its list of entries: the entries written completely, the menu open.
+function cutMenu(raw) {
+  const text = String(raw || '');
+  const key = text.indexOf('"entries"');
+  const start = key < 0 ? -1 : text.indexOf('[', key);
+  if (start < 0) return null;
+  const entries = completeObjects(text, start);
+  return entries.length ? { menuOpen: true, entries, cut: true } : null;
+}
+
 function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
-  const data = parseModelJson(raw);
+  const data = parseModelJson(raw) ?? (task === 'menu_entries' ? cutMenu(raw) : null);
   if (!data || typeof data !== 'object') {
     return { ok: false, error: 'model_output_unreadable' };
   }
@@ -765,6 +812,7 @@ module.exports = {
   buildPrompt,
   coordinateMode,
   interpret,
+  maxTokens,
   normalizeKey,
   parseModelJson,
   pngSize,

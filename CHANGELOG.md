@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Companion: Menülesen unter der Proxy-Zeit, Zeitgrenze für Bildaufrufe
+
+- Das Lesen eines langen Anwendungsmenüs (`menu_entries`) brach ab: Das Bildmodell schrieb bis
+  an seine Ausgabegrenze, und die abgeschnittene Antwort war nicht lesbar (502). Ein Proxy vor
+  CET hatte zu dem Zeitpunkt schon mit 503 aufgegeben. Die Antwort ist jetzt knapper: Eine
+  Begründung gibt es nur noch für auslösende oder unklare Einträge, leere Felder fallen weg. Die
+  Ausgabegrenze für das Menülesen liegt unter der Zeit, die der Proxy wartet. Eine abgeschnittene
+  Menüantwort zählt mit allen vollständig gelesenen Einträgen (`cut: true`).
+- Ein Bildaufruf des Companions darf höchstens 55 Sekunden dauern und wird nicht wiederholt.
+  Läuft er ab, antwortet CET mit 504 `VISION_TIMEOUT` statt einer Proxy-Fehlerseite. Die
+  HTTP-Anfrage an das Bildmodell endet zur selben Zeit. Eine unlesbare oder abgeschnittene
+  Antwort wird mit Aufgabe und Länge protokolliert, ohne Inhalt.
+
 ## Unreleased — Wiederkehrende Routinen (Grundgerüst)
 
 - Neuer Dienst `routines`: Eine Person kann CET eine wiederkehrende Aufgabe „heute für gestern“ geben – mit Zeitplan (Cron, Zeitzone), Fenster „vorheriger Arbeitstag“ (Montag schaut auf Freitag, Feiertage je Routine), einem freigegebenen Companion-Ablauf als Quelle (Platzhalter `{date_from}`/`{date_to}`) und einer Auswertungsfrage. Ergebnis zunächst nur als Vorschlag.

@@ -71,6 +71,28 @@ describe('vision provider routing', () => {
     expect(axios.post.mock.calls[1][2].timeout).toBe(30000);
   });
 
+  test("an image call ends at the caller's own limit when it is shorter", async () => {
+    process.env.LLM_PROVIDER = 'openai-compat';
+    process.env.LLM_BASE_URL = 'https://text.example.test/v1';
+    process.env.LLM_VISION_MODEL = 'vision-model';
+    process.env.LLM_VISION_TIMEOUT_MS = '90000';
+    const openaiCompat = require('../../src/adapters/openai-compat');
+    axios.post.mockResolvedValue({ data: { choices: [{ message: { content: 'ok' } }] } });
+
+    await openaiCompat.describeImage({ mimeType: 'image/png', base64: 'AAAA' }, 'Bild?', {
+      timeoutMs: 55000,
+    });
+    await openaiCompat.describeImage({ mimeType: 'image/png', base64: 'AAAA' }, 'Bild?', {
+      timeoutMs: 120000,
+    });
+    delete process.env.LLM_VISION_TIMEOUT_MS;
+    await openaiCompat.describeImage({ mimeType: 'image/png', base64: 'AAAA' }, 'Bild?', {
+      timeoutMs: 55000,
+    });
+
+    expect(axios.post.mock.calls.map((call) => call[2].timeout)).toEqual([55000, 90000, 55000]);
+  });
+
   test('without a vision model the OpenAI-compatible provider still cannot read images', async () => {
     process.env.LLM_PROVIDER = 'openai-compat';
     delete process.env.LLM_VISION_PROVIDER;
