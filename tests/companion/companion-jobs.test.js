@@ -486,7 +486,8 @@ describe('companion jobs from a case', () => {
     ).rejects.toMatchObject({ type: 'VALIDATION_ERROR' });
 
     const before = enqueued.length;
-    const next = () => broker.call('companion.nextJob', { connectionKey: CONN }, authed(TENANT, actor));
+    const next = () =>
+      broker.call('companion.nextJob', { connectionKey: CONN }, authed(TENANT, actor));
     const a = (await next()).job;
     expect(a).toMatchObject({ id: first.job.id, group: { index: 0 } });
     // The second waits for the first, even for a second companion of the same person.
@@ -631,8 +632,9 @@ describe('companion job helpers', () => {
     // Another group, or a job without one, does not wait.
     expect(jobs.claimable(job(), now, all)).toBe(true);
     expect([g(1), g(0)].sort(jobs.claimOrder).map((x) => x.group.index)).toEqual([0, 1]);
-    expect(jobs.groupResultText([g(1, 'done'), g(0, 'done')].map((x) => ({ ...x, files: [] }))))
-      .toMatch(/^Der Companion hat alle 2 Abläufe ausgeführt\./);
+    expect(
+      jobs.groupResultText([g(1, 'done'), g(0, 'done')].map((x) => ({ ...x, files: [] })))
+    ).toMatch(/^Der Companion hat alle 2 Abläufe ausgeführt\./);
   });
 
   test('the same case, flow and values are not queued twice within an hour', () => {

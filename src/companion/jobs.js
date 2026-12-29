@@ -98,7 +98,9 @@ function claimable(job, now = Date.now(), others = []) {
   if (job.group) {
     const before = others.filter(
       (other) =>
-        other._id !== job._id && other.group?.id === job.group.id && other.group.index < job.group.index
+        other._id !== job._id &&
+        other.group?.id === job.group.id &&
+        other.group.index < job.group.index
     );
     if (!before.every((other) => closed(other, now))) return false;
   }
@@ -250,9 +252,14 @@ function groupResultText(group) {
   const label = sorted.find((job) => job.group?.label)?.group.label;
   const failed = sorted.filter((job) => job.status !== 'done').length;
   const count = sorted.length;
-  const summary = failed
-    ? `Von ${count} Companion-Abläufen ${failed === 1 ? 'ist 1' : `sind ${failed}`} nicht durchgelaufen.`
-    : `Der Companion hat ${count === 1 ? 'den Ablauf' : `alle ${count} Abläufe`} ausgeführt.`;
+  let summary;
+  if (failed) {
+    const notRun = failed === 1 ? 'ist 1' : 'sind ' + failed;
+    summary = `Von ${count} Companion-Abläufen ${notRun} nicht durchgelaufen.`;
+  } else {
+    const ran = count === 1 ? 'den Ablauf' : 'alle ' + count + ' Abläufe';
+    summary = `Der Companion hat ${ran} ausgeführt.`;
+  }
   return [label ? `${label} – ${summary}` : summary, ...sorted.map(resultText)].join('\n\n');
 }
 
