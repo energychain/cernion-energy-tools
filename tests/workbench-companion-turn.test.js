@@ -111,7 +111,7 @@ describe('companion flows started from a case', () => {
       },
     ]);
     const [schema, prompt, options] = client.generateStructured.mock.calls[0];
-    expect(schema.properties.flowId.enum).toEqual(['', flows[0].id]);
+    expect(schema.properties.flowIds.items.enum).toEqual([flows[0].id]);
     const sent = JSON.parse(prompt);
     expect(sent.references).toEqual(['50412345678']);
     expect(sent.caseDocuments).toEqual(['Alt.pdf']);
@@ -207,5 +207,86 @@ describe('companion flows started from a case', () => {
         { identifiers: [{ observedValue: 'DE0001' }] }
       )
     ).toEqual(['504', 'DE0001']);
+  });
+});
+
+describe('several flows for one request run as one job group', () => {
+  const previous = { ...process.env };
+  const both = [
+    flows[0],
+    {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Aufgaben einer MaLo',
+      description: 'Lädt die offenen Aufgaben einer MaLo herunter.',
+      inputs: ['MaLo'],
+      connectionKey: 'rds / ||App',
+      views: ['Aufgaben'],
+    },
+  ];
+  beforeEach(() => {
+    process.env.COMPANION_ENABLED = 'true';
+  });
+  afterAll(() => {
+    process.env = previous;
+  });
+  const raw = (flowIds, value = '50412345678') => ({
+    run: true,
+    flowIds,
+    values: [{ input: 'MaLo', value }],
+    label: 'die Anschlussakte zur MaLo 50412345678',
+    basis: 'Hol bitte die Anschlussakte',
+  });
+
+  test('both jobs share one group, in the chosen order, with one start note', async () => {
+    const { ctx, calls } = context({ available: both });
+    const result = await turn.requestCompanionRun(
+      ctx,
+      { p, caseId: 'case-1', situation, envelope },
+      answer(raw([both[0].id, both[1].id]))
+    );
+    expect(calls.map((call) => call.params.flowId)).toEqual([both[0].id, both[1].id]);
+    const groups = calls.map((call) => call.params.group);
+    expect(groups.map((group) => group.index)).toEqual([0, 1]);
+    expect(new Set(groups.map((group) => group.id)).size).toBe(1);
+    expect(groups[0]).toMatchObject({ size: 2, label: 'die Anschlussakte zur MaLo' });
+    expect(JSON.stringify(groups)).not.toMatch(/50412345678/);
+    expect(calls.every((call) => call.params.values.MaLo === '50412345678')).toBe(true);
+    expect(result.note).toBe(
+      'Ich hole die Anschlussakte zur MaLo. Ich habe im Companion die Abläufe „Anschlussakte“ und „Aufgaben einer MaLo“ für 50412345678 gestartet; sobald sie durchgelaufen sind, liegen ihre Unterlagen in diesem Fall und ich melde mich hier mit einem Ergebnis.'
+    );
+    expect(result.jobs).toHaveLength(2);
+  });
+
+  test('without a connected companion the screenshot request covers the screens of all flows', async () => {
+    const { ctx } = context({
+      available: [{ ...both[0], views: ['Verträge'] }, both[1]],
+      createJob: () => ({ created: true, job: {}, companionConnected: false }),
+    });
+    const result = await turn.requestCompanionRun(
+      ctx,
+      { p, caseId: 'case-1', situation, envelope },
+      answer(raw([both[0].id, both[1].id]))
+    );
+    expect(result.note).toContain('laufen die Abläufe an');
+    expect(result.note).toContain('Schick mir Screenshots der Ansichten „Verträge“, „Aufgaben“');
+  });
+
+  test('a group with one invalid value starts nothing; a single flow carries no group', async () => {
+    const invalid = context({ available: both });
+    const none = await turn.requestCompanionRun(
+      invalid.ctx,
+      { p, caseId: 'case-1', situation, envelope },
+      answer({ ...raw([both[0].id, both[1].id]), values: [{ input: 'MaLo', value: 'x' }] })
+    );
+    expect(none).toEqual({ note: '' });
+    expect(invalid.calls).toEqual([]);
+    const single = context({ available: both });
+    await turn.requestCompanionRun(
+      single.ctx,
+      { p, caseId: 'case-1', situation, envelope },
+      answer(raw([both[1].id]))
+    );
+    expect(single.calls).toHaveLength(1);
+    expect(single.calls[0].params.group).toBeUndefined();
   });
 });
