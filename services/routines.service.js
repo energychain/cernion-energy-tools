@@ -21,7 +21,7 @@
  *   tick    — run the due check once (used by the timer and tests)
  */
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 const { MoleculerClientError } = require('moleculer').Errors;
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { normalizeRoutine, runWindow, dueRoutines } = require('../src/routines');

@@ -52,7 +52,7 @@ function isDue(schedule, lastRun, now = new Date()) {
   try {
     expression = schedule.type === 'preset' ? resolvePreset(schedule.preset) : schedule.expression;
   } catch (err) {
-    process.stderr.write(`[mastr-monitor-scheduler] unknown preset: ${err && err.message}\n`);
+    process.stderr.write(`[mastr-monitor-scheduler] unknown preset: ${err?.message}\n`);
     return false;
   }
   if (!validCron(expression)) {
