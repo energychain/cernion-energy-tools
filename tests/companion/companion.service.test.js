@@ -656,7 +656,13 @@ describe('companion service', () => {
       // The run log names blocks and results, never the values typed.
       expect(JSON.stringify(runs)).not.toMatch(/pauses|values/);
       expect(runs[1].blocks[0]).toMatchObject({ name: 'A öffnen', result: 'ok' });
-      expect(runs[1].vision).toEqual({ calls: 12, failures: 1, p50Ms: 1900, p95Ms: 7400, maxMs: 9800 });
+      expect(runs[1].vision).toEqual({
+        calls: 12,
+        failures: 1,
+        p50Ms: 1900,
+        p95Ms: 7400,
+        maxMs: 9800,
+      });
       expect(runs[2].vision).toBeNull();
     });
 

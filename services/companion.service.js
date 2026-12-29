@@ -1449,7 +1449,8 @@ module.exports = {
                   note: { type: 'string' },
                   vision: {
                     type: 'object',
-                    description: 'Vision model answers during the run (counts and durations in ms).',
+                    description:
+                      'Vision model answers during the run (counts and durations in ms).',
                     properties: {
                       calls: { type: 'integer' },
                       failures: { type: 'integer' },
