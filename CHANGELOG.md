@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Ausdrücklich neuer Fall
+
+- Verlangt die Person ausdrücklich einen neuen Fall („Leg einen Fall an“ oder ähnlich), legt CET jetzt immer einen neuen an. Das gilt auch, wenn ein eigener laufender Fall mit denselben Kennungen existiert. Den bestehenden Fall nennt die Antwort in einem Satz und fragt, ob sie stattdessen dort weitermachen soll.
+- Ob ein ausdrücklicher Auftrag vorliegt, entscheidet das Modell nach Bedeutung. Sein Belegstück muss wörtlich in der Nachricht stehen. Gefragt wird nur, wenn sonst ein bestehender Fall fortgesetzt würde. Ohne ausdrücklichen Auftrag und bei einem Fehler bleibt die bisherige Zuordnung.
+- Fälle anderer Personen werden dabei nicht genannt.
+
 ## Unreleased — Companion: Anwendung erkunden, Ansichtenkatalog
 
 - Der Companion kann jetzt das Hauptmenü einer Anwendung selbst erkunden, solange die Person

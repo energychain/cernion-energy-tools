@@ -2489,6 +2489,7 @@ async function runContentTurn(
       memoryContext.text,
       ...(coreMode ? [] : memory.paragraphs.filter((text) => !memoryContext.text.includes(text))),
       reply.responseText,
+      continuation.existingCaseNote(assignment?.existing),
       memory.ambiguous,
       memory.confirmation,
       ...(envelope.datasetIds?.length &&

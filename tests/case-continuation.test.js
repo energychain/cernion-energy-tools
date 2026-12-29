@@ -65,6 +65,40 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     await app.cleanup();
   });
 
+  test('an explicit request for a new case gets one and names the own case with the same references', async () => {
+    const first = await chat('first');
+    const situation = await llm.generateStructured();
+    llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
+      options?.phase === 'case_assignment'
+        ? { requested: true, basis: 'Leg bitte einen neuen Fall' }
+        : situation
+    );
+    const second = await chat(
+      'second',
+      'Leg bitte einen neuen Fall zu ANON-764 und ANON-LOC-764 an.'
+    );
+    expect(second.cetCaseId).toBeTruthy();
+    expect(second.cetCaseId).not.toBe(first.cetCaseId);
+    expect(second.responseText).not.toMatch(/Das gehört zu/u);
+    expect(second.responseText).toMatch(
+      /Mit denselben Kennungen läuft schon F-\d+ \(.*soll ich das stattdessen dort weiterführen\?/u
+    );
+    expect(second.responseText.match(/läuft schon/gu)).toHaveLength(1);
+  });
+
+  test('an explicit new case does not name a case of another person', async () => {
+    await chat('first-b', undefined, auth('actor-b'));
+    const situation = await llm.generateStructured();
+    llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
+      options?.phase === 'case_assignment'
+        ? { requested: true, basis: 'Leg bitte einen neuen Fall' }
+        : situation
+    );
+    const mine = await chat('mine', 'Leg bitte einen neuen Fall zu ANON-764 und ANON-LOC-764 an.');
+    expect(mine.cetCaseId).toBeTruthy();
+    expect(mine.responseText).not.toMatch(/läuft schon|Das sieht nach|Das gehört zu/u);
+  });
+
   test('AC01/03/04: fresh chat continues own case, contributes material, binds chat and names case once over three turns', async () => {
     const first = await chat('first');
     const second = await chat('second');
@@ -838,5 +872,36 @@ describe('stored case identifiers (UAT COR-003/004 on d616b630)', () => {
     } finally {
       await app.cleanup();
     }
+  });
+});
+
+describe('explicit request for a new case', () => {
+  const { explicitNewCase } = require('../src/workbench-case-continuation');
+  const p = { tenantId: 'tenant-a' };
+  const client = (result) => ({ generateStructured: jest.fn().mockResolvedValue(result) });
+
+  test('counts only a request the model backs with a verbatim part of the message', async () => {
+    const message = 'Leg bitte einen neuen Fall zu ANON-764 an.';
+    expect(
+      await explicitNewCase(
+        p,
+        message,
+        client({ requested: true, basis: 'Leg bitte einen neuen Fall' })
+      )
+    ).toBe(true);
+    expect(
+      await explicitNewCase(
+        p,
+        message,
+        client({ requested: true, basis: 'Neuer Vorgang gewünscht' })
+      )
+    ).toBe(false);
+    expect(await explicitNewCase(p, message, client({ requested: false, basis: '' }))).toBe(false);
+    const failing = { generateStructured: jest.fn().mockRejectedValue(new Error('400')) };
+    expect(await explicitNewCase(p, message, failing)).toBe(false);
+    expect(failing.generateStructured.mock.calls[0][2]).toMatchObject({
+      phase: 'case_assignment',
+      tenantId: 'tenant-a',
+    });
   });
 });
