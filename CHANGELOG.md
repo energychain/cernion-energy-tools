@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Companion: verlassene Durchläufe
+
+- Ein laufender Ablaufdurchlauf, der Schritte protokolliert hat und dann 30 Minuten still bleibt,
+  gilt als verlassen. Das passiert etwa, wenn der Companion geschlossen wurde oder eine Rückfrage
+  unbeantwortet blieb. CET prüft das alle fünf Minuten. Das Ablaufprotokoll zeigt den Durchlauf
+  dann als `abandoned` (mit `abandonedAt`). Ein Auftrag aus einem Fall, den er ausführte, schlägt
+  fehl. Der Fallchat erfährt, wo der Durchlauf zuletzt stand, statt dass der Auftrag Stunden
+  später erneut startet. Meldet sich der Companion danach wieder, protokolliert und beendet er
+  den Durchlauf normal; der Auftrag bleibt geschlossen. Durchläufe ohne Schrittprotokoll (ältere
+  Companion-Versionen) bleiben unberührt.
+
 ## Unreleased — Companion: Schrittprotokoll und Meldung, wenn ein Auftrag hängt
 
 - Ein Ablaufdurchlauf führt jetzt ein Schrittprotokoll

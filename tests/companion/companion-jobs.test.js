@@ -738,6 +738,86 @@ describe('companion jobs from a case', () => {
     await broker.call('companion.finishJob', { jobId: job.id, status: 'failed' }, asPerson);
   });
 
+  test('a run that goes silent for 30 minutes is abandoned and its job fails with where it stood', async () => {
+    const service = broker.getLocalService('companion');
+    const flow = (await service.automatableFlows(TENANT)).find((f) => f.connectionKey === conn);
+    const asPerson = authed(TENANT, PERSON);
+    const made = await create({ caseId: 'case-abandon', flowId: flow.id, values: {} });
+    const { job } = await broker.call('companion.nextJob', { connectionKey: conn }, asPerson);
+    expect(job.id).toBe(made.job.id);
+    const run = await broker.call(
+      'companion.startFlowRun',
+      { id: flow.id, mode: 'auto', jobId: job.id },
+      asPerson
+    );
+    // A run without any logged step (an older companion) is never taken for abandoned.
+    const silent = await broker.call(
+      'companion.startFlowRun',
+      { id: flow.id, mode: 'manual' },
+      asPerson
+    );
+    await broker.call(
+      'companion.recordRunEvents',
+      {
+        id: flow.id,
+        runId: run.runId,
+        events: [
+          { phase: 'block', edge: 'start', block: 2 },
+          { phase: 'ask', edge: 'start', block: 2, step: 0 },
+        ],
+      },
+      asPerson
+    );
+    expect(await service.sweepAbandonedRuns(Date.now() + 29 * 60 * 1000)).toBe(0);
+    const before = enqueued.length;
+    expect(await service.sweepAbandonedRuns(Date.now() + 31 * 60 * 1000)).toBe(1);
+    // Marked once only.
+    expect(await service.sweepAbandonedRuns(Date.now() + 40 * 60 * 1000)).toBe(0);
+
+    const closed = await service.db.get(`${jobs.JOB_PREFIX}${job.id}`);
+    expect(closed.status).toBe('failed');
+    expect(closed.note).toBe(
+      'seit 30 min ohne Lebenszeichen abgebrochen; zuletzt bei „Akte holen“, Schritt 1: wartet auf eine Entscheidung im Companion'
+    );
+    expect(enqueued.slice(before)).toEqual([
+      expect.objectContaining({
+        dedupKey: `companion:${jobs.JOB_PREFIX}${job.id}`,
+        text: expect.stringContaining('ohne Lebenszeichen abgebrochen'),
+      }),
+    ]);
+    const { runs } = await broker.call('companion.listFlowRuns', { id: flow.id }, asPerson);
+    expect(runs.find((r) => r.id === run.runId)).toMatchObject({
+      status: 'abandoned',
+      abandonedAt: expect.any(String),
+    });
+    expect(runs.find((r) => r.id === silent.runId)).toMatchObject({ status: 'running' });
+
+    // The companion was only away: it logs again and finishes; the job stays closed.
+    await broker.call(
+      'companion.recordRunEvents',
+      { id: flow.id, runId: run.runId, events: [{ phase: 'ask', edge: 'end', block: 2, step: 0 }] },
+      asPerson
+    );
+    await broker.call(
+      'companion.finishFlowRun',
+      {
+        id: flow.id,
+        runId: run.runId,
+        status: 'stopped',
+        results: ['skipped', 'skipped', 'cancelled'],
+      },
+      asPerson
+    );
+    await expect(
+      broker.call('companion.finishJob', { jobId: job.id, status: 'failed' }, asPerson)
+    ).rejects.toMatchObject({ type: 'JOB_FINISHED' });
+    await broker.call(
+      'companion.finishFlowRun',
+      { id: flow.id, runId: silent.runId, status: 'stopped', results: [] },
+      asPerson
+    );
+  });
+
   test('a routine only starts flows the person marked as only reading', async () => {
     const service = broker.getLocalService('companion');
     const view = () => broker.call('companion.getFlow', { id: flowId }, authed());
