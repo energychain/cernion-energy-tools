@@ -8398,6 +8398,11 @@
                       "manual",
                       "auto"
                     ]
+                  },
+                  "jobId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The job this run carries out (claimed by the same person)."
                   }
                 }
               }
@@ -8569,6 +8574,132 @@
                       "p95Ms": 7400,
                       "maxMs": 9800
                     }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/flows/:id/runs/:runId/events": {
+      "post": {
+        "operationId": "companion_recordRunEvents",
+        "summary": "Add step events to the log of a running flow run",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The companion reports when a phase of a block or step starts and ends (edge stall: reported as hanging): entry, block, start_check, locate, step, end_check, ask (waiting for the person). Each event names the block and step by number and may carry its duration, the vision model time and a short outcome code. No input values, screen contents or target descriptions. A long log keeps its first and its newest events.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "events"
+                ],
+                "properties": {
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "phase",
+                        "edge"
+                      ],
+                      "properties": {
+                        "phase": {
+                          "type": "string",
+                          "enum": [
+                            "entry",
+                            "block",
+                            "start_check",
+                            "locate",
+                            "step",
+                            "end_check",
+                            "ask"
+                          ]
+                        },
+                        "edge": {
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "end",
+                            "stall"
+                          ]
+                        },
+                        "block": {
+                          "type": "integer"
+                        },
+                        "step": {
+                          "type": "integer"
+                        },
+                        "t": {
+                          "type": "number"
+                        },
+                        "ms": {
+                          "type": "number"
+                        },
+                        "visionMs": {
+                          "type": "number"
+                        },
+                        "code": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "example": [
+                      {
+                        "phase": "locate",
+                        "edge": "start",
+                        "block": 1,
+                        "step": 2,
+                        "t": 41200
+                      },
+                      {
+                        "phase": "locate",
+                        "edge": "end",
+                        "block": 1,
+                        "step": 2,
+                        "t": 44900,
+                        "ms": 3700,
+                        "visionMs": 3400,
+                        "code": "ok"
+                      }
+                    ]
                   }
                 }
               }
@@ -9367,6 +9498,82 @@
                   "note": {
                     "type": "string"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/:jobId/stalled": {
+      "post": {
+        "operationId": "companion_reportJobStall",
+        "summary": "A job hangs: the case chat hears where",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The companion's run of a job has been in one phase for a while (it reports after 60 s). The case conversation gets one message per job, block, step and phase naming the flow, the block, the step and what the companion is doing there; the job stays claimed and the run goes on. The run's log records the report.",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phase",
+                  "seconds"
+                ],
+                "properties": {
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "entry",
+                      "block",
+                      "start_check",
+                      "locate",
+                      "step",
+                      "end_check",
+                      "ask"
+                    ]
+                  },
+                  "block": {
+                    "type": "integer"
+                  },
+                  "step": {
+                    "type": "integer"
+                  },
+                  "seconds": {
+                    "type": "integer"
+                  }
+                },
+                "example": {
+                  "phase": "ask",
+                  "block": 0,
+                  "step": 3,
+                  "seconds": 60
                 }
               }
             }
