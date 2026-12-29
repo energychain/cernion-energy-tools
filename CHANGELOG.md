@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Companion: mehrere Abläufe für einen Fall als Gruppe
+
+- Ein Fall kann mehrere freigegebene Companion-Abläufe zusammen starten, etwa eine Anschlussakte
+  und die Aufgaben derselben MaLo. Jeder Auftrag trägt dazu dieselbe Gruppe (`group`: Kennung,
+  Position, Größe, optional eine Überschrift). Der Companion bekommt die Aufträge einer Gruppe der
+  Reihe nach: einen erst, wenn die davor abgeschlossen sind, auch wenn ein zweites Gerät derselben
+  Person fragt. Ein fehlgeschlagener Auftrag hält die übrigen nicht auf. Die Dateien kommen wie
+  bisher sofort in den Fall; im Fall-Chat erscheint aber nur eine Nachricht, sobald kein Auftrag
+  der Gruppe mehr offen ist: die Überschrift, wie viele Abläufe durchgelaufen sind, darunter das
+  Ergebnis jedes Ablaufs.
+
 ## Unreleased — Companion: Bilderkennung je Lauf im Protokoll
 
 - Beim Abschluss eines Ablaufs kann der Companion mitschicken, wie die Bilderkennung während des
@@ -8,6 +19,7 @@
   (`GET /api/companion/flows/:id/runs`) zeigt diese Werte (`vision`), damit sich die
   Zuverlässigkeit der Bilderkennung über Läufe hinweg beurteilen lässt. Andere Angaben in diesem
   Feld werden verworfen.
+
 ## Unreleased — Kurze Antworten, nächster Schritt vorn
 
 - Antworten fielen oft lang aus: Sie wiederholten das Anliegen, stellten allgemein Regeln und
