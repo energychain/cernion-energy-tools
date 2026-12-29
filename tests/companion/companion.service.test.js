@@ -609,6 +609,8 @@ describe('companion service', () => {
           results: ['ok', 'ok', 'ok'],
           pauses: [[1000], [45000, 500], [800, 9999999]],
           allConfirmed: true,
+          // Vision answers of the run; unknown fields are dropped.
+          vision: { calls: 12, failures: 1, p50Ms: 1900, p95Ms: 7400, maxMs: 9800, image: 'x' },
         },
         authed()
       );
@@ -654,6 +656,14 @@ describe('companion service', () => {
       // The run log names blocks and results, never the values typed.
       expect(JSON.stringify(runs)).not.toMatch(/pauses|values/);
       expect(runs[1].blocks[0]).toMatchObject({ name: 'A öffnen', result: 'ok' });
+      expect(runs[1].vision).toEqual({
+        calls: 12,
+        failures: 1,
+        p50Ms: 1900,
+        p95Ms: 7400,
+        maxMs: 9800,
+      });
+      expect(runs[2].vision).toBeNull();
     });
 
     test('a return path bridges a gap to its end state and is part of the approval', async () => {

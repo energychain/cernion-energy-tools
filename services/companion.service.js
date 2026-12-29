@@ -104,6 +104,11 @@ const FLOW_PREFIX = 'cf:';
 const RUN_PREFIX = 'cr:';
 const MAX_FLOW_BLOCKS = 30;
 const MAX_RUNS_LISTED = 50;
+// Flows one case may start together as a group of jobs (createJob group).
+const MAX_GROUP = 5;
+// Vision answers of one run (see finishFlowRun).
+const VISION_COUNT = { type: 'number', integer: true, min: 0, max: 100000, convert: true };
+const VISION_MS = { type: 'number', min: 0, max: 600000, convert: true, optional: true };
 // PouchDB find returns 25 documents unless a limit is given.
 const FIND_LIMIT = 10000;
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
@@ -1399,6 +1404,20 @@ module.exports = {
         // manual runs: true only if every step was confirmed by the user, none taken over.
         allConfirmed: { type: 'boolean', optional: true },
         note: { type: 'string', optional: true, max: 500 },
+        // How the vision model answered during the run: calls, failed calls (5xx, timeouts),
+        // and the duration of the answered calls in milliseconds.
+        vision: {
+          type: 'object',
+          optional: true,
+          strict: 'remove',
+          props: {
+            calls: VISION_COUNT,
+            failures: VISION_COUNT,
+            p50Ms: VISION_MS,
+            p95Ms: VISION_MS,
+            maxMs: VISION_MS,
+          },
+        },
       },
       openapi: {
         summary: 'Finish a flow run and record its outcome',
@@ -1430,6 +1449,19 @@ module.exports = {
                   },
                   allConfirmed: { type: 'boolean' },
                   note: { type: 'string' },
+                  vision: {
+                    type: 'object',
+                    description:
+                      'Vision model answers during the run (counts and durations in ms).',
+                    properties: {
+                      calls: { type: 'integer' },
+                      failures: { type: 'integer' },
+                      p50Ms: { type: 'number' },
+                      p95Ms: { type: 'number' },
+                      maxMs: { type: 'number' },
+                    },
+                    example: { calls: 84, failures: 1, p50Ms: 1900, p95Ms: 7400, maxMs: 9800 },
+                  },
                 },
               },
             },
@@ -1492,6 +1524,7 @@ module.exports = {
           status,
           results,
           ...(note ? { note } : {}),
+          ...(ctx.params.vision ? { vision: ctx.params.vision } : {}),
           ...(run.mode === 'manual' ? { allConfirmed: allConfirmed === true } : {}),
           approved,
           finishedBy: userId,
@@ -1527,6 +1560,7 @@ module.exports = {
               })),
               approved: Boolean(run.approved),
               note: run.note || '',
+              vision: run.vision || null,
               startedBy: run.startedBy || null,
               startedAt: run.startedAt,
               finishedAt: run.finishedAt || null,
@@ -1652,6 +1686,20 @@ module.exports = {
           },
         },
         delivery: { type: 'object', optional: true },
+        // Several flows for one case, one after the other (e.g. a file and its tasks for the
+        // same MaLo): the caller creates each job with the same group; the companion gets them in
+        // index order, and the case gets one result message once none of them is open any more.
+        group: {
+          type: 'object',
+          optional: true,
+          strict: 'remove',
+          props: {
+            id: { type: 'string', min: 1, max: 64, pattern: /^[\w-]+$/ },
+            index: { type: 'number', integer: true, min: 0, max: MAX_GROUP - 1, convert: true },
+            size: { type: 'number', integer: true, min: 1, max: MAX_GROUP, convert: true },
+            label: { type: 'string', optional: true, max: 120 },
+          },
+        },
       },
       async handler(ctx) {
         if (!enabled()) return { created: false, reason: 'disabled' };
@@ -1704,6 +1752,7 @@ module.exports = {
             openWebuiUserId: delivery.openWebuiUserId || null,
             openWebuiUserEmail: delivery.openWebuiUserEmail || null,
           },
+          ...(ctx.params.group ? { group: ctx.params.group } : {}),
           status: 'queued',
           files: [],
           createdAt: nowIso(),
@@ -1747,8 +1796,8 @@ module.exports = {
             this.logger.warn(`Companion job not expired: ${err.message}`)
           );
         const next = candidates
-          .filter((job) => jobs.claimable(job, now))
-          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+          .filter((job) => jobs.claimable(job, now, candidates))
+          .sort(jobs.claimOrder)[0];
         if (!next) return { job: null };
         const claimed = {
           ...next,
@@ -2267,6 +2316,18 @@ module.exports = {
       const delivery = require('../src/chat-delivery');
       const envelope = job.delivery || {};
       if (!delivery.deliverable(this, envelope)) return;
+      let text = jobs.resultText(job);
+      let dedupKey = `companion:${job._id}`;
+      if (job.group) {
+        // One message for the group, once none of its jobs is open any more. The caller creates
+        // all of them in one turn, before any can be claimed, so none is still to come.
+        const group = await this.findDocs(job.tenantId, 'companion_job', null, {
+          'group.id': job.group.id,
+        });
+        if (group.some((doc) => ['queued', 'claimed'].includes(doc.status))) return;
+        text = jobs.groupResultText(group);
+        dedupKey = `companion-group:${job.group.id}`;
+      }
       try {
         await this.broker.call('chat-deliveries.enqueue', {
           tenantId: job.tenantId,
@@ -2278,8 +2339,8 @@ module.exports = {
             : {}),
           conversationId: envelope.conversationId,
           kind: 'companion_result',
-          text: jobs.resultText(job),
-          dedupKey: `companion:${job._id}`,
+          text,
+          dedupKey,
         });
       } catch (err) {
         this.logger.warn(`Companion job result not delivered: ${err.message}`);
