@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Fallstart: Antwort zuerst, Hinweise zum Fall kompakt danach
+
+- Eröffnet ein Turn einen neuen Fall, folgen die Hinweise zum Fall nicht mehr als eigene Absätze in der Antwort, sondern gesammelt in einem kurzen Block „Zum Fall:“ am Ende – je Hinweis eine Zeile: vorgeschlagene Wiedervorlage, Wert der Klärung, Übergabe zur Triage, genutzte Skills, Frage nach einem vergleichbaren Vorgang und die Fallreferenz. Die Antwort selbst bleibt Lage und nächster Schritt.
+- In späteren Turns und bei einer Ausgabe, die die Person bestellt hat, bleibt die bisherige Darstellung.
+
 ## Unreleased — Companion-Abläufe als Gruppe
 
 - Braucht ein Anliegen mehrere freigegebene Companion-Abläufe für denselben Wert (z. B. eine Akte aus zwei Abläufen zur selben MaLo), wählt die Antwortplanung bis zu drei Abläufe aus dem Ablaufkatalog und legt sie als eine Auftragsgruppe an (`group: {id, index, size, label}` je Auftrag). Die Person bekommt eine Startnachricht für alle Abläufe; ohne verbundenen Companion fragt CET einmal nach Screenshots aller benötigten Ansichten.
