@@ -16,7 +16,7 @@ const MAX_FLOWS = 20;
 const MAX_GROUP = 3;
 
 const INSTRUCTION =
-  'Entscheide, ob CET für die aktuelle Bitte der Person jetzt freigegebene Companion-Abläufe ausführen soll. Ein Ablauf bedient ein Fremdsystem automatisch und legt dessen Ergebnisse (z. B. heruntergeladene Unterlagen) in diesen Fall. run=true nur, wenn die aktuelle Bitte genau das braucht, was die Abläufe laut Name und Beschreibung liefern, und jeder Eingabewert der Abläufe als Kennung in references steht. flowIds sind alle Abläufe, die die Bitte zusammen braucht (höchstens drei, in sinnvoller Reihenfolge), meist einer; mehrere nur, wenn sie zusammen das Erbetene liefern und mit denselben Eingabewerten laufen. label ist eine kurze Bezeichnung dessen, was zusammen geholt wird, mit dem Eingabewert. Eingabewerte ausschließlich wörtlich aus references übernehmen, nie erfinden, ergänzen oder umformen. Kein Ablauf für reine Wissensfragen, Entwürfe, Zusammenfassungen oder wenn die Unterlagen schon im Fall liegen (caseDocuments). basis ist das wörtliche Belegstück der Bitte. Sonst run=false, flowIds=[], values=[], label="", basis="".';
+  'Entscheide, ob CET für die aktuelle Bitte der Person jetzt freigegebene Companion-Abläufe ausführen soll. Ein Ablauf bedient ein Fremdsystem automatisch und legt dessen Ergebnisse (z. B. heruntergeladene Unterlagen) in diesen Fall. run=true nur, wenn die aktuelle Bitte genau das braucht, was die Abläufe laut Name und Beschreibung liefern, und jeder Eingabewert der Abläufe als Kennung in references steht. flowIds sind alle Abläufe, die die Bitte zusammen braucht (höchstens drei, in sinnvoller Reihenfolge), meist einer; mehrere nur, wenn sie zusammen das Erbetene liefern und mit denselben Eingabewerten laufen. label ist eine kurze Bezeichnung dessen, was zusammen geholt wird, ohne Eingabewerte (höchstens der Name der Eingabe). Eingabewerte ausschließlich wörtlich aus references übernehmen, nie erfinden, ergänzen oder umformen. Kein Ablauf für reine Wissensfragen, Entwürfe, Zusammenfassungen oder wenn die Unterlagen schon im Fall liegen (caseDocuments). basis ist das wörtliche Belegstück der Bitte. Sonst run=false, flowIds=[], values=[], label="", basis="".';
 
 function schema(flowIds) {
   return {
@@ -94,12 +94,16 @@ function chosenRuns(raw, flows, references) {
     if (!values) return null;
     runs.push({ flow, values });
   }
-  return {
-    runs,
-    label: String(raw.label || '')
-      .trim()
-      .slice(0, 120),
-  };
+  return { runs, label: labelWithoutValues(raw.label, runs) };
+}
+
+// The group label outlives the job's values (it heads the result message), so it never keeps one.
+function labelWithoutValues(label, runs) {
+  let text = String(label || '');
+  for (const value of new Set(runs.flatMap((run) => Object.values(run.values)))) {
+    text = text.split(value).join(' ');
+  }
+  return text.replaceAll(/\s+/g, ' ').trim().slice(0, 120);
 }
 
 // The first chosen flow (single-flow callers).

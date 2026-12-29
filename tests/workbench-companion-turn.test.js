@@ -248,10 +248,11 @@ describe('several flows for one request run as one job group', () => {
     const groups = calls.map((call) => call.params.group);
     expect(groups.map((group) => group.index)).toEqual([0, 1]);
     expect(new Set(groups.map((group) => group.id)).size).toBe(1);
-    expect(groups[0]).toMatchObject({ size: 2, label: 'die Anschlussakte zur MaLo 50412345678' });
+    expect(groups[0]).toMatchObject({ size: 2, label: 'die Anschlussakte zur MaLo' });
+    expect(JSON.stringify(groups)).not.toMatch(/50412345678/);
     expect(calls.every((call) => call.params.values.MaLo === '50412345678')).toBe(true);
     expect(result.note).toBe(
-      'Ich hole die Anschlussakte zur MaLo 50412345678. Ich habe im Companion die Abläufe „Anschlussakte“ und „Aufgaben einer MaLo“ für 50412345678 gestartet; sobald sie durchgelaufen sind, liegen ihre Unterlagen in diesem Fall und ich melde mich hier mit einem Ergebnis.'
+      'Ich hole die Anschlussakte zur MaLo. Ich habe im Companion die Abläufe „Anschlussakte“ und „Aufgaben einer MaLo“ für 50412345678 gestartet; sobald sie durchgelaufen sind, liegen ihre Unterlagen in diesem Fall und ich melde mich hier mit einem Ergebnis.'
     );
     expect(result.jobs).toHaveLength(2);
   });
