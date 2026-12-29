@@ -79,15 +79,36 @@ function duplicateOf(jobs, { caseId, flowId, values }, now = Date.now()) {
   );
 }
 
-/** Whether a companion may claim this job now (queued, or claimed by a companion gone silent). */
-function claimable(job, now = Date.now()) {
+function expired(job, now = Date.now()) {
+  return job.status === 'queued' && now - Date.parse(job.createdAt) >= QUEUE_TTL_MS;
+}
+
+/** Whether a job no longer runs or waits (done, failed, expired, or past its queue time). */
+function closed(job, now = Date.now()) {
+  return !OPEN.has(job.status) || expired(job, now);
+}
+
+/**
+ * Whether a companion may claim this job now (queued, or claimed by a companion gone silent).
+ * A job of a group waits until every job of the group with a lower index is closed (others are
+ * the jobs it is looked at with), so the flows of a group run one after the other.
+ */
+function claimable(job, now = Date.now(), others = []) {
   if (job.kind === HAND_OVER) return false;
+  if (job.group) {
+    const before = others.filter(
+      (other) =>
+        other._id !== job._id && other.group?.id === job.group.id && other.group.index < job.group.index
+    );
+    if (!before.every((other) => closed(other, now))) return false;
+  }
   if (job.status === 'queued') return now - Date.parse(job.createdAt) < QUEUE_TTL_MS;
   return job.status === 'claimed' && Date.parse(job.leaseUntil || 0) < now;
 }
 
-function expired(job, now = Date.now()) {
-  return job.status === 'queued' && now - Date.parse(job.createdAt) >= QUEUE_TTL_MS;
+/** Oldest first; the jobs of a group, created in one go, by their index. */
+function claimOrder(a, b) {
+  return a.createdAt.localeCompare(b.createdAt) || (a.group?.index ?? 0) - (b.group?.index ?? 0);
 }
 
 /** What the companion sees of a job: no tenant internals, values only while it is open. */
@@ -106,8 +127,18 @@ function publicJob(doc) {
       accepted,
       ...(reason ? { reason } : {}),
     })),
+    ...(doc.group ? { group: publicGroup(doc.group) } : {}),
     createdAt: doc.createdAt,
     ...(doc.finishedAt ? { finishedAt: doc.finishedAt } : {}),
+  };
+}
+
+function publicGroup(group) {
+  return {
+    id: group.id,
+    index: group.index,
+    size: group.size,
+    ...(group.label ? { label: group.label } : {}),
   };
 }
 
@@ -210,6 +241,21 @@ function resultText(job) {
   return lines.join('\n');
 }
 
+/**
+ * The one chat message a group of jobs leaves in its case once none of them is open any more: a
+ * first line (the group's label, how many flows ran), then the result of each job in index order.
+ */
+function groupResultText(group) {
+  const sorted = [...group].sort((a, b) => (a.group?.index ?? 0) - (b.group?.index ?? 0));
+  const label = sorted.find((job) => job.group?.label)?.group.label;
+  const failed = sorted.filter((job) => job.status !== 'done').length;
+  const count = sorted.length;
+  const summary = failed
+    ? `Von ${count} Companion-Abläufen ${failed === 1 ? 'ist 1' : `sind ${failed}`} nicht durchgelaufen.`
+    : `Der Companion hat ${count === 1 ? 'den Ablauf' : `alle ${count} Abläufe`} ausgeführt.`;
+  return [label ? `${label} – ${summary}` : summary, ...sorted.map(resultText)].join('\n\n');
+}
+
 module.exports = {
   JOB_PREFIX,
   JOB_STATUSES,
@@ -232,8 +278,11 @@ module.exports = {
   valuesKey,
   duplicateOf,
   claimable,
+  claimOrder,
+  closed,
   expired,
   publicJob,
   refusalText,
   resultText,
+  groupResultText,
 };

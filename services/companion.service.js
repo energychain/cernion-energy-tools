@@ -104,6 +104,8 @@ const FLOW_PREFIX = 'cf:';
 const RUN_PREFIX = 'cr:';
 const MAX_FLOW_BLOCKS = 30;
 const MAX_RUNS_LISTED = 50;
+// Flows one case may start together as a group of jobs (createJob group).
+const MAX_GROUP = 5;
 // PouchDB find returns 25 documents unless a limit is given.
 const FIND_LIMIT = 10000;
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
@@ -1652,6 +1654,20 @@ module.exports = {
           },
         },
         delivery: { type: 'object', optional: true },
+        // Several flows for one case, one after the other (e.g. a file and its tasks for the
+        // same MaLo): the caller creates each job with the same group; the companion gets them in
+        // index order, and the case gets one result message once none of them is open any more.
+        group: {
+          type: 'object',
+          optional: true,
+          strict: 'remove',
+          props: {
+            id: { type: 'string', min: 1, max: 64, pattern: /^[\w-]+$/ },
+            index: { type: 'number', integer: true, min: 0, max: MAX_GROUP - 1, convert: true },
+            size: { type: 'number', integer: true, min: 1, max: MAX_GROUP, convert: true },
+            label: { type: 'string', optional: true, max: 120 },
+          },
+        },
       },
       async handler(ctx) {
         if (!enabled()) return { created: false, reason: 'disabled' };
@@ -1704,6 +1720,7 @@ module.exports = {
             openWebuiUserId: delivery.openWebuiUserId || null,
             openWebuiUserEmail: delivery.openWebuiUserEmail || null,
           },
+          ...(ctx.params.group ? { group: ctx.params.group } : {}),
           status: 'queued',
           files: [],
           createdAt: nowIso(),
@@ -1747,8 +1764,8 @@ module.exports = {
             this.logger.warn(`Companion job not expired: ${err.message}`)
           );
         const next = candidates
-          .filter((job) => jobs.claimable(job, now))
-          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+          .filter((job) => jobs.claimable(job, now, candidates))
+          .sort(jobs.claimOrder)[0];
         if (!next) return { job: null };
         const claimed = {
           ...next,
@@ -2267,6 +2284,18 @@ module.exports = {
       const delivery = require('../src/chat-delivery');
       const envelope = job.delivery || {};
       if (!delivery.deliverable(this, envelope)) return;
+      let text = jobs.resultText(job);
+      let dedupKey = `companion:${job._id}`;
+      if (job.group) {
+        // One message for the group, once none of its jobs is open any more. The caller creates
+        // all of them in one turn, before any can be claimed, so none is still to come.
+        const group = await this.findDocs(job.tenantId, 'companion_job', null, {
+          'group.id': job.group.id,
+        });
+        if (group.some((doc) => ['queued', 'claimed'].includes(doc.status))) return;
+        text = jobs.groupResultText(group);
+        dedupKey = `companion-group:${job.group.id}`;
+      }
       try {
         await this.broker.call('chat-deliveries.enqueue', {
           tenantId: job.tenantId,
@@ -2278,8 +2307,8 @@ module.exports = {
             : {}),
           conversationId: envelope.conversationId,
           kind: 'companion_result',
-          text: jobs.resultText(job),
-          dedupKey: `companion:${job._id}`,
+          text,
+          dedupKey,
         });
       } catch (err) {
         this.logger.warn(`Companion job result not delivered: ${err.message}`);
