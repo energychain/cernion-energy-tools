@@ -384,6 +384,114 @@ async function caseDisplayRef(service, p, cetCaseId) {
   }
 }
 
+// Binds the chats of merged cases to the joint case, with the store's validation and conflict
+// handling.
+async function rebindConversations(service, p, sourceCaseIds, cetCaseId, result) {
+  const { rows } = await service.conversationsDb.allDocs({ include_docs: true });
+  for (const { doc } of rows) {
+    if (
+      doc.type !== 'workbench_conversation' ||
+      doc.tenantId !== p.tenantId ||
+      !sourceCaseIds.includes(doc.cetCaseId)
+    )
+      continue;
+    await service.store.linkConversation({
+      tenantId: p.tenantId,
+      client: doc.client,
+      conversationId: doc.externalConversationId,
+      cetCaseId,
+      caseStateVersion: result.caseStateVersion,
+      overwrite: true,
+    });
+  }
+}
+
+// The documents of one case (files, companion results) attached to another as well; the source
+// keeps its own. A document the target already holds (same file hash) is not added twice.
+async function copyCaseDocuments(service, p, fromCaseId, toCaseId, logger) {
+  const store = service.store;
+  const identity = (caseId) => ({
+    tenantId: p.tenantId,
+    actorId: p.actorId,
+    caseId,
+    clearance: p.clearance || [],
+  });
+  const documents = (await store.listEvidence(identity(fromCaseId)))
+    .map((entry) => ({ entry, document: entry.extracts?.document }))
+    .filter(({ document }) => typeof document?.text === 'string' && document.text.trim())
+    .map(({ entry, document }) => ({
+      name: document.name,
+      text: document.text,
+      ...(document.original ? { original: document.original } : {}),
+      ...(entry.sensitivityLevel ? { sensitivityLevel: entry.sensitivityLevel } : {}),
+    }));
+  if (!documents.length) return 0;
+  await require('./workbench-document').attachDocuments(store, identity(toCaseId), documents, {
+    logger,
+  });
+  return documents.length;
+}
+
+/**
+ * The answer to CET's suggestion to continue in the person's existing case instead of the new one they
+ * asked for: on a confirmation the new case is merged into the existing one (audited, reversible),
+ * its documents follow and this chat continues there. Any other answer leaves both cases as they
+ * are; the suggestion is asked once.
+ */
+async function continueExistingCommand(service, ctx, p, envelope, meta, command) {
+  const pending = await conversationAssistance.readTurn(service.conversationsDb, p, envelope);
+  const suggestion = pending?.existingCaseSuggestion;
+  if (!suggestion?.existingCaseId || !suggestion.newCaseId) return null;
+  await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
+    existingCaseSuggestion: null,
+  });
+  const accepted =
+    ['confirm', 'case_merge'].includes(command?.action) ||
+    (command?.action === 'proposal' && command.correction?.outcome === 'accepted');
+  if (!accepted) return null;
+  const conversation = await service.store.resolveConversation(
+    { tenantId: p.tenantId, client: envelope.channel, conversationId: envelope.conversationId },
+    { optional: true }
+  );
+  if (conversation?.cetCaseId !== suggestion.newCaseId) return null;
+  let result;
+  try {
+    const targetCaseTurn = (
+      await service.store.getCaseState?.({
+        tenantId: p.tenantId,
+        caseId: suggestion.existingCaseId,
+      })
+    )?.turn;
+    result = await ctx.call(
+      'domain-router.cases.mergeConfirmed',
+      {
+        cetCaseId: suggestion.existingCaseId,
+        sourceCaseIds: [suggestion.newCaseId],
+        confirmed: true,
+        reason: 'Die Person führt den neu angelegten Fall auf Nachfrage im bestehenden Fall weiter',
+        ...(Number.isInteger(targetCaseTurn) ? { targetCaseTurn } : {}),
+      },
+      { meta }
+    );
+  } catch (error) {
+    if (!Object.hasOwn(require('./case-continuation').MERGE_REFUSALS, error?.type)) throw error;
+    return { mode: 'correction', responseText: error.message };
+  }
+  await copyCaseDocuments(
+    service,
+    p,
+    suggestion.newCaseId,
+    suggestion.existingCaseId,
+    service.logger
+  );
+  await rebindConversations(service, p, [suggestion.newCaseId], suggestion.existingCaseId, result);
+  return {
+    ...result,
+    mode: 'correction',
+    responseText: `Ich führe das in ${suggestion.existingRef} weiter; ${suggestion.newRef} ist geschlossen.`,
+  };
+}
+
 async function mergeCommand(service, ctx, p, envelope, meta, command) {
   if (
     command
@@ -424,24 +532,7 @@ async function mergeCommand(service, ctx, p, envelope, meta, command) {
     if (!Object.hasOwn(require('./case-continuation').MERGE_REFUSALS, error?.type)) throw error;
     return { mode: 'correction', responseText: error.message };
   }
-  // Bind existing chats using the same store validation and conflict handling.
-  const { rows } = await service.conversationsDb.allDocs({ include_docs: true });
-  for (const { doc } of rows) {
-    if (
-      doc.type !== 'workbench_conversation' ||
-      doc.tenantId !== p.tenantId ||
-      !proposal.sourceCaseIds.includes(doc.cetCaseId)
-    )
-      continue;
-    await service.store.linkConversation({
-      tenantId: p.tenantId,
-      client: doc.client,
-      conversationId: doc.externalConversationId,
-      cetCaseId: proposal.cetCaseId,
-      caseStateVersion: result.caseStateVersion,
-      overwrite: true,
-    });
-  }
+  await rebindConversations(service, p, proposal.sourceCaseIds, proposal.cetCaseId, result);
   await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
     caseMergeProposal: null,
   });
@@ -483,5 +574,6 @@ module.exports = {
   explicitNewCase,
   duplicateProposal,
   mergeCommand,
+  continueExistingCommand,
   unmergeCommand,
 };
