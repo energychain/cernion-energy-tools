@@ -106,6 +106,9 @@ const MAX_FLOW_BLOCKS = 30;
 const MAX_RUNS_LISTED = 50;
 // Flows one case may start together as a group of jobs (createJob group).
 const MAX_GROUP = 5;
+// Vision answers of one run (see finishFlowRun).
+const VISION_COUNT = { type: 'number', integer: true, min: 0, max: 100000, convert: true };
+const VISION_MS = { type: 'number', min: 0, max: 600000, convert: true, optional: true };
 // PouchDB find returns 25 documents unless a limit is given.
 const FIND_LIMIT = 10000;
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
@@ -1401,6 +1404,20 @@ module.exports = {
         // manual runs: true only if every step was confirmed by the user, none taken over.
         allConfirmed: { type: 'boolean', optional: true },
         note: { type: 'string', optional: true, max: 500 },
+        // How the vision model answered during the run: calls, failed calls (5xx, timeouts),
+        // and the duration of the answered calls in milliseconds.
+        vision: {
+          type: 'object',
+          optional: true,
+          strict: 'remove',
+          props: {
+            calls: VISION_COUNT,
+            failures: VISION_COUNT,
+            p50Ms: VISION_MS,
+            p95Ms: VISION_MS,
+            maxMs: VISION_MS,
+          },
+        },
       },
       openapi: {
         summary: 'Finish a flow run and record its outcome',
@@ -1432,6 +1449,19 @@ module.exports = {
                   },
                   allConfirmed: { type: 'boolean' },
                   note: { type: 'string' },
+                  vision: {
+                    type: 'object',
+                    description:
+                      'Vision model answers during the run (counts and durations in ms).',
+                    properties: {
+                      calls: { type: 'integer' },
+                      failures: { type: 'integer' },
+                      p50Ms: { type: 'number' },
+                      p95Ms: { type: 'number' },
+                      maxMs: { type: 'number' },
+                    },
+                    example: { calls: 84, failures: 1, p50Ms: 1900, p95Ms: 7400, maxMs: 9800 },
+                  },
                 },
               },
             },
@@ -1494,6 +1524,7 @@ module.exports = {
           status,
           results,
           ...(note ? { note } : {}),
+          ...(ctx.params.vision ? { vision: ctx.params.vision } : {}),
           ...(run.mode === 'manual' ? { allConfirmed: allConfirmed === true } : {}),
           approved,
           finishedBy: userId,
@@ -1529,6 +1560,7 @@ module.exports = {
               })),
               approved: Boolean(run.approved),
               note: run.note || '',
+              vision: run.vision || null,
               startedBy: run.startedBy || null,
               startedAt: run.startedAt,
               finishedAt: run.finishedAt || null,

@@ -10,6 +10,16 @@
   bisher sofort in den Fall; im Fall-Chat erscheint aber nur eine Nachricht, sobald kein Auftrag
   der Gruppe mehr offen ist: die Überschrift, wie viele Abläufe durchgelaufen sind, darunter das
   Ergebnis jedes Ablaufs.
+
+## Unreleased — Companion: Bilderkennung je Lauf im Protokoll
+
+- Beim Abschluss eines Ablaufs kann der Companion mitschicken, wie die Bilderkennung während des
+  Laufs geantwortet hat: Anzahl der Aufrufe, fehlgeschlagene Aufrufe (5xx, Zeitüberschreitung)
+  sowie Median, 95. Perzentil und Höchstwert der Antwortzeit in Millisekunden. Das Lauf-Protokoll
+  (`GET /api/companion/flows/:id/runs`) zeigt diese Werte (`vision`), damit sich die
+  Zuverlässigkeit der Bilderkennung über Läufe hinweg beurteilen lässt. Andere Angaben in diesem
+  Feld werden verworfen.
+
 ## Unreleased — Kurze Antworten, nächster Schritt vorn
 
 - Antworten fielen oft lang aus: Sie wiederholten das Anliegen, stellten allgemein Regeln und
