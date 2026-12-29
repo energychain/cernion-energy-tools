@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Companion: Werte einer Ansicht auslesen, Farbe von Schaltflächen
+
+- Neue Bildschirmaufgabe `read_values` (`POST /api/companion/screen/analyze`): Sie liest ab, was
+  eine geöffnete Ansicht zeigt, Wert für Wert. Das sind beschriftete Felder, die sichtbaren Zeilen
+  der Ergebnisliste mit ihren Spalten, eine Statusmeldung (etwa „keine Treffer“) und die
+  Schaltflächen. Jeder Wert behält seinen Platz (Feldbeschriftung bzw. Spalte und Zeile) als
+  Herkunft. Werte bleiben Text, genau wie angezeigt. Unsicher Gelesenes wird markiert statt
+  geraten. Eine Zeile, deren Zellen nicht zu den Spalten passen, ist gekennzeichnet. Mit
+  `wanted` lassen sich Felder oder Spalten nennen, die auf jeden Fall gelesen werden sollen.
+- Eine lange Liste wird in Teilen gelesen (höchstens 15 Zeilen je Aufruf, `moreBelow` sagt, ob
+  sie weitergeht). Bricht die Antwort an der Ausgabegrenze ab, zählen die vollständig
+  geschriebenen Felder und Zeilen; die Liste gilt dann als nicht zu Ende gelesen.
+- `read_values`, `locate`, `describe_point` und `describe_mask` (`buttonColours`) nennen bei Schaltflächen die Farbe (`colour`:
+  blue, green, yellow, red, grey, other). Der Companion kann damit vor jedem Klick prüfen, ob eine
+  Schaltfläche nur liest. In manchen Anwendungen trennt die Farbe Lesen von Schreiben. Das Modell
+  nennt nur die Farbe, entschieden wird im Companion.
+
 ## Unreleased — Companion: Schrittprotokoll und Meldung, wenn ein Auftrag hängt
 
 - Ein Ablaufdurchlauf führt jetzt ein Schrittprotokoll
