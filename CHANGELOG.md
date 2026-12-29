@@ -8,6 +8,17 @@
   (`GET /api/companion/flows/:id/runs`) zeigt diese Werte (`vision`), damit sich die
   Zuverlässigkeit der Bilderkennung über Läufe hinweg beurteilen lässt. Andere Angaben in diesem
   Feld werden verworfen.
+## Unreleased — Kurze Antworten, nächster Schritt vorn
+
+- Antworten fielen oft lang aus: Sie wiederholten das Anliegen, stellten allgemein Regeln und
+  Prüfschritte dar und listeten alle offenen Punkte auf. Jetzt gilt für freie und strukturierte
+  Antworten dieselbe Regel (`BRIEF_ANSWER_RULE`): höchstens etwa 120 Wörter, das Ergebnis oder der
+  nächste Schritt zuerst. Bei einem neuen Anliegen kommt ein Satz zur Lage, dann der nächste
+  Schritt. Fehlt dafür Kontext aus der Anwendung der Person, besteht der nächste Schritt darin, ihn
+  zu holen: über einen passenden Companion-Ablauf oder als Bildschirmfoto bzw. Export der
+  genannten Ansicht. Ausarbeitungen, Entwürfe und ausdrücklich ausführliche Bitten behalten ihre
+  volle Länge.
+
 ## Unreleased — Companion nicht verbunden: Screenshots statt Warten
 
 - Startete ein Fall einen freigegebenen Companion-Ablauf, während der Companion der Person nicht
