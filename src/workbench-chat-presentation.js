@@ -162,7 +162,8 @@ function compactNote(note) {
 // itself stays the situation and the next step (V1: short, next step first).
 function caseNotesBlock(notes = []) {
   const lines = [...new Set(notes.map(compactNote).filter(Boolean))];
-  return lines.length ? `Zum Fall:\n${lines.map((line) => `- ${line}`).join('\n')}` : '';
+  if (!lines.length) return '';
+  return ['Zum Fall:', ...lines.map((line) => '- ' + line)].join('\n');
 }
 
 // A paragraph that repeats the one before it word for word is a rendering defect (a rewrite that
