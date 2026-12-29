@@ -14,6 +14,32 @@
   als auslösend eingeschätzt wurde, bleibt das, bis die Person ihn als Ansicht freigibt
   (`/catalog/entries/release`). `/catalog/route` ordnet einen Wunsch wie „öffne die
   Übertragungen“ über das LLM einer bekannten Ansicht zu.
+## Unreleased — Companion: Abläufe als „nur lesend“ markieren
+
+- Eine Person kann einen freigegebenen Companion-Ablauf als „nur lesend“ markieren
+  (`POST /api/companion/flows/:id/read-only`): Er sucht, öffnet und lädt herunter, ändert aber
+  nichts. Die Markierung gilt für genau die aktuellen Bausteinversionen; eine neue Version oder
+  eine geänderte Bausteinliste nimmt sie weg. Ein Schritt mit Doppelklick, Enter oder Entf schließt
+  sie aus (`READ_ONLY_BLOCKED`, mit den Schritten), weil diese Schritte die Standardaktion
+  auslösen oder löschen. Ablauf-Ansicht und freigegebene Abläufe zeigen `readOnly`; ein Auftrag
+  mit `requireReadOnly` wird nur für so markierte Abläufe angelegt (sonst
+  `flow_not_read_only`). Grundlage für Routinen, die nur lesende Abläufe starten dürfen.
+
+## Unreleased — Companion-Abläufe als Gruppe
+
+- Braucht ein Anliegen mehrere freigegebene Companion-Abläufe für denselben Wert (z. B. eine Akte aus zwei Abläufen zur selben MaLo), wählt die Antwortplanung bis zu drei Abläufe aus dem Ablaufkatalog und legt sie als eine Auftragsgruppe an (`group: {id, index, size, label}` je Auftrag). Die Person bekommt eine Startnachricht für alle Abläufe; ohne verbundenen Companion fragt CET einmal nach Screenshots aller benötigten Ansichten.
+- Alles oder nichts: Passt ein Wert in einem der gewählten Abläufe nicht, startet keiner. Ein einzelner Ablauf läuft unverändert ohne Gruppe.
+- Die Gruppenbezeichnung enthält nie einen Eingabewert, weil sie nach Abschluss der Aufträge als Überschrift der Ergebnisnachricht erhalten bleibt.
+## Unreleased — Companion: mehrere Abläufe für einen Fall als Gruppe
+
+- Ein Fall kann mehrere freigegebene Companion-Abläufe zusammen starten, etwa eine Anschlussakte
+  und die Aufgaben derselben MaLo. Jeder Auftrag trägt dazu dieselbe Gruppe (`group`: Kennung,
+  Position, Größe, optional eine Überschrift). Der Companion bekommt die Aufträge einer Gruppe der
+  Reihe nach: einen erst, wenn die davor abgeschlossen sind, auch wenn ein zweites Gerät derselben
+  Person fragt. Ein fehlgeschlagener Auftrag hält die übrigen nicht auf. Die Dateien kommen wie
+  bisher sofort in den Fall; im Fall-Chat erscheint aber nur eine Nachricht, sobald kein Auftrag
+  der Gruppe mehr offen ist: die Überschrift, wie viele Abläufe durchgelaufen sind, darunter das
+  Ergebnis jedes Ablaufs.
 
 ## Unreleased — Companion: Bilderkennung je Lauf im Protokoll
 

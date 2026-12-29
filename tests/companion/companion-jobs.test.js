@@ -462,6 +462,62 @@ describe('companion jobs from a case', () => {
     expect(message.text).toContain('- Lageplan.csv');
   });
 
+  test('a group of jobs runs one after the other and tells the case chat once', async () => {
+    // Another person, so jobs left open by earlier tests do not come first.
+    const actor = 'group-actor';
+    const principal = { ...casePrincipal, actorId: actor };
+    const group = { id: 'grp-1', size: 2, label: 'Anschlussakte zur MaLo' };
+    const first = await create({
+      caseId: 'case-g',
+      principal,
+      values: { MaLo: '50412345601' },
+      group: { ...group, index: 0, extra: 'dropped' },
+    });
+    const second = await create({
+      caseId: 'case-g',
+      principal,
+      values: { MaLo: '50412345602' },
+      group: { ...group, index: 1 },
+    });
+    expect(first.job.group).toEqual({ ...group, index: 0 });
+    expect(second.job.group).toEqual({ ...group, index: 1 });
+    await expect(
+      create({ caseId: 'case-g', principal, values: { MaLo: '1' }, group: { ...group, index: 5 } })
+    ).rejects.toMatchObject({ type: 'VALIDATION_ERROR' });
+
+    const before = enqueued.length;
+    const next = () =>
+      broker.call('companion.nextJob', { connectionKey: CONN }, authed(TENANT, actor));
+    const a = (await next()).job;
+    expect(a).toMatchObject({ id: first.job.id, group: { index: 0 } });
+    // The second waits for the first, even for a second companion of the same person.
+    expect(await next()).toEqual({ job: null });
+    await broker.call('companion.finishJob', { jobId: a.id, status: 'done' }, authed());
+    // No message while a job of the group is still open.
+    expect(enqueued.length).toBe(before);
+
+    const b = (await next()).job;
+    expect(b).toMatchObject({ id: second.job.id, group: { index: 1 } });
+    await broker.call(
+      'companion.finishJob',
+      { jobId: b.id, status: 'failed', note: 'Baustein „MaLo suchen“' },
+      authed()
+    );
+    expect(enqueued.length).toBe(before + 1);
+    const message = enqueued[enqueued.length - 1];
+    expect(message).toMatchObject({
+      conversationId: 'conv-1',
+      kind: 'companion_result',
+      dedupKey: 'companion-group:grp-1',
+    });
+    expect(message.text.split('\n\n')).toEqual([
+      'Anschlussakte zur MaLo – Von 2 Companion-Abläufen ist 1 nicht durchgelaufen.',
+      'Der Companion hat den Ablauf „Anschlussakte“ ausgeführt; dabei sind keine Dateien angekommen.',
+      'Der Ablauf „Anschlussakte“ ist im Companion nicht durchgelaufen (Baustein „MaLo suchen“).',
+    ]);
+    expect(message.text).not.toMatch(/504123456/);
+  });
+
   const conn = 'origin-test';
   test('blocks for the origin test', async () => {
     const make = (name, start, end, extra = {}) =>
@@ -540,6 +596,53 @@ describe('companion jobs from a case', () => {
       approved: false,
     });
   });
+
+  test('a routine only starts flows the person marked as only reading', async () => {
+    const service = broker.getLocalService('companion');
+    const view = () => broker.call('companion.getFlow', { id: flowId }, authed());
+    const mark = (readOnly) =>
+      broker.call('companion.markFlowReadOnly', { id: flowId, readOnly }, authed());
+    const routine = () =>
+      create({ caseId: 'case-routine', values: { MaLo: '50499999999' }, requireReadOnly: true });
+    // Approved, but not marked: a routine may not start it, a case still may.
+    expect((await view()).readOnly).toBe(false);
+    expect(await routine()).toMatchObject({ created: false, reason: 'flow_not_read_only' });
+    const marked = await mark(true);
+    expect(marked).toMatchObject({ readOnly: true, readOnlyBlockers: [] });
+    expect(marked.readOnlyMark).toMatchObject({ by: 'user-1' });
+    const listed = (await service.automatableFlows(TENANT)).find((f) => f.id === flowId);
+    expect(listed.readOnly).toBe(true);
+    expect(await routine()).toMatchObject({ created: true });
+    // Taken back.
+    expect((await mark(false)).readOnly).toBe(false);
+    expect((await mark(true)).readOnly).toBe(true);
+
+    // A new version of a block takes the mark away, and a double click rules it out.
+    const block = await broker.call(
+      'companion.createBlock',
+      {
+        connectionKey: CONN,
+        name: 'MaLo suchen',
+        start: { name: 'Suche' },
+        end: { name: 'Treffer' },
+        steps: [
+          { action: { type: 'type', variable: 'MaLo', replace: true }, target: 'Feld MaLo' },
+          { action: { type: 'double_click' }, target: 'Erste Zeile der Trefferliste' },
+        ],
+      },
+      authed()
+    );
+    await broker.call('companion.activateBlock', { id: block.id }, authed());
+    const changed = await view();
+    expect(changed.readOnly).toBe(false);
+    expect(changed.readOnlyBlockers).toEqual([
+      { block: 'MaLo suchen', step: 2, reason: 'double_click' },
+    ]);
+    await expect(mark(true)).rejects.toMatchObject({ code: 422, type: 'READ_ONLY_BLOCKED' });
+    await expect(
+      broker.call('companion.markFlowReadOnly', { id: flowId, readOnly: true }, authed('other'))
+    ).rejects.toMatchObject({ code: 404 });
+  });
 });
 
 describe('companion job helpers', () => {
@@ -563,6 +666,22 @@ describe('companion job helpers', () => {
     expect(jobs.claimable(claimed, at('2026-12-24T10:20:00Z'))).toBe(false);
     expect(jobs.claimable(claimed, at('2026-12-24T10:31:00Z'))).toBe(true);
     expect(jobs.claimable(job({ status: 'done' }), at('2026-12-24T10:31:00Z'))).toBe(false);
+  });
+
+  test('a job of a group is claimable once the jobs before it are closed', () => {
+    const now = at('2026-12-24T10:05:00Z');
+    const g = (index, status = 'queued') =>
+      job({ _id: `${jobs.JOB_PREFIX}g${index}`, status, group: { id: 'g', index, size: 3 } });
+    const all = [g(0, 'claimed'), g(1), g(2)];
+    expect(jobs.claimable(all[1], now, all)).toBe(false);
+    const later = [g(0, 'done'), g(1, 'failed'), g(2)];
+    expect(jobs.claimable(later[2], now, later)).toBe(true);
+    // Another group, or a job without one, does not wait.
+    expect(jobs.claimable(job(), now, all)).toBe(true);
+    expect([g(1), g(0)].sort(jobs.claimOrder).map((x) => x.group.index)).toEqual([0, 1]);
+    expect(
+      jobs.groupResultText([g(1, 'done'), g(0, 'done')].map((x) => ({ ...x, files: [] })))
+    ).toMatch(/^Der Companion hat alle 2 Abläufe ausgeführt\./);
   });
 
   test('the same case, flow and values are not queued twice within an hour', () => {

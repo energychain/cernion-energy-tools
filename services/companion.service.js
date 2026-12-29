@@ -53,6 +53,7 @@
  *   listFlows       GET    /api/companion/flows
  *   getFlow         GET    /api/companion/flows/:id
  *   deleteFlow      DELETE /api/companion/flows/:id
+ *   markFlowReadOnly POST  /api/companion/flows/:id/read-only
  *   startFlowRun    POST   /api/companion/flows/:id/runs
  *   finishFlowRun   POST   /api/companion/flows/:id/runs/:runId/finish
  *   listFlowRuns    GET    /api/companion/flows/:id/runs
@@ -115,6 +116,8 @@ const FLOW_PREFIX = 'cf:';
 const RUN_PREFIX = 'cr:';
 const MAX_FLOW_BLOCKS = 30;
 const MAX_RUNS_LISTED = 50;
+// Flows one case may start together as a group of jobs (createJob group).
+const MAX_GROUP = 5;
 // Vision answers of one run (see finishFlowRun).
 const VISION_COUNT = { type: 'number', integer: true, min: 0, max: 100000, convert: true };
 const VISION_MS = { type: 'number', min: 0, max: 600000, convert: true, optional: true };
@@ -1362,6 +1365,61 @@ module.exports = {
       },
     },
 
+    // A routine may only start flows that merely read: the person says so per flow, for its
+    // current block versions; steps that confirm, delete or open for editing rule it out.
+    markFlowReadOnly: {
+      rest: 'POST /flows/:id/read-only',
+      params: { id: { type: 'uuid' }, readOnly: { type: 'boolean' } },
+      openapi: {
+        summary: 'Mark a flow as only reading (or take the mark back)',
+        description:
+          'The person confirms that the flow only reads (searches, opens, downloads) and changes nothing. The mark holds for the current block versions; any new version, or a changed list of blocks, removes it. Refused (422 READ_ONLY_BLOCKED, with the steps) when a step double-clicks or presses Enter or Delete, and (422 FLOW_INCOMPLETE) while blocks are missing. readOnly=false takes the mark back.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['readOnly'],
+                properties: { readOnly: { type: 'boolean' } },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const doc = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const at = nowIso();
+        if (!ctx.params.readOnly) {
+          const { readOnly: _r, ...rest } = doc;
+          await this.db.put({ ...rest, updatedAt: at });
+          return this.flowView(await this.db.get(doc._id), tenantId);
+        }
+        const view = await this.flowView(doc, tenantId);
+        if (view.missing.length) {
+          throw new MoleculerClientError('Blocks are missing.', 422, 'FLOW_INCOMPLETE', {
+            missing: view.missing,
+          });
+        }
+        if (view.readOnlyBlockers.length) {
+          throw new MoleculerClientError(
+            'A step double-clicks or presses Enter or Delete.',
+            422,
+            'READ_ONLY_BLOCKED',
+            { blockers: view.readOnlyBlockers }
+          );
+        }
+        const mark = flows.readOnlyMark(view, { by: userId, at });
+        await this.db.put({ ...doc, readOnly: mark, updatedAt: at });
+        return this.flowView(await this.db.get(doc._id), tenantId);
+      },
+    },
+
     startFlowRun: {
       rest: 'POST /flows/:id/runs',
       params: { id: { type: 'uuid' }, mode: { type: 'enum', values: ['manual', 'auto'] } },
@@ -2061,6 +2119,22 @@ module.exports = {
           },
         },
         delivery: { type: 'object', optional: true },
+        // A routine starts only flows marked as only reading; checked again on every job.
+        requireReadOnly: { type: 'boolean', optional: true },
+        // Several flows for one case, one after the other (e.g. a file and its tasks for the
+        // same MaLo): the caller creates each job with the same group; the companion gets them in
+        // index order, and the case gets one result message once none of them is open any more.
+        group: {
+          type: 'object',
+          optional: true,
+          strict: 'remove',
+          props: {
+            id: { type: 'string', min: 1, max: 64, pattern: /^[\w-]+$/ },
+            index: { type: 'number', integer: true, min: 0, max: MAX_GROUP - 1, convert: true },
+            size: { type: 'number', integer: true, min: 1, max: MAX_GROUP, convert: true },
+            label: { type: 'string', optional: true, max: 120 },
+          },
+        },
       },
       async handler(ctx) {
         if (!enabled()) return { created: false, reason: 'disabled' };
@@ -2071,6 +2145,8 @@ module.exports = {
         // Only flows that already run automatically are started from a case.
         if (!view.automatable || view.missing.length)
           return { created: false, reason: 'flow_not_automatable' };
+        if (ctx.params.requireReadOnly && !view.readOnly)
+          return { created: false, reason: 'flow_not_read_only' };
         const values = {};
         for (const input of view.inputs) {
           const value = String(ctx.params.values?.[input] ?? '').trim();
@@ -2113,6 +2189,7 @@ module.exports = {
             openWebuiUserId: delivery.openWebuiUserId || null,
             openWebuiUserEmail: delivery.openWebuiUserEmail || null,
           },
+          ...(ctx.params.group ? { group: ctx.params.group } : {}),
           status: 'queued',
           files: [],
           createdAt: nowIso(),
@@ -2156,8 +2233,8 @@ module.exports = {
             this.logger.warn(`Companion job not expired: ${err.message}`)
           );
         const next = candidates
-          .filter((job) => jobs.claimable(job, now))
-          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+          .filter((job) => jobs.claimable(job, now, candidates))
+          .sort(jobs.claimOrder)[0];
         if (!next) return { job: null };
         const claimed = {
           ...next,
@@ -2455,12 +2532,13 @@ module.exports = {
       );
       return views
         .filter((view) => view.automatable && !view.missing.length)
-        .map(({ id, name, description, inputs, connectionKey, blocks }) => ({
+        .map(({ id, name, description, inputs, connectionKey, blocks, readOnly }) => ({
           id,
           name,
           description,
           inputs,
           connectionKey,
+          readOnly,
           // The screens the flow passes through (its blocks' end states, in order): what the
           // person can send as screenshots when no companion is connected.
           views: jobs.flowViews(blocks),
@@ -2676,6 +2754,18 @@ module.exports = {
       const delivery = require('../src/chat-delivery');
       const envelope = job.delivery || {};
       if (!delivery.deliverable(this, envelope)) return;
+      let text = jobs.resultText(job);
+      let dedupKey = `companion:${job._id}`;
+      if (job.group) {
+        // One message for the group, once none of its jobs is open any more. The caller creates
+        // all of them in one turn, before any can be claimed, so none is still to come.
+        const group = await this.findDocs(job.tenantId, 'companion_job', null, {
+          'group.id': job.group.id,
+        });
+        if (group.some((doc) => ['queued', 'claimed'].includes(doc.status))) return;
+        text = jobs.groupResultText(group);
+        dedupKey = `companion-group:${job.group.id}`;
+      }
       try {
         await this.broker.call('chat-deliveries.enqueue', {
           tenantId: job.tenantId,
@@ -2687,8 +2777,8 @@ module.exports = {
             : {}),
           conversationId: envelope.conversationId,
           kind: 'companion_result',
-          text: jobs.resultText(job),
-          dedupKey: `companion:${job._id}`,
+          text,
+          dedupKey,
         });
       } catch (err) {
         this.logger.warn(`Companion job result not delivered: ${err.message}`);
@@ -2731,6 +2821,10 @@ module.exports = {
         prepare: resolved.prepare,
         finish: resolved.finish,
         automatable: resolved.automatable,
+        // Marked by the person as only reading, for exactly these block versions.
+        readOnly: resolved.readOnly,
+        readOnlyBlockers: resolved.readOnlyBlockers,
+        readOnlyMark: doc.readOnly ? { at: doc.readOnly.at, by: doc.readOnly.by } : null,
         // An approval for older block versions is shown but no longer allows automatic runs.
         approval: approval ? { runId: approval.runId, at: approval.at, by: approval.by } : null,
         createdAt: doc.createdAt,

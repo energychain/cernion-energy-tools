@@ -2,11 +2,11 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "963cd5d68ee03abc0b4b7b3c2c38a2a327dd85e4a64648b2503afe319af378c9",
+  "sourceOpenApiHash": "e2eb6199cc51c0fd231aed3a7e47707caa5d2dc620802b281e0e2c4ace9db452",
   "coverage": {
-    "rawOperationCount": 1428,
-    "operationCount": 1163,
-    "agentableCount": 1161,
+    "rawOperationCount": 1429,
+    "operationCount": 1164,
+    "agentableCount": 1162,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 516,
@@ -14,13 +14,13 @@
       "object_store_write": 314,
       "process_step": 29,
       "process_start": 67,
-      "advisory_plan": 52,
+      "advisory_plan": 53,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1143,
+    "resolvedActionCount": 1144,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -13340,6 +13340,86 @@
         "negativeCues": [],
         "examples": [
           "Show me get one flow with the steps of its active block versions"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_markFlowReadOnly",
+      "method": "POST",
+      "path": "/api/companion/flows/:id/read-only",
+      "service": "companion",
+      "action": "companion.markFlowReadOnly",
+      "summary": "Mark a flow as only reading (or take the mark back)",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "advisory_plan",
+      "consequenceLevel": "low",
+      "recommendedExecutionMode": "explain_only",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.mark_flow_read_only"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "readOnly",
+            "in": "body",
+            "type": "boolean",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "mark",
+          "flow",
+          "read",
+          "only",
+          "as",
+          "reading",
+          "(or",
+          "take",
+          "back)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please mark a flow as only reading (or take the mark back)"
         ],
         "synonyms": [
           "agent infrastructure",
