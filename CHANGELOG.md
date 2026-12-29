@@ -4,6 +4,36 @@
 
 - Eröffnet ein Turn einen neuen Fall, folgen die Hinweise zum Fall nicht mehr als eigene Absätze in der Antwort, sondern gesammelt in einem kurzen Block „Zum Fall:“ am Ende – je Hinweis eine Zeile: vorgeschlagene Wiedervorlage, Wert der Klärung, Übergabe zur Triage, genutzte Skills, Frage nach einem vergleichbaren Vorgang und die Fallreferenz. Die Antwort selbst bleibt Lage und nächster Schritt.
 - In späteren Turns und bei einer Ausgabe, die die Person bestellt hat, bleibt die bisherige Darstellung.
+## Unreleased — Wiederkehrende Routinen (Grundgerüst)
+
+- Neuer Dienst `routines`: Eine Person kann CET eine wiederkehrende Aufgabe „heute für gestern“ geben – mit Zeitplan (Cron, Zeitzone), Fenster „vorheriger Arbeitstag“ (Montag schaut auf Freitag, Feiertage je Routine), einem freigegebenen Companion-Ablauf als Quelle (Platzhalter `{date_from}`/`{date_to}`) und einer Auswertungsfrage. Ergebnis zunächst nur als Vorschlag.
+- Eine Routine läuft erst nach Freigabe (HITL `routine-approval`, Mandanten-Admin); nur die Entscheidung über genau das angeforderte Element zählt. Pausieren und Fortsetzen durch die Person selbst oder den Admin; ohne frühere Freigabe wartet eine fortgesetzte Routine erneut auf Freigabe.
+- Fällige Routinen laufen einmal je Fenster; der Dienst meldet `routines.due` mit dem Fenster. Der Minutentakt startet nur mit `ROUTINES_ENABLED=true` (Standard aus).
+- Der Cron-Abgleich (Listen, Bereiche, Schritte, Zeitzone) liegt jetzt in `src/cron-schedule.js`; der MaStR-Monitor nutzt ihn mit unverändertem Verhalten.
+## Unreleased — Companion: Anwendung erkunden, Ansichtenkatalog
+
+- Der Companion kann jetzt das Hauptmenü einer Anwendung selbst erkunden, solange die Person
+  zusieht. Neue Bildschirmaufgaben: `menu_entries` liest Gruppen und Einträge, auch aus einem
+  eingeklappten Menü, das erst beim Darüberfahren aufklappt (neue Aktion `hover`). Je Eintrag
+  steht dabei, in welcher Gruppe er liegt und ob schon seine Auswahl nur eine Ansicht öffnet oder
+  etwas auslöst. `describe_mask` beschreibt eine geöffnete Ansicht: Suchkriterien, Schaltflächen,
+  Spalten, wie man sie schließt und ob eine Rückfrage offen ist.
+- Neuer Ansichtenkatalog je Mandant und Verbindung (`/api/companion/catalog`): Menüeinträge mit
+  Einschätzung, beschriebene Ansichten mit ihren Wegen (Menüpfad), ein Protokoll jedes Öffnens,
+  die Liste der Einträge, die die Person selbst prüfen soll, und Löschen. Ein Eintrag, der einmal
+  als auslösend eingeschätzt wurde, bleibt das, bis die Person ihn als Ansicht freigibt
+  (`/catalog/entries/release`). `/catalog/route` ordnet einen Wunsch wie „öffne die
+  Übertragungen“ über das LLM einer bekannten Ansicht zu.
+## Unreleased — Companion: Abläufe als „nur lesend“ markieren
+
+- Eine Person kann einen freigegebenen Companion-Ablauf als „nur lesend“ markieren
+  (`POST /api/companion/flows/:id/read-only`): Er sucht, öffnet und lädt herunter, ändert aber
+  nichts. Die Markierung gilt für genau die aktuellen Bausteinversionen; eine neue Version oder
+  eine geänderte Bausteinliste nimmt sie weg. Ein Schritt mit Doppelklick, Enter oder Entf schließt
+  sie aus (`READ_ONLY_BLOCKED`, mit den Schritten), weil diese Schritte die Standardaktion
+  auslösen oder löschen. Ablauf-Ansicht und freigegebene Abläufe zeigen `readOnly`; ein Auftrag
+  mit `requireReadOnly` wird nur für so markierte Abläufe angelegt (sonst
+  `flow_not_read_only`). Grundlage für Routinen, die nur lesende Abläufe starten dürfen.
 
 ## Unreleased — Companion-Abläufe als Gruppe
 

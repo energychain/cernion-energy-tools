@@ -596,6 +596,53 @@ describe('companion jobs from a case', () => {
       approved: false,
     });
   });
+
+  test('a routine only starts flows the person marked as only reading', async () => {
+    const service = broker.getLocalService('companion');
+    const view = () => broker.call('companion.getFlow', { id: flowId }, authed());
+    const mark = (readOnly) =>
+      broker.call('companion.markFlowReadOnly', { id: flowId, readOnly }, authed());
+    const routine = () =>
+      create({ caseId: 'case-routine', values: { MaLo: '50499999999' }, requireReadOnly: true });
+    // Approved, but not marked: a routine may not start it, a case still may.
+    expect((await view()).readOnly).toBe(false);
+    expect(await routine()).toMatchObject({ created: false, reason: 'flow_not_read_only' });
+    const marked = await mark(true);
+    expect(marked).toMatchObject({ readOnly: true, readOnlyBlockers: [] });
+    expect(marked.readOnlyMark).toMatchObject({ by: 'user-1' });
+    const listed = (await service.automatableFlows(TENANT)).find((f) => f.id === flowId);
+    expect(listed.readOnly).toBe(true);
+    expect(await routine()).toMatchObject({ created: true });
+    // Taken back.
+    expect((await mark(false)).readOnly).toBe(false);
+    expect((await mark(true)).readOnly).toBe(true);
+
+    // A new version of a block takes the mark away, and a double click rules it out.
+    const block = await broker.call(
+      'companion.createBlock',
+      {
+        connectionKey: CONN,
+        name: 'MaLo suchen',
+        start: { name: 'Suche' },
+        end: { name: 'Treffer' },
+        steps: [
+          { action: { type: 'type', variable: 'MaLo', replace: true }, target: 'Feld MaLo' },
+          { action: { type: 'double_click' }, target: 'Erste Zeile der Trefferliste' },
+        ],
+      },
+      authed()
+    );
+    await broker.call('companion.activateBlock', { id: block.id }, authed());
+    const changed = await view();
+    expect(changed.readOnly).toBe(false);
+    expect(changed.readOnlyBlockers).toEqual([
+      { block: 'MaLo suchen', step: 2, reason: 'double_click' },
+    ]);
+    await expect(mark(true)).rejects.toMatchObject({ code: 422, type: 'READ_ONLY_BLOCKED' });
+    await expect(
+      broker.call('companion.markFlowReadOnly', { id: flowId, readOnly: true }, authed('other'))
+    ).rejects.toMatchObject({ code: 404 });
+  });
 });
 
 describe('companion job helpers', () => {
