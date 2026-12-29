@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "e2eb6199cc51c0fd231aed3a7e47707caa5d2dc620802b281e0e2c4ace9db452",
+  "sourceOpenApiHash": "d1c8df3342385ceb798f1fe28d21e3f03d7a8a113b269fd63e1553511d65806c",
   "coverage": {
-    "rawOperationCount": 1429,
-    "operationCount": 1164,
-    "agentableCount": 1162,
+    "rawOperationCount": 1431,
+    "operationCount": 1166,
+    "agentableCount": 1164,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 516,
       "admin": 29,
       "object_store_write": 314,
       "process_step": 29,
-      "process_start": 67,
+      "process_start": 69,
       "advisory_plan": 53,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1144,
+    "resolvedActionCount": 1146,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -13560,7 +13560,15 @@
             "extractionHint": null
           }
         ],
-        "optional": []
+        "optional": [
+          {
+            "name": "jobId",
+            "in": "body",
+            "type": "string",
+            "description": "The job this run carries out (claimed by the same person).",
+            "extractionHint": null
+          }
+        ]
       },
       "rankingSignals": {
         "positiveKeywords": [
@@ -13577,6 +13585,98 @@
         "negativeCues": [],
         "examples": [
           "Please start a run of a flow, by hand or automatically"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_recordRunEvents",
+      "method": "POST",
+      "path": "/api/companion/flows/:id/runs/:runId/events",
+      "service": "companion",
+      "action": "companion.recordRunEvents",
+      "summary": "Add step events to the log of a running flow run",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.record_run_events"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource",
+        "Run"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "events",
+            "in": "body",
+            "type": "array",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "record",
+          "run",
+          "events",
+          "add",
+          "step",
+          "to",
+          "log",
+          "running",
+          "flow"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please add step events to the log of a running flow run"
         ],
         "synonyms": [
           "agent infrastructure",
@@ -68264,6 +68364,112 @@
       "aliases": [
         "GET /api/job-status/:jobId/result"
       ]
+    },
+    {
+      "operationId": "companion_reportJobStall",
+      "method": "POST",
+      "path": "/api/jobs/:jobId/stalled",
+      "service": "jobs",
+      "action": "companion.reportJobStall",
+      "summary": "A job hangs: the case chat hears where",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "jobs.companion_report_job_stall"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Job"
+      ],
+      "requiredScopes": [
+        "jobs:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "jobs"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "phase",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "seconds",
+            "in": "body",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "block",
+            "in": "body",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "step",
+            "in": "body",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "report",
+          "job",
+          "stall",
+          "hangs",
+          "case",
+          "chat",
+          "hears",
+          "where",
+          "jobs"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please a job hangs: the case chat hears where"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
     },
     {
       "operationId": "job-status_status",

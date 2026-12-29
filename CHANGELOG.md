@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Companion: Schrittprotokoll und Meldung, wenn ein Auftrag hängt
+
+- Ein Ablaufdurchlauf führt jetzt ein Schrittprotokoll
+  (`POST /api/companion/flows/:id/runs/:runId/events`). Der Companion meldet, wann eine Phase
+  beginnt und endet: Einstieg, Baustein, Ausgangszustand, Ziel suchen, Schritt, Endzustand oder
+  Warten auf die Person. Dazu kommen Baustein- und Schrittnummer, Dauer, Zeit des Bildmodells und
+  ein kurzer Ergebniscode. Eingabewerte, Bildschirminhalte und Zielbeschreibungen enthält das
+  Protokoll nicht. Ein langes Protokoll behält seine ersten und seine neuesten Einträge. Das
+  Ablaufprotokoll (`GET /flows/:id/runs`) zeigt die Einträge, den Auftrag des Durchlaufs (`jobId`)
+  und den letzten Eintrag (`lastEventAt`). So lässt sich ein hängender Durchlauf auch ohne die
+  Person nachvollziehen.
+- Ein Durchlauf für einen Auftrag aus einem Fall nennt beim Start seinen Auftrag (`jobId`, nur
+  vom Companion, der ihn hält). Hängt er, meldet der Companion das (`POST /jobs/:jobId/stalled`).
+  Der Fallchat bekommt dann einmal je Baustein, Schritt und Phase die Nachricht „hängt bei Baustein
+  X, Schritt Y“, mit der aktuellen Tätigkeit und der Dauer. Der Auftrag läuft weiter.
+
 ## Unreleased — Companion: Anwendung erkunden, Ansichtenkatalog
 
 - Der Companion kann jetzt das Hauptmenü einer Anwendung selbst erkunden, solange die Person
@@ -14,6 +30,7 @@
   als auslösend eingeschätzt wurde, bleibt das, bis die Person ihn als Ansicht freigibt
   (`/catalog/entries/release`). `/catalog/route` ordnet einen Wunsch wie „öffne die
   Übertragungen“ über das LLM einer bekannten Ansicht zu.
+
 ## Unreleased — Companion: Abläufe als „nur lesend“ markieren
 
 - Eine Person kann einen freigegebenen Companion-Ablauf als „nur lesend“ markieren

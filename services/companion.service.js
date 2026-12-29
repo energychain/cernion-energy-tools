@@ -57,6 +57,7 @@
  *   startFlowRun    POST   /api/companion/flows/:id/runs
  *   finishFlowRun   POST   /api/companion/flows/:id/runs/:runId/finish
  *   listFlowRuns    GET    /api/companion/flows/:id/runs
+ *   recordRunEvents POST   /api/companion/flows/:id/runs/:runId/events
  *   catalogEntries  POST   /api/companion/catalog/entries
  *   catalogOpening  POST   /api/companion/catalog/openings
  *   releaseEntry    POST   /api/companion/catalog/entries/release
@@ -69,6 +70,7 @@
  *   nextJob         GET    /api/companion/jobs/next
  *   addJobFile      POST   /api/companion/jobs/:jobId/files
  *   finishJob       POST   /api/companion/jobs/:jobId/finish
+ *   reportJobStall  POST   /api/companion/jobs/:jobId/stalled
  */
 
 const crypto = require('node:crypto');
@@ -81,6 +83,7 @@ const compare = require('../src/companion/compare');
 const flows = require('../src/companion/flows');
 const jobs = require('../src/companion/jobs');
 const catalog = require('../src/companion/catalog');
+const runEvents = require('../src/companion/run-events');
 
 // What each analyze task needs besides the image; [task, missing(params), message, code].
 const ANALYZE_NEEDS = [
@@ -121,6 +124,15 @@ const MAX_GROUP = 5;
 // Vision answers of one run (see finishFlowRun).
 const VISION_COUNT = { type: 'number', integer: true, min: 0, max: 100000, convert: true };
 const VISION_MS = { type: 'number', min: 0, max: 600000, convert: true, optional: true };
+const RUN_EVENT_INDEX = {
+  type: 'number',
+  integer: true,
+  min: 0,
+  max: 999,
+  convert: true,
+  optional: true,
+};
+const RUN_EVENT_MS = { type: 'number', min: 0, max: 86400000, convert: true, optional: true };
 // PouchDB find returns 25 documents unless a limit is given.
 const FIND_LIMIT = 10000;
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
@@ -1422,7 +1434,12 @@ module.exports = {
 
     startFlowRun: {
       rest: 'POST /flows/:id/runs',
-      params: { id: { type: 'uuid' }, mode: { type: 'enum', values: ['manual', 'auto'] } },
+      params: {
+        id: { type: 'uuid' },
+        mode: { type: 'enum', values: ['manual', 'auto'] },
+        // The job a case queued, when the run carries it out: its log then names the job.
+        jobId: { type: 'uuid', optional: true },
+      },
       openapi: {
         summary: 'Start a run of a flow, by hand or automatically',
         description:
@@ -1438,7 +1455,14 @@ module.exports = {
               schema: {
                 type: 'object',
                 required: ['mode'],
-                properties: { mode: { type: 'string', enum: ['manual', 'auto'] } },
+                properties: {
+                  mode: { type: 'string', enum: ['manual', 'auto'] },
+                  jobId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'The job this run carries out (claimed by the same person).',
+                  },
+                },
               },
             },
           },
@@ -1464,6 +1488,11 @@ module.exports = {
             'FLOW_NOT_APPROVED'
           );
         }
+        const job = ctx.params.jobId
+          ? await this.claimedJob(ctx.params.jobId, tenantId, userId)
+          : null;
+        if (job && job.flowId !== ctx.params.id)
+          throw new MoleculerClientError('The job is for another flow.', 409, 'JOB_OTHER_FLOW');
         const at = nowIso();
         const run = {
           _id: `${RUN_PREFIX}${crypto.randomUUID()}`,
@@ -1471,6 +1500,7 @@ module.exports = {
           tenantId,
           flowId: ctx.params.id,
           connectionKey: flow.connectionKey,
+          ...(job ? { jobId: ctx.params.jobId } : {}),
           mode,
           status: 'running',
           blocks: view.blocks.map(({ id, name, version }) => ({ id, name, version })),
@@ -1478,6 +1508,11 @@ module.exports = {
           startedAt: at,
         };
         await this.db.put(run);
+        if (job)
+          await this.updateJob(job._id, (doc) => ({
+            ...doc,
+            runId: run._id.slice(RUN_PREFIX.length),
+          }));
         return {
           runId: run._id.slice(RUN_PREFIX.length),
           mode,
@@ -1669,6 +1704,11 @@ module.exports = {
               approved: Boolean(run.approved),
               note: run.note || '',
               vision: run.vision || null,
+              jobId: run.jobId || null,
+              // The step log: phases with start and end, durations, outcome codes (no values).
+              events: run.events || [],
+              eventsDropped: run.eventsDropped || 0,
+              lastEventAt: run.lastEventAt || null,
               startedBy: run.startedBy || null,
               startedAt: run.startedAt,
               finishedAt: run.finishedAt || null,
@@ -1676,6 +1716,101 @@ module.exports = {
             .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
             .slice(0, MAX_RUNS_LISTED),
         };
+      },
+    },
+
+    recordRunEvents: {
+      rest: 'POST /flows/:id/runs/:runId/events',
+      params: {
+        id: { type: 'uuid' },
+        runId: { type: 'uuid' },
+        events: {
+          type: 'array',
+          min: 1,
+          max: runEvents.MAX_BATCH,
+          items: {
+            type: 'object',
+            strict: 'remove',
+            props: {
+              phase: { type: 'enum', values: runEvents.PHASES },
+              edge: { type: 'enum', values: runEvents.EDGES },
+              block: RUN_EVENT_INDEX,
+              step: RUN_EVENT_INDEX,
+              t: RUN_EVENT_MS,
+              ms: RUN_EVENT_MS,
+              visionMs: RUN_EVENT_MS,
+              code: { type: 'string', optional: true, pattern: runEvents.CODE },
+            },
+          },
+        },
+      },
+      openapi: {
+        summary: 'Add step events to the log of a running flow run',
+        description:
+          'The companion reports when a phase of a block or step starts and ends (edge stall: reported as hanging): entry, block, start_check, locate, step, end_check, ask (waiting for the person). Each event names the block and step by number and may carry its duration, the vision model time and a short outcome code. No input values, screen contents or target descriptions. A long log keeps its first and its newest events.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'runId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['events'],
+                properties: {
+                  events: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['phase', 'edge'],
+                      properties: {
+                        phase: { type: 'string', enum: runEvents.PHASES },
+                        edge: { type: 'string', enum: runEvents.EDGES },
+                        block: { type: 'integer' },
+                        step: { type: 'integer' },
+                        t: { type: 'number' },
+                        ms: { type: 'number' },
+                        visionMs: { type: 'number' },
+                        code: { type: 'string' },
+                      },
+                    },
+                    example: [
+                      { phase: 'locate', edge: 'start', block: 1, step: 2, t: 41200 },
+                      {
+                        phase: 'locate',
+                        edge: 'end',
+                        block: 1,
+                        step: 2,
+                        t: 44900,
+                        ms: 3700,
+                        visionMs: 3400,
+                        code: 'ok',
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const { id, runId, events } = ctx.params;
+        const run = await this.loadOwned(RUN_PREFIX, runId, tenantId);
+        if (run.flowId !== id) throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+        if (run.status !== 'running') {
+          throw new MoleculerClientError('Run is already finished.', 409, 'RUN_FINISHED');
+        }
+        const at = nowIso();
+        const saved = await this.updateJob(run._id, (doc) => ({
+          ...doc,
+          ...runEvents.appendEvents(doc, events, at),
+        }));
+        return { runId, events: saved.events.length, eventsDropped: saved.eventsDropped };
       },
     },
 
@@ -2521,6 +2656,77 @@ module.exports = {
         return { job: jobs.publicJob(closed) };
       },
     },
+
+    reportJobStall: {
+      rest: 'POST /jobs/:jobId/stalled',
+      params: {
+        jobId: { type: 'uuid' },
+        phase: { type: 'enum', values: runEvents.PHASES },
+        block: RUN_EVENT_INDEX,
+        step: RUN_EVENT_INDEX,
+        seconds: { type: 'number', integer: true, min: 1, max: 86400, convert: true },
+      },
+      openapi: {
+        summary: 'A job hangs: the case chat hears where',
+        description:
+          "The companion's run of a job has been in one phase for a while (it reports after 60 s). The case conversation gets one message per job, block, step and phase naming the flow, the block, the step and what the companion is doing there; the job stays claimed and the run goes on. The run's log records the report.",
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['phase', 'seconds'],
+                properties: {
+                  phase: { type: 'string', enum: runEvents.PHASES },
+                  block: { type: 'integer' },
+                  step: { type: 'integer' },
+                  seconds: { type: 'integer' },
+                },
+                example: { phase: 'ask', block: 0, step: 3, seconds: 60 },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const { jobId, phase, block = null, step = null, seconds } = ctx.params;
+        const job = await this.claimedJob(jobId, tenantId, userId);
+        const run = job.runId
+          ? await this.loadOwned(RUN_PREFIX, job.runId, tenantId).catch(() => null)
+          : null;
+        if (run?.status === 'running') {
+          const at = nowIso();
+          await this.updateJob(run._id, (doc) => ({
+            ...doc,
+            ...runEvents.appendEvents(
+              doc,
+              [{ phase, edge: 'stall', block, step, ms: seconds * 1000 }],
+              at
+            ),
+          })).catch((err) => this.logger.warn(`Companion stall not logged: ${err.message}`));
+        }
+        const text = runEvents.stallText({
+          flowName: job.flowName,
+          blockName: block === null ? null : run?.blocks?.[block]?.name || null,
+          block,
+          step,
+          phase,
+          seconds,
+        });
+        const told = await this.deliverToCase(
+          job,
+          text,
+          `companion-stall:${job._id}:${block ?? '-'}:${step ?? '-'}:${phase}`
+        );
+        return { told };
+      },
+    },
   },
 
   methods: {
@@ -2590,6 +2796,14 @@ module.exports = {
       if (!['queued', 'claimed'].includes(job.status)) {
         throw new MoleculerClientError('Job is already finished.', 409, 'JOB_FINISHED');
       }
+      return job;
+    },
+
+    // A job the person's own companion claimed and still holds; 404 for anyone else's.
+    async claimedJob(jobId, tenantId, userId) {
+      const job = await this.openJob(jobId, tenantId);
+      if (job.status !== 'claimed' || job.claimedBy !== userId)
+        throw new MoleculerClientError('Job not found.', 404, 'JOB_NOT_FOUND');
       return job;
     },
 
@@ -2766,6 +2980,14 @@ module.exports = {
         text = jobs.groupResultText(group);
         dedupKey = `companion-group:${job.group.id}`;
       }
+      await this.deliverToCase(job, text, dedupKey);
+    },
+
+    // One message from the companion into the job's case conversation; false if it has none.
+    async deliverToCase(job, text, dedupKey) {
+      const delivery = require('../src/chat-delivery');
+      const envelope = job.delivery || {};
+      if (!delivery.deliverable(this, envelope)) return false;
       try {
         await this.broker.call('chat-deliveries.enqueue', {
           tenantId: job.tenantId,
@@ -2780,8 +3002,10 @@ module.exports = {
           text,
           dedupKey,
         });
+        return true;
       } catch (err) {
-        this.logger.warn(`Companion job result not delivered: ${err.message}`);
+        this.logger.warn(`Companion job message not delivered: ${err.message}`);
+        return false;
       }
     },
 
