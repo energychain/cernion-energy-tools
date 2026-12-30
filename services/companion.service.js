@@ -1960,6 +1960,23 @@ module.exports = {
             columns: CATALOG_LABELS,
             features: CATALOG_LABELS,
             summary: { type: 'string', optional: true, max: 500 },
+            searchBy: {
+              type: 'array',
+              optional: true,
+              max: 10,
+              items: {
+                type: 'object',
+                props: {
+                  idKind: { type: 'string', max: 40 },
+                  field: { type: 'string', max: 160 },
+                  button: { type: 'string', optional: true, max: 160 },
+                  buttonColour: { type: 'string', optional: true, max: 20 },
+                  resultColumns: CATALOG_LABELS,
+                  worked: { type: 'boolean', optional: true },
+                  at: { type: 'string', optional: true, max: 40 },
+                },
+              },
+            },
           },
         },
       },
@@ -2001,6 +2018,24 @@ module.exports = {
                       columns: { type: 'array', items: { type: 'string' } },
                       features: { type: 'array', items: { type: 'string' } },
                       summary: { type: 'string' },
+                      searchBy: {
+                        type: 'array',
+                        description:
+                          'Searches learned on this view: which field and button found an identifier kind. Labels only; the searched values belong to the case, not the catalog.',
+                        items: {
+                          type: 'object',
+                          required: ['idKind', 'field'],
+                          properties: {
+                            idKind: { type: 'string', example: 'MaLo' },
+                            field: { type: 'string' },
+                            button: { type: 'string' },
+                            buttonColour: { type: 'string', example: 'blue' },
+                            resultColumns: { type: 'array', items: { type: 'string' } },
+                            worked: { type: 'boolean' },
+                            at: { type: 'string', format: 'date-time' },
+                          },
+                        },
+                      },
                     },
                   },
                 },
