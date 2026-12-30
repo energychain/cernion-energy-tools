@@ -8157,7 +8157,7 @@
             }
           }
         },
-        "description": "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block. finish names a return path that runs after the last block and restores the origin (e.g. the main page); a later run whose screen already shows the start of a later block skips the blocks before it (result skipped).",
+        "description": "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run by hand three times in a row with every step confirmed and nothing corrected (learning counts them), and the person must then approve it (POST /flows/:id/approve), before it may run automatically; changing its blocks, or a new active version of one of them, starts the count again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block. finish names a return path that runs after the last block and restores the origin (e.g. the main page); a later run whose screen already shows the start of a later block skips the blocks before it (result skipped).",
         "requestBody": {
           "required": true,
           "content": {
@@ -8351,6 +8351,39 @@
         }
       }
     },
+    "/api/companion/flows/:id/approve": {
+      "post": {
+        "operationId": "companion_approveFlow",
+        "summary": "Let a learned flow run by itself",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The person confirms that the flow may run automatically. Only after three manual runs in a row of the current block versions in which every step was confirmed and nothing was corrected (learning.ready in the flow); the approval then uses the pauses of the latest of these runs and names all three runs. Refused (409 NOT_LEARNED) before that. A flow that is already automatable is returned unchanged.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
     "/api/companion/flows/:id/runs": {
       "post": {
         "operationId": "companion_startFlowRun",
@@ -8370,7 +8403,7 @@
             }
           }
         },
-        "description": "manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only after such a complete manual run of the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.",
+        "description": "manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only once the flow is approved for the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.",
         "parameters": [
           {
             "name": "id",
@@ -8460,7 +8493,7 @@
             }
           }
         },
-        "description": "Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, allows automatic runs with the recorded pauses (each at most 10 minutes). The run log never contains input values.",
+        "description": "Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, counts towards learning the flow (learning in the answer: cleanRuns of needed); any other manual run starts the count again. Of an approved flow, such a run renews the approval with the recorded pauses (each at most 10 minutes). The run log never contains input values.",
         "parameters": [
           {
             "name": "id",

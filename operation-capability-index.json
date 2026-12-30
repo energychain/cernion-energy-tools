@@ -2,25 +2,25 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "d1c8df3342385ceb798f1fe28d21e3f03d7a8a113b269fd63e1553511d65806c",
+  "sourceOpenApiHash": "90438836c6004b6c8db88eab46e0b590084343eca03b60a291c1206a7601a14f",
   "coverage": {
-    "rawOperationCount": 1431,
-    "operationCount": 1166,
-    "agentableCount": 1164,
+    "rawOperationCount": 1432,
+    "operationCount": 1167,
+    "agentableCount": 1165,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 516,
       "admin": 29,
       "object_store_write": 314,
       "process_step": 29,
-      "process_start": 69,
+      "process_start": 70,
       "advisory_plan": 53,
       "draft_write": 20,
       "external_effect": 4,
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1146,
+    "resolvedActionCount": 1147,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -13340,6 +13340,81 @@
         "negativeCues": [],
         "examples": [
           "Show me get one flow with the steps of its active block versions"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_approveFlow",
+      "method": "POST",
+      "path": "/api/companion/flows/:id/approve",
+      "service": "companion",
+      "action": "companion.approveFlow",
+      "summary": "Let a learned flow run by itself",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "process_start",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.approve_flow"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "starts_new_process_instance"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "No companion rollback operation detected in this service - verify reversibility with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "approve",
+          "flow",
+          "let",
+          "learned",
+          "run",
+          "by",
+          "itself"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please let a learned flow run by itself"
         ],
         "synonyms": [
           "agent infrastructure",

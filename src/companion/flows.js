@@ -107,6 +107,8 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, stateDetails, prefi
   const missing = blocks.filter((block) => block.missing).map((block) => block.name);
   const ids = blocks.map((block) => block.id || null);
   const automatable = missing.length === 0 && approvedFor(flow.approval, ids);
+  // Not yet approved for these versions: how many manual runs in a row went without correction.
+  const learning = !automatable && missing.length === 0 ? learningView(flow.learning, ids) : null;
   const readOnlyBlockers = blockersOfReadOnly(blocks);
   // Read-only only as the person marked it, for exactly these versions, and never with a step
   // that by itself confirms, deletes or opens something for editing.
@@ -118,6 +120,7 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, stateDetails, prefi
     inputs,
     missing,
     automatable,
+    learning,
     readOnly,
     readOnlyBlockers,
     prepare: prepare?.summary || null,
@@ -207,6 +210,32 @@ function approvedFor(approval, ids) {
   );
 }
 
+// A flow counts as learned after this many manual runs in a row without correction; the person
+// then confirms that it may run by itself (nothing switches automatically).
+const LEARN_RUNS = 3;
+
+/** The clean runs for exactly these block versions (a new version starts at 0). */
+function learningView(learning, ids) {
+  const runIds = approvedFor(learning, ids) ? learning.runIds || [] : [];
+  return {
+    cleanRuns: runIds.length,
+    needed: LEARN_RUNS,
+    ready: runIds.length >= LEARN_RUNS,
+    runIds,
+  };
+}
+
+/**
+ * The learning record after a manual run: a clean run (complete, every step confirmed, same block
+ * versions) adds to the count, anything else starts it again. Pauses of the latest clean run are
+ * kept for the approval.
+ */
+function learningAfter(learning, ids, { runId, clean, pauses }) {
+  const previous = approvedFor(learning, ids) ? learning.runIds || [] : [];
+  if (!clean) return { blockIds: ids, runIds: [], pauses: null };
+  return { blockIds: ids, runIds: [...previous, runId].slice(-LEARN_RUNS), pauses };
+}
+
 /**
  * A run is complete when every block is ok, except blocks skipped at the very start because the
  * screen already showed a later block's start (at least one block ran).
@@ -251,6 +280,9 @@ function normalizePauses(pauses, blocks) {
 
 module.exports = {
   BLOCK_RESULTS,
+  LEARN_RUNS,
+  learningAfter,
+  learningView,
   approvableResults,
   mergeSkippedPauses,
   MAX_PAUSE_MS,

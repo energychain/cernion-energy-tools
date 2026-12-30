@@ -122,3 +122,48 @@ describe('companion flows: marked as only reading', () => {
     );
   });
 });
+
+describe('companion flows: learning by three clean runs', () => {
+  const ids = ['a1', 'b1'];
+  const clean = (learning, runId, pauses = [[1], [2]]) =>
+    flows.learningAfter(learning, ids, { runId, clean: true, pauses });
+
+  test('three clean runs in a row make the flow ready; a deviation starts again', () => {
+    let learning = clean(null, 'r1');
+    learning = clean(learning, 'r2');
+    expect(flows.learningView(learning, ids)).toMatchObject({ cleanRuns: 2, ready: false });
+    // A run with a correction or a block that did not go through resets the count.
+    learning = flows.learningAfter(learning, ids, { runId: 'r3', clean: false, pauses: null });
+    expect(flows.learningView(learning, ids)).toMatchObject({ cleanRuns: 0, runIds: [] });
+    learning = clean(clean(clean(learning, 'r4'), 'r5'), 'r6', [[3], [4]]);
+    expect(flows.learningView(learning, ids)).toEqual({
+      cleanRuns: 3,
+      needed: flows.LEARN_RUNS,
+      ready: true,
+      runIds: ['r4', 'r5', 'r6'],
+    });
+    expect(learning.pauses).toEqual([[3], [4]]);
+    // Only the latest three count.
+    expect(flows.learningView(clean(learning, 'r7'), ids).runIds).toEqual(['r5', 'r6', 'r7']);
+  });
+
+  test('another block version starts the count at zero', () => {
+    const learning = clean(clean(clean(null, 'r1'), 'r2'), 'r3');
+    expect(flows.learningView(learning, ['a1', 'b2'])).toMatchObject({
+      cleanRuns: 0,
+      ready: false,
+    });
+    expect(clean(learning, 'r4').runIds).toEqual(['r2', 'r3', 'r4']);
+    expect(
+      flows.learningAfter(learning, ['a1', 'b2'], { runId: 'r4', clean: true, pauses: [] }).runIds
+    ).toEqual(['r4']);
+  });
+
+  test('an approved flow shows no learning; a flow approved after one run keeps its approval', () => {
+    const docs = [doc('Suchen', 'Start', 'Suche')];
+    const legacy = { blocks: ['Suchen'], approval: { runId: 'old', blockIds: ['Suchen'] } };
+    expect(resolve(legacy, docs)).toMatchObject({ automatable: true, learning: null });
+    const fresh = resolve({ blocks: ['Suchen'] }, docs);
+    expect(fresh).toMatchObject({ automatable: false, learning: { cleanRuns: 0, needed: 3 } });
+  });
+});
