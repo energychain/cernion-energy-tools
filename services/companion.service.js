@@ -1712,48 +1712,18 @@ module.exports = {
           status === 'completed' &&
           results.length === run.blocks.length &&
           flows.approvableResults(results);
-        let approved = false;
-        let learning = null;
         const clean = run.mode === 'manual' && complete && allConfirmed === true && sameVersions;
         const pauses = clean
-          ? flows.mergeSkippedPauses(
-              flows.normalizePauses(ctx.params.pauses, view.blocks),
-              results,
-              view.automatable ? flow.approval : flow.learning || flow.approval,
-              run.blocks
-            )
+          ? this.cleanRunPauses(flow, view, run, results, ctx.params.pauses)
           : null;
-        if (clean && !pauses) {
-          throw new MoleculerClientError(
-            'Pauses must list every step of every block.',
-            422,
-            'INVALID_PAUSES'
-          );
-        }
-        const blockIds = run.blocks.map((block) => block.id);
-        if (view.automatable && clean) {
-          // Approved for these versions (also before runs were counted): a clean manual run
-          // renews the approval with its pauses.
-          await this.db.put({
-            ...flow,
-            approval: {
-              runId,
-              at,
-              by: userId,
-              blockIds,
-              pauses,
-              ...(flow.approval?.learnedFrom ? { learnedFrom: flow.approval.learnedFrom } : {}),
-            },
-            updatedAt: at,
-          });
-          approved = true;
-        } else if (!view.automatable && run.mode === 'manual' && sameVersions) {
-          // Not approved yet: count manual runs in a row without correction. After enough of
-          // them the person decides (approveFlow); nothing switches by itself.
-          const next = flows.learningAfter(flow.learning, blockIds, { runId, clean, pauses });
-          await this.db.put({ ...flow, learning: next, updatedAt: at });
-          learning = flows.learningView(next, blockIds);
-        }
+        const { approved, learning } = await this.recordFlowOutcome(flow, view, run, {
+          runId,
+          at,
+          userId,
+          clean,
+          pauses,
+          counts: run.mode === 'manual' && sameVersions,
+        });
         await this.db.put({
           ...run,
           status,
@@ -2833,6 +2803,53 @@ module.exports = {
   },
 
   methods: {
+    // The pauses of a clean manual run; skipped leading blocks take theirs from the approval (or,
+    // while the flow is learned, from the previous clean run) of the same versions.
+    cleanRunPauses(flow, view, run, results, rawPauses) {
+      const previous = view.automatable ? flow.approval : flow.learning || flow.approval;
+      const pauses = flows.mergeSkippedPauses(
+        flows.normalizePauses(rawPauses, view.blocks),
+        results,
+        previous,
+        run.blocks
+      );
+      if (!pauses) {
+        throw new MoleculerClientError(
+          'Pauses must list every step of every block.',
+          422,
+          'INVALID_PAUSES'
+        );
+      }
+      return pauses;
+    },
+
+    // What a finished run does to the flow: an approved flow renews its approval after a clean
+    // manual run; a flow not approved yet counts manual runs in a row without correction. After
+    // enough of them the person decides (approveFlow); nothing switches by itself.
+    async recordFlowOutcome(flow, view, run, { runId, at, userId, clean, pauses, counts }) {
+      const blockIds = run.blocks.map((block) => block.id);
+      if (view.automatable && clean) {
+        const learnedFrom = flow.approval?.learnedFrom;
+        await this.db.put({
+          ...flow,
+          approval: {
+            runId,
+            at,
+            by: userId,
+            blockIds,
+            pauses,
+            ...(learnedFrom ? { learnedFrom } : {}),
+          },
+          updatedAt: at,
+        });
+        return { approved: true, learning: null };
+      }
+      if (view.automatable || !counts) return { approved: false, learning: null };
+      const next = flows.learningAfter(flow.learning, blockIds, { runId, clean, pauses });
+      await this.db.put({ ...flow, learning: next, updatedAt: at });
+      return { approved: false, learning: flows.learningView(next, blockIds) };
+    },
+
     // The approved flows of a tenant a case may start, with what they need.
     async automatableFlows(tenantId) {
       const docs = await this.findDocs(tenantId, 'flow');

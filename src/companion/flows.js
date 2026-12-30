@@ -107,8 +107,7 @@ function resolveFlow(flow, blockDocs, { sameName, stateName, stateDetails, prefi
   const missing = blocks.filter((block) => block.missing).map((block) => block.name);
   const ids = blocks.map((block) => block.id || null);
   const automatable = missing.length === 0 && approvedFor(flow.approval, ids);
-  // Not yet approved for these versions: how many manual runs in a row went without correction.
-  const learning = !automatable && missing.length === 0 ? learningView(flow.learning, ids) : null;
+  const learning = pendingLearning(flow.learning, ids, { automatable, missing });
   const readOnlyBlockers = blockersOfReadOnly(blocks);
   // Read-only only as the person marked it, for exactly these versions, and never with a step
   // that by itself confirms, deletes or opens something for editing.
@@ -213,6 +212,12 @@ function approvedFor(approval, ids) {
 // A flow counts as learned after this many manual runs in a row without correction; the person
 // then confirms that it may run by itself (nothing switches automatically).
 const LEARN_RUNS = 3;
+
+/** Not yet approved for these versions: how many manual runs in a row went without correction. */
+function pendingLearning(learning, ids, { automatable, missing }) {
+  if (automatable || missing.length) return null;
+  return learningView(learning, ids);
+}
 
 /** The clean runs for exactly these block versions (a new version starts at 0). */
 function learningView(learning, ids) {
