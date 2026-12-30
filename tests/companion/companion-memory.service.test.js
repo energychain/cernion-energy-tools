@@ -101,6 +101,31 @@ describe('companion application memory', () => {
     ).toBe(0);
   });
 
+  test('a screenshot is given back only to the person who recorded it', async () => {
+    const { id } = await broker.call('companion-memory.record', shot(), authed());
+    const got = await broker.call('companion-memory.image', { id }, authed());
+    expect(got).toMatchObject({ id, mimeType: 'image/jpeg', screen: { width: 1280, height: 800 } });
+    expect(Buffer.from(got.image, 'base64').toString()).toBe('jpeg-bytes');
+    // Another person of the tenant, another tenant, an unknown id: not found.
+    for (const meta of [authed('tenant-a', 'user-2'), authed('tenant-b')]) {
+      await expect(broker.call('companion-memory.image', { id }, meta)).rejects.toMatchObject({
+        code: 404,
+      });
+    }
+    await expect(
+      broker.call(
+        'companion-memory.image',
+        { id: '00000000-0000-4000-8000-000000000000' },
+        authed()
+      )
+    ).rejects.toMatchObject({ code: 404 });
+    // Its file gone (swept or deleted): not found either.
+    await broker.call('companion-memory.forget', { connectionKey: CONN }, authed());
+    await expect(broker.call('companion-memory.image', { id }, authed())).rejects.toMatchObject({
+      code: 404,
+    });
+  });
+
   test('without a token, or with the memory switched off, nothing is recorded', async () => {
     await expect(broker.call('companion-memory.record', shot(), {})).rejects.toMatchObject({
       code: 401,

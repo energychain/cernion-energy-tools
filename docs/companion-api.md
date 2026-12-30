@@ -148,6 +148,25 @@ a target not found, the user stops at a prompt), the companion offers a return p
 state of the latest block at or before the stuck one and runs the flow from there again (at most
 twice per run, always confirmed by hand; such a run does not approve the flow).
 
+### Application knowledge (Anwendungswissen)
+
+The person can tell the companion what they know about an application, e.g. in the retrospective
+after exploring: `POST /api/companion/knowledge` with `connectionKey`, `text` (at most 300
+characters) and `scope` (`kind` `app`, `path` with a menu `path`, `view` with a `view` title, or
+`field` with `view` and `field`). A hint may carry a `rule` the companion applies itself:
+`search_field` (`view`, `field`, `idKinds`: this field takes these kinds of identifier),
+`no_search` (`view`, `idKinds`: do not search this view by them) or `siblings` (`labels` on one
+menu level). `GET /api/companion/knowledge?connectionKey=…` lists the hints newest first,
+`DELETE /api/companion/knowledge/:id` deletes one.
+
+Hints describe the application and never relax a safety rule (colours, deny list, dialogs). They
+carry no values: a hint with six digits in a row is refused (422 `KNOWLEDGE_HAS_VALUE`). The same
+text for the same scope is stored once. The companion sends the hints that fit the current screen
+as `notes` (at most eight) with `screen/analyze`; the prompt states them after the task, and what
+the screenshot shows wins. For the retrospective,
+`GET /api/companion-memory/observations/:id/image` returns one recorded screenshot, only to the
+person whose companion recorded it.
+
 ## Vision provider
 
 Screenshots go through `src/llm-client.js` (`describeImage`): quota, tracing and retries apply.

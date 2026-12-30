@@ -13,6 +13,7 @@
  * Actions:
  *   record   POST   /api/companion-memory/observations
  *   list     GET    /api/companion-memory/observations?connectionKey=…
+ *   image    GET    /api/companion-memory/observations/:id/image (only the person who recorded it)
  *   forget   DELETE /api/companion-memory/observations?connectionKey=…
  *   sweep    (internal) removes observations past the retention period
  */
@@ -168,6 +169,41 @@ module.exports = {
       },
     },
 
+    // One screenshot again, e.g. for the retrospective after exploring: only for the person
+    // whose companion recorded it.
+    image: {
+      rest: 'GET /observations/:id/image',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'One recorded screenshot (only for the person who recorded it)',
+        description:
+          'The image (base64) of one observation with its screen size and time. Only the person whose companion recorded it gets it; for anyone else it does not exist.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId, actorId } = caller(ctx);
+        const doc = await this.ownObservation(ctx.params.id, tenantId, actorId);
+        const dir = memory.connectionDir(this.settings.filesPath, doc.tenantId, doc.connectionKey);
+        let bytes;
+        try {
+          bytes = await fs.promises.readFile(path.join(dir, doc.file));
+        } catch (err) {
+          if (err.code !== 'ENOENT') throw err;
+          throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+        }
+        return {
+          id: ctx.params.id,
+          mimeType: doc.mimeType,
+          screen: doc.screen,
+          createdAt: doc.createdAt,
+          image: bytes.toString('base64'),
+        };
+      },
+    },
+
     forget: {
       rest: 'DELETE /observations',
       params: { connectionKey: CONNECTION_KEY },
@@ -202,6 +238,20 @@ module.exports = {
         limit: FIND_LIMIT,
       });
       return docs.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    },
+
+    // An observation of this tenant recorded by this person, or a 404 (no hint that it exists).
+    async ownObservation(id, tenantId, actorId) {
+      let doc = null;
+      try {
+        doc = await this.db.get(memory.observationId(id));
+      } catch (err) {
+        if (err.status !== 404) throw err;
+      }
+      if (!doc || doc.tenantId !== tenantId || !actorId || doc.actorId !== actorId) {
+        throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+      }
+      return doc;
     },
 
     async removeObservation(doc) {

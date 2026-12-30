@@ -33,7 +33,8 @@
  * their search criteria and the ways to reach them. "Open view X" then needs no recording.
  *
  * Persistence: PouchDB at data/companion/ (doc prefixes cb: blocks, cs: states, cf: flows,
- * cr: flow runs, cj: journal, cjb: jobs, cme: catalog menu entries, cmk: catalog views).
+ * cr: flow runs, cj: journal, cjb: jobs, cme: catalog menu entries, cmk: catalog views,
+ * ckn: the person's hints about an application).
  *
  * Actions:
  *   analyze         POST   /api/companion/screen/analyze
@@ -64,6 +65,9 @@
  *   getCatalog      GET    /api/companion/catalog
  *   forgetCatalog   DELETE /api/companion/catalog
  *   routeToMask     POST   /api/companion/catalog/route
+ *   addKnowledge    POST   /api/companion/knowledge
+ *   listKnowledge   GET    /api/companion/knowledge
+ *   deleteKnowledge DELETE /api/companion/knowledge/:id
  *   recordStep      POST   /api/companion/sessions/:sessionId/steps
  *   listSteps       GET    /api/companion/sessions/:sessionId/steps
  *   createJob       (internal: a case turn queues an approved flow)
@@ -83,6 +87,7 @@ const compare = require('../src/companion/compare');
 const flows = require('../src/companion/flows');
 const jobs = require('../src/companion/jobs');
 const catalog = require('../src/companion/catalog');
+const knowledge = require('../src/companion/knowledge');
 const runEvents = require('../src/companion/run-events');
 
 // What each analyze task needs besides the image; [task, missing(params), message, code].
@@ -471,6 +476,13 @@ module.exports = {
         menu: { type: 'string', optional: true, max: 200 },
         // read_values: the fields or columns asked for most.
         wanted: { type: 'array', optional: true, max: 20, items: { type: 'string', max: 160 } },
+        // Any task: the person's hints about the application that fit this screen.
+        notes: {
+          type: 'array',
+          optional: true,
+          max: knowledge.MAX_NOTES,
+          items: { type: 'string', max: knowledge.MAX_TEXT },
+        },
         // fill_fields: the values of the person's case to assign to input fields.
         values: {
           type: 'array',
@@ -579,6 +591,13 @@ module.exports = {
                     type: 'array',
                     description: 'menu_entries only: views to explore first',
                     items: { type: 'string' },
+                  },
+                  notes: {
+                    type: 'array',
+                    description:
+                      'any task: hints of the person about this application (GET /knowledge) that fit the screen; what the screenshot shows wins',
+                    items: { type: 'string' },
+                    example: ['In „Aufgaben“ sucht man eine Marktlokation im Freitextfeld.'],
                   },
                   wanted: {
                     type: 'array',
@@ -2133,6 +2152,108 @@ module.exports = {
           }
         }
         return { deleted };
+      },
+    },
+
+    // What the person tells about the application (e.g. in the retrospective after exploring):
+    // a short hint for a scope and optionally a rule the companion applies. No values.
+    addKnowledge: {
+      rest: 'POST /knowledge',
+      params: {
+        connectionKey: CONNECTION_KEY,
+        text: { type: 'string', min: 1, max: knowledge.MAX_TEXT },
+        scope: {
+          type: 'object',
+          props: {
+            kind: { type: 'enum', values: knowledge.SCOPE_KINDS },
+            path: { ...CATALOG_PATH, optional: true },
+            view: { ...CATALOG_LABEL, optional: true },
+            field: { ...CATALOG_LABEL, optional: true },
+          },
+        },
+        rule: {
+          type: 'object',
+          optional: true,
+          props: {
+            type: { type: 'enum', values: knowledge.RULE_TYPES },
+            view: { ...CATALOG_LABEL, optional: true },
+            field: { ...CATALOG_LABEL, optional: true },
+            idKinds: { type: 'array', optional: true, max: 8, items: { type: 'string', max: 40 } },
+            labels: CATALOG_LABELS,
+          },
+        },
+      },
+      openapi: {
+        summary: 'Store a hint of the person about the application of one connection',
+        description:
+          'A short text for a scope (app: the whole application, path: a menu path, view: one view, field: one field of a view) and optionally a rule the companion applies: search_field (this field of the view takes these kinds of identifier), no_search (the view cannot be searched by these kinds), siblings (these menu labels are on one level). The companion sends fitting hints to the screen reading as notes. Hints describe the application and never relax a safety rule. No values: a hint with six digits in a row is refused. The same text for the same scope is stored once.',
+        tags: [OPENAPI_TAG],
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const { connectionKey } = ctx.params;
+        const { item, error } = knowledge.cleanItem(ctx.params);
+        if (error) {
+          throw new MoleculerClientError('The hint cannot be stored.', 422, error);
+        }
+        const known = await this.findDocs(tenantId, 'companion_knowledge', connectionKey);
+        const same = known.find((doc) => knowledge.sameItem(doc, item));
+        if (same) return { item: knowledge.publicItem(same), stored: false };
+        if (known.length >= knowledge.MAX_PER_CONNECTION) {
+          throw new MoleculerClientError(
+            'This connection has the most hints it can keep.',
+            409,
+            'KNOWLEDGE_FULL'
+          );
+        }
+        const doc = {
+          _id: knowledge.knowledgeId(knowledge.newId()),
+          type: 'companion_knowledge',
+          tenantId,
+          connectionKey,
+          ...item,
+          createdBy: userId,
+          createdAt: nowIso(),
+        };
+        await this.db.put(doc);
+        return { item: knowledge.publicItem(doc), stored: true };
+      },
+    },
+
+    listKnowledge: {
+      rest: 'GET /knowledge',
+      params: { connectionKey: CONNECTION_KEY },
+      openapi: {
+        summary: 'The hints of the person about the application of one connection',
+        description: 'Newest first, with scope, rule, who gave the hint and when.',
+        tags: [OPENAPI_TAG],
+        parameters: [CONNECTION_QUERY],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const docs = await this.findDocs(tenantId, 'companion_knowledge', ctx.params.connectionKey);
+        return { items: knowledge.view(docs) };
+      },
+    },
+
+    deleteKnowledge: {
+      rest: 'DELETE /knowledge/:id',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Delete one hint about an application',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const doc = await this.loadOwned(knowledge.KNOWLEDGE_PREFIX, ctx.params.id, tenantId);
+        if (doc.type !== 'companion_knowledge') {
+          throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+        }
+        await this.db.remove(doc);
+        return { deleted: true, id: ctx.params.id };
       },
     },
 
