@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Companion: Menü lesen, wenn eine Nachbargruppe aufgeklappt ist
+
+- Beim Lesen eines Anwendungsmenüs (`menu_entries`) hängt `menuOpen` nicht mehr vom genannten
+  Pfad ab. Ist das Menü zu sehen, aber anders aufgeklappt als erwartet, bleibt es offen, und
+  die Einträge der Ebene werden genannt. Bisher kam direkt nach dem Aufklappen einer Gruppe
+  manchmal „Menü nicht offen“ zurück, obwohl es zu sehen war. Der Companion fand die Gruppe dann
+  nicht.
+- Ein Eintrag mit eigenem Auf- oder Zuklappzeichen auf dem Einzug der Gruppen bleibt eine Gruppe,
+  auch wenn gerade eine Nachbargruppe aufgeklappt ist. Bisher wurde er dann manchmal als Eintrag
+  gelesen, der eine Ansicht öffnet.
+
 ## Unreleased — Companion: Werte einer Ansicht auslesen, Farbe von Schaltflächen
 
 - Neue Bildschirmaufgabe `read_values` (`POST /api/companion/screen/analyze`): Sie liest ab, was
