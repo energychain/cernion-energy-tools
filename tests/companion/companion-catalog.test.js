@@ -173,6 +173,20 @@ describe('companion: reading menus and views while exploring', () => {
     }
   });
 
+  test('a menu read: menuOpen does not depend on the path, a group stays a group next to an unfolded one', () => {
+    const below = screen.buildPrompt(
+      'menu_entries',
+      { path: ['Marktkommunikation'] },
+      SIZE,
+      'pixel'
+    );
+    expect(below).toMatch(
+      /menuOpen sagt nur, ob das Hauptmenü überhaupt ausgeklappt zu sehen ist – unabhängig vom genannten Pfad/u
+    );
+    expect(below).toMatch(/anders aufgeklappt als angegeben, bleibt menuOpen=true/u);
+    expect(below).toMatch(/bleibt group, auch wenn gerade eine Nachbargruppe aufgeklappt ist/u);
+  });
+
   test('hover is a pointer step without caution', () => {
     const raw = '{"action":{"type":"hover","target":"Menüleiste links","point":[8,300]}}';
     const result = screen.interpret('next_step', raw, SIZE, 'pixel');
