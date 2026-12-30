@@ -78,6 +78,29 @@ describe('companion service', () => {
     expect(options.tenantId).toBe('tenant-a');
   });
 
+  test('analyze reads the values of a view with the fields asked for', async () => {
+    const spy = jest
+      .spyOn(llm, 'describeImage')
+      .mockResolvedValue(
+        '{"title":"Verträge","fields":[{"label":"Kennung","value":"10000000001"}],"table":null,"buttons":[{"label":"Suchen","colour":"blue"}]}'
+      );
+    const result = await broker.call(
+      'companion.analyze',
+      analyzeParams({ task: 'read_values', goal: undefined, wanted: ['Kennung'] }),
+      authed()
+    );
+    expect(result).toMatchObject({
+      task: 'read_values',
+      title: 'Verträge',
+      fields: [{ label: 'Kennung', value: '10000000001' }],
+      table: null,
+      buttons: [{ label: 'Suchen', colour: 'blue', enabled: true }],
+    });
+    expect(spy.mock.calls[0][1]).toMatch(
+      /Besonders gefragt sind diese Felder bzw\. Spalten: Kennung\./u
+    );
+  });
+
   test('analyze rejects a screen size that differs from the PNG', async () => {
     jest.spyOn(llm, 'describeImage').mockResolvedValue('{}');
     await expect(
@@ -150,6 +173,23 @@ describe('companion service', () => {
       { action: { type: 'key', key: 'enter' } },
     ],
     ...extra,
+  });
+
+  test("a step keeps its button's colour; an unknown colour is refused", async () => {
+    const steps = [{ action: { type: 'click' }, target: 'Schaltfläche Suchen', colour: 'blue' }];
+    const created = await broker.call(
+      'companion.createBlock',
+      block({ connectionKey: 'colour-test', steps }),
+      authed()
+    );
+    expect(created.steps[0].colour).toBe('blue');
+    await expect(
+      broker.call(
+        'companion.createBlock',
+        block({ connectionKey: 'colour-test', steps: [{ ...steps[0], colour: 'purple' }] }),
+        authed()
+      )
+    ).rejects.toMatchObject({ code: 422 });
   });
 
   test('blocks are stored per tenant with their start and end state', async () => {

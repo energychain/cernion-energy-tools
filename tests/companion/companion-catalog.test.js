@@ -156,6 +156,23 @@ describe('companion: reading menus and views while exploring', () => {
     expect(prompt).toMatch(/nie die bestätigende/u);
   });
 
+  test('a menu read names one level only, so a long unfolded menu fits the output limit', () => {
+    const root = screen.buildPrompt('menu_entries', { path: [] }, SIZE, 'pixel');
+    expect(root).toMatch(/Nenne nur die Einträge der obersten Ebene/u);
+    expect(root).toMatch(/Eingerückte Einträge aufgeklappter Gruppen lässt du weg/u);
+    const below = screen.buildPrompt(
+      'menu_entries',
+      { path: ['Netz', 'Stammdaten'] },
+      SIZE,
+      'pixel'
+    );
+    expect(below).toMatch(/Nenne nur „Stammdaten“ selbst und die Einträge, die direkt unter/u);
+    expect(below).toMatch(/Einträge anderer Gruppen und tieferer Ebenen lässt du weg/u);
+    for (const prompt of [root, below]) {
+      expect(prompt).not.toMatch(/sichtbare Einträge anderer, aufgeklappter Gruppen/u);
+    }
+  });
+
   test('hover is a pointer step without caution', () => {
     const raw = '{"action":{"type":"hover","target":"Menüleiste links","point":[8,300]}}';
     const result = screen.interpret('next_step', raw, SIZE, 'pixel');

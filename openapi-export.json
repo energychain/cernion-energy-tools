@@ -7394,7 +7394,7 @@
             }
           }
         },
-        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them), menu_entries (read the entries of the application's main menu below the given path, or where a collapsed menu unfolds; judge for each entry whether it opens a view, starts an action or is unclear), describe_mask (an opened view: an open dialog and how to cancel it, title, search criteria, buttons, result columns, the close cross of its tab inside the application, recognisable features; no data). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+        "description": "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them), menu_entries (read the entries of the application's main menu below the given path, or where a collapsed menu unfolds; judge for each entry whether it opens a view, starts an action or is unclear), describe_mask (an opened view: an open dialog and how to cancel it, title, search criteria, buttons, result columns, the close cross of its tab inside the application, recognisable features, the colour of each button (buttonColours); no data), read_values (what an opened view shows, value by value: labelled fields, the visible rows of its list with their columns, a status message, its buttons with their colour; each value keeps its place as provenance; a longer list is read in parts). locate and describe_point also name a button's colour. The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7420,7 +7420,8 @@
                       "capture_state",
                       "fill_fields",
                       "menu_entries",
-                      "describe_mask"
+                      "describe_mask",
+                      "read_values"
                     ],
                     "example": "locate"
                   },
@@ -7565,6 +7566,17 @@
                       "type": "string"
                     }
                   },
+                  "wanted": {
+                    "type": "array",
+                    "description": "read_values only: fields or columns to read in any case",
+                    "items": {
+                      "type": "string"
+                    },
+                    "example": [
+                      "Marktlokation",
+                      "Gültig ab"
+                    ]
+                  },
                   "values": {
                     "type": "array",
                     "description": "fill_fields only: values of the case (GET /cases/{caseId}/values) to assign to input fields",
@@ -7678,6 +7690,18 @@
                             "width": 1280,
                             "height": 800
                           }
+                        },
+                        "colour": {
+                          "type": "string",
+                          "enum": [
+                            "blue",
+                            "green",
+                            "yellow",
+                            "red",
+                            "grey",
+                            "other"
+                          ],
+                          "description": "a button's colour when recorded"
                         }
                       }
                     }
