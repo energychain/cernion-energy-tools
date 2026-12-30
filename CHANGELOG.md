@@ -16,6 +16,12 @@
   blue, green, yellow, red, grey, other). Der Companion kann damit vor jedem Klick prüfen, ob eine
   Schaltfläche nur liest. In manchen Anwendungen trennt die Farbe Lesen von Schreiben. Das Modell
   nennt nur die Farbe, entschieden wird im Companion.
+- Das Lesen eines Anwendungsmenüs (`menu_entries`) nennt nur noch eine Ebene. Unter einer Gruppe
+  sind das die Gruppe selbst und ihre direkten Einträge, oben nur die oberste Ebene. Bisher
+  kamen auch alle anderen aufgeklappten Einträge mit. Bei einem großen, aufgeklappten Menü wurde
+  die Antwort dann abgeschnitten, und die gesuchten Einträge fehlten. Ein schwebender Hinweistext
+  zählt nicht als Eintrag. Gleich gestaltete Einträge einer Ebene mit erkennbaren Gruppen gelten
+  ebenfalls als Gruppe.
 - Ein Bausteinschritt kann die Farbe der Schaltfläche beim Aufzeichnen mitführen (`colour`).
   Findet eine spätere Ausführung dort eine andersfarbige Schaltfläche, fragt der Companion nach.
 
