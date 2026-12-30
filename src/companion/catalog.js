@@ -25,6 +25,11 @@ const MAX_EVENTS = 20;
 const MAX_ROUTES = 5;
 const MAX_LOG = 100;
 const MAX_ROUTE_MASKS = 200;
+const MAX_SEARCH_BY = 10;
+// A run of six or more digits looks like an identifier value (meter point, contract, …). The
+// catalog belongs to the connection and every person of the tenant sees it, so learned searches
+// keep only labels; an item carrying such a run is dropped rather than stored. Format rule.
+const VALUE_LIKE = /\d{6,}/u;
 
 function clip(value, max = MAX_LABEL) {
   const text = String(value ?? '')
@@ -151,6 +156,41 @@ function cleanLabels(values, max = MAX_ITEMS) {
     .slice(0, max);
 }
 
+/** One learned search of a view: which field and button found an identifier kind. No values. */
+function cleanSearch(item) {
+  const search = {
+    idKind: clip(item?.idKind, 40),
+    field: clip(item?.field),
+    button: clip(item?.button),
+    buttonColour: clip(item?.buttonColour, 20) || null,
+    resultColumns: cleanLabels(item?.resultColumns),
+    worked: item?.worked === true,
+    at: clip(item?.at, 40) || null,
+  };
+  const labels = [
+    search.idKind,
+    search.field,
+    search.button,
+    search.buttonColour,
+    ...search.resultColumns,
+  ];
+  if (!search.idKind || !search.field) return null;
+  return labels.some((label) => label && VALUE_LIKE.test(label)) ? null : search;
+}
+
+/** Learned searches merged: the newest per identifier kind and field, at most MAX_SEARCH_BY. */
+function mergeSearchBy(existing = [], incoming = []) {
+  const key = (search) => `${normal(search.idKind)}\u0000${normal(search.field)}`;
+  const byKey = new Map(existing.map((search) => [key(search), search]));
+  for (const item of Array.isArray(incoming) ? incoming : []) {
+    const search = cleanSearch(item);
+    if (!search) continue;
+    byKey.delete(key(search));
+    byKey.set(key(search), search);
+  }
+  return [...byKey.values()].slice(-MAX_SEARCH_BY);
+}
+
 function addRoute(routes, route) {
   if (routes.some((known) => known.via === route.via && samePath(known.path, route.path))) {
     return routes;
@@ -180,6 +220,7 @@ function mergeMask(existing, mask, { tenantId, connectionKey, path, via, searchT
     columns: mask.columns?.length ? cleanLabels(mask.columns) : existing?.columns || [],
     features: mask.features?.length ? cleanLabels(mask.features, 8) : existing?.features || [],
     summary: clip(mask.summary, 500) || existing?.summary || '',
+    searchBy: mergeSearchBy(existing?.searchBy, mask.searchBy),
     routes,
     opened: (existing?.opened || 0) + 1,
     createdAt: existing?.createdAt || now,
@@ -211,6 +252,7 @@ function publicMask(doc) {
     columns: doc.columns,
     features: doc.features,
     summary: doc.summary,
+    searchBy: doc.searchBy || [],
     routes: doc.routes,
     opened: doc.opened,
     lastSeenAt: doc.lastSeenAt,
@@ -295,6 +337,7 @@ module.exports = {
   maskId,
   mergeEntry,
   mergeMask,
+  mergeSearchBy,
   noteOpening,
   openingLog,
   publicEntry,

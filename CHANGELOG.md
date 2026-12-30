@@ -10,6 +10,21 @@
 - Ein Eintrag mit eigenem Auf- oder Zuklappzeichen auf dem Einzug der Gruppen bleibt eine Gruppe,
   auch wenn gerade eine Nachbargruppe aufgeklappt ist. Bisher wurde er dann manchmal als Eintrag
   gelesen, der eine Ansicht öffnet.
+## Unreleased — Companion-Katalog: gelernte Suchen einer Ansicht
+
+- Eine Ansicht im Anwendungskatalog merkt sich, wie sie sich durchsuchen lässt (`mask.searchBy`
+  in `POST /api/companion/catalog/openings`). Gespeichert wird je Suche:
+  - die Art der Kennung (etwa MaLo oder MeLo),
+  - das Suchfeld,
+  - die Schaltfläche und ihre Farbe,
+  - die Ergebnisspalten,
+  - ob die Suche etwas gefunden hat.
+- Je Kennungsart und Feld zählt die neueste Suche; eine Ansicht hält höchstens zehn. Der Katalog
+  zeigt sie mit (`searchBy` in den Ansichten).
+- Gesuchte Werte gelangen nie in den Katalog. Der Katalog gehört zur Verbindung, und alle Personen
+  des Mandanten sehen ihn. Nur die beschriebenen Beschriftungen werden übernommen, weitere Felder
+  fallen weg. Ein Eintrag mit einer Ziffernfolge ab sechs Stellen sieht nach einem Kennungswert aus
+  und wird verworfen. Was eine Suche gefunden hat, gehört zum Fall bzw. zum Rechercheauftrag.
 
 ## Unreleased — Companion: Werte einer Ansicht auslesen, Farbe von Schaltflächen
 
