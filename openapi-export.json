@@ -7375,6 +7375,39 @@
         ]
       }
     },
+    "/api/companion-memory/observations/:id/image": {
+      "get": {
+        "operationId": "companion-memory_image",
+        "summary": "One recorded screenshot (only for the person who recorded it)",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The image (base64) of one observation with its screen size and time. Only the person whose companion recorded it gets it; for anyone else it does not exist.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
     "/api/companion/screen/analyze": {
       "post": {
         "operationId": "companion_analyze",
@@ -7565,6 +7598,16 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "notes": {
+                    "type": "array",
+                    "description": "any task: hints of the person about this application (GET /knowledge) that fit the screen; what the screenshot shows wins",
+                    "items": {
+                      "type": "string"
+                    },
+                    "example": [
+                      "In „Aufgaben“ sucht man eine Marktlokation im Freitextfeld."
+                    ]
                   },
                   "wanted": {
                     "type": "array",
@@ -9049,6 +9092,91 @@
             "schema": {
               "type": "string",
               "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/knowledge": {
+      "post": {
+        "operationId": "companion_addKnowledge",
+        "summary": "Store a hint of the person about the application of one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "A short text for a scope (app: the whole application, path: a menu path, view: one view, field: one field of a view) and optionally a rule the companion applies: search_field (this field of the view takes these kinds of identifier), no_search (the view cannot be searched by these kinds), siblings (these menu labels are on one level). The companion sends fitting hints to the screen reading as notes. Hints describe the application and never relax a safety rule. No values: a hint with six digits in a row is refused. The same text for the same scope is stored once."
+      },
+      "get": {
+        "operationId": "companion_listKnowledge",
+        "summary": "The hints of the person about the application of one connection",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Newest first, with scope, rule, who gave the hint and when.",
+        "parameters": [
+          {
+            "name": "connectionKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "rds.example.test / ||Abrechnung"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/knowledge/:id": {
+      "delete": {
+        "operationId": "companion_deleteKnowledge",
+        "summary": "Delete one hint about an application",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ]

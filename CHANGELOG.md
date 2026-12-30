@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — Companion: Anwendungswissen der Person
+
+- Die Person kann dem Companion Wissen über eine Anwendung mitgeben, etwa im Rückblick nach
+  dem Erkunden: „In dieser Ansicht sucht man eine Marktlokation im Freitextfeld“ oder „Diese
+  Ansicht lässt sich nicht nach einer Marktlokation durchsuchen“. Ein Hinweis gilt je Verbindung
+  für die ganze Anwendung, einen Menüpfad, eine Ansicht oder ein Feld einer Ansicht
+  (`POST/GET /api/companion/knowledge`, `DELETE /api/companion/knowledge/:id`).
+- Optional trägt ein Hinweis eine Regel, die der Companion selbst anwendet: `search_field`
+  (dieses Feld nimmt diese Arten von Kennungen), `no_search` (diese Ansicht nicht nach diesen
+  Kennungen durchsuchen) oder `siblings` (diese Menüeinträge stehen auf einer Ebene).
+- Hinweise beschreiben nur die Anwendung. Sie lockern keine Sicherheitsregel und enthalten keine
+  Werte: Ein Hinweis mit sechs Ziffern in Folge wird abgelehnt. Derselbe Text für denselben
+  Bereich wird einmal gespeichert.
+- Das Lesen eines Bildschirms (`POST /api/companion/screen/analyze`) nimmt passende Hinweise als
+  `notes` mit (höchstens acht). Was das Bildschirmfoto zeigt, geht vor.
+- Ein gespeichertes Bildschirmfoto des Anwendungsgedächtnisses lässt sich für den Rückblick
+  wieder abrufen (`GET /api/companion-memory/observations/:id/image`), nur von der Person, deren
+  Companion es aufgenommen hat.
+
 ## Unreleased — Companion: Werte einer Ansicht auslesen, Farbe von Schaltflächen
 
 - Neue Bildschirmaufgabe `read_values` (`POST /api/companion/screen/analyze`): Sie liest ab, was

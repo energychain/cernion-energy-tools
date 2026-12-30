@@ -7,6 +7,8 @@
 // the vision model proposes. It knows no application: menus, fields and buttons are whatever
 // the screenshot shows.
 
+const knowledge = require('./knowledge');
+
 const ACTION_TYPES = Object.freeze([
   'click',
   'double_click',
@@ -441,7 +443,12 @@ const PROMPTS = {
 function buildPrompt(task, request, screen, mode = coordinateMode()) {
   const hint = coordinateHint(screen, mode);
   const build = PROMPTS[task] || nextStepPrompt;
-  return build({ request, screen, hint, mode });
+  const prompt = build({ request, screen, hint, mode });
+  const notes = knowledge.notesBlock(request.notes);
+  if (!notes) return prompt;
+  // After the task's first line, before its rules: the person's hints describe the application.
+  const cut = prompt.indexOf('\n');
+  return cut < 0 ? `${prompt}\n${notes}` : `${prompt.slice(0, cut)}\n${notes}${prompt.slice(cut)}`;
 }
 
 // The text between the first pair of ``` fences (an optional "json" after the opening one).
