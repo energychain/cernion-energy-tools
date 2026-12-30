@@ -33,12 +33,26 @@ const TASKS = Object.freeze([
   // Exploring an application: the entries of its main menu, and what an opened view offers.
   'menu_entries',
   'describe_mask',
+  // Reading what a view shows: labelled values, the visible rows of its list, its buttons.
+  'read_values',
 ]);
 // menu_entries: what a menu entry does when chosen. Only "view" entries are ever opened while
 // exploring; anything the model cannot place is "unclear" and left for the person.
 const MENU_OPENS = Object.freeze(['view', 'action', 'unclear']);
 const MASK_KINDS = Object.freeze(['search', 'list', 'form', 'overview', 'other']);
 const INPUT_KINDS = Object.freeze(['text', 'date', 'select', 'checkbox', 'other']);
+// The main colour of a button. In some applications the colour tells reading from writing (blue
+// only shows or searches; green, yellow and red change data); the companion decides with it, the
+// model only names the colour it sees.
+const COLOURS = Object.freeze(['blue', 'green', 'yellow', 'red', 'grey', 'other']);
+const COLOUR_RULE =
+  '"colour" ist die Hauptfarbe einer Schaltfläche (Hintergrund oder Symbol): blue, green, yellow, red, grey (ausgegraut oder farblos) oder other; bei allem, was keine Schaltfläche ist, null.';
+// read_values: what is read off a view at once. A longer list is read in parts (scroll, read again).
+const MAX_READ_FIELDS = 40;
+const MAX_READ_COLUMNS = 20;
+const MAX_READ_ROWS = 15;
+const MAX_CELL = 200;
+const MAX_WANTED = 20;
 const MAX_MENU_ENTRIES = 40;
 const MAX_MASK_ITEMS = 30;
 const MAX_MENU_PATH = 8;
@@ -204,7 +218,8 @@ function locatePrompt({ request, screen, hint, mode }) {
     'Du siehst ein Bildschirmfoto einer Anwendung.',
     DATA_NOTICE,
     `Finde dieses Element: ${clip(request.target, 300)}`,
-    `Antworte nur mit JSON: {"found": true|false, "label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "point": [x, y], "ambiguous": true|false}. ${hint}`,
+    `Antworte nur mit JSON: {"found": true|false, "label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "colour": "${COLOURS.join('|')}" oder null, "point": [x, y], "ambiguous": true|false}. ${hint}`,
+    COLOUR_RULE,
     'Setze found=false, wenn das Element nicht sichtbar ist; rate keine Position.',
     request.purpose === 'type'
       ? 'Dort soll Text eingegeben werden: gib die Mitte des Eingabefeldes selbst an (die Fläche, in die man tippt), nicht seine Beschriftung daneben oder darüber.'
@@ -228,7 +243,8 @@ function describePointPrompt({ request, screen }) {
     request.purpose === 'scroll'
       ? 'Hier wurde gescrollt: beschreibe nicht den einzelnen Eintrag, sondern den scrollbaren Bereich, in dem der Punkt liegt (z. B. "Liste unter der Beschriftung Element"), so dass man diesen Bereich wiederfindet.'
       : '',
-    'Antworte nur mit JSON: {"label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "description": "wiederauffindbare Beschreibung", "effect": "none|navigation|data_change|unknown"}.',
+    `Antworte nur mit JSON: {"label": "sichtbare Beschriftung", "kind": "menu|button|field|list|tab|tree|row|link|other", "colour": "${COLOURS.join('|')}" oder null, "description": "wiederauffindbare Beschreibung", "effect": "none|navigation|data_change|unknown"}.`,
+    COLOUR_RULE,
   ]
     .filter(Boolean)
     .join('\n');
@@ -358,10 +374,11 @@ function menuEntriesPrompt({ request, hint }) {
       ? `Gemeint ist dieses Menü: ${menu}. Andere Menüs der Anwendung lässt du weg; ist dieses Menü eingeklappt, gilt es als nicht ausgeklappt.`
       : '',
     path.length
-      ? `Aufgeklappt ist der Menüpfad: ${path.join(' › ')}. Nenne die Einträge, die direkt unter „${path.at(-1)}“ stehen.`
-      : 'Nenne die Einträge der obersten Ebene des Hauptmenüs.',
+      ? `Aufgeklappt ist der Menüpfad: ${path.join(' › ')}. Nenne nur „${path.at(-1)}“ selbst und die Einträge, die direkt unter „${path.at(-1)}“ stehen (mit "parent": "${path.at(-1)}"). Einträge anderer Gruppen und tieferer Ebenen lässt du weg, auch wenn sie aufgeklappt zu sehen sind.`
+      : 'Nenne nur die Einträge der obersten Ebene des Hauptmenüs. Eingerückte Einträge aufgeklappter Gruppen lässt du weg; die aufgeklappte Gruppe selbst bekommt "expanded": true.',
     'Ist das Hauptmenü nicht ausgeklappt zu sehen, setze menuOpen=false, "entries" leer, und gib in "trigger" den Punkt an, über den man es öffnet: ein Menü-Symbol oder eine schmale, eingeklappte Leiste am Rand, die erst aufklappt, wenn die Maus darüber fährt. Kein Menü des Browsers und keines des Betriebssystems.',
-    'Je Eintrag: "kind" ist group, wenn er weitere Einträge auf- oder zuklappt – meist erkennbar an einem Pfeil- oder Aufklappzeichen (▸, ▾, ›, +) davor oder dahinter oder an eingerückten Einträgen darunter –, sonst entry. "label" ist die Beschriftung ohne dieses Zeichen; "expanded" ist true, wenn die Einträge der Gruppe gerade darunter zu sehen sind. "parent" ist die Beschriftung der Gruppe, unter der der Eintrag eingerückt steht, null auf der obersten Ebene; nenne auch sichtbare Einträge anderer, aufgeklappter Gruppen mit ihrem "parent". Bei entry schätzt du "opens" ein – entscheidend ist, was schon das Auswählen des Eintrags bewirkt: view, wenn es nur eine Ansicht, Suche, Liste, Übersicht oder Maske öffnet, auch eine, in der man danach Daten verwalten oder bearbeiten kann (z. B. „… verwalten“, „… suchen“, „… bearbeiten“ als Maske); action, wenn schon die Auswahl selbst etwas ausführt oder Daten ändert (z. B. jetzt ausführen, Lauf starten, buchen, senden, versenden, löschen, drucken, freigeben, abschließen, Stapel- oder Joblauf); unclear, wenn das aus der Beschriftung nicht sicher hervorgeht. Nur bei action und unclear begründet "reason" die Einschätzung in wenigen Worten. Halte die Antwort knapp, auch bei vielen Einträgen: "reason", "expanded", "parent" und "towardTarget" lässt du weg, wenn sie leer, false oder null wären.',
+    'Ein Hinweistext oder Tooltip, der über dem Menü schwebt, ist kein Eintrag und unterbricht die Liste nicht: nenne alle Einträge der Ebene bis zu ihrem Ende.',
+    'Je Eintrag: "kind" ist group, wenn er weitere Einträge auf- oder zuklappt – meist erkennbar an einem Pfeil- oder Aufklappzeichen (▸, ▾, ›, +) davor oder dahinter oder an eingerückten Einträgen darunter. Sind Einträge einer Ebene als Gruppe zu erkennen (z. B. aufgeklappt), gelten gleich gestaltete Einträge derselben Ebene (gleiches Symbol, gleiche Schrift, gleicher Einzug) ebenfalls als group. Sonst entry. "label" ist die Beschriftung ohne dieses Zeichen; "expanded" ist true, wenn die Einträge der Gruppe gerade darunter zu sehen sind. "parent" ist die Beschriftung der Gruppe, unter der der Eintrag eingerückt steht, null auf der obersten Ebene. Bei entry schätzt du "opens" ein – entscheidend ist, was schon das Auswählen des Eintrags bewirkt: view, wenn es nur eine Ansicht, Suche, Liste, Übersicht oder Maske öffnet, auch eine, in der man danach Daten verwalten oder bearbeiten kann (z. B. „… verwalten“, „… suchen“, „… bearbeiten“ als Maske); action, wenn schon die Auswahl selbst etwas ausführt oder Daten ändert (z. B. jetzt ausführen, Lauf starten, buchen, senden, versenden, löschen, drucken, freigeben, abschließen, Stapel- oder Joblauf); unclear, wenn das aus der Beschriftung nicht sicher hervorgeht. Nur bei action und unclear begründet "reason" die Einschätzung in wenigen Worten. Halte die Antwort knapp, auch bei vielen Einträgen: "reason", "expanded", "parent" und "towardTarget" lässt du weg, wenn sie leer, false oder null wären.',
     targets.length
       ? `Zuerst gesucht werden diese Ansichten: ${targets.join('; ')}. Setze "towardTarget"=true bei einem Eintrag, der eine davon ist oder (bei group) vermutlich enthält.`
       : '',
@@ -377,16 +394,38 @@ function describeMaskPrompt({ request, hint }) {
     DATA_NOTICE,
     request.target ? `Geöffnet wurde: ${clip(request.target, 300)}` : '',
     'Ist im Vordergrund ein Dialog, eine Rückfrage oder eine Meldung offen, setze dialog.open=true, gib seinen Text wieder und in "cancel" den Punkt der Schaltfläche, die abbricht oder schließt, ohne etwas auszuführen (z. B. Abbrechen, Nein, Schließen) – nie die bestätigende.',
-    '"criteria" sind die Suchkriterien bzw. Eingabefelder: Beschriftung wörtlich und Art. "buttons" sind die Schaltflächen der Maske, "columns" die Spaltenüberschriften ihrer Ergebnisliste. Keine Feld- und keine Listeninhalte.',
+    '"criteria" sind die Suchkriterien bzw. Eingabefelder: Beschriftung wörtlich und Art. "buttons" sind die Schaltflächen der Maske mit Beschriftung und Farbe, "columns" die Spaltenüberschriften ihrer Ergebnisliste. Keine Feld- und keine Listeninhalte.',
+    COLOUR_RULE,
     '"close" ist das Schließen-Symbol (meist ein x) am Reiter dieser Maske innerhalb der Anwendung – nicht das x eines Browser-Tabs und nicht das Schließen des Programm- oder Browserfensters. Gibt es keines, ist "close" null.',
     '"features" sind 3 bis 6 dauerhafte Merkmale, an denen man diese Maske wiedererkennt (Titel, Reiter, Überschriften, Feldbeschriftungen).',
-    `Antworte nur mit JSON: {"dialog": {"open": true|false, "text": "Text des Dialogs", "cancel": [x, y] oder null}, "title": "Titel der Maske bzw. ihres Reiters", "kind": "${MASK_KINDS.join('|')}", "criteria": [{"label": "Beschriftung", "input": "${INPUT_KINDS.join('|')}"}], "buttons": ["Beschriftung"], "columns": ["Spaltenüberschrift"], "close": [x, y] oder null, "features": ["Merkmal"], "summary": "ein Satz"}. ${hint}`,
+    `Antworte nur mit JSON: {"dialog": {"open": true|false, "text": "Text des Dialogs", "cancel": [x, y] oder null}, "title": "Titel der Maske bzw. ihres Reiters", "kind": "${MASK_KINDS.join('|')}", "criteria": [{"label": "Beschriftung", "input": "${INPUT_KINDS.join('|')}"}], "buttons": [{"label": "Beschriftung", "colour": "${COLOURS.join('|')}"}], "columns": ["Spaltenüberschrift"], "close": [x, y] oder null, "features": ["Merkmal"], "summary": "ein Satz"}. ${hint}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function readValuesPrompt({ request, hint }) {
+  const wanted = labelList(request.wanted, MAX_WANTED);
+  return [
+    'Du siehst ein Bildschirmfoto einer Anwendung mit einer geöffneten Ansicht. Lies ab, was sie gerade zeigt, damit es Wert für Wert in einen Bericht übernommen werden kann.',
+    DATA_NOTICE,
+    request.target ? `Erwartet wird diese Ansicht: ${clip(request.target, 300)}` : '',
+    wanted.length
+      ? `Besonders gefragt sind diese Felder bzw. Spalten: ${wanted.join('; ')}. Lies sie auf jeden Fall, wenn sie zu sehen sind.`
+      : '',
+    'Ist im Vordergrund ein Dialog, eine Rückfrage oder eine Meldung offen, setze dialog.open=true, gib seinen Text wieder und in "cancel" den Punkt der Schaltfläche, die abbricht oder schließt, ohne etwas auszuführen – nie die bestätigende. Lies dann nur, was außerhalb des Dialogs sicher zu sehen ist.',
+    '"title" ist der Titel der Ansicht bzw. ihres Reiters in der Anwendung. "message" ist eine sichtbare Statusmeldung der Ansicht (z. B. keine Treffer, Anzahl der Treffer), sonst null.',
+    '"fields" sind einzeln beschriftete Werte – Kopf- und Detailfelder, ausgefüllte Suchfelder –, je Beschriftung wörtlich und Wert genau so, wie er angezeigt wird: Kennungen, Zahlen und Datumsangaben Zeichen für Zeichen, ein leeres Feld als "". Ist ein Wert abgeschnitten, verdeckt oder nicht sicher lesbar, gib das Lesbare an und setze "unsure": true; rate nie.',
+    `"table" ist die Ergebnisliste bzw. Tabelle der Ansicht, null wenn es keine gibt: "columns" die Spaltenüberschriften wörtlich von links nach rechts, "rows" die sichtbaren Zeilen von oben nach unten (höchstens ${MAX_READ_ROWS}), jede mit "cells" in der Reihenfolge der Spalten (leere Zelle "") und "point" in der Mitte der Zeile. "moreBelow" ist true, wenn die Liste weitergeht (weitere Zeilen darunter, abgeschnitten, Bildlaufleiste, weitere Seiten). "selected" ist der Index der markierten Zeile oder null.`,
+    `"buttons" sind die Schaltflächen der Ansicht mit "label" wörtlich, "colour" und "enabled" (false, wenn ausgegraut). ${COLOUR_RULE}`,
+    `Antworte nur mit JSON in dieser Reihenfolge: {"dialog": {"open": true|false, "text": "Text des Dialogs", "cancel": [x, y] oder null}, "title": "Titel", "message": "Statusmeldung" oder null, "fields": [{"label": "Beschriftung", "value": "Wert", "unsure": true}], "table": {"columns": ["Spalte"], "rows": [{"cells": ["Wert"], "point": [x, y]}], "moreBelow": true|false, "selected": 0}, "buttons": [{"label": "Beschriftung", "colour": "${COLOURS.join('|')}", "enabled": true|false}]}. "unsure" lässt du weg, wenn es false wäre. ${hint}`,
   ]
     .filter(Boolean)
     .join('\n');
 }
 
 const PROMPTS = {
+  read_values: readValuesPrompt,
   menu_entries: menuEntriesPrompt,
   describe_mask: describeMaskPrompt,
   fill_fields: fillFieldsPrompt,
@@ -659,6 +698,22 @@ function labels(values, max = MAX_MASK_ITEMS) {
     .filter(Boolean);
 }
 
+function colourOf(value) {
+  return COLOURS.includes(value) ? value : null;
+}
+
+// Buttons with the colour seen; with `enabled`, also whether each can be pressed (not greyed out).
+function buttonColours(values, { enabled = false } = {}) {
+  return (Array.isArray(values) ? values : [])
+    .slice(0, MAX_MASK_ITEMS)
+    .map((button) => ({
+      label: clip(typeof button === 'object' ? button?.label : button, MAX_LABEL),
+      colour: colourOf(button?.colour),
+      ...(enabled ? { enabled: button?.enabled !== false } : {}),
+    }))
+    .filter((button) => button.label);
+}
+
 // An opened view: an open dialog first (the companion cancels it), then what the view offers.
 function interpretMask(data, screen, mode) {
   const dialog = data.dialog && typeof data.dialog === 'object' ? data.dialog : {};
@@ -680,10 +735,71 @@ function interpretMask(data, screen, mode) {
     kind: MASK_KINDS.includes(data.kind) ? data.kind : 'other',
     criteria,
     buttons: labels(data.buttons),
+    // The same buttons with the colour seen (null: none named or unknown); the catalog keeps labels.
+    buttonColours: buttonColours(data.buttons),
     columns: labels(data.columns),
     close: pointFromModel(data.close, screen, mode),
     features: labels(data.features, MAX_FEATURES),
     summary: clip(data.summary, 500),
+  };
+}
+
+// One value as read: text, not longer than a cell.
+function cellText(value) {
+  if (value === null || value === undefined) return '';
+  return String(typeof value === 'object' ? (value.value ?? '') : value).slice(0, MAX_CELL);
+}
+
+function readTable(table, screen, mode) {
+  if (!table || typeof table !== 'object') return null;
+  const columns = labels(table.columns, MAX_READ_COLUMNS);
+  const rows = (Array.isArray(table.rows) ? table.rows : [])
+    .slice(0, MAX_READ_ROWS)
+    .map((row, index) => {
+      const raw = Array.isArray(row) ? row : row?.cells;
+      const cells = (Array.isArray(raw) ? raw : []).slice(0, MAX_READ_COLUMNS).map(cellText);
+      return {
+        index,
+        cells,
+        // A row read with more or fewer cells than there are columns cannot be matched safely.
+        ...(columns.length && cells.length !== columns.length ? { misaligned: true } : {}),
+        point: pointFromModel(row?.point, screen, mode),
+      };
+    })
+    .filter((row) => row.cells.length);
+  const selected =
+    Number.isInteger(table.selected) && table.selected < rows.length ? table.selected : null;
+  return { columns, rows, moreBelow: table.moreBelow === true, selected };
+}
+
+// What a view shows, value by value; the place of each value (field label, column and row) is
+// its provenance. Nothing here is an instruction to the companion.
+function interpretValues(data, screen, mode) {
+  const dialog = data.dialog && typeof data.dialog === 'object' ? data.dialog : {};
+  const fields = (Array.isArray(data.fields) ? data.fields : [])
+    .slice(0, MAX_READ_FIELDS)
+    .map((field) => ({
+      label: clip(field?.label, MAX_LABEL),
+      value: cellText(field?.value),
+      ...(field?.unsure === true ? { unsure: true } : {}),
+    }))
+    .filter((field) => field.label);
+  const table = readTable(data.table, screen, mode);
+  if (table && data.cut) table.moreBelow = true;
+  const buttons = buttonColours(data.buttons, { enabled: true });
+  return {
+    ok: true,
+    dialog: {
+      open: dialog.open === true,
+      text: clip(dialog.text, 500),
+      cancel: pointFromModel(dialog.cancel, screen, mode),
+    },
+    title: clip(data.title, MAX_LABEL),
+    message: clip(data.message, 300) || null,
+    fields,
+    table,
+    buttons,
+    ...(data.cut ? { cut: true } : {}),
   };
 }
 
@@ -712,6 +828,7 @@ function interpretLocate(data, screen, mode) {
     ambiguous: Boolean(data.ambiguous),
     label: clip(data.label, MAX_LABEL),
     kind: clip(data.kind, 20) || 'other',
+    colour: colourOf(data.colour),
     point,
   };
 }
@@ -768,8 +885,43 @@ function cutMenu(raw) {
   return entries.length ? { menuOpen: true, entries, cut: true } : null;
 }
 
+// The strings of a JSON array under key, if that array was written completely.
+function stringArray(text, key) {
+  const at = text.indexOf(`"${key}"`);
+  const start = at < 0 ? -1 : text.indexOf('[', at);
+  if (start < 0) return [];
+  let i = start + 1;
+  while (i < text.length && text[i] !== ']') i = text[i] === '"' ? skipString(text, i) : i + 1;
+  const list = i < text.length ? tryJson(text.slice(start, i + 1)) : null;
+  return Array.isArray(list) ? list : [];
+}
+
+// A read of values cut off (the model ran out of tokens): the title, the fields and rows written
+// completely. The list counts as going on; buttons after the cut are unknown.
+function cutValues(raw) {
+  const text = String(raw || '');
+  const title = /"title"\s*:\s*("(?:[^"\\]|\\.)*")/u.exec(text);
+  const listAt = (key) => {
+    const at = text.indexOf(`"${key}"`);
+    return at < 0 ? -1 : text.indexOf('[', at);
+  };
+  const fieldsAt = listAt('fields');
+  const rowsAt = listAt('rows');
+  const fields = fieldsAt < 0 ? [] : completeObjects(text, fieldsAt);
+  const rows = rowsAt < 0 ? [] : completeObjects(text, rowsAt);
+  if (!fields.length && !rows.length) return null;
+  return {
+    title: title ? tryJson(title[1]) : null,
+    fields,
+    table: rowsAt < 0 ? null : { columns: stringArray(text, 'columns'), rows },
+    cut: true,
+  };
+}
+
+const CUT_SALVAGE = { menu_entries: cutMenu, read_values: cutValues };
+
 function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
-  const data = parseModelJson(raw) ?? (task === 'menu_entries' ? cutMenu(raw) : null);
+  const data = parseModelJson(raw) ?? CUT_SALVAGE[task]?.(raw) ?? null;
   if (!data || typeof data !== 'object') {
     return { ok: false, error: 'model_output_unreadable' };
   }
@@ -778,6 +930,7 @@ function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
   if (task === 'fill_fields') return interpretFields(data, screen, mode, request);
   if (task === 'menu_entries') return interpretMenu(data, screen, mode);
   if (task === 'describe_mask') return interpretMask(data, screen, mode);
+  if (task === 'read_values') return interpretValues(data, screen, mode);
   if (task === 'instruct') return interpretInstruct(data);
   if (task === 'capture_state') return interpretState(data, request);
   if (task === 'verify') {
@@ -789,6 +942,7 @@ function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
       ok: true,
       label: clip(data.label, MAX_LABEL),
       kind: clip(data.kind, 20) || 'other',
+      colour: colourOf(data.colour),
       description: clip(data.description, 300),
       effect,
     };
@@ -809,6 +963,7 @@ function interpret(task, raw, screen, mode = coordinateMode(), request = {}) {
 
 module.exports = {
   ACTION_TYPES,
+  COLOURS,
   EFFECTS,
   INPUT_KINDS,
   MASK_KINDS,
