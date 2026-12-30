@@ -13,6 +13,31 @@
 - Die Freigabe nennt die drei Durchläufe (`learnedFrom`) und übernimmt die Pausen des letzten.
 - Bestehende Freigaben bleiben für ihre Bausteinversionen gültig. Die Kennzeichnung „nur lesend“
   ist davon unabhängig.
+## Unreleased — Companion: Menü lesen, wenn eine Nachbargruppe aufgeklappt ist
+
+- Beim Lesen eines Anwendungsmenüs (`menu_entries`) hängt `menuOpen` nicht mehr vom genannten
+  Pfad ab. Ist das Menü zu sehen, aber anders aufgeklappt als erwartet, bleibt es offen, und
+  die Einträge der Ebene werden genannt. Bisher kam direkt nach dem Aufklappen einer Gruppe
+  manchmal „Menü nicht offen“ zurück, obwohl es zu sehen war. Der Companion fand die Gruppe dann
+  nicht.
+- Ein Eintrag mit eigenem Auf- oder Zuklappzeichen auf dem Einzug der Gruppen bleibt eine Gruppe,
+  auch wenn gerade eine Nachbargruppe aufgeklappt ist. Bisher wurde er dann manchmal als Eintrag
+  gelesen, der eine Ansicht öffnet.
+## Unreleased — Companion-Katalog: gelernte Suchen einer Ansicht
+
+- Eine Ansicht im Anwendungskatalog merkt sich, wie sie sich durchsuchen lässt (`mask.searchBy`
+  in `POST /api/companion/catalog/openings`). Gespeichert wird je Suche:
+  - die Art der Kennung (etwa MaLo oder MeLo),
+  - das Suchfeld,
+  - die Schaltfläche und ihre Farbe,
+  - die Ergebnisspalten,
+  - ob die Suche etwas gefunden hat.
+- Je Kennungsart und Feld zählt die neueste Suche; eine Ansicht hält höchstens zehn. Der Katalog
+  zeigt sie mit (`searchBy` in den Ansichten).
+- Gesuchte Werte gelangen nie in den Katalog. Der Katalog gehört zur Verbindung, und alle Personen
+  des Mandanten sehen ihn. Nur die beschriebenen Beschriftungen werden übernommen, weitere Felder
+  fallen weg. Ein Eintrag mit einer Ziffernfolge ab sechs Stellen sieht nach einem Kennungswert aus
+  und wird verworfen. Was eine Suche gefunden hat, gehört zum Fall bzw. zum Rechercheauftrag.
 
 ## Unreleased — Companion: Werte einer Ansicht auslesen, Farbe von Schaltflächen
 

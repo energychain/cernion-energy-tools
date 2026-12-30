@@ -8963,6 +8963,46 @@
                       },
                       "summary": {
                         "type": "string"
+                      },
+                      "searchBy": {
+                        "type": "array",
+                        "description": "Searches learned on this view: which field and button found an identifier kind. Labels only; the searched values belong to the case, not the catalog.",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "idKind",
+                            "field"
+                          ],
+                          "properties": {
+                            "idKind": {
+                              "type": "string",
+                              "example": "MaLo"
+                            },
+                            "field": {
+                              "type": "string"
+                            },
+                            "button": {
+                              "type": "string"
+                            },
+                            "buttonColour": {
+                              "type": "string",
+                              "example": "blue"
+                            },
+                            "resultColumns": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "worked": {
+                              "type": "boolean"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        }
                       }
                     }
                   }
