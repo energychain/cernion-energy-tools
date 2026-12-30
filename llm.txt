@@ -246,12 +246,12 @@ Agents resolving capabilities/recipes/operations do not need to read past this p
 - `tests/vdmi-blueprint-pack-seeds.test.js` — 15 new tests for #591 covering the MaKo/M2C Resolution Value Review seed: catalog lookup/list registration, the six `source_hint_only` read-model references and `metadata_only` command hints, full validator coverage (required roles/evidence/data classes/forbidden actions), qualitative-only Resolution Value framing with positive missing-evidence follow-ups, the explicit HITL boundary/no-call guard, non-executing workbench-clarification-item mapping for `ROLE_MAKO_OWNER`, the exact four-row canonical matrix (roles, gate outcomes, pending downstream sync) via `buildDemoProcessMatrixSync`/`buildLandingRegistryDraftFromBlueprintSeed`, and five negative cases (missing required evidence key, non-role matrix cell, wrong `roleLegend.M`, an executable command hint, and a missing forbidden/consequential-action guard). Full suite: `tests/vdmi-blueprint-pack-seeds.test.js` — 1 suite / 87 tests pass.
 
 ## Source File Hashes
-- CHANGELOG.md: 80a31631328bbd48cfcc37c9836950bbf004100074169df2117fce09c417a876
+- CHANGELOG.md: 62a3c4b36293c65030c927a89c95848c583eed3bd4ea3d14bfa7d0dcaf6c2ce6
 - README.md: 8dd8b39a40499bc83191c6120bdb3c8a47108586cff42aa5f71de20d238e0a5a
 - docs/BACKEND_CONTEXT.md: 3e9bf1425ed08e0741b0832e8fa4df8469975642712b79c8078a3f4c66893ac8
 - src/cookbook-recipes.js: 9e48573ca263ef129bc3944a83b013cff25157e25afc703be0ada62d5af8163d
 - src/capability-catalog.js: d8c6398f801cc233ea13bf66a2ae66598896bd94787c382ee248075ec60b74c5
-- openapi-export.json: a2f5bef0a3f6a0ce61a189cde526cabc61dda1aa4eebcf5e788dcdda12cf1cab
+- openapi-export.json: 88b89176da5f8c19ea14a2214cae2d7a915558753e45f58ac0436be40cee3b2e
 
 ## OpenAPI Surface (full contract, not embedded)
 - path_count: 1284
@@ -259,4 +259,4 @@ Agents resolving capabilities/recipes/operations do not need to read past this p
 - full_spec: openapi-export.json (repo root) or GET /api/openapi.json
 
 ## Integrity
-- llm_txt_sha256: cb62ea7ef12b0c97f75f56382fdbb5edfe0d4aeab42f6e40a80a0ed934512afb
+- llm_txt_sha256: acb9080c08a6fbe4e5c39c02f2b27de9c93d3832c692551ffb614450a8823d94

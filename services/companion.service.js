@@ -271,6 +271,8 @@ const BLOCK_STEP = {
       },
     },
     note: { type: 'string', optional: true, max: 500 },
+    // A button's colour when the step was recorded; a replay that finds another colour asks.
+    colour: { type: 'enum', values: screen.COLOURS, optional: true },
   },
 };
 
@@ -708,6 +710,11 @@ module.exports = {
                         hint: {
                           type: 'object',
                           example: { x: 350, y: 160, width: 1280, height: 800 },
+                        },
+                        colour: {
+                          type: 'string',
+                          enum: screen.COLOURS,
+                          description: "a button's colour when recorded",
                         },
                       },
                     },

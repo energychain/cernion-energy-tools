@@ -7690,6 +7690,18 @@
                             "width": 1280,
                             "height": 800
                           }
+                        },
+                        "colour": {
+                          "type": "string",
+                          "enum": [
+                            "blue",
+                            "green",
+                            "yellow",
+                            "red",
+                            "grey",
+                            "other"
+                          ],
+                          "description": "a button's colour when recorded"
                         }
                       }
                     }

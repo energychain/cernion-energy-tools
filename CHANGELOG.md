@@ -16,6 +16,8 @@
   blue, green, yellow, red, grey, other). Der Companion kann damit vor jedem Klick prüfen, ob eine
   Schaltfläche nur liest. In manchen Anwendungen trennt die Farbe Lesen von Schreiben. Das Modell
   nennt nur die Farbe, entschieden wird im Companion.
+- Ein Bausteinschritt kann die Farbe der Schaltfläche beim Aufzeichnen mitführen (`colour`).
+  Findet eine spätere Ausführung dort eine andersfarbige Schaltfläche, fragt der Companion nach.
 
 ## Unreleased — Companion: Schrittprotokoll und Meldung, wenn ein Auftrag hängt
 

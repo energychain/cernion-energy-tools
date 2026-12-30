@@ -175,6 +175,23 @@ describe('companion service', () => {
     ...extra,
   });
 
+  test("a step keeps its button's colour; an unknown colour is refused", async () => {
+    const steps = [{ action: { type: 'click' }, target: 'Schaltfläche Suchen', colour: 'blue' }];
+    const created = await broker.call(
+      'companion.createBlock',
+      block({ connectionKey: 'colour-test', steps }),
+      authed()
+    );
+    expect(created.steps[0].colour).toBe('blue');
+    await expect(
+      broker.call(
+        'companion.createBlock',
+        block({ connectionKey: 'colour-test', steps: [{ ...steps[0], colour: 'purple' }] }),
+        authed()
+      )
+    ).rejects.toMatchObject({ code: 422 });
+  });
+
   test('blocks are stored per tenant with their start and end state', async () => {
     const created = await broker.call('companion.createBlock', block(), authed());
     expect(created.variables).toEqual(['zaehlpunkt']);
