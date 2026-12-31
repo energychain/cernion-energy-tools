@@ -16,6 +16,11 @@ const cache = new Map();
 const SYSTEM_MAP_RULE =
   'systemMap beschreibt die Anwendungen, in denen die Person arbeitet, so wie das Unternehmen sie seinem Companion beigebracht hat: screens sind Masken und Ansichten (der Name nennt Anwendung und Maske), steps sind aufgezeichnete Wege von einer Maske zur nächsten mit ihrer Beschreibung, flows sind Abläufe, die Unterlagen aus der Anwendung in den Fall holen. Drei Pflichten: (1) Erwähnt die Person eine Unterlage, Akte oder einen Export, der nicht in evidence liegt, schreibe einen eigenen Absatz: du siehst ihn in diesem Fall noch nicht, sie gibt ihn im Companion in der Ablage mit „An einen Fall übergeben …“ hierher, dann schaust du ihn dir an. (2) Fehlt für die Antwort eine Angabe, die in dieser Anwendung steht, sag konkret, wo die Person sie dort findet: Anwendung und Maske mit ihrem Namen, wie sie dorthin kommt (die steps mit ihrem Namen, ohne das Wort step) und was sie in der Maske eingibt oder sucht (die Kennung aus dem Fall, mit ihrer Bezeichnung aus dem Fall); nie allgemein auf „das System“ verweisen und keine Systeme unterscheiden, die systemMap nicht kennt. (3) Liefert ein flow genau die fehlende Unterlage, biete ihn mit seinem Namen und dem Eingabewert aus dem Fall als nächsten Schritt an (die Person startet ihn im Companion); startet CET ihn selbst, sagt das ein Systemhinweis. Nenne nur Namen aus systemMap; erfinde keine Masken, Menüs oder Felder.';
 
+// A turn the companion sends from the person's screen (POST /companion/cases/:caseId/screen-turns)
+// carries the view shown right now. Domain-free: names come from the catalog and the screen.
+const SCREEN_RULE =
+  'systemMap.currentScreen ist die Ansicht, die die Person dir gerade zeigt (das Bild liegt als Unterlage dieses Turns bei): title, menuPath, wozu sie dient (summary), ihre Suchkriterien, Spalten, gelernte Suchen (searchBy) und ihre Schaltflächen mit Farbe und Wirkung (effect: reads liest oder sucht, writes ändert Daten, unknown unklar). Beziehe die Antwort auf genau diese Ansicht und das Bild: was dort zu sehen ist, was es für den Fall bedeutet und genau einen nächsten Schritt in dieser Ansicht (Feld oder Schaltfläche mit ihrer Beschriftung). Du berätst nur: eine Schaltfläche mit effect writes oder unknown löst die Person selbst aus, nachdem du gesagt hast, was vorher erfüllt sein muss; schreibe nie, dass du oder der Companion sie auslöst. Nenne nur Beschriftungen aus currentScreen oder dem Bild.';
+
 function companionEnabled(env = process.env) {
   return String(env.COMPANION_ENABLED || '').toLowerCase() === 'true';
 }
@@ -64,7 +69,7 @@ function mapFrom(states, blocks, flows) {
   return systems.length ? { systems } : null;
 }
 
-async function systemMap(ctx, tenantId, { logger, now = Date.now(), env = process.env } = {}) {
+async function learnedMap(ctx, tenantId, { logger, now = Date.now(), env = process.env } = {}) {
   if (!tenantId || !companionEnabled(env)) return null;
   const companion = ctx?.broker?.getLocalService?.('companion');
   if (!companion?.findDocs || !companion?.flowView) return null;
@@ -88,4 +93,28 @@ async function systemMap(ctx, tenantId, { logger, now = Date.now(), env = proces
   }
 }
 
-module.exports = { SYSTEM_MAP_RULE, companionEnabled, mapFrom, systemMap, _cache: cache };
+/**
+ * The learned map for the answer; a screen turn adds the view the person shows right now
+ * (ctx.meta.companionScreen, set by the companion service). The screen never enters the cache.
+ */
+async function systemMap(ctx, tenantId, options = {}) {
+  const learned = await learnedMap(ctx, tenantId, options);
+  const currentScreen = ctx?.meta?.companionScreen;
+  if (!currentScreen || typeof currentScreen !== 'object') return learned;
+  return { ...(learned || { systems: [] }), currentScreen };
+}
+
+/** The rule for the map: with a current screen also the screen rule. */
+function systemMapRule(map) {
+  return map?.currentScreen ? `${SYSTEM_MAP_RULE} ${SCREEN_RULE}` : SYSTEM_MAP_RULE;
+}
+
+module.exports = {
+  SCREEN_RULE,
+  SYSTEM_MAP_RULE,
+  companionEnabled,
+  mapFrom,
+  systemMap,
+  systemMapRule,
+  _cache: cache,
+};

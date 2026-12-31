@@ -73,6 +73,7 @@
  *   nextJob         GET    /api/companion/jobs/next
  *   addJobFile      POST   /api/companion/jobs/:jobId/files
  *   finishJob       POST   /api/companion/jobs/:jobId/finish
+ *   screenTurn      POST   /api/companion/cases/:caseId/screen-turns
  *   reportJobStall  POST   /api/companion/jobs/:jobId/stalled
  */
 
@@ -150,6 +151,11 @@ function visionTimedOut(err) {
 // PouchDB find returns 25 documents unless a limit is given.
 const FIND_LIMIT = 10000;
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
+// A screen turn without a question of the person: what the view shows and the next step there.
+const SCREEN_TURN_QUESTION =
+  'Das ist der Bildschirm, den ich gerade in diesem Fall vor mir habe. Was siehst du, was bedeutet es für den Fall, und was ist der nächste Schritt?';
+// The case chat takes at most 4000 characters per message (chat-deliveries).
+const SCREEN_TURN_MIRROR_MAX = 4000;
 const MAX_STEPS = 100;
 const STEP_KINDS = Object.freeze([
   'proposed',
@@ -2738,6 +2744,108 @@ module.exports = {
       },
     },
 
+    screenTurn: {
+      rest: 'POST /cases/:caseId/screen-turns',
+      params: {
+        caseId: { type: 'string', min: 1, max: 120 },
+        connectionKey: CONNECTION_KEY,
+        image: {
+          type: 'object',
+          props: {
+            mimeType: { type: 'enum', values: ['image/png', 'image/jpeg', 'image/webp'] },
+            contentBase64: { type: 'string', min: 16, max: MAX_IMAGE_BASE64 },
+          },
+        },
+        question: { type: 'string', optional: true, max: 2000, trim: true },
+        screen: {
+          type: 'object',
+          optional: true,
+          props: {
+            maskTitle: { ...CATALOG_LABEL, optional: true },
+            menuPath: { ...CATALOG_PATH, optional: true },
+            buttons: {
+              type: 'array',
+              optional: true,
+              max: 30,
+              items: {
+                type: 'object',
+                props: {
+                  label: CATALOG_LABEL,
+                  colour: { type: 'enum', values: screen.COLOURS, optional: true },
+                  effect: { type: 'enum', values: catalog.SCREEN_EFFECTS, optional: true },
+                },
+              },
+            },
+          },
+        },
+        requestId: { type: 'uuid', optional: true },
+      },
+      openapi: {
+        summary: 'Send the screen the person shows right now as a turn into one of their cases',
+        description:
+          'The picture of the connected application and, optionally, the question about it and what the companion recognised (view title, menu path, buttons with colour and effect: reads, writes or unknown, as the companion judged them for this application) go into the case as one turn: the picture is stored as an original of the tenant and read once as a document of the turn; the view as the catalog knows it (title, route, purpose, search criteria, columns, learned searches, buttons; labels only, no values) is given to the answer, which refers to this view and names exactly one next step there. CET only advises: a writing step is triggered by the person. The turn runs in a conversation of its own for the case; the answer comes back in the response and is mirrored into the case chat. Needs a token with an energy role of the person.',
+        tags: [OPENAPI_TAG],
+        parameters: [{ name: 'caseId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['connectionKey', 'image'],
+                properties: {
+                  connectionKey: { type: 'string' },
+                  image: {
+                    type: 'object',
+                    required: ['mimeType', 'contentBase64'],
+                    properties: {
+                      mimeType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
+                      contentBase64: { type: 'string' },
+                    },
+                  },
+                  question: { type: 'string', maxLength: 2000 },
+                  screen: {
+                    type: 'object',
+                    properties: {
+                      maskTitle: { type: 'string' },
+                      menuPath: { type: 'array', items: { type: 'string' } },
+                      buttons: {
+                        type: 'array',
+                        maxItems: 30,
+                        items: {
+                          type: 'object',
+                          required: ['label'],
+                          properties: {
+                            label: { type: 'string' },
+                            colour: { type: 'string', enum: screen.COLOURS },
+                            effect: { type: 'string', enum: catalog.SCREEN_EFFECTS },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  requestId: { type: 'string', format: 'uuid' },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const p = casePrincipal(ctx);
+        // The turn acts as the person in the case store: only a token with their energy role.
+        const roles = [...p.roles, ...(ctx.meta?.apiToken?.roles || [])];
+        if (!roles.some((role) => /^ROLE_[A-Z_]+$/u.test(String(role).toUpperCase())))
+          throw new MoleculerClientError(
+            'A screen turn needs a token with an energy role of the person.',
+            403,
+            'ROLE_REQUIRED'
+          );
+        await this.ownCase(p, ctx.params.caseId);
+        return this.runScreenTurn(ctx, p);
+      },
+    },
+
     finishJob: {
       rest: 'POST /jobs/:jobId/finish',
       params: {
@@ -3028,6 +3136,74 @@ module.exports = {
         this.logger.warn(`Companion job file not attached: ${err.type || err.message}`);
         return { ...base, accepted: false, reason: jobs.refusalText(err) };
       }
+    },
+
+    // A screen turn (POST /cases/:caseId/screen-turns): the picture into the tenant's originals,
+    // the turn in the case's own companion conversation, the answer mirrored into the case chat.
+    async runScreenTurn(ctx, p) {
+      const { caseId, connectionKey, image } = ctx.params;
+      const files = this.broker.getLocalService('files');
+      if (!files || !this.broker.getLocalService('workbench'))
+        throw new MoleculerClientError('Case store unavailable.', 503, 'CASES_UNAVAILABLE');
+      const wanted = ctx.params.screen || {};
+      const mask = wanted.maskTitle
+        ? await this.catalogDoc(catalog.maskId(p.tenantId, connectionKey, wanted.maskTitle))
+        : null;
+      const view = catalog.screenView(mask, wanted);
+      const [caseRef, delivery] = await Promise.all([
+        this.caseRefOf(p.tenantId, caseId),
+        this.caseDelivery(p.tenantId, caseId),
+      ]);
+      const extension = image.mimeType.split('/')[1].replace('jpeg', 'jpg');
+      const name = `Bildschirm${view ? ` ${view.title}` : ''}.${extension}`.slice(0, 200);
+      // Stored only: the turn reads it once through its file reference (one vision call).
+      const ref = await files.storeFile(ctx, p, {
+        name,
+        mimeType: image.mimeType,
+        contentBase64: image.contentBase64,
+        channel: 'api',
+        sourceRef: 'companion:screen',
+      });
+      const conversationId = `companion:${caseId}`;
+      await ctx.call('workbench.conversations.linkCase', {
+        client: 'api',
+        conversationId,
+        caseId,
+        overwrite: true,
+      });
+      const question = ctx.params.question || SCREEN_TURN_QUESTION;
+      const result = await ctx.call(
+        'workbench.chat',
+        {
+          channel: 'api',
+          client: 'api',
+          conversationId,
+          message: question,
+          fileRefs: [
+            { fileId: ref.fileId, hash: ref.hash, name, mimeType: image.mimeType, size: ref.size },
+          ],
+          ...(ctx.params.requestId ? { requestId: ctx.params.requestId } : {}),
+        },
+        { meta: { ...ctx.meta, companionScreen: view || null } }
+      );
+      const answer = require('../src/workbench-intent-router').renderWorkbenchResponse(
+        result,
+        'decision_support'
+      );
+      const where = view ? `Zum Bildschirm „${view.title}“` : 'Zum gezeigten Bildschirm';
+      const mirrored = await this.deliverToCase(
+        { tenantId: p.tenantId, principal: { actorId: p.actorId }, delivery },
+        `${where}: ${question}\n\n${answer}`.slice(0, SCREEN_TURN_MIRROR_MAX),
+        `companion-screen:${ctx.params.requestId || crypto.randomUUID()}`
+      );
+      return {
+        caseId,
+        caseRef,
+        answer,
+        screen: view ? { title: view.title, known: view.known } : null,
+        file: { name, fileId: ref.fileId },
+        mirrored,
+      };
     },
 
     // Ends a job: drops its values, tells the case chat and announces the end.

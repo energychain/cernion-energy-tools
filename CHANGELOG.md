@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — Companion: der gezeigte Bildschirm als Turn im Fall
+
+- Der Companion kann den Bildschirm, den die Person gerade vor sich hat, als Turn in einen ihrer
+  Fälle geben (`POST /api/companion/cases/:caseId/screen-turns`): das Bild, auf Wunsch ihre Frage
+  dazu und was der Companion erkannt hat (Titel der Ansicht, Menüweg, Schaltflächen mit Farbe und
+  Wirkung). CET antwortet wie im Fall-Chat und bezieht die Antwort auf genau diese Ansicht: was dort
+  zu sehen ist, was es für den Fall bedeutet und genau einen nächsten Schritt in der Ansicht.
+- Die Antwort kennt die Ansicht so, wie der Katalog sie gelernt hat: Zweck, Menüweg,
+  Suchkriterien, Spalten, gelernte Suchen und Schaltflächen – nur Beschriftungen, keine Werte; eine
+  Beschriftung mit einer längeren Ziffernfolge wird weggelassen. Ob eine Schaltfläche Daten ändert,
+  beurteilt der Companion für die Anwendung; CET deutet keine Farben.
+- CET berät nur: eine schreibende oder unklare Schaltfläche löst die Person selbst aus.
+- Das Bild wird als Original des Mandanten abgelegt und im Turn einmal gelesen. Der Turn läuft in
+  einem eigenen Gespräch des Falls; die Antwort kommt in der Rückmeldung zurück und erscheint
+  zusätzlich im Fall-Chat (gekürzt auf 4000 Zeichen).
+- Nur mit einem Token, das eine Fachrolle der Person trägt (sonst 403 `ROLE_REQUIRED`), und nur
+  für eigene Fälle. Wirkt nur mit aktivem Companion (`COMPANION_ENABLED`).
+
 ## Unreleased — Companion: Ein Ablauf lernt in drei Durchläufen ohne Korrektur
 
 - Ein neuer Ablauf läuft erst dann selbst, wenn die Person ihn dreimal hintereinander von Hand
