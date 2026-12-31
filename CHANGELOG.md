@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Erster Chat-Turn nach einem Deploy ohne Vollscan der Ereignisse
+
+- Der erste Chat-Turn nach einem Neustart wartete bis zu 2 s darauf, dass der vorhandene
+  Ereignis-Index neu angelegt wird; dauerte das länger, las er den ganzen Ereignisspeicher
+  (ein erster Turn eines neuen Falls: 118 s von 172 s). Ein Chat-Turn schlägt jetzt wie eine
+  lesende Anfrage zuerst nach, ob der Index schon besteht, und nutzt ihn sofort. Nur ein
+  fehlender Index wird im Hintergrund gebaut; bis dahin gilt wie bisher der Scan.
+
 ## Unreleased — Companion-Ablauf auch ohne offenen Fall
 
 - Eine Bitte in einem Gespräch ohne Fall, die genau das braucht, was ein freigegebener Companion-Ablauf liefert (etwa „hol mir die Anschlussakte zur MaLo …“), startet den Ablauf jetzt auch dann. Vorher hielt CET sie für eine Wissensfrage, eröffnete keinen Fall und startete deshalb nichts. Jetzt entscheidet das Modell schon vor der Fallanlage, ob ein Ablauf gebraucht wird. Wenn ja, eröffnet CET einen Fall und startet den Ablauf darin.

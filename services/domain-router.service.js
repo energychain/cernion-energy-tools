@@ -413,10 +413,23 @@ module.exports = {
     async eventsForCases(caseIds = [], { buildIndex = false } = {}) {
       const ids = [...new Set(caseIds.filter(Boolean))];
       if (!ids.length) return [];
-      // The index is built in the background, started by a chat turn (never by a read-only
+      // An index that exists from before a restart is looked up (read-only) first, by a chat turn
+      // as well: waiting on its re-creation could exceed the turn's short wait, and the fallback
+      // scan of the whole event store then cost a first turn after a deploy 118 s.
+      if (!this.eventsByCaseReady) {
+        this.eventsByCaseLookup ||= this.eventsDb
+          .getIndexes()
+          .then(({ indexes }) => {
+            if (indexes.some((index) => index.ddoc === `_design/${EVENT_INDEX}`))
+              this.eventsByCaseReady = true;
+          })
+          .catch(() => null);
+        await this.eventsByCaseLookup;
+      }
+      // A missing index is built in the background, started by a chat turn (never by a read-only
       // request): its first build over a large event store must not delay a turn. Until it is
       // ready, the events are read by a scan.
-      if (buildIndex && !this.eventsByCaseIndex)
+      if (buildIndex && !this.eventsByCaseReady && !this.eventsByCaseIndex)
         this.eventsByCaseIndex = this.eventsDb
           .createIndex({ index: { fields: EVENT_INDEX_FIELDS, ddoc: EVENT_INDEX } })
           .then(() =>
@@ -430,19 +443,7 @@ module.exports = {
             this.eventsByCaseReady = true;
           })
           .catch((e) => this.logger.warn('Event index unavailable; scanning instead', e.message));
-      // A read-only request uses an index that already exists (looked up, never created).
-      if (!buildIndex && !this.eventsByCaseReady) {
-        this.eventsByCaseLookup ||= this.eventsDb
-          .getIndexes()
-          .then(({ indexes }) => {
-            if (indexes.some((index) => index.ddoc === `_design/${EVENT_INDEX}`))
-              this.eventsByCaseReady = true;
-          })
-          .catch(() => null);
-        await this.eventsByCaseLookup;
-      }
-      // An index that already exists (built before a restart) is ready within milliseconds; only
-      // a first build falls back to the scan.
+      // Only a first build falls back to the scan, after a short wait.
       if (buildIndex && !this.eventsByCaseReady)
         await Promise.race([
           this.eventsByCaseIndex,
