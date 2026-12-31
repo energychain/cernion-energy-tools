@@ -1456,7 +1456,7 @@ function dueReplyDraft(situation, previousDraft = '', { workCase = false } = {})
   );
 }
 
-// A reply to an outside party keeps the structured path even when no draft is due yet: only there
+// A reply to someone outside the organisation keeps the structured path even when no draft is due yet: only there
 // is a letter written as a draft and checked by the disclosure review before anyone reads it.
 function externalReply(situation) {
   return situation?.outputKind === 'correspondence' || Boolean(situation?.disclosure?.external);
