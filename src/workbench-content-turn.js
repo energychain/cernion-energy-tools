@@ -2242,6 +2242,11 @@ async function runContentTurn(
             : null,
           skills: restricted ? [] : turnSkills.skills,
           systemMap: restricted ? null : await systemMapJob,
+          // The fixed short form when this turn shows a screen (companion or pasted image).
+          screenShown: require('./workbench-screen-answer').screenShown({
+            systemMap: restricted ? null : await systemMapJob,
+            documents: envelope.documents,
+          }),
           logger: service.logger,
         });
     if (!documentResult)

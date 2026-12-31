@@ -1653,6 +1653,7 @@ function answerPrompt(
       'Keine Fragen in claims. Rückfragen nur außerhalb, höchstens eine natürliche Frage mit Optionen, bei decisive, blocking, Zweckunklarheit oder entscheidender Mehrdeutigkeit; beantwortete Fragen nicht wiederholen. Ergebnisentscheidende offene Angaben (decisive=true, answered!=true) niemals annehmen. Gib höchstens eine ausdrücklich bedingte Kurzeinschätzung; die priorisierten Fragen rendert das System zuerst. Annahmen nur zu nicht entscheidenden Punkten. Keine spekulierten Ursachen, Fristen, Fachcodes oder Arbeitsstände. Quellen rendert das System einmal am Ende.',
       // The person's applications (systemMap) decide where a missing fact is found.
       ...(value.systemMapRule ? [value.systemMapRule] : []),
+      ...(value.screenAnswerRule ? [value.screenAnswerRule] : []),
     ].join('\n'),
     conversationInstruction: conversationMode
       ? 'Gesprächshilfe: kurze bedingte Antwort für das aktuelle Gegenüber in interpretation, keine Imperativ-Schritte, keine getarnten Rückfragen. nextSteps, assumptions und draft müssen [] bleiben. Die eine natürliche Rückfrage rendert das System aus missingInformation. Nur Fragen nach tatsächlich entscheidenden Fakten, nicht nach schon beantworteten Punkten. Nicht bekannte entscheidende Angaben nicht annehmen. Dimensionsfehler gezielt klären; Energie ist keine Leistung.'
@@ -1723,6 +1724,7 @@ async function generateAnswerResult({
   caseView = null,
   skills = [],
   systemMap = null,
+  screenShown = false,
   llmTimeoutMs = 0,
 }) {
   const options = {
@@ -1799,6 +1801,10 @@ async function generateAnswerResult({
         // The person's applications as the companion knows them (where a missing fact is found).
         ...(systemMap
           ? { systemMap, systemMapRule: require('./workbench-system-map').systemMapRule(systemMap) }
+          : {}),
+        // A shown screen (companion or pasted image) gets the fixed short answer form (F2).
+        ...(screenShown
+          ? { screenAnswerRule: require('./workbench-screen-answer').SCREEN_ANSWER_FORM }
           : {}),
         ...(continuesWork(situation, followup) && !draftRequested
           ? { continuationRule: CONTINUATION_RULE }
@@ -2364,6 +2370,7 @@ async function answer({
   caseView = null,
   skills = [],
   systemMap = null,
+  screenShown = false,
   logger,
   llmTimeoutMs = 0,
 }) {
@@ -2674,6 +2681,7 @@ async function answer({
       caseView,
       skills,
       systemMap,
+      screenShown,
       llmTimeoutMs,
     });
     result = parsed;
