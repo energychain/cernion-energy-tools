@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Companion: feste Antwortform für den gezeigten Bildschirm
+
+- Antwortet CET auf einen Bildschirm, den der Companion in den Fall gibt, folgt die Antwort immer
+  derselben kurzen Form (zusammen höchstens 120 Wörter): Befund aus der Ansicht, Einordnung als
+  Arbeitshypothese mit ausdrücklicher Sicherheit, genau ein nächster Schritt mit dem Weg in der
+  Ansicht und – falls nötig – was jetzt noch nicht angefasst wird.
+- Zeigt eine Suche keine Treffer, schlägt CET zuerst eine Gegenprobe mit einem bekannten Objekt vor
+  und verdächtigt Filter und Statusvorauswahl, bevor es „nicht vorhanden“ annimmt.
+- Ist der nächste Schritt ein schreibender, nennt CET die Go-Kriterien mit ✅/❌. Nur wenn alle
+  erfüllt sind, sagt es „Aus meiner Sicht erfüllt – du kannst … auslösen“ und gleich dazu, woran die
+  Person danach prüft, dass es gewirkt hat. Die Entscheidung bleibt bei der Person.
+
 ## Unreleased — Companion: der gezeigte Bildschirm als Turn im Fall
 
 - Der Companion kann den Bildschirm, den die Person gerade vor sich hat, als Turn in einen ihrer

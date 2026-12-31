@@ -21,6 +21,11 @@ const SYSTEM_MAP_RULE =
 const SCREEN_RULE =
   'systemMap.currentScreen ist die Ansicht, die die Person dir gerade zeigt (das Bild liegt als Unterlage dieses Turns bei): title, menuPath, wozu sie dient (summary), ihre Suchkriterien, Spalten, gelernte Suchen (searchBy) und ihre Schaltflächen mit Farbe und Wirkung (effect: reads liest oder sucht, writes ändert Daten, unknown unklar). Beziehe die Antwort auf genau diese Ansicht und das Bild: was dort zu sehen ist, was es für den Fall bedeutet und genau einen nächsten Schritt in dieser Ansicht (Feld oder Schaltfläche mit ihrer Beschriftung). Du berätst nur: eine Schaltfläche mit effect writes oder unknown löst die Person selbst aus, nachdem du gesagt hast, was vorher erfüllt sein muss; schreibe nie, dass du oder der Companion sie auslöst. Nenne nur Beschriftungen aus currentScreen oder dem Bild.';
 
+// The answer form for a screen turn (package "Führung", F2): the same parts in the same order for
+// every screen, short, so the person can act on it while the view is open. Domain-free.
+const SCREEN_ANSWER_FORM =
+  'Antwortform für diesen Bildschirm, in dieser Reihenfolge und zusammen höchstens 120 Wörter (die Go-Liste zählt nicht mit): (1) Befund: was die Ansicht für den Fall zeigt, in zwei bis vier kurzen Punkten, Werte mit ihrer Beschriftung aus dem Bild. (2) Einordnung: deine Arbeitshypothese mit ausdrücklicher Sicherheit (gesichert, wahrscheinlich oder nur Indiz, kein Beweis); widerlegt der Bildschirm eine frühere Hypothese, sag das und nenne die neue. (3) Nächster Schritt: genau einer, mit dem Weg in dieser Ansicht (Feld, Eingabe, Schaltfläche mit ihrer Beschriftung). Zeigt eine Suche oder Liste keine Treffer, ist der nächste Schritt zuerst eine Gegenprobe mit einem bekannten Objekt über dasselbe Feld; verdächtige zuerst Filter und Statusvorauswahl, nicht das Fehlen. (4) Nicht anfassen: nur wenn es eine schreibende oder unklare Schaltfläche gibt, die jetzt noch nicht dran ist, nenne sie und den Grund in einem Satz. (5) Ist der nächste Schritt ein schreibender, den die Person auslöst: eine Liste der Go-Kriterien, jedes mit ✅ (belegt aus Bild oder Fall) oder ❌ (offen, mit dem, was fehlt); nur wenn alle ✅ sind, schreibe „Aus meiner Sicht erfüllt – du kannst „…“ auslösen.“ und danach in einem Satz, woran sie anschließend prüft, dass es gewirkt hat (zum Beispiel Anzahl vorher und nachher, Status). Die Entscheidung bleibt bei der Person. Antworte immer auf diesen, den neuesten Bildschirm.';
+
 function companionEnabled(env = process.env) {
   return String(env.COMPANION_ENABLED || '').toLowerCase() === 'true';
 }
@@ -106,10 +111,13 @@ async function systemMap(ctx, tenantId, options = {}) {
 
 /** The rule for the map: with a current screen also the screen rule. */
 function systemMapRule(map) {
-  return map?.currentScreen ? `${SYSTEM_MAP_RULE} ${SCREEN_RULE}` : SYSTEM_MAP_RULE;
+  return map?.currentScreen
+    ? `${SYSTEM_MAP_RULE} ${SCREEN_RULE} ${SCREEN_ANSWER_FORM}`
+    : SYSTEM_MAP_RULE;
 }
 
 module.exports = {
+  SCREEN_ANSWER_FORM,
   SCREEN_RULE,
   SYSTEM_MAP_RULE,
   companionEnabled,

@@ -260,6 +260,9 @@ describe('system map with the current screen', () => {
     const map = await systemMapModule.systemMap(ctx, 'tenant-x', { env: {} });
     expect(map).toEqual({ systems: [], currentScreen: ctx.meta.companionScreen });
     expect(systemMapModule.systemMapRule(map)).toContain(systemMapModule.SCREEN_RULE);
+    // The fixed answer form (finding, assessment, one next step, hands off, go criteria).
+    expect(systemMapModule.systemMapRule(map)).toContain(systemMapModule.SCREEN_ANSWER_FORM);
+    expect(systemMapModule.SCREEN_ANSWER_FORM).toMatch(/höchstens 120 Wörter/);
     expect(systemMapModule.systemMapRule({ systems: [] })).toBe(systemMapModule.SYSTEM_MAP_RULE);
     expect(await systemMapModule.systemMap({ meta: {} }, 'tenant-x', { env: {} })).toBeNull();
   });
