@@ -14,7 +14,7 @@ const CACHE_MS = 60 * 1000;
 const cache = new Map();
 
 const SYSTEM_MAP_RULE =
-  'systemMap beschreibt die Anwendungen, in denen die Person arbeitet, so wie das Unternehmen sie seinem Companion beigebracht hat: screens sind Masken und Ansichten (der Name nennt Anwendung und Maske), steps sind aufgezeichnete Wege von einer Maske zur nächsten mit ihrer Beschreibung, flows sind Abläufe, die Unterlagen aus der Anwendung in den Fall holen. Drei Pflichten: (1) Erwähnt die Person eine Unterlage, Akte oder einen Export, der nicht in evidence liegt, schreibe einen eigenen Absatz: du siehst ihn in diesem Fall noch nicht, sie gibt ihn im Companion in der Ablage mit „An einen Fall übergeben …“ hierher, dann schaust du ihn dir an. (2) Fehlt für die Antwort eine Angabe, die in dieser Anwendung steht, sag konkret, wo die Person sie dort findet: Anwendung und Maske mit ihrem Namen, wie sie dorthin kommt (die steps mit ihrem Namen, ohne das Wort step) und was sie in der Maske eingibt oder sucht (die Kennung aus dem Fall, mit ihrer Bezeichnung aus dem Fall); nie allgemein auf „das System“ verweisen und keine Systeme unterscheiden, die systemMap nicht kennt. (3) Liefert ein flow genau die fehlende Unterlage, biete ihn mit seinem Namen und dem Eingabewert aus dem Fall als nächsten Schritt an (die Person startet ihn im Companion); startet CET ihn selbst, sagt das ein Systemhinweis. Nenne nur Namen aus systemMap; erfinde keine Masken, Menüs oder Felder.';
+  'systemMap beschreibt die Anwendungen, in denen die Person arbeitet, so wie das Unternehmen sie seinem Companion beigebracht hat: screens sind Masken und Ansichten (der Name nennt Anwendung und Maske), steps sind aufgezeichnete Wege von einer Maske zur nächsten mit ihrer Beschreibung, flows sind Abläufe, die Unterlagen aus der Anwendung in den Fall holen. Drei Pflichten: (1) Erwähnt die Person eine Unterlage, Akte oder einen Export, der nicht in evidence liegt, schreibe einen eigenen Absatz: du siehst ihn in diesem Fall noch nicht, sie gibt ihn im Companion in der Ablage mit „An einen Fall übergeben …“ hierher, dann schaust du ihn dir an. (2) Fehlt für die Antwort eine Angabe, die in dieser Anwendung steht, sag konkret, wo die Person sie dort findet: Anwendung und Maske mit ihrem Namen, wie sie dorthin kommt (die steps mit ihrem Namen, ohne das Wort step) und was sie in der Maske eingibt oder sucht (die Kennung aus dem Fall, mit ihrer Bezeichnung aus dem Fall); nie allgemein auf „das System“ verweisen und keine Systeme unterscheiden, die systemMap nicht kennt. (3) Liefert ein flow genau die fehlende Unterlage, biete ihn mit seinem Namen und dem Eingabewert aus dem Fall als nächsten Schritt an (die Person startet ihn im Companion). Ein flow mit startedNow hat CET in diesem Turn schon gestartet: biete ihn nicht an, sag nicht, dass dir dafür ein Werkzeug fehlt, und kündige den Start nicht selbst an, das tut ein Systemhinweis unter der Antwort. Nenne nur Namen aus systemMap; erfinde keine Masken, Menüs oder Felder.';
 
 function companionEnabled(env = process.env) {
   return String(env.COMPANION_ENABLED || '').toLowerCase() === 'true';
@@ -64,6 +64,21 @@ function mapFrom(states, blocks, flows) {
   return systems.length ? { systems } : null;
 }
 
+/** The map with the flows CET started in this turn marked (startedNow); unchanged without any. */
+function withStartedFlows(map, started = []) {
+  const names = new Set((Array.isArray(started) ? started : []).map((name) => clip(name, 120)));
+  if (!map?.systems || !names.size) return map;
+  return {
+    ...map,
+    systems: map.systems.map((system) => ({
+      ...system,
+      flows: system.flows.map((flow) =>
+        names.has(flow.name) ? { ...flow, startedNow: true } : flow
+      ),
+    })),
+  };
+}
+
 async function systemMap(ctx, tenantId, { logger, now = Date.now(), env = process.env } = {}) {
   if (!tenantId || !companionEnabled(env)) return null;
   const companion = ctx?.broker?.getLocalService?.('companion');
@@ -88,4 +103,11 @@ async function systemMap(ctx, tenantId, { logger, now = Date.now(), env = proces
   }
 }
 
-module.exports = { SYSTEM_MAP_RULE, companionEnabled, mapFrom, systemMap, _cache: cache };
+module.exports = {
+  SYSTEM_MAP_RULE,
+  companionEnabled,
+  mapFrom,
+  systemMap,
+  withStartedFlows,
+  _cache: cache,
+};

@@ -149,6 +149,81 @@ describe('Workbench understands, answers with evidence, and keeps the case in th
     llm.generateText.mockReset().mockImplementation(stub.generateText);
     await broker.start();
   });
+  test('a first message without a case that needs an approved flow opens a case and queues it there', async () => {
+    const jobs = [];
+    broker.createService({
+      name: 'companion',
+      actions: {
+        createJob(ctx) {
+          jobs.push(ctx.params);
+          return { created: true, job: { id: 'job-1' }, companionConnected: true };
+        },
+      },
+      methods: {
+        async automatableFlows() {
+          return [
+            {
+              id: 'flow-1',
+              name: 'Anschlussakte',
+              description: 'Lädt die Unterlagen einer Marktlokation herunter.',
+              inputs: ['MaLo'],
+            },
+          ];
+        },
+      },
+    });
+    await broker.waitForServices('companion');
+    const previousEnv = process.env.COMPANION_ENABLED;
+    process.env.COMPANION_ENABLED = 'true';
+    const previous = llm.generateStructured.getMockImplementation();
+    llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
+      options?.phase === 'companion_job'
+        ? {
+            run: true,
+            flowIds: ['flow-1'],
+            values: [{ input: 'MaLo', value: '99000000001' }],
+            label: 'die Anschlussakte',
+            basis: 'Hol sie bitte',
+          }
+        : previous(schema, prompt, options)
+    );
+    try {
+      // The stub reads this message as a knowledge question; the flow decision makes it case work.
+      const result = await call(
+        'Was ist in der Anschlussakte zur MaLo 99000000001 hinterlegt? Hol sie bitte.',
+        'companion-without-case'
+      );
+      expect(result.cetCaseId).toBeTruthy();
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0]).toMatchObject({
+        caseId: result.cetCaseId,
+        flowId: 'flow-1',
+        values: { MaLo: '99000000001' },
+      });
+      expect(result.responseText).toContain('Ich habe im Companion den Ablauf „Anschlussakte“');
+      // Exactly one flow decision: the case path reuses the one made before the case opened.
+      expect(
+        llm.generateStructured.mock.calls.filter(
+          ([, , options]) => options?.phase === 'companion_job'
+        )
+      ).toHaveLength(1);
+      // A knowledge question the decision declines still opens no case.
+      llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
+        options?.phase === 'companion_job'
+          ? { run: false, flowIds: [], values: [], label: '', basis: '' }
+          : previous(schema, prompt, options)
+      );
+      expect(
+        (await call('Was bedeutet Netzanmeldung?', 'companion-knowledge')).cetCaseId
+      ).toBeUndefined();
+      expect(jobs).toHaveLength(1);
+    } finally {
+      llm.generateStructured.mockImplementation(previous);
+      if (previousEnv === undefined) delete process.env.COMPANION_ENABLED;
+      else process.env.COMPANION_ENABLED = previousEnv;
+    }
+  });
+
   test('phaseTimes include the failed answer and its schema repair', async () => {
     llm.generateText
       .mockImplementationOnce(async () => {
