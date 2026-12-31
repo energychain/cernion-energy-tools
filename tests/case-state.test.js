@@ -2088,6 +2088,33 @@ describe('an ordered structure gets no appended method blocks (practice run 2026
     expect(await appendCaseSections('Antwort', state, {})).toContain('### Wert der Klärung');
     expect(await appendCaseSections('Antwort', state, { ordered: true })).toBe('Antwort');
   });
+
+  test('in the turn that opens a case the block goes to the notes after the answer', async () => {
+    const state = {
+      ...createCaseState(),
+      turn: 1,
+      resolution: { changedAt: 1, ifClarified: 'A', ifNotClarified: 'B', measuredBy: 'C' },
+    };
+    const deferred = [];
+    expect(await appendCaseSections('Antwort', state, { deferred })).toBe('Antwort');
+    const { caseNotesBlock } = require('../src/workbench-chat-presentation');
+    expect(caseNotesBlock([...deferred, 'Fall F-7'])).toBe(
+      'Zum Fall:\n- Wert der Klärung: Mit Klärung: A; Ohne Klärung: B; Bemisst sich an: C\n- Fall F-7'
+    );
+  });
+});
+
+describe('notes about a case opened in this turn (V1 M2b)', () => {
+  const { caseNotesBlock, compactNote } = require('../src/workbench-chat-presentation');
+  test('each note is one line; empty and repeated notes are dropped', () => {
+    expect(compactNote('Die Zuständigkeit ist offen;\nich habe die Triage übergeben.')).toBe(
+      'Die Zuständigkeit ist offen; ich habe die Triage übergeben.'
+    );
+    expect(caseNotesBlock(['', 'Genutzter Skill: x v1', 'Genutzter Skill: x v1'])).toBe(
+      'Zum Fall:\n- Genutzter Skill: x v1'
+    );
+    expect(caseNotesBlock([])).toBe('');
+  });
 });
 
 describe('the review applies targeted replacements without a full revision (BM-001 on 076c5332)', () => {
