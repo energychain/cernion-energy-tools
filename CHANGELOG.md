@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Fallstart: Antwort zuerst, Hinweise zum Fall kompakt danach
+
+- Eröffnet ein Turn einen neuen Fall, folgen die Hinweise zum Fall nicht mehr als eigene Absätze in der Antwort, sondern gesammelt in einem kurzen Block „Zum Fall:“ am Ende – je Hinweis eine Zeile: vorgeschlagene Wiedervorlage, Wert der Klärung, Übergabe zur Triage, genutzte Skills, Frage nach einem vergleichbaren Vorgang und die Fallreferenz. Die Antwort selbst bleibt Lage und nächster Schritt.
+- In späteren Turns und bei einer Ausgabe, die die Person bestellt hat, bleibt die bisherige Darstellung.
 ## Unreleased — Companion: verlassene Durchläufe
 
 - Ein laufender Ablaufdurchlauf, der Schritte protokolliert hat und dann 30 Minuten still bleibt,

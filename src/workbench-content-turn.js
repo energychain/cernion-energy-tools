@@ -2091,6 +2091,11 @@ async function runContentTurn(
     conversationId: envelope.conversationId || null,
   });
   const answerStarted = performance.now();
+  // In the turn that opens a case the notes about the case (review day, value of clarification,
+  // triage, skills followed, a comparable case, the case reference) follow the answer as one
+  // compact block, so the answer is the situation and the next step (V1 M2b). An output the
+  // person ordered keeps its own layout.
+  const caseNotes = operation === 'classify' && !situation.requestedOutput?.requested ? [] : null;
   let loopAdmission = null;
   if (loopJob !== null) {
     // Planned lookups ran next to the case-state update (latency, AP7); their hits pass the same
@@ -2286,6 +2291,7 @@ async function runContentTurn(
     }
     const reviewStarted = performance.now();
     reply = await workbenchCaseState.reviewTurnReply(reply, caseState, {
+      deferred: caseNotes,
       tenantId: p.tenantId,
       logger: service.logger,
       unsourced,
@@ -2334,7 +2340,8 @@ async function runContentTurn(
     );
     if (knowledgeNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${knowledgeNote}` };
-    if (triage.note && reply?.responseText)
+    if (triage.note && caseNotes) caseNotes.push(triage.note);
+    else if (triage.note && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${triage.note}` };
     if (decision.note && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${decision.note}` };
@@ -2411,13 +2418,17 @@ async function runContentTurn(
     const skillNote = require('./workbench-communication').attachedOnly(situation)
       ? ''
       : workbenchSkills.attributionNote(turnSkills.skills);
-    if (skillNote && reply?.responseText)
+    if (skillNote && caseNotes) caseNotes.push(skillNote);
+    else if (skillNote && reply?.responseText)
       reply = { ...reply, responseText: `${reply.responseText}\n\n${skillNote}` };
-    if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION))
-      reply = {
-        ...reply,
-        responseText: `${reply.responseText}\n\n${foreignContextGate.SUGGESTION}`,
-      };
+    if (suggestComparable && !reply.responseText.includes(foreignContextGate.SUGGESTION)) {
+      if (caseNotes) caseNotes.push(foreignContextGate.SUGGESTION);
+      else
+        reply = {
+          ...reply,
+          responseText: `${reply.responseText}\n\n${foreignContextGate.SUGGESTION}`,
+        };
+    }
   } finally {
     phaseTimes.answerMs = Math.max(1, Math.round(performance.now() - answerStarted));
   }
@@ -2507,7 +2518,7 @@ async function runContentTurn(
       choices.length
         ? `Optional passende Funktion (Nummer oder Name):\n${choices.map((choice, index) => `${index + 1}. ${choice.label}`).join('\n')}`
         : '',
-      caseNotice
+      caseNotice || caseNotes
         ? ''
         : require('./workbench-chat-presentation').caseReferenceLine({
             displayRef,
@@ -2519,6 +2530,22 @@ async function runContentTurn(
           }),
     ]
       .concat(assignment?.question || '')
+      .concat(
+        caseNotes
+          ? require('./workbench-chat-presentation').caseNotesBlock([
+              ...caseNotes,
+              caseNotice
+                ? ''
+                : require('./workbench-chat-presentation').caseReferenceLine({
+                    displayRef,
+                    opened: true,
+                    hint: firstAutoCase,
+                    register: situation.conversationPreferences?.register,
+                    omitted: situation.conversationPreferences?.caseReference === 'omit',
+                  }),
+            ])
+          : ''
+      )
       .filter(Boolean)
       .join('\n\n')
   );

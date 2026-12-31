@@ -3314,15 +3314,21 @@ async function appendCaseSections(answer, state, options = {}) {
           options.logger?.warn?.(`Case artefact failed: ${error.message}`);
           return '';
         });
+  const review = plain ? '' : require('./case-core').reviewNotice(state);
+  const resolution = options.ordered || plain ? '' : resolutionSection(state);
+  // In the turn that opens a case the review day and the value of clarification are notes about
+  // the case, not the answer: the caller collects them after the answer (options.deferred).
+  const deferred = Array.isArray(options.deferred) ? options.deferred : null;
+  if (deferred) deferred.push(review, resolution);
   const sections = [
     // Closing, a blocked closure and reopening are always reported (src/case-core.js).
     require('./case-core').lifecycleNotice(state),
     require('./case-core').meetingNotice(state),
-    plain ? '' : require('./case-core').reviewNotice(state),
+    deferred ? '' : review,
     options.envelope ? envelopeSection(state) : '',
     options.ordered || plain ? '' : routeNoteSection(state),
     artifact,
-    options.ordered || plain ? '' : resolutionSection(state),
+    deferred ? '' : resolution,
   ].filter(Boolean);
   return sections.length ? [String(answer).trimEnd(), ...sections].join('\n\n') : answer;
 }

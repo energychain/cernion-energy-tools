@@ -399,6 +399,15 @@ describe('Workbench understands, answers with evidence, and keeps the case in th
     expect(result.draftId).toBeTruthy();
     expect(result.responseText).toContain('99000000001');
     expect(result.responseText).not.toContain('[Geprüfte Angaben ergänzen]');
+    // V1 M2b: the turn opened the case, so its notes close the reply as one compact block and
+    // the answer before it carries no case reference of its own.
+    const notesAt = result.responseText.lastIndexOf('Zum Fall:');
+    expect(notesAt).toBeGreaterThan(0);
+    const noteLines = result.responseText.slice(notesAt).split('\n');
+    expect(noteLines[0]).toBe('Zum Fall:');
+    expect(noteLines.slice(1).every((line) => line.startsWith('- '))).toBe(true);
+    expect(result.responseText.slice(notesAt)).toMatch(/- Fall F-\d+/);
+    expect(result.responseText.slice(0, notesAt)).not.toMatch(/Fall F-\d+ ·|^Fall F-\d+$/mu);
     expect(send).not.toHaveBeenCalled();
   });
 
