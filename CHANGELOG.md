@@ -11,6 +11,70 @@
   den Durchlauf normal; der Auftrag bleibt geschlossen. Durchläufe ohne Schrittprotokoll (ältere
   Companion-Versionen) bleiben unberührt.
 
+## Unreleased — Companion: Ein Ablauf lernt in drei Durchläufen ohne Korrektur
+
+- Ein neuer Ablauf läuft erst dann selbst, wenn die Person ihn dreimal hintereinander von Hand
+  durchgeklickt hat, jeden Schritt bestätigt und nichts korrigiert. Danach gibt sie ihn
+  ausdrücklich frei (`POST /api/companion/flows/:id/approve`). Vorher lehnt CET die Freigabe ab
+  (409 `NOT_LEARNED`). Von selbst schaltet nichts um.
+- Der Ablauf zeigt, wie weit er ist (`learning`: Durchläufe ohne Korrektur von benötigten). Das
+  Ende eines Durchlaufs nennt den neuen Stand, das Ablaufprotokoll nennt ihn je Durchlauf. Ein
+  Durchlauf mit Abweichung, Übernahme oder Korrektur setzt den Zähler auf null, ebenso eine neue
+  Bausteinversion oder eine andere Bausteinfolge.
+- Die Freigabe nennt die drei Durchläufe (`learnedFrom`) und übernimmt die Pausen des letzten.
+- Bestehende Freigaben bleiben für ihre Bausteinversionen gültig. Die Kennzeichnung „nur lesend“
+  ist davon unabhängig.
+## Unreleased — Companion: Menü lesen, wenn eine Nachbargruppe aufgeklappt ist
+
+- Beim Lesen eines Anwendungsmenüs (`menu_entries`) hängt `menuOpen` nicht mehr vom genannten
+  Pfad ab. Ist das Menü zu sehen, aber anders aufgeklappt als erwartet, bleibt es offen, und
+  die Einträge der Ebene werden genannt. Bisher kam direkt nach dem Aufklappen einer Gruppe
+  manchmal „Menü nicht offen“ zurück, obwohl es zu sehen war. Der Companion fand die Gruppe dann
+  nicht.
+- Ein Eintrag mit eigenem Auf- oder Zuklappzeichen auf dem Einzug der Gruppen bleibt eine Gruppe,
+  auch wenn gerade eine Nachbargruppe aufgeklappt ist. Bisher wurde er dann manchmal als Eintrag
+  gelesen, der eine Ansicht öffnet.
+## Unreleased — Companion-Katalog: gelernte Suchen einer Ansicht
+
+- Eine Ansicht im Anwendungskatalog merkt sich, wie sie sich durchsuchen lässt (`mask.searchBy`
+  in `POST /api/companion/catalog/openings`). Gespeichert wird je Suche:
+  - die Art der Kennung (etwa MaLo oder MeLo),
+  - das Suchfeld,
+  - die Schaltfläche und ihre Farbe,
+  - die Ergebnisspalten,
+  - ob die Suche etwas gefunden hat.
+- Je Kennungsart und Feld zählt die neueste Suche; eine Ansicht hält höchstens zehn. Der Katalog
+  zeigt sie mit (`searchBy` in den Ansichten).
+- Gesuchte Werte gelangen nie in den Katalog. Der Katalog gehört zur Verbindung, und alle Personen
+  des Mandanten sehen ihn. Nur die beschriebenen Beschriftungen werden übernommen, weitere Felder
+  fallen weg. Ein Eintrag mit einer Ziffernfolge ab sechs Stellen sieht nach einem Kennungswert aus
+  und wird verworfen. Was eine Suche gefunden hat, gehört zum Fall bzw. zum Rechercheauftrag.
+
+## Unreleased — Companion: Werte einer Ansicht auslesen, Farbe von Schaltflächen
+
+- Neue Bildschirmaufgabe `read_values` (`POST /api/companion/screen/analyze`): Sie liest ab, was
+  eine geöffnete Ansicht zeigt, Wert für Wert. Das sind beschriftete Felder, die sichtbaren Zeilen
+  der Ergebnisliste mit ihren Spalten, eine Statusmeldung (etwa „keine Treffer“) und die
+  Schaltflächen. Jeder Wert behält seinen Platz (Feldbeschriftung bzw. Spalte und Zeile) als
+  Herkunft. Werte bleiben Text, genau wie angezeigt. Unsicher Gelesenes wird markiert statt
+  geraten. Eine Zeile, deren Zellen nicht zu den Spalten passen, ist gekennzeichnet. Mit
+  `wanted` lassen sich Felder oder Spalten nennen, die auf jeden Fall gelesen werden sollen.
+- Eine lange Liste wird in Teilen gelesen (höchstens 15 Zeilen je Aufruf, `moreBelow` sagt, ob
+  sie weitergeht). Bricht die Antwort an der Ausgabegrenze ab, zählen die vollständig
+  geschriebenen Felder und Zeilen; die Liste gilt dann als nicht zu Ende gelesen.
+- `read_values`, `locate`, `describe_point` und `describe_mask` (`buttonColours`) nennen bei Schaltflächen die Farbe (`colour`:
+  blue, green, yellow, red, grey, other). Der Companion kann damit vor jedem Klick prüfen, ob eine
+  Schaltfläche nur liest. In manchen Anwendungen trennt die Farbe Lesen von Schreiben. Das Modell
+  nennt nur die Farbe, entschieden wird im Companion.
+- Das Lesen eines Anwendungsmenüs (`menu_entries`) nennt nur noch eine Ebene. Unter einer Gruppe
+  sind das die Gruppe selbst und ihre direkten Einträge, oben nur die oberste Ebene. Bisher
+  kamen auch alle anderen aufgeklappten Einträge mit. Bei einem großen, aufgeklappten Menü wurde
+  die Antwort dann abgeschnitten, und die gesuchten Einträge fehlten. Ein schwebender Hinweistext
+  zählt nicht als Eintrag. Gleich gestaltete Einträge einer Ebene mit erkennbaren Gruppen gelten
+  ebenfalls als Gruppe.
+- Ein Bausteinschritt kann die Farbe der Schaltfläche beim Aufzeichnen mitführen (`colour`).
+  Findet eine spätere Ausführung dort eine andersfarbige Schaltfläche, fragt der Companion nach.
+
 ## Unreleased — Companion: Schrittprotokoll und Meldung, wenn ein Auftrag hängt
 
 - Ein Ablaufdurchlauf führt jetzt ein Schrittprotokoll

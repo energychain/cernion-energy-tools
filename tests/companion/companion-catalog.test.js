@@ -156,11 +156,79 @@ describe('companion: reading menus and views while exploring', () => {
     expect(prompt).toMatch(/nie die bestätigende/u);
   });
 
+  test('a menu read names one level only, so a long unfolded menu fits the output limit', () => {
+    const root = screen.buildPrompt('menu_entries', { path: [] }, SIZE, 'pixel');
+    expect(root).toMatch(/Nenne nur die Einträge der obersten Ebene/u);
+    expect(root).toMatch(/Eingerückte Einträge aufgeklappter Gruppen lässt du weg/u);
+    const below = screen.buildPrompt(
+      'menu_entries',
+      { path: ['Netz', 'Stammdaten'] },
+      SIZE,
+      'pixel'
+    );
+    expect(below).toMatch(/Nenne nur „Stammdaten“ selbst und die Einträge, die direkt unter/u);
+    expect(below).toMatch(/Einträge anderer Gruppen und tieferer Ebenen lässt du weg/u);
+    for (const prompt of [root, below]) {
+      expect(prompt).not.toMatch(/sichtbare Einträge anderer, aufgeklappter Gruppen/u);
+    }
+  });
+
+  test('a menu read: menuOpen does not depend on the path, a group stays a group next to an unfolded one', () => {
+    const below = screen.buildPrompt(
+      'menu_entries',
+      { path: ['Marktkommunikation'] },
+      SIZE,
+      'pixel'
+    );
+    expect(below).toMatch(
+      /menuOpen sagt nur, ob das Hauptmenü überhaupt ausgeklappt zu sehen ist – unabhängig vom genannten Pfad/u
+    );
+    expect(below).toMatch(/anders aufgeklappt als angegeben, bleibt menuOpen=true/u);
+    expect(below).toMatch(/bleibt group, auch wenn gerade eine Nachbargruppe aufgeklappt ist/u);
+  });
+
   test('hover is a pointer step without caution', () => {
     const raw = '{"action":{"type":"hover","target":"Menüleiste links","point":[8,300]}}';
     const result = screen.interpret('next_step', raw, SIZE, 'pixel');
     expect(result.action).toMatchObject({ type: 'hover', point: { x: 8, y: 300 } });
     expect(result.caution).toBe(false);
+  });
+
+  test('learned searches keep labels only: newest per kind and field, value-like items dropped', () => {
+    const first = catalog.mergeSearchBy(
+      [],
+      [
+        {
+          idKind: 'MaLo',
+          field: 'Marktlokation',
+          button: 'Suchen',
+          buttonColour: 'blue',
+          worked: false,
+          at: 't1',
+        },
+        { idKind: 'MeLo', field: 'Messlokation', button: 'Suchen', worked: true, value: 'DE0001' },
+        { idKind: 'MaLo', field: '51238696700' },
+        { field: 'ohne Art' },
+      ]
+    );
+    expect(first).toHaveLength(2);
+    expect(first[1]).not.toHaveProperty('value');
+    const next = catalog.mergeSearchBy(first, [
+      {
+        idKind: 'malo',
+        field: 'Marktlokation',
+        button: 'Suchen',
+        worked: true,
+        at: 't2',
+        resultColumns: ['Status'],
+      },
+    ]);
+    expect(next.map((search) => [search.idKind, search.worked, search.at])).toEqual([
+      ['MeLo', true, null],
+      ['malo', true, 't2'],
+    ]);
+    const many = Array.from({ length: 14 }, (_, i) => ({ idKind: `Art ${i}`, field: 'Feld' }));
+    expect(catalog.mergeSearchBy(next, many)).toHaveLength(10);
   });
 
   test('an entry once judged to start an action is never opened later', () => {
@@ -318,6 +386,58 @@ describe('companion catalog service', () => {
       authed()
     );
     expect(empty).toEqual({ mask: null, reason: 'no_views_known' });
+  });
+
+  test('a view keeps the searches learned on it, never the searched values', async () => {
+    const SEARCH_CONN = 'rds.example.test / ||Search';
+    const saved = await broker.call(
+      'companion.catalogOpening',
+      {
+        connectionKey: SEARCH_CONN,
+        result: 'opened',
+        mask: {
+          title: 'Zählpunktübersicht',
+          searchBy: [
+            {
+              idKind: 'MeLo',
+              field: 'Zählpunkt',
+              button: 'Suchen',
+              buttonColour: 'blue',
+              resultColumns: ['Zählpunkt', 'Status'],
+              worked: true,
+              at: '2026-01-01T00:00:00.000Z',
+              value: 'DE000000000000000000000000000001',
+            },
+          ],
+        },
+      },
+      authed()
+    );
+    expect(saved.mask.searchBy).toEqual([
+      {
+        idKind: 'MeLo',
+        field: 'Zählpunkt',
+        button: 'Suchen',
+        buttonColour: 'blue',
+        resultColumns: ['Zählpunkt', 'Status'],
+        worked: true,
+        at: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    // Opened again without a search: the learned search stays.
+    await broker.call(
+      'companion.catalogOpening',
+      { connectionKey: SEARCH_CONN, result: 'opened', mask: { title: 'Zählpunktübersicht' } },
+      authed()
+    );
+    const view = await broker.call(
+      'companion.getCatalog',
+      { connectionKey: SEARCH_CONN },
+      authed()
+    );
+    const mask = view.masks.find((item) => item.title === 'Zählpunktübersicht');
+    expect(mask.searchBy).toHaveLength(1);
+    expect(JSON.stringify(mask)).not.toContain('DE000000');
   });
 
   test('an opening needs a path or a view; the catalog is deletable per connection', async () => {

@@ -20,8 +20,10 @@
  * (LLM_VISION_PROVIDER, otherwise LLM_PROVIDER) and are not stored.
  *
  * A flow (Ablauf) runs blocks of one connection in a fixed order, always their active versions.
- * It must be run once with every step confirmed by hand; that run records the user's pauses,
- * and only then may it run automatically with these pauses. Input values are never stored.
+ * It must run by hand three times in a row with every step confirmed and nothing corrected; the
+ * person then confirms (approveFlow) and only then may it run automatically with the pauses of
+ * the latest run. Flows approved after a single run before this rule keep their approval for
+ * these block versions. Input values are never stored.
  *
  * A case conversation may start an approved flow without asking (createJob, called by the case
  * turn): the person's companion claims the job, runs the flow automatically and hands the
@@ -54,6 +56,7 @@
  *   getFlow         GET    /api/companion/flows/:id
  *   deleteFlow      DELETE /api/companion/flows/:id
  *   markFlowReadOnly POST  /api/companion/flows/:id/read-only
+ *   approveFlow     POST   /api/companion/flows/:id/approve
  *   startFlowRun    POST   /api/companion/flows/:id/runs
  *   finishFlowRun   POST   /api/companion/flows/:id/runs/:runId/finish
  *   listFlowRuns    GET    /api/companion/flows/:id/runs
@@ -272,6 +275,8 @@ const BLOCK_STEP = {
       },
     },
     note: { type: 'string', optional: true, max: 500 },
+    // A button's colour when the step was recorded; a replay that finds another colour asks.
+    colour: { type: 'enum', values: screen.COLOURS, optional: true },
   },
 };
 
@@ -485,6 +490,8 @@ module.exports = {
         },
         targets: { type: 'array', optional: true, max: 20, items: { type: 'string', max: 160 } },
         menu: { type: 'string', optional: true, max: 200 },
+        // read_values: the fields or columns asked for most.
+        wanted: { type: 'array', optional: true, max: 20, items: { type: 'string', max: 160 } },
         // fill_fields: the values of the person's case to assign to input fields.
         values: {
           type: 'array',
@@ -503,7 +510,7 @@ module.exports = {
       openapi: {
         summary: 'Read a shared application screen and propose one step (CET Companion)',
         description:
-          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them), menu_entries (read the entries of the application's main menu below the given path, or where a collapsed menu unfolds; judge for each entry whether it opens a view, starts an action or is unclear), describe_mask (an opened view: an open dialog and how to cancel it, title, search criteria, buttons, result columns, the close cross of its tab inside the application, recognisable features; no data). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them), menu_entries (read the entries of the application's main menu below the given path, or where a collapsed menu unfolds; judge for each entry whether it opens a view, starts an action or is unclear), describe_mask (an opened view: an open dialog and how to cancel it, title, search criteria, buttons, result columns, the close cross of its tab inside the application, recognisable features, the colour of each button (buttonColours); no data), read_values (what an opened view shows, value by value: labelled fields, the visible rows of its list with their columns, a status message, its buttons with their colour; each value keeps its place as provenance; a longer list is read in parts). locate and describe_point also name a button's colour. The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -593,6 +600,12 @@ module.exports = {
                     type: 'array',
                     description: 'menu_entries only: views to explore first',
                     items: { type: 'string' },
+                  },
+                  wanted: {
+                    type: 'array',
+                    description: 'read_values only: fields or columns to read in any case',
+                    items: { type: 'string' },
+                    example: ['Marktlokation', 'Gültig ab'],
                   },
                   values: {
                     type: 'array',
@@ -718,6 +731,11 @@ module.exports = {
                         hint: {
                           type: 'object',
                           example: { x: 350, y: 160, width: 1280, height: 800 },
+                        },
+                        colour: {
+                          type: 'string',
+                          enum: screen.COLOURS,
+                          description: "a button's colour when recorded",
                         },
                       },
                     },
@@ -1267,7 +1285,7 @@ module.exports = {
       openapi: {
         summary: 'Save a flow: building blocks of one connection in a fixed order',
         description:
-          "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block. finish names a return path that runs after the last block and restores the origin (e.g. the main page); a later run whose screen already shows the start of a later block skips the blocks before it (result skipped).",
+          "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run by hand three times in a row with every step confirmed and nothing corrected (learning counts them), and the person must then approve it (POST /flows/:id/approve), before it may run automatically; changing its blocks, or a new active version of one of them, starts the count again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block. finish names a return path that runs after the last block and restores the origin (e.g. the main page); a later run whose screen already shows the start of a later block skips the blocks before it (result skipped).",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -1350,8 +1368,9 @@ module.exports = {
           blocks,
           prepare,
           finish,
-          // Another order or other blocks: the manual run has to be repeated.
+          // Another order or other blocks: the manual runs have to be repeated.
           approval: sameBlocks ? existing.approval || null : null,
+          learning: sameBlocks ? existing.learning || null : null,
           updatedAt: at,
         };
         await this.db.put(doc);
@@ -1478,6 +1497,52 @@ module.exports = {
       },
     },
 
+    // A flow that is not approved yet becomes automatable only by the person: after enough manual
+    // runs in a row without correction (see flows.LEARN_RUNS) they confirm it here.
+    approveFlow: {
+      rest: 'POST /flows/:id/approve',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Let a learned flow run by itself',
+        description:
+          'The person confirms that the flow may run automatically. Only after three manual runs in a row of the current block versions in which every step was confirmed and nothing was corrected (learning.ready in the flow); the approval then uses the pauses of the latest of these runs and names all three runs. Refused (409 NOT_LEARNED) before that. A flow that is already automatable is returned unchanged.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const doc = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const view = await this.flowView(doc, tenantId);
+        if (view.automatable) return view;
+        if (!view.learning?.ready || !doc.learning?.pauses) {
+          throw new MoleculerClientError(
+            'The flow has not run often enough without correction.',
+            409,
+            'NOT_LEARNED',
+            { learning: view.learning }
+          );
+        }
+        const at = nowIso();
+        const { learning: _l, ...rest } = doc;
+        const runIds = view.learning.runIds;
+        await this.db.put({
+          ...rest,
+          approval: {
+            runId: runIds[runIds.length - 1],
+            at,
+            by: userId,
+            blockIds: doc.learning.blockIds,
+            pauses: doc.learning.pauses,
+            learnedFrom: runIds,
+          },
+          updatedAt: at,
+        });
+        return this.flowView(await this.db.get(doc._id), tenantId);
+      },
+    },
+
     startFlowRun: {
       rest: 'POST /flows/:id/runs',
       params: {
@@ -1489,7 +1554,7 @@ module.exports = {
       openapi: {
         summary: 'Start a run of a flow, by hand or automatically',
         description:
-          'manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only after such a complete manual run of the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.',
+          'manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only once the flow is approved for the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.',
         tags: [OPENAPI_TAG],
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
@@ -1611,7 +1676,7 @@ module.exports = {
       openapi: {
         summary: 'Finish a flow run and record its outcome',
         description:
-          'Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, allows automatic runs with the recorded pauses (each at most 10 minutes). The run log never contains input values.',
+          'Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, counts towards learning the flow (learning in the answer: cleanRuns of needed); any other manual run starts the count again. Of an approved flow, such a run renews the approval with the recorded pauses (each at most 10 minutes). The run log never contains input values.',
         tags: [OPENAPI_TAG],
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
@@ -1675,39 +1740,23 @@ module.exports = {
           view.blocks.length === run.blocks.length &&
           view.blocks.every((block, index) => block.id === run.blocks[index].id);
         // Blocks skipped at the start (the screen already showed a later block's start) count as
-        // done; their pauses come from the previous approval of the same block versions.
+        // done; their pauses come from the previous approval (or clean run) of the same versions.
         const complete =
           status === 'completed' &&
           results.length === run.blocks.length &&
           flows.approvableResults(results);
-        let approved = false;
-        if (run.mode === 'manual' && complete && allConfirmed === true && sameVersions) {
-          const pauses = flows.mergeSkippedPauses(
-            flows.normalizePauses(ctx.params.pauses, view.blocks),
-            results,
-            flow.approval,
-            run.blocks
-          );
-          if (!pauses) {
-            throw new MoleculerClientError(
-              'Pauses must list every step of every block.',
-              422,
-              'INVALID_PAUSES'
-            );
-          }
-          await this.db.put({
-            ...flow,
-            approval: {
-              runId,
-              at,
-              by: userId,
-              blockIds: run.blocks.map((block) => block.id),
-              pauses,
-            },
-            updatedAt: at,
-          });
-          approved = true;
-        }
+        const clean = run.mode === 'manual' && complete && allConfirmed === true && sameVersions;
+        const pauses = clean
+          ? this.cleanRunPauses(flow, view, run, results, ctx.params.pauses)
+          : null;
+        const { approved, learning } = await this.recordFlowOutcome(flow, view, run, {
+          runId,
+          at,
+          userId,
+          clean,
+          pauses,
+          counts: run.mode === 'manual' && sameVersions,
+        });
         await this.db.put({
           ...run,
           status,
@@ -1716,10 +1765,20 @@ module.exports = {
           ...(ctx.params.vision ? { vision: ctx.params.vision } : {}),
           ...(run.mode === 'manual' ? { allConfirmed: allConfirmed === true } : {}),
           approved,
+          // The count after this run while the flow is learned (cleanRuns 0 = started again).
+          ...(learning
+            ? { learning: { cleanRuns: learning.cleanRuns, needed: learning.needed } }
+            : {}),
           finishedBy: userId,
           finishedAt: at,
         });
-        return { runId, status, approved, automatable: approved || view.automatable };
+        return {
+          runId,
+          status,
+          approved,
+          automatable: approved || view.automatable,
+          ...(learning ? { learning } : {}),
+        };
       },
     },
 
@@ -1750,6 +1809,7 @@ module.exports = {
                 result: (run.results || [])[index] || null,
               })),
               approved: Boolean(run.approved),
+              learning: run.learning || null,
               note: run.note || '',
               vision: run.vision || null,
               jobId: run.jobId || null,
@@ -1967,6 +2027,23 @@ module.exports = {
             columns: CATALOG_LABELS,
             features: CATALOG_LABELS,
             summary: { type: 'string', optional: true, max: 500 },
+            searchBy: {
+              type: 'array',
+              optional: true,
+              max: 10,
+              items: {
+                type: 'object',
+                props: {
+                  idKind: { type: 'string', max: 40 },
+                  field: { type: 'string', max: 160 },
+                  button: { type: 'string', optional: true, max: 160 },
+                  buttonColour: { type: 'string', optional: true, max: 20 },
+                  resultColumns: CATALOG_LABELS,
+                  worked: { type: 'boolean', optional: true },
+                  at: { type: 'string', optional: true, max: 40 },
+                },
+              },
+            },
           },
         },
       },
@@ -2008,6 +2085,24 @@ module.exports = {
                       columns: { type: 'array', items: { type: 'string' } },
                       features: { type: 'array', items: { type: 'string' } },
                       summary: { type: 'string' },
+                      searchBy: {
+                        type: 'array',
+                        description:
+                          'Searches learned on this view: which field and button found an identifier kind. Labels only; the searched values belong to the case, not the catalog.',
+                        items: {
+                          type: 'object',
+                          required: ['idKind', 'field'],
+                          properties: {
+                            idKind: { type: 'string', example: 'MaLo' },
+                            field: { type: 'string' },
+                            button: { type: 'string' },
+                            buttonColour: { type: 'string', example: 'blue' },
+                            resultColumns: { type: 'array', items: { type: 'string' } },
+                            worked: { type: 'boolean' },
+                            at: { type: 'string', format: 'date-time' },
+                          },
+                        },
+                      },
                     },
                   },
                 },
@@ -2780,6 +2875,53 @@ module.exports = {
   },
 
   methods: {
+    // The pauses of a clean manual run; skipped leading blocks take theirs from the approval (or,
+    // while the flow is learned, from the previous clean run) of the same versions.
+    cleanRunPauses(flow, view, run, results, rawPauses) {
+      const previous = view.automatable ? flow.approval : flow.learning || flow.approval;
+      const pauses = flows.mergeSkippedPauses(
+        flows.normalizePauses(rawPauses, view.blocks),
+        results,
+        previous,
+        run.blocks
+      );
+      if (!pauses) {
+        throw new MoleculerClientError(
+          'Pauses must list every step of every block.',
+          422,
+          'INVALID_PAUSES'
+        );
+      }
+      return pauses;
+    },
+
+    // What a finished run does to the flow: an approved flow renews its approval after a clean
+    // manual run; a flow not approved yet counts manual runs in a row without correction. After
+    // enough of them the person decides (approveFlow); nothing switches by itself.
+    async recordFlowOutcome(flow, view, run, { runId, at, userId, clean, pauses, counts }) {
+      const blockIds = run.blocks.map((block) => block.id);
+      if (view.automatable && clean) {
+        const learnedFrom = flow.approval?.learnedFrom;
+        await this.db.put({
+          ...flow,
+          approval: {
+            runId,
+            at,
+            by: userId,
+            blockIds,
+            pauses,
+            ...(learnedFrom ? { learnedFrom } : {}),
+          },
+          updatedAt: at,
+        });
+        return { approved: true, learning: null };
+      }
+      if (view.automatable || !counts) return { approved: false, learning: null };
+      const next = flows.learningAfter(flow.learning, blockIds, { runId, clean, pauses });
+      await this.db.put({ ...flow, learning: next, updatedAt: at });
+      return { approved: false, learning: flows.learningView(next, blockIds) };
+    },
+
     // The approved flows of a tenant a case may start, with what they need.
     async automatableFlows(tenantId) {
       const docs = await this.findDocs(tenantId, 'flow');
@@ -3149,12 +3291,22 @@ module.exports = {
         prepare: resolved.prepare,
         finish: resolved.finish,
         automatable: resolved.automatable,
+        // Manual runs in a row without correction for these block versions (not approved yet).
+        learning: resolved.learning,
         // Marked by the person as only reading, for exactly these block versions.
         readOnly: resolved.readOnly,
         readOnlyBlockers: resolved.readOnlyBlockers,
         readOnlyMark: doc.readOnly ? { at: doc.readOnly.at, by: doc.readOnly.by } : null,
         // An approval for older block versions is shown but no longer allows automatic runs.
-        approval: approval ? { runId: approval.runId, at: approval.at, by: approval.by } : null,
+        approval: approval
+          ? {
+              runId: approval.runId,
+              at: approval.at,
+              by: approval.by,
+              // The manual runs without correction the person approved it after.
+              learnedFrom: approval.learnedFrom || null,
+            }
+          : null,
         createdAt: doc.createdAt,
         updatedAt: doc.updatedAt,
       };
