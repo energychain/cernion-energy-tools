@@ -117,11 +117,18 @@ test('a table sent without a question in a running case is case material, not a 
   expect(envelope.tableEvidence[0].value).toContain('REC-B1;REQ-B');
   // The content turn's own call does not read the tables a second time.
   call.mockClear();
-  expect(await incomingDatasetReply(
-    { conversationsDb: {}, logger: { info: jest.fn() } },
-    { call, broker: { getLocalService: () => ({}), logger: { warn: jest.fn() } } },
-    { p: { tenantId: 'tenant-core', actorId: 'a' }, envelope, pending: { caseState: {} }, meta: {} }
-  )).toBeNull();
+  expect(
+    await incomingDatasetReply(
+      { conversationsDb: {}, logger: { info: jest.fn() } },
+      { call, broker: { getLocalService: () => ({}), logger: { warn: jest.fn() } } },
+      {
+        p: { tenantId: 'tenant-core', actorId: 'a' },
+        envelope,
+        pending: { caseState: {} },
+        meta: {},
+      }
+    )
+  ).toBeNull();
   expect(call).not.toHaveBeenCalled();
 });
 

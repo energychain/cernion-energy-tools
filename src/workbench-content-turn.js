@@ -340,7 +340,12 @@ async function tableAnalysisReply(ctx, p, envelope, candidates, meta) {
 // file) are material of the case. They are listed among its attachments and their rows are
 // evidence of the case answer, with or without a question in the same turn; a storage receipt
 // alone would leave them outside the case (G1 T3/T6: "Hab ich abgelegt" with no case answer).
-async function keepTablesInCase(service, p, envelope, { datasetIds, lastDatasetId, evidence = [], answer = '' }) {
+async function keepTablesInCase(
+  service,
+  p,
+  envelope,
+  { datasetIds, lastDatasetId, evidence = [], answer = '' }
+) {
   await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
     datasetContext: { datasetIds, lastDatasetId },
   });
