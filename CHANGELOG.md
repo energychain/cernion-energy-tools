@@ -9,6 +9,22 @@
 - Beim Lesen eines Menüs gilt ein Auf- oder Zuklappzeichen (auch „>“) auf jeder Ebene: Ein
   Eintrag unter einer aufgeklappten Gruppe mit eigenem Pfeil ist eine Untergruppe, keine
   Ansicht. So werden dreistufige Menüs nicht mehr als Ansichten auf der zweiten Ebene gelesen.
+## Unreleased — Gesprächskern: Exporte und Nachrichten ohne Frage gehören zum laufenden Fall
+
+- Im laufenden Fall eines Mandanten mit Gesprächskern landeten Tabellen-Exporte und
+  EDIFACT-Dateien, die ohne eigene Frage geschickt wurden, nur im Datenkatalog. Die Antwort war
+  eine Ablagequittung („Hab ich abgelegt …“), der Fall sah die Datei nie. Jetzt stehen sie unter
+  den Anlagen des Falls, ihre Zeilen sind Beleg der Fallantwort, und der Turn läuft durch den
+  Fall. Ohne laufenden Fall oder ohne Kern bleibt es bei der Quittung.
+- Eine Tabelle mit Frage im laufenden Fall steht jetzt ebenfalls unter den Anlagen des Falls.
+  Der Inhaltsturn liest dieselben Tabellen nicht ein zweites Mal aus.
+## Unreleased — Erster Chat-Turn nach einem Deploy ohne Vollscan der Ereignisse
+
+- Der erste Chat-Turn nach einem Neustart wartete bis zu 2 s darauf, dass der vorhandene
+  Ereignis-Index neu angelegt wird; dauerte das länger, las er den ganzen Ereignisspeicher
+  (ein erster Turn eines neuen Falls: 118 s von 172 s). Ein Chat-Turn schlägt jetzt wie eine
+  lesende Anfrage zuerst nach, ob der Index schon besteht, und nutzt ihn sofort. Nur ein
+  fehlender Index wird im Hintergrund gebaut; bis dahin gilt wie bisher der Scan.
 
 ## Unreleased — Companion-Ablauf auch ohne offenen Fall
 
