@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Companion: Titel der Ansicht statt Browser-Tab, Untergruppen auf jeder Ebene
+
+- Beim Beschreiben und Auslesen einer Ansicht ist der Titel der Titel innerhalb der
+  Anwendung (Reiter oder Überschrift der Maske), nie der Titel des Browser-Tabs oder Fensters:
+  Der nennt meist nur Anwendung oder Mandant und ist bei jeder Ansicht gleich, sodass ein nur
+  aufgeklappter statt geöffneter Eintrag nicht zu erkennen war.
+- Beim Lesen eines Menüs gilt ein Auf- oder Zuklappzeichen (auch „>“) auf jeder Ebene: Ein
+  Eintrag unter einer aufgeklappten Gruppe mit eigenem Pfeil ist eine Untergruppe, keine
+  Ansicht. So werden dreistufige Menüs nicht mehr als Ansichten auf der zweiten Ebene gelesen.
+
 ## Unreleased — Companion-Ablauf auch ohne offenen Fall
 
 - Eine Bitte in einem Gespräch ohne Fall, die genau das braucht, was ein freigegebener Companion-Ablauf liefert (etwa „hol mir die Anschlussakte zur MaLo …“), startet den Ablauf jetzt auch dann. Vorher hielt CET sie für eine Wissensfrage, eröffnete keinen Fall und startete deshalb nichts. Jetzt entscheidet das Modell schon vor der Fallanlage, ob ein Ablauf gebraucht wird. Wenn ja, eröffnet CET einen Fall und startet den Ablauf darin.
