@@ -553,7 +553,10 @@ describe('sessions share the existing document/dataset path', () => {
     const spy = jest.spyOn(candidates, 'projectEvidenceCandidates').mockResolvedValue([]);
     try {
       const previous = await chat(message, 'unrelated-chat');
-      expect(first.responseText).toBe(previous.responseText);
+      // The first turn opened the case, so its case reference sits in the compact notes block
+      // (V1 M2b); apart from that layout the answer is the same byte for byte.
+      const unfolded = (text) => text.replace('\n\nZum Fall:\n- Fall ', '\n\nFall ');
+      expect(unfolded(first.responseText)).toBe(previous.responseText);
       expect(first.tenantEvidenceSelection).toBeUndefined();
       expect(first.caseProposal).toBeUndefined();
     } finally {
