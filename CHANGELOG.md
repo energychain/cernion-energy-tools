@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Gesprächskern: auch EDIFACT-Nachrichten gehören zum laufenden Fall
+
+- Eine EDIFACT-Nachricht, allein oder zusammen mit Exporten geschickt, landete im laufenden Fall
+  eines Mandanten mit Gesprächskern weiter nur im Datenkatalog („Inhalt im Datenkatalog
+  abgelegt“, keine Fallantwort). Die Nachricht und ihre Auswertung sind jetzt Material des Falls:
+  Sie stehen unter seinen Anlagen, sind Beleg der Fallantwort, und der Turn läuft durch den Fall.
+  Ohne laufenden Fall bleibt es wie bisher.
+
 ## Unreleased — Gesprächskern: Exporte und Nachrichten ohne Frage gehören zum laufenden Fall
 
 - Im laufenden Fall eines Mandanten mit Gesprächskern landeten Tabellen-Exporte und
