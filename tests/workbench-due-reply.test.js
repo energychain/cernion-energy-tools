@@ -53,7 +53,19 @@ const reply = {
     }),
   ],
 };
-beforeEach(() => jest.resetAllMocks());
+// A reply to the counterpart passes the disclosure review; here it releases every paragraph.
+const releaseAll = (_schema, prompt) => ({
+  paragraphs: JSON.parse(prompt).paragraphs.map(({ index }) => ({
+    index,
+    safe: true,
+    replacement: '',
+    reason: '',
+  })),
+});
+beforeEach(() => {
+  jest.resetAllMocks();
+  llm.generateStructured.mockImplementation(releaseAll);
+});
 
 test('a due reply is drafted on "what do I answer?" in a later turn, with conditional variants', async () => {
   llm.generateText.mockResolvedValue(JSON.stringify(reply));

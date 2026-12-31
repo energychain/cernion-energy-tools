@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Antwort an Dritte immer mit Offenlegungsprüfung
+
+- Fragte die Person in einem laufenden Fall, was sie dem Gegenüber antworten soll, und waren
+  noch Angaben offen, schrieb der freie Antwortweg den Brief direkt in die Antwort. Die
+  Offenlegungsprüfung lief dabei nicht. So konnte ein Entwurf an einen Lieferanten Vertragsdaten
+  eines anderen, nur aus einem Fall-Export bekannten Lieferanten nennen. Eine Antwort an Dritte
+  (ein Schreiben als Arbeitsergebnis oder eine externe Offenlegung) nimmt jetzt immer den
+  strukturierten Weg. Ein Brief entsteht dort nur als Entwurf.
+- Die Offenlegungsprüfung prüft jetzt jeden Entwurf, den das Lagebild als Schreiben liest, auch
+  ohne ausdrücklich bestellte Ausgabeform.
+
 ## Unreleased — Gesprächskern: Exporte und Nachrichten ohne Frage gehören zum laufenden Fall
 
 - Im laufenden Fall eines Mandanten mit Gesprächskern landeten Tabellen-Exporte und

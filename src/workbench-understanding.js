@@ -1456,6 +1456,12 @@ function dueReplyDraft(situation, previousDraft = '', { workCase = false } = {})
   );
 }
 
+// A reply to an outside party keeps the structured path even when no draft is due yet: only there
+// is a letter written as a draft and checked by the disclosure review before anyone reads it.
+function externalReply(situation) {
+  return situation?.outputKind === 'correspondence' || Boolean(situation?.disclosure?.external);
+}
+
 function isDraftRequest(message) {
   // Only a stand-alone request can skip understanding; revisions need a fresh delta.
   return /^(?:bitte\s+)?(?:entwurf(?:\s+bitte)?|draft(?:\s+please)?|(?:mach|mache)\s+(?:mir\s+)?(?:die\s+)?(?:antwort|rückmeldung|text)\s+(?:fertig|bereit)|(?:formuliere|schreib|schreibe|erstelle|bereite)\s+(?:mir\s+)?(?:die\s+|einen?\s+)?(?:antwort|rückmeldung|text|entwurf)(?:\s+(?:bitte|fertig))?)[.!?\s]*$/i.test(
@@ -1756,6 +1762,7 @@ async function generateAnswerResult({
         freeAnswer.freeAnswerEnabled(tenantId) &&
         !situation.requestedOutput?.requested &&
         !draftRequested &&
+        !externalReply(situation) &&
         (!conversationMode || Boolean(caseView)) &&
         !nextStepOnly;
       // An ordered internal deliverable is written freely as Markdown (LON-A: long deliverables

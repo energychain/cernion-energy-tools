@@ -254,6 +254,34 @@ test('the neutral fallback for restricted paragraphs stands once (conversation p
   ]);
 });
 
+test('a draft is reviewed when the understanding reads the output as correspondence alone', async () => {
+  const parsed = {
+    draft: [
+      fixture.claim(
+        'Guten Tag Lieferant A,\nder Vertrag mit Lieferant B läuft noch.\nMit freundlichen Grüßen'
+      ),
+    ],
+  };
+  const situation = fixture.situation('', {
+    outputKind: 'correspondence',
+    participants: ['Lieferant A', 'Lieferant B'],
+  });
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [
+      {
+        index: 0,
+        safe: false,
+        replacement:
+          'Guten Tag Lieferant A,\nder Sachstand ist in Klärung mit beteiligten Stellen.\nMit freundlichen Grüßen',
+        reason: 'Drittbeteiligter',
+      },
+    ],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  expect(parsed.draft[0].text).not.toMatch(/Lieferant B/u);
+});
+
 test('C.1: incomplete or contaminated review never releases the draft', async () => {
   llm.generateStructured.mockResolvedValue({ paragraphs: [] });
   await expect(
