@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Gesprächskern: Exporte und Nachrichten ohne Frage gehören zum laufenden Fall
+
+- Im laufenden Fall eines Mandanten mit Gesprächskern landeten Tabellen-Exporte und
+  EDIFACT-Dateien, die ohne eigene Frage geschickt wurden, nur im Datenkatalog. Die Antwort war
+  eine Ablagequittung („Hab ich abgelegt …“), der Fall sah die Datei nie. Jetzt stehen sie unter
+  den Anlagen des Falls, ihre Zeilen sind Beleg der Fallantwort, und der Turn läuft durch den
+  Fall. Ohne laufenden Fall oder ohne Kern bleibt es bei der Quittung.
+- Eine Tabelle mit Frage im laufenden Fall steht jetzt ebenfalls unter den Anlagen des Falls.
+  Der Inhaltsturn liest dieselben Tabellen nicht ein zweites Mal aus.
 ## Unreleased — Erster Chat-Turn nach einem Deploy ohne Vollscan der Ereignisse
 
 - Der erste Chat-Turn nach einem Neustart wartete bis zu 2 s darauf, dass der vorhandene
