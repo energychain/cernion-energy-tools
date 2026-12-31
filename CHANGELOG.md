@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Companion: Ein Ablauf lernt in drei Durchläufen ohne Korrektur
+
+- Ein neuer Ablauf läuft erst dann selbst, wenn die Person ihn dreimal hintereinander von Hand
+  durchgeklickt hat, jeden Schritt bestätigt und nichts korrigiert. Danach gibt sie ihn
+  ausdrücklich frei (`POST /api/companion/flows/:id/approve`). Vorher lehnt CET die Freigabe ab
+  (409 `NOT_LEARNED`). Von selbst schaltet nichts um.
+- Der Ablauf zeigt, wie weit er ist (`learning`: Durchläufe ohne Korrektur von benötigten). Das
+  Ende eines Durchlaufs nennt den neuen Stand, das Ablaufprotokoll nennt ihn je Durchlauf. Ein
+  Durchlauf mit Abweichung, Übernahme oder Korrektur setzt den Zähler auf null, ebenso eine neue
+  Bausteinversion oder eine andere Bausteinfolge.
+- Die Freigabe nennt die drei Durchläufe (`learnedFrom`) und übernimmt die Pausen des letzten.
+- Bestehende Freigaben bleiben für ihre Bausteinversionen gültig. Die Kennzeichnung „nur lesend“
+  ist davon unabhängig.
 ## Unreleased — Companion: Menü lesen, wenn eine Nachbargruppe aufgeklappt ist
 
 - Beim Lesen eines Anwendungsmenüs (`menu_entries`) hängt `menuOpen` nicht mehr vom genannten

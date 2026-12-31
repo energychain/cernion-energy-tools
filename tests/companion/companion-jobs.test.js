@@ -157,23 +157,28 @@ describe('companion jobs from a case', () => {
     const service = broker.getLocalService('companion');
     expect(await service.automatableFlows(TENANT)).toEqual([]);
 
-    const run = await broker.call(
-      'companion.startFlowRun',
-      { id: flowId, mode: 'manual' },
-      authed()
-    );
-    await broker.call(
-      'companion.finishFlowRun',
-      {
-        id: flowId,
-        runId: run.runId,
-        status: 'completed',
-        results: ['ok', 'ok'],
-        pauses: [[1000], [1500]],
-        allConfirmed: true,
-      },
-      authed()
-    );
+    // Three manual runs without correction, then the person lets it run by itself.
+    for (let round = 0; round < 3; round += 1) {
+      const run = await broker.call(
+        'companion.startFlowRun',
+        { id: flowId, mode: 'manual' },
+        authed()
+      );
+      await broker.call(
+        'companion.finishFlowRun',
+        {
+          id: flowId,
+          runId: run.runId,
+          status: 'completed',
+          results: ['ok', 'ok'],
+          pauses: [[1000], [1500]],
+          allConfirmed: true,
+        },
+        authed()
+      );
+    }
+    expect(await service.automatableFlows(TENANT)).toEqual([]);
+    await broker.call('companion.approveFlow', { id: flowId }, authed());
     const [approved] = await service.automatableFlows(TENANT);
     expect(approved).toMatchObject({ id: flowId, name: 'Anschlussakte', inputs: ['MaLo'] });
     expect(approved.views.length).toBeGreaterThan(0);
@@ -610,14 +615,19 @@ describe('companion jobs from a case', () => {
     // From the desktop: every block ran.
     expect(
       await finishRun(['ok', 'ok', 'ok', 'ok'], [[1000], [2000], [3000], [500]])
-    ).toMatchObject({ approved: true });
-    // The next run began on the main page: the first two blocks were skipped.
+    ).toMatchObject({ approved: false, learning: { cleanRuns: 1, ready: false } });
+    // The next runs began on the main page: the first two blocks were skipped; they count too.
+    await finishRun(['skipped', 'skipped', 'ok', 'ok'], [[0], [0], [2600], [450]]);
     expect(
       await finishRun(['skipped', 'skipped', 'ok', 'ok'], [[0], [0], [2500], [400]])
-    ).toMatchObject({ approved: true });
+    ).toMatchObject({ approved: false, learning: { cleanRuns: 3, ready: true } });
+    await broker.call('companion.approveFlow', { id: flow.id }, authed());
     const doc = await broker.getLocalService('companion').db.get(`cf:${flow.id}`);
     // The skipped blocks keep their pauses from the run that did them.
     expect(doc.approval.pauses).toEqual([[1000], [2000], [2500], [400]]);
+    expect(
+      await finishRun(['skipped', 'skipped', 'ok', 'ok'], [[0], [0], [2500], [400]])
+    ).toMatchObject({ approved: true });
     expect(await finishRun(['ok', 'skipped', 'ok', 'ok'], [[1], [0], [1], [1]])).toMatchObject({
       approved: false,
     });
