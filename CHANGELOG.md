@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Erster Chat-Turn nach einem Deploy ohne Vollscan der Ereignisse
+
+- Der erste Chat-Turn nach einem Neustart wartete bis zu 2 s darauf, dass der vorhandene
+  Ereignis-Index neu angelegt wird; dauerte das länger, las er den ganzen Ereignisspeicher
+  (ein erster Turn eines neuen Falls: 118 s von 172 s). Ein Chat-Turn schlägt jetzt wie eine
+  lesende Anfrage zuerst nach, ob der Index schon besteht, und nutzt ihn sofort. Nur ein
+  fehlender Index wird im Hintergrund gebaut; bis dahin gilt wie bisher der Scan.
+
 ## Unreleased — Companion: verlassene Durchläufe
 
 - Ein laufender Ablaufdurchlauf, der Schritte protokolliert hat und dann 30 Minuten still bleibt,

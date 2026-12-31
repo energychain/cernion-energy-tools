@@ -63,4 +63,17 @@ describe('events by case', () => {
     expect(restarted.eventsByCaseIndex).toBeUndefined();
     expect(ids(docs)).toEqual(['e1', 'e3']);
   });
+  test('after a restart, a chat turn neither re-creates the index nor scans the store', async () => {
+    const eventsDb = {
+      getIndexes: service.eventsDb.getIndexes.bind(service.eventsDb),
+      find: service.eventsDb.find.bind(service.eventsDb),
+      createIndex: jest.fn(() => new Promise(() => {})),
+      allDocs: jest.fn(),
+    };
+    const restarted = { eventsDb, logger: { warn: jest.fn() } };
+    const docs = await methods.eventsForCases.call(restarted, ['case-a'], { buildIndex: true });
+    expect(ids(docs)).toEqual(['e1', 'e3']);
+    expect(eventsDb.createIndex).not.toHaveBeenCalled();
+    expect(eventsDb.allDocs).not.toHaveBeenCalled();
+  });
 });
