@@ -34,7 +34,16 @@ describe('companion jobs from a case', () => {
   const stored = [];
   const attached = [];
   const enqueued = [];
+  const ended = [];
   broker.createService(CompanionService);
+  broker.createService({
+    name: 'job-end-listener',
+    events: {
+      'companion.job.closed'(ctx) {
+        ended.push(ctx.params);
+      },
+    },
+  });
   // Stand-ins for the file channel, the case store and the chat delivery queue.
   broker.createService({
     name: 'files',
@@ -148,23 +157,28 @@ describe('companion jobs from a case', () => {
     const service = broker.getLocalService('companion');
     expect(await service.automatableFlows(TENANT)).toEqual([]);
 
-    const run = await broker.call(
-      'companion.startFlowRun',
-      { id: flowId, mode: 'manual' },
-      authed()
-    );
-    await broker.call(
-      'companion.finishFlowRun',
-      {
-        id: flowId,
-        runId: run.runId,
-        status: 'completed',
-        results: ['ok', 'ok'],
-        pauses: [[1000], [1500]],
-        allConfirmed: true,
-      },
-      authed()
-    );
+    // Three manual runs without correction, then the person lets it run by itself.
+    for (let round = 0; round < 3; round += 1) {
+      const run = await broker.call(
+        'companion.startFlowRun',
+        { id: flowId, mode: 'manual' },
+        authed()
+      );
+      await broker.call(
+        'companion.finishFlowRun',
+        {
+          id: flowId,
+          runId: run.runId,
+          status: 'completed',
+          results: ['ok', 'ok'],
+          pauses: [[1000], [1500]],
+          allConfirmed: true,
+        },
+        authed()
+      );
+    }
+    expect(await service.automatableFlows(TENANT)).toEqual([]);
+    await broker.call('companion.approveFlow', { id: flowId }, authed());
     const [approved] = await service.automatableFlows(TENANT);
     expect(approved).toMatchObject({ id: flowId, name: 'Anschlussakte', inputs: ['MaLo'] });
     expect(approved.views.length).toBeGreaterThan(0);
@@ -270,6 +284,23 @@ describe('companion jobs from a case', () => {
     expect(enqueued[0].text).toContain('- Marktmeldungen.csv');
     expect(enqueued[0].text).toContain('tool.exe – Dateityp nicht erlaubt');
     expect(enqueued[0].text).not.toContain('50412345678');
+    // Other services hear that the job ended: which files arrived, never values or contents.
+    await new Promise((done) => setTimeout(done, 20));
+    expect(ended).toEqual([
+      {
+        jobId: job.id,
+        tenantId: TENANT,
+        actorId: 'owui-actor',
+        caseId: 'case-1',
+        flowId,
+        status: 'done',
+        files: [
+          { name: 'Marktmeldungen.csv', accepted: true },
+          { name: 'tool.exe', accepted: false },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(ended)).not.toContain('50412345678');
 
     await expect(
       broker.call('companion.finishJob', { jobId: job.id, status: 'failed' }, authed())
@@ -584,17 +615,137 @@ describe('companion jobs from a case', () => {
     // From the desktop: every block ran.
     expect(
       await finishRun(['ok', 'ok', 'ok', 'ok'], [[1000], [2000], [3000], [500]])
-    ).toMatchObject({ approved: true });
-    // The next run began on the main page: the first two blocks were skipped.
+    ).toMatchObject({ approved: false, learning: { cleanRuns: 1, ready: false } });
+    // The next runs began on the main page: the first two blocks were skipped; they count too.
+    await finishRun(['skipped', 'skipped', 'ok', 'ok'], [[0], [0], [2600], [450]]);
     expect(
       await finishRun(['skipped', 'skipped', 'ok', 'ok'], [[0], [0], [2500], [400]])
-    ).toMatchObject({ approved: true });
+    ).toMatchObject({ approved: false, learning: { cleanRuns: 3, ready: true } });
+    await broker.call('companion.approveFlow', { id: flow.id }, authed());
     const doc = await broker.getLocalService('companion').db.get(`cf:${flow.id}`);
     // The skipped blocks keep their pauses from the run that did them.
     expect(doc.approval.pauses).toEqual([[1000], [2000], [2500], [400]]);
+    expect(
+      await finishRun(['skipped', 'skipped', 'ok', 'ok'], [[0], [0], [2500], [400]])
+    ).toMatchObject({ approved: true });
     expect(await finishRun(['ok', 'skipped', 'ok', 'ok'], [[1], [0], [1], [1]])).toMatchObject({
       approved: false,
     });
+  });
+
+  test('a run of a job logs its steps, and a hanging step is told to the case', async () => {
+    const service = broker.getLocalService('companion');
+    const flow = (await service.automatableFlows(TENANT)).find((f) => f.connectionKey === conn);
+    const asPerson = authed(TENANT, PERSON);
+    const made = await create({ caseId: 'case-stall', flowId: flow.id, values: {} });
+    expect(made).toMatchObject({ created: true });
+    const { job } = await broker.call('companion.nextJob', { connectionKey: conn }, asPerson);
+    expect(job.id).toBe(made.job.id);
+    // Only the companion holding the job may tie a run to it, and only for its flow.
+    await expect(
+      broker.call('companion.startFlowRun', { id: flow.id, mode: 'auto', jobId: job.id }, authed())
+    ).rejects.toMatchObject({ type: 'JOB_NOT_FOUND' });
+    await expect(
+      broker.call('companion.startFlowRun', { id: flowId, mode: 'manual', jobId: job.id }, asPerson)
+    ).rejects.toMatchObject({ type: 'JOB_OTHER_FLOW' });
+    const run = await broker.call(
+      'companion.startFlowRun',
+      { id: flow.id, mode: 'auto', jobId: job.id },
+      asPerson
+    );
+    expect((await service.db.get(`${jobs.JOB_PREFIX}${job.id}`)).runId).toBe(run.runId);
+
+    const events = (list) =>
+      broker.call(
+        'companion.recordRunEvents',
+        { id: flow.id, runId: run.runId, events: list },
+        asPerson
+      );
+    expect(
+      await events([
+        { phase: 'block', edge: 'start', block: 2, t: 100 },
+        { phase: 'locate', edge: 'start', block: 2, step: 0, t: 120 },
+        {
+          phase: 'locate',
+          edge: 'end',
+          block: 2,
+          step: 0,
+          t: 3200,
+          ms: 3080,
+          visionMs: 2900,
+          code: 'ok',
+          // anything else is dropped, never stored
+          target: 'Feld MaLo',
+          value: '50412345678',
+        },
+        { phase: 'ask', edge: 'start', block: 2, step: 0, t: 3300 },
+      ])
+    ).toMatchObject({ events: 4, eventsDropped: 0 });
+    await expect(events([{ phase: 'typing', edge: 'start' }])).rejects.toMatchObject({
+      type: 'VALIDATION_ERROR',
+    });
+
+    const before = enqueued.length;
+    const stall = () =>
+      broker.call(
+        'companion.reportJobStall',
+        { jobId: job.id, phase: 'ask', block: 2, step: 0, seconds: 60 },
+        asPerson
+      );
+    expect(await stall()).toEqual({ told: true });
+    expect(enqueued.slice(before)).toEqual([
+      expect.objectContaining({
+        conversationId: 'conv-1',
+        kind: 'companion_result',
+        dedupKey: `companion-stall:${jobs.JOB_PREFIX}${job.id}:2:0:ask`,
+        text: expect.stringContaining('bei Baustein „Akte holen“, Schritt 1'),
+      }),
+    ]);
+    expect(enqueued.at(-1).text).toContain('wartet auf eine Entscheidung im Companion');
+    expect(enqueued.at(-1).text).toContain('seit 60 s');
+    // Another person cannot report on it.
+    await expect(
+      broker.call(
+        'companion.reportJobStall',
+        { jobId: job.id, phase: 'ask', seconds: 60 },
+        authed()
+      )
+    ).rejects.toMatchObject({ type: 'JOB_NOT_FOUND' });
+
+    // The run log alone tells where it hung, without values.
+    const { runs } = await broker.call('companion.listFlowRuns', { id: flow.id }, asPerson);
+    const logged = runs.find((r) => r.id === run.runId);
+    expect(logged.jobId).toBe(job.id);
+    expect(logged.events.map((e) => `${e.phase}:${e.edge}`)).toEqual([
+      'block:start',
+      'locate:start',
+      'locate:end',
+      'ask:start',
+      'ask:stall',
+    ]);
+    expect(logged.events[2]).toMatchObject({ ms: 3080, visionMs: 2900, code: 'ok' });
+    expect(JSON.stringify(logged.events)).not.toMatch(/MaLo|5041/);
+    expect(logged.lastEventAt).toEqual(expect.any(String));
+    expect(require('../../src/companion/run-events').openPhase(logged.events)).toMatchObject({
+      phase: 'ask',
+      block: 2,
+      step: 0,
+    });
+
+    await broker.call(
+      'companion.finishFlowRun',
+      {
+        id: flow.id,
+        runId: run.runId,
+        status: 'stopped',
+        results: ['skipped', 'skipped', 'cancelled'],
+      },
+      asPerson
+    );
+    await expect(events([{ phase: 'block', edge: 'end', block: 2 }])).rejects.toMatchObject({
+      type: 'RUN_FINISHED',
+    });
+    await broker.call('companion.finishJob', { jobId: job.id, status: 'failed' }, asPerson);
   });
 
   test('a routine only starts flows the person marked as only reading', async () => {
@@ -693,6 +844,36 @@ describe('companion job helpers', () => {
       jobs.duplicateOf([done], { ...same, values: { MaLo: '2' } }, at('2026-12-24T10:30:00Z'))
     ).toBeNull();
     expect(jobs.duplicateOf([job()], same, at('2026-12-24T18:00:00Z'))).not.toBeNull();
+  });
+
+  test('a stall message names flow, block, step and what the companion does there', () => {
+    const { stallText, appendEvents, MAX_EVENTS } = require('../../src/companion/run-events');
+    expect(
+      stallText({
+        flowName: 'Akte',
+        blockName: 'Suchen',
+        block: 1,
+        step: 2,
+        phase: 'locate',
+        seconds: 75,
+      })
+    ).toBe(
+      '⏳ Der Companion hängt im Ablauf „Akte“ bei Baustein „Suchen“, Schritt 3 (sucht das Ziel des Schritts auf dem Bildschirm) – seit 75 s. Er wartet weiter; „Stopp“ im Companion bricht den Ablauf ab.'
+    );
+    expect(
+      stallText({ flowName: 'Akte', block: 0, step: null, phase: 'entry', seconds: 60 })
+    ).toContain('bei Baustein 1 (sucht den Einstieg');
+    // A full log keeps how the run began and where it ended.
+    const many = Array.from({ length: MAX_EVENTS + 50 }, (_, t) => ({
+      phase: 'step',
+      edge: 'start',
+      t,
+    }));
+    const log = appendEvents({}, many, 'now');
+    expect(log.events).toHaveLength(MAX_EVENTS);
+    expect(log.eventsDropped).toBe(50);
+    expect(log.events[0].t).toBe(0);
+    expect(log.events.at(-1).t).toBe(MAX_EVENTS + 49);
   });
 
   test('result texts name the flow and files, never values', () => {

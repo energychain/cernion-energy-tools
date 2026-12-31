@@ -4,6 +4,118 @@
 
 - Eröffnet ein Turn einen neuen Fall, folgen die Hinweise zum Fall nicht mehr als eigene Absätze in der Antwort, sondern gesammelt in einem kurzen Block „Zum Fall:“ am Ende – je Hinweis eine Zeile: vorgeschlagene Wiedervorlage, Wert der Klärung, Übergabe zur Triage, genutzte Skills, Frage nach einem vergleichbaren Vorgang und die Fallreferenz. Die Antwort selbst bleibt Lage und nächster Schritt.
 - In späteren Turns und bei einer Ausgabe, die die Person bestellt hat, bleibt die bisherige Darstellung.
+## Unreleased — Companion: Ein Ablauf lernt in drei Durchläufen ohne Korrektur
+
+- Ein neuer Ablauf läuft erst dann selbst, wenn die Person ihn dreimal hintereinander von Hand
+  durchgeklickt hat, jeden Schritt bestätigt und nichts korrigiert. Danach gibt sie ihn
+  ausdrücklich frei (`POST /api/companion/flows/:id/approve`). Vorher lehnt CET die Freigabe ab
+  (409 `NOT_LEARNED`). Von selbst schaltet nichts um.
+- Der Ablauf zeigt, wie weit er ist (`learning`: Durchläufe ohne Korrektur von benötigten). Das
+  Ende eines Durchlaufs nennt den neuen Stand, das Ablaufprotokoll nennt ihn je Durchlauf. Ein
+  Durchlauf mit Abweichung, Übernahme oder Korrektur setzt den Zähler auf null, ebenso eine neue
+  Bausteinversion oder eine andere Bausteinfolge.
+- Die Freigabe nennt die drei Durchläufe (`learnedFrom`) und übernimmt die Pausen des letzten.
+- Bestehende Freigaben bleiben für ihre Bausteinversionen gültig. Die Kennzeichnung „nur lesend“
+  ist davon unabhängig.
+## Unreleased — Companion: Menü lesen, wenn eine Nachbargruppe aufgeklappt ist
+
+- Beim Lesen eines Anwendungsmenüs (`menu_entries`) hängt `menuOpen` nicht mehr vom genannten
+  Pfad ab. Ist das Menü zu sehen, aber anders aufgeklappt als erwartet, bleibt es offen, und
+  die Einträge der Ebene werden genannt. Bisher kam direkt nach dem Aufklappen einer Gruppe
+  manchmal „Menü nicht offen“ zurück, obwohl es zu sehen war. Der Companion fand die Gruppe dann
+  nicht.
+- Ein Eintrag mit eigenem Auf- oder Zuklappzeichen auf dem Einzug der Gruppen bleibt eine Gruppe,
+  auch wenn gerade eine Nachbargruppe aufgeklappt ist. Bisher wurde er dann manchmal als Eintrag
+  gelesen, der eine Ansicht öffnet.
+## Unreleased — Companion-Katalog: gelernte Suchen einer Ansicht
+
+- Eine Ansicht im Anwendungskatalog merkt sich, wie sie sich durchsuchen lässt (`mask.searchBy`
+  in `POST /api/companion/catalog/openings`). Gespeichert wird je Suche:
+  - die Art der Kennung (etwa MaLo oder MeLo),
+  - das Suchfeld,
+  - die Schaltfläche und ihre Farbe,
+  - die Ergebnisspalten,
+  - ob die Suche etwas gefunden hat.
+- Je Kennungsart und Feld zählt die neueste Suche; eine Ansicht hält höchstens zehn. Der Katalog
+  zeigt sie mit (`searchBy` in den Ansichten).
+- Gesuchte Werte gelangen nie in den Katalog. Der Katalog gehört zur Verbindung, und alle Personen
+  des Mandanten sehen ihn. Nur die beschriebenen Beschriftungen werden übernommen, weitere Felder
+  fallen weg. Ein Eintrag mit einer Ziffernfolge ab sechs Stellen sieht nach einem Kennungswert aus
+  und wird verworfen. Was eine Suche gefunden hat, gehört zum Fall bzw. zum Rechercheauftrag.
+
+## Unreleased — Companion: Werte einer Ansicht auslesen, Farbe von Schaltflächen
+
+- Neue Bildschirmaufgabe `read_values` (`POST /api/companion/screen/analyze`): Sie liest ab, was
+  eine geöffnete Ansicht zeigt, Wert für Wert. Das sind beschriftete Felder, die sichtbaren Zeilen
+  der Ergebnisliste mit ihren Spalten, eine Statusmeldung (etwa „keine Treffer“) und die
+  Schaltflächen. Jeder Wert behält seinen Platz (Feldbeschriftung bzw. Spalte und Zeile) als
+  Herkunft. Werte bleiben Text, genau wie angezeigt. Unsicher Gelesenes wird markiert statt
+  geraten. Eine Zeile, deren Zellen nicht zu den Spalten passen, ist gekennzeichnet. Mit
+  `wanted` lassen sich Felder oder Spalten nennen, die auf jeden Fall gelesen werden sollen.
+- Eine lange Liste wird in Teilen gelesen (höchstens 15 Zeilen je Aufruf, `moreBelow` sagt, ob
+  sie weitergeht). Bricht die Antwort an der Ausgabegrenze ab, zählen die vollständig
+  geschriebenen Felder und Zeilen; die Liste gilt dann als nicht zu Ende gelesen.
+- `read_values`, `locate`, `describe_point` und `describe_mask` (`buttonColours`) nennen bei Schaltflächen die Farbe (`colour`:
+  blue, green, yellow, red, grey, other). Der Companion kann damit vor jedem Klick prüfen, ob eine
+  Schaltfläche nur liest. In manchen Anwendungen trennt die Farbe Lesen von Schreiben. Das Modell
+  nennt nur die Farbe, entschieden wird im Companion.
+- Das Lesen eines Anwendungsmenüs (`menu_entries`) nennt nur noch eine Ebene. Unter einer Gruppe
+  sind das die Gruppe selbst und ihre direkten Einträge, oben nur die oberste Ebene. Bisher
+  kamen auch alle anderen aufgeklappten Einträge mit. Bei einem großen, aufgeklappten Menü wurde
+  die Antwort dann abgeschnitten, und die gesuchten Einträge fehlten. Ein schwebender Hinweistext
+  zählt nicht als Eintrag. Gleich gestaltete Einträge einer Ebene mit erkennbaren Gruppen gelten
+  ebenfalls als Gruppe.
+- Ein Bausteinschritt kann die Farbe der Schaltfläche beim Aufzeichnen mitführen (`colour`).
+  Findet eine spätere Ausführung dort eine andersfarbige Schaltfläche, fragt der Companion nach.
+
+## Unreleased — Companion: Schrittprotokoll und Meldung, wenn ein Auftrag hängt
+
+- Ein Ablaufdurchlauf führt jetzt ein Schrittprotokoll
+  (`POST /api/companion/flows/:id/runs/:runId/events`). Der Companion meldet, wann eine Phase
+  beginnt und endet: Einstieg, Baustein, Ausgangszustand, Ziel suchen, Schritt, Endzustand oder
+  Warten auf die Person. Dazu kommen Baustein- und Schrittnummer, Dauer, Zeit des Bildmodells und
+  ein kurzer Ergebniscode. Eingabewerte, Bildschirminhalte und Zielbeschreibungen enthält das
+  Protokoll nicht. Ein langes Protokoll behält seine ersten und seine neuesten Einträge. Das
+  Ablaufprotokoll (`GET /flows/:id/runs`) zeigt die Einträge, den Auftrag des Durchlaufs (`jobId`)
+  und den letzten Eintrag (`lastEventAt`). So lässt sich ein hängender Durchlauf auch ohne die
+  Person nachvollziehen.
+- Ein Durchlauf für einen Auftrag aus einem Fall nennt beim Start seinen Auftrag (`jobId`, nur
+  vom Companion, der ihn hält). Hängt er, meldet der Companion das (`POST /jobs/:jobId/stalled`).
+  Der Fallchat bekommt dann einmal je Baustein, Schritt und Phase die Nachricht „hängt bei Baustein
+  X, Schritt Y“, mit der aktuellen Tätigkeit und der Dauer. Der Auftrag läuft weiter.
+
+## Unreleased — Ausdrücklich neuer Fall
+
+- Verlangt die Person ausdrücklich einen neuen Fall („Leg einen Fall an“ oder ähnlich), legt CET jetzt immer einen neuen an. Das gilt auch, wenn ein eigener laufender Fall mit denselben Kennungen existiert. Den bestehenden Fall nennt die Antwort in einem Satz und fragt, ob sie stattdessen dort weitermachen soll.
+- Ob ein ausdrücklicher Auftrag vorliegt, entscheidet das Modell nach Bedeutung. Sein Belegstück muss wörtlich in der Nachricht stehen. Gefragt wird nur, wenn sonst ein bestehender Fall fortgesetzt würde. Ohne ausdrücklichen Auftrag und bei einem Fehler bleibt die bisherige Zuordnung.
+- Fälle anderer Personen werden dabei nicht genannt.
+- Sagt die Person auf diese Frage ja, führt CET den neuen Fall in den bestehenden zusammen. Das Gespräch und die Unterlagen des neuen Falls (Dateien, Companion-Ergebnisse) wechseln dorthin. Der neue Fall ist danach geschlossen („Ich führe das in F-n weiter; F-m ist geschlossen.“), auditiert und rückgängig zu machen. Ein Nein oder eine andere Antwort lässt beide Fälle, wie sie sind. Gefragt wird nur einmal.
+
+## Unreleased — Companion: Menülesen unter der Proxy-Zeit, Zeitgrenze für Bildaufrufe
+
+- Das Lesen eines langen Anwendungsmenüs (`menu_entries`) brach ab: Das Bildmodell schrieb bis
+  an seine Ausgabegrenze, und die abgeschnittene Antwort war nicht lesbar (502). Ein Proxy vor
+  CET hatte zu dem Zeitpunkt schon mit 503 aufgegeben. Die Antwort ist jetzt knapper: Eine
+  Begründung gibt es nur noch für auslösende oder unklare Einträge, leere Felder fallen weg. Die
+  Ausgabegrenze für das Menülesen liegt unter der Zeit, die der Proxy wartet. Eine abgeschnittene
+  Menüantwort zählt mit allen vollständig gelesenen Einträgen (`cut: true`).
+- Ein Bildaufruf des Companions darf höchstens 55 Sekunden dauern und wird nicht wiederholt.
+  Läuft er ab, antwortet CET mit 504 `VISION_TIMEOUT` statt einer Proxy-Fehlerseite. Die
+  HTTP-Anfrage an das Bildmodell endet zur selben Zeit. Eine unlesbare oder abgeschnittene
+  Antwort wird mit Aufgabe und Länge protokolliert, ohne Inhalt.
+## Unreleased — Routinen: Auswertung des Laufs
+
+- Endet ein Companion-Auftrag, meldet der Companion-Dienst jetzt `companion.job.closed`: Auftrag, Fall, Ablauf, Status und welche Dateien angekommen sind. Eingabewerte und Dateiinhalte stehen nicht darin.
+- Gehört der Auftrag zum letzten Lauf einer Routine (gleicher Mandant, gleiche Person, gleicher Fall), wird die gelieferte Datei über denselben Weg wie ein Tabellen-Upload im Chat zur Tabelle. Eine lesende Abfrage gruppiert die Zeilen nach Grund, ausgehend von der Auswertungsfrage der Routine.
+- Die Person bekommt eine kurze Zusammenfassung (höchstens 120 Wörter) mit den Gruppen als Tabelle. Sie kommt als neue Zustellart `routine_digest`, einmal je Fenster. Mehrfach vorkommende Kennungen werden einmal gezählt. Es entstehen keine Fälle je Zeile und keine Zuweisungen.
+- Ist der Ablauf fehlgeschlagen oder abgelaufen, fehlt eine auswertbare Tabelle oder scheitert die Auswertung, kommt stattdessen ein Hinweis. Die Tabelle bleibt dann im Fall der Routine.
+
+## Unreleased — Routinen: Lauf mit Companion-Ablauf (nur lesend)
+
+- Eine fällige Routine startet jetzt ihren Lauf: CET öffnet je Routine und Fenster einen Fall und gibt den Quellablauf mit den Fensterwerten an den Companion der Person (`requireReadOnly`).
+- Quelle einer Routine kann nur ein Ablauf sein, den der Companion als „nur lesend“ bestätigt hat; das wird beim Anlegen und vor jedem Lauf geprüft. Fehlt die Bestätigung, ist der Ablauf nicht mehr freigegeben oder fehlt ein Eingabewert, startet nichts.
+- Was einen Lauf aufhält, erfährt die Person einmal je Fenster im Gespräch, in dem sie die Routine angelegt hat (neue Zustellart `routine_notice`); ist ihr Companion nicht verbunden, wartet der Lauf, bis sie ihn verbindet.
+
 ## Unreleased — Wiederkehrende Routinen (Grundgerüst)
 
 - Neuer Dienst `routines`: Eine Person kann CET eine wiederkehrende Aufgabe „heute für gestern“ geben – mit Zeitplan (Cron, Zeitzone), Fenster „vorheriger Arbeitstag“ (Montag schaut auf Freitag, Feiertage je Routine), einem freigegebenen Companion-Ablauf als Quelle (Platzhalter `{date_from}`/`{date_to}`) und einer Auswertungsfrage. Ergebnis zunächst nur als Vorschlag.
@@ -24,6 +136,7 @@
   als auslösend eingeschätzt wurde, bleibt das, bis die Person ihn als Ansicht freigibt
   (`/catalog/entries/release`). `/catalog/route` ordnet einen Wunsch wie „öffne die
   Übertragungen“ über das LLM einer bekannten Ansicht zu.
+
 ## Unreleased — Companion: Abläufe als „nur lesend“ markieren
 
 - Eine Person kann einen freigegebenen Companion-Ablauf als „nur lesend“ markieren
