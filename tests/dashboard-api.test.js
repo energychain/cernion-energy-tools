@@ -3763,7 +3763,8 @@ describe('dashboard-api.service', () => {
           riskType: 'evidence_gap',
           riskSeverity: 'high',
           ownerRole: 'netzbetrieb',
-          dueAt: '2026-12-31',
+          // Due a month from now: a fixed date turns the signal overdue once it has passed.
+          dueAt: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10),
           evidenceStatus: 'ready',
           evidenceRefs: 'vdmi:case-42',
           nextDatapoint: 'redispatch-proof',

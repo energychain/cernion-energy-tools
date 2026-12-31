@@ -188,6 +188,15 @@ async function linkedCase(service, p, envelope, link) {
 }
 
 async function handleCaseLinkTurn(service, ctx, p, envelope, meta, command) {
+  const continued = await require('./workbench-case-continuation').continueExistingCommand(
+    service,
+    ctx,
+    p,
+    envelope,
+    meta,
+    command
+  );
+  if (continued) return continued;
   const merged = await require('./workbench-case-continuation').mergeCommand(
     service,
     ctx,

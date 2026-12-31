@@ -78,6 +78,29 @@ describe('companion service', () => {
     expect(options.tenantId).toBe('tenant-a');
   });
 
+  test('analyze reads the values of a view with the fields asked for', async () => {
+    const spy = jest
+      .spyOn(llm, 'describeImage')
+      .mockResolvedValue(
+        '{"title":"Verträge","fields":[{"label":"Kennung","value":"10000000001"}],"table":null,"buttons":[{"label":"Suchen","colour":"blue"}]}'
+      );
+    const result = await broker.call(
+      'companion.analyze',
+      analyzeParams({ task: 'read_values', goal: undefined, wanted: ['Kennung'] }),
+      authed()
+    );
+    expect(result).toMatchObject({
+      task: 'read_values',
+      title: 'Verträge',
+      fields: [{ label: 'Kennung', value: '10000000001' }],
+      table: null,
+      buttons: [{ label: 'Suchen', colour: 'blue', enabled: true }],
+    });
+    expect(spy.mock.calls[0][1]).toMatch(
+      /Besonders gefragt sind diese Felder bzw\. Spalten: Kennung\./u
+    );
+  });
+
   test('analyze rejects a screen size that differs from the PNG', async () => {
     jest.spyOn(llm, 'describeImage').mockResolvedValue('{}');
     await expect(
@@ -94,6 +117,18 @@ describe('companion service', () => {
     await expect(broker.call('companion.analyze', analyzeParams(), authed())).rejects.toMatchObject(
       { code: 502, type: 'model_output_unreadable' }
     );
+  });
+
+  test('a vision call that runs out of time is a 504, tried once, below the proxy minute', async () => {
+    const spy = jest
+      .spyOn(llm, 'describeImage')
+      .mockRejectedValue(new Error('LLM timeout after 55000ms'));
+    await expect(broker.call('companion.analyze', analyzeParams(), authed())).rejects.toMatchObject(
+      { code: 504, type: 'VISION_TIMEOUT' }
+    );
+    const options = spy.mock.calls[0][2];
+    expect(options.timeoutMs).toBeLessThan(60000);
+    expect(options.maxRetries).toBe(1);
   });
 
   test('task-specific inputs are required', async () => {
@@ -138,6 +173,23 @@ describe('companion service', () => {
       { action: { type: 'key', key: 'enter' } },
     ],
     ...extra,
+  });
+
+  test("a step keeps its button's colour; an unknown colour is refused", async () => {
+    const steps = [{ action: { type: 'click' }, target: 'Schaltfläche Suchen', colour: 'blue' }];
+    const created = await broker.call(
+      'companion.createBlock',
+      block({ connectionKey: 'colour-test', steps }),
+      authed()
+    );
+    expect(created.steps[0].colour).toBe('blue');
+    await expect(
+      broker.call(
+        'companion.createBlock',
+        block({ connectionKey: 'colour-test', steps: [{ ...steps[0], colour: 'purple' }] }),
+        authed()
+      )
+    ).rejects.toMatchObject({ code: 422 });
   });
 
   test('blocks are stored per tenant with their start and end state', async () => {
@@ -527,6 +579,28 @@ describe('companion service', () => {
         { connectionKey: conn, name: 'Fallakte', blocks, ...extra },
         authed()
       );
+    // One manual run in which every step was confirmed.
+    const cleanRun = async (id, results, pauses, extra = {}) => {
+      const run = await broker.call('companion.startFlowRun', { id, mode: 'manual' }, authed());
+      return broker.call(
+        'companion.finishFlowRun',
+        {
+          id,
+          runId: run.runId,
+          status: 'completed',
+          results,
+          pauses,
+          allConfirmed: true,
+          ...extra,
+        },
+        authed()
+      );
+    };
+    // Three clean manual runs, then the person lets the flow run by itself.
+    const learn = async (id, results, pauses) => {
+      for (let round = 0; round < 3; round += 1) await cleanRun(id, results, pauses);
+      return broker.call('companion.approveFlow', { id }, authed());
+    };
 
     test('a flow resolves its blocks, lists inputs and gaps, and refuses unknown blocks', async () => {
       const flow = await save(['a öffnen', 'Suche öffnen', 'Nach MaLo suchen']);
@@ -552,7 +626,7 @@ describe('companion service', () => {
       expect(list.flows[0].blocks[1].steps).toBeUndefined();
     });
 
-    test('automatic runs need one complete manual run of the same block versions', async () => {
+    test('automatic runs need three clean manual runs of the same block versions and the person', async () => {
       const flow = await save(['A öffnen', 'Suche öffnen', 'Nach MaLo suchen']);
       await expect(
         broker.call('companion.startFlowRun', { id: flow.id, mode: 'auto' }, authed())
@@ -576,7 +650,11 @@ describe('companion service', () => {
         },
         authed()
       );
-      expect(notApproved).toMatchObject({ approved: false, automatable: false });
+      expect(notApproved).toMatchObject({
+        approved: false,
+        automatable: false,
+        learning: { cleanRuns: 0, needed: 3, ready: false },
+      });
 
       const manual = await broker.call(
         'companion.startFlowRun',
@@ -614,7 +692,11 @@ describe('companion service', () => {
         },
         authed()
       );
-      expect(done).toMatchObject({ approved: true, automatable: true });
+      expect(done).toMatchObject({
+        approved: false,
+        automatable: false,
+        learning: { cleanRuns: 1, needed: 3, ready: false },
+      });
       await expect(
         broker.call(
           'companion.finishFlowRun',
@@ -622,6 +704,32 @@ describe('companion service', () => {
           authed()
         )
       ).rejects.toMatchObject({ code: 409, type: 'RUN_FINISHED' });
+      // Not learned yet: the person cannot approve it, nothing runs by itself.
+      await expect(
+        broker.call('companion.approveFlow', { id: flow.id }, authed())
+      ).rejects.toMatchObject({ code: 409, type: 'NOT_LEARNED' });
+      const second = await cleanRun(flow.id, ['ok', 'ok', 'ok'], [[1000], [44000, 500], [800, 1]]);
+      expect(second.learning).toMatchObject({ cleanRuns: 2 });
+      const third = await cleanRun(
+        flow.id,
+        ['ok', 'ok', 'ok'],
+        [[1000], [45000, 500], [800, 9999999]]
+      );
+      expect(third).toMatchObject({
+        approved: false,
+        automatable: false,
+        learning: { cleanRuns: 3, ready: true },
+      });
+      const learned = await broker.call('companion.getFlow', { id: flow.id }, authed());
+      expect(learned).toMatchObject({ automatable: false, learning: { ready: true } });
+      const approvedView = await broker.call('companion.approveFlow', { id: flow.id }, authed());
+      expect(approvedView).toMatchObject({ automatable: true, learning: null });
+      expect(approvedView.approval.runId).toBe(third.runId);
+      expect(approvedView.approval.learnedFrom).toEqual([manual.runId, second.runId, third.runId]);
+      // Approving again changes nothing.
+      expect(
+        (await broker.call('companion.approveFlow', { id: flow.id }, authed())).approval.at
+      ).toBe(approvedView.approval.at);
 
       const auto = await broker.call(
         'companion.startFlowRun',
@@ -642,28 +750,34 @@ describe('companion service', () => {
       await broker.call('companion.activateBlock', { id: v2.id }, authed());
       const after = await broker.call('companion.getFlow', { id: flow.id }, authed());
       expect(after.automatable).toBe(false);
-      expect(after.approval).toMatchObject({ runId: manual.runId });
+      expect(after.approval).toMatchObject({ runId: third.runId });
+      // The count starts again for the new version.
+      expect(after.learning).toMatchObject({ cleanRuns: 0, ready: false });
       await expect(
         broker.call('companion.startFlowRun', { id: flow.id, mode: 'auto' }, authed())
       ).rejects.toMatchObject({ type: 'FLOW_NOT_APPROVED' });
 
       const { runs } = await broker.call('companion.listFlowRuns', { id: flow.id }, authed());
-      expect(runs.map((r) => [r.mode, r.status, r.approved])).toEqual([
-        ['auto', 'running', false],
-        ['manual', 'completed', true],
-        ['manual', 'completed', false],
+      expect(
+        runs.map((r) => [r.mode, r.status, r.approved, r.learning?.cleanRuns ?? null])
+      ).toEqual([
+        ['auto', 'running', false, null],
+        ['manual', 'completed', false, 3],
+        ['manual', 'completed', false, 2],
+        ['manual', 'completed', false, 1],
+        ['manual', 'completed', false, 0],
       ]);
       // The run log names blocks and results, never the values typed.
       expect(JSON.stringify(runs)).not.toMatch(/pauses|values/);
-      expect(runs[1].blocks[0]).toMatchObject({ name: 'A öffnen', result: 'ok' });
-      expect(runs[1].vision).toEqual({
+      expect(runs[3].blocks[0]).toMatchObject({ name: 'A öffnen', result: 'ok' });
+      expect(runs[3].vision).toEqual({
         calls: 12,
         failures: 1,
         p50Ms: 1900,
         p95Ms: 7400,
         maxMs: 9800,
       });
-      expect(runs[2].vision).toBeNull();
+      expect(runs[4].vision).toBeNull();
     });
 
     test('a return path bridges a gap to its end state and is part of the approval', async () => {
@@ -726,19 +840,8 @@ describe('companion service', () => {
         authed()
       );
       expect(run.flow.blocks).toHaveLength(4);
-      const done = await broker.call(
-        'companion.finishFlowRun',
-        {
-          id: bridged.id,
-          runId: run.runId,
-          status: 'completed',
-          results: ['ok', 'ok', 'ok', 'ok'],
-          pauses: [[100], [200], [3000], [400]],
-          allConfirmed: true,
-        },
-        authed()
-      );
-      expect(done.approved).toBe(true);
+      const done = await learn(bridged.id, ['ok', 'ok', 'ok', 'ok'], [[100], [200], [3000], [400]]);
+      expect(done.automatable).toBe(true);
 
       // A new recording keeps the mark; unmarking removes the bridge and the approval.
       const v2 = await mk('Zurück zur Hauptseite', 'Meldungen', 'Hauptseite');
@@ -803,20 +906,10 @@ describe('companion service', () => {
         { id: flow.id, mode: 'manual' },
         authed()
       );
-      // The preparation was not needed in this run (already on the desktop): pause 0.
-      const done = await broker.call(
-        'companion.finishFlowRun',
-        {
-          id: flow.id,
-          runId: run.runId,
-          status: 'completed',
-          results: ['ok', 'ok'],
-          pauses: [[0], [1500]],
-          allConfirmed: true,
-        },
-        authed()
-      );
-      expect(done.approved).toBe(true);
+      expect(run.flow.blocks).toHaveLength(2);
+      // The preparation was not needed in these runs (already on the desktop): pause 0.
+      const done = await learn(flow.id, ['ok', 'ok'], [[0], [1500]]);
+      expect(done.automatable).toBe(true);
       const auto = await broker.call(
         'companion.startFlowRun',
         { id: flow.id, mode: 'auto' },

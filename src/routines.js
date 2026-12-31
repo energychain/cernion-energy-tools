@@ -75,7 +75,10 @@ function deliveryOf(input) {
  * A routine as stored, from what a person asked for. Returns { routine } or { errors }.
  * New routines wait for approval; nothing runs before a person with the approving role agrees.
  */
-function normalizeRoutine(input, { tenantId, actorId, id, now = new Date() }) {
+function normalizeRoutine(
+  input,
+  { tenantId, actorId, roles = [], clearance = [], id, now = new Date() }
+) {
   const errors = [];
   const title = text(input?.title, 120);
   if (!title) errors.push('title is required');
@@ -88,6 +91,9 @@ function normalizeRoutine(input, { tenantId, actorId, id, now = new Date() }) {
     type: 'routine',
     tenantId,
     ownerId: actorId,
+    // A run acts in the owner's name with the roles they had when they set it up.
+    ownerRoles: roles,
+    ownerClearance: clearance,
     title,
     schedule: scheduleOf(input?.schedule, errors),
     window: windowOf(input?.window, errors),

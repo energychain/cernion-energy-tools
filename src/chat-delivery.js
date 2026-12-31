@@ -124,7 +124,7 @@ function withdrawHeldDeliveries(service, p, envelope, before, after) {
 }
 
 // Delivered kinds without a held copy in the case state.
-const PUSHED_ONLY = ['companion_result'];
+const PUSHED_ONLY = ['companion_result', 'routine_notice', 'routine_digest'];
 
 module.exports = {
   COMPLETION_LABEL,

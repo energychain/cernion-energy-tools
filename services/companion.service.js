@@ -20,8 +20,10 @@
  * (LLM_VISION_PROVIDER, otherwise LLM_PROVIDER) and are not stored.
  *
  * A flow (Ablauf) runs blocks of one connection in a fixed order, always their active versions.
- * It must be run once with every step confirmed by hand; that run records the user's pauses,
- * and only then may it run automatically with these pauses. Input values are never stored.
+ * It must run by hand three times in a row with every step confirmed and nothing corrected; the
+ * person then confirms (approveFlow) and only then may it run automatically with the pauses of
+ * the latest run. Flows approved after a single run before this rule keep their approval for
+ * these block versions. Input values are never stored.
  *
  * A case conversation may start an approved flow without asking (createJob, called by the case
  * turn): the person's companion claims the job, runs the flow automatically and hands the
@@ -54,9 +56,11 @@
  *   getFlow         GET    /api/companion/flows/:id
  *   deleteFlow      DELETE /api/companion/flows/:id
  *   markFlowReadOnly POST  /api/companion/flows/:id/read-only
+ *   approveFlow     POST   /api/companion/flows/:id/approve
  *   startFlowRun    POST   /api/companion/flows/:id/runs
  *   finishFlowRun   POST   /api/companion/flows/:id/runs/:runId/finish
  *   listFlowRuns    GET    /api/companion/flows/:id/runs
+ *   recordRunEvents POST   /api/companion/flows/:id/runs/:runId/events
  *   catalogEntries  POST   /api/companion/catalog/entries
  *   catalogOpening  POST   /api/companion/catalog/openings
  *   releaseEntry    POST   /api/companion/catalog/entries/release
@@ -69,6 +73,7 @@
  *   nextJob         GET    /api/companion/jobs/next
  *   addJobFile      POST   /api/companion/jobs/:jobId/files
  *   finishJob       POST   /api/companion/jobs/:jobId/finish
+ *   reportJobStall  POST   /api/companion/jobs/:jobId/stalled
  */
 
 const crypto = require('node:crypto');
@@ -81,6 +86,7 @@ const compare = require('../src/companion/compare');
 const flows = require('../src/companion/flows');
 const jobs = require('../src/companion/jobs');
 const catalog = require('../src/companion/catalog');
+const runEvents = require('../src/companion/run-events');
 
 // What each analyze task needs besides the image; [task, missing(params), message, code].
 const ANALYZE_NEEDS = [
@@ -121,6 +127,26 @@ const MAX_GROUP = 5;
 // Vision answers of one run (see finishFlowRun).
 const VISION_COUNT = { type: 'number', integer: true, min: 0, max: 100000, convert: true };
 const VISION_MS = { type: 'number', min: 0, max: 600000, convert: true, optional: true };
+const RUN_EVENT_INDEX = {
+  type: 'number',
+  integer: true,
+  min: 0,
+  max: 999,
+  convert: true,
+  optional: true,
+};
+const RUN_EVENT_MS = { type: 'number', min: 0, max: 86400000, convert: true, optional: true };
+// How long one screen reading may take: below the minute a proxy in front of CET waits.
+const VISION_CALL_MS = 55 * 1000;
+
+// The vision call ran out of time (the client's own limit or the HTTP request's).
+function visionTimedOut(err) {
+  return (
+    err?.code === 'ECONNABORTED' ||
+    err?.code === 'ETIMEDOUT' ||
+    String(err?.message || '').startsWith('LLM timeout after')
+  );
+}
 // PouchDB find returns 25 documents unless a limit is given.
 const FIND_LIMIT = 10000;
 const MAX_IMAGE_BASE64 = 14 * 1024 * 1024;
@@ -248,6 +274,8 @@ const BLOCK_STEP = {
       },
     },
     note: { type: 'string', optional: true, max: 500 },
+    // A button's colour when the step was recorded; a replay that finds another colour asks.
+    colour: { type: 'enum', values: screen.COLOURS, optional: true },
   },
 };
 
@@ -444,6 +472,8 @@ module.exports = {
         },
         targets: { type: 'array', optional: true, max: 20, items: { type: 'string', max: 160 } },
         menu: { type: 'string', optional: true, max: 200 },
+        // read_values: the fields or columns asked for most.
+        wanted: { type: 'array', optional: true, max: 20, items: { type: 'string', max: 160 } },
         // fill_fields: the values of the person's case to assign to input fields.
         values: {
           type: 'array',
@@ -462,7 +492,7 @@ module.exports = {
       openapi: {
         summary: 'Read a shared application screen and propose one step (CET Companion)',
         description:
-          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them), menu_entries (read the entries of the application's main menu below the given path, or where a collapsed menu unfolds; judge for each entry whether it opens a view, starts an action or is unclear), describe_mask (an opened view: an open dialog and how to cancel it, title, search criteria, buttons, result columns, the close cross of its tab inside the application, recognisable features; no data). The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
+          "Reads a screenshot of the window the user shares in the CET Companion. Tasks: describe (summary, text, operable elements), locate (find a described element), describe_point (name the element under a click, for recording blocks), capture_state (name the current screen state with stable features and match it against the connection's known states; no data values), next_step (propose exactly one input step toward a goal), instruct (classify a chat message as instruction, goal, question, block_start, block_end or block_next (end the recorded block and begin the next where it ends); for an instruction return exactly the steps it names, as target descriptions), verify (check that an expectation such as a field value is visible), fill_fields (find the input fields the given case values belong in, by their labels; the companion offers to enter them), menu_entries (read the entries of the application's main menu below the given path, or where a collapsed menu unfolds; judge for each entry whether it opens a view, starts an action or is unclear), describe_mask (an opened view: an open dialog and how to cancel it, title, search criteria, buttons, result columns, the close cross of its tab inside the application, recognisable features, the colour of each button (buttonColours); no data), read_values (what an opened view shows, value by value: labelled fields, the visible rows of its list with their columns, a status message, its buttons with their colour; each value keeps its place as provenance; a longer list is read in parts). locate and describe_point also name a button's colour. The service never executes input; every proposed step needs the user's confirmation in the companion. The screenshot goes to the vision provider and is not stored.",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -553,6 +583,12 @@ module.exports = {
                     description: 'menu_entries only: views to explore first',
                     items: { type: 'string' },
                   },
+                  wanted: {
+                    type: 'array',
+                    description: 'read_values only: fields or columns to read in any case',
+                    items: { type: 'string' },
+                    example: ['Marktlokation', 'Gültig ab'],
+                  },
                   values: {
                     type: 'array',
                     description:
@@ -593,10 +629,18 @@ module.exports = {
           raw = await llm.describeImage({ data: bytes, mimeType: p.mimeType }, prompt, {
             tenantId,
             logger: this.logger,
-            maxTokens: 2000,
+            maxTokens: screen.maxTokens(p.task),
+            // Below the time a proxy in front of CET waits, and not repeated: a second try
+            // would outlast it.
+            timeoutMs: VISION_CALL_MS,
+            maxRetries: 1,
           });
         } catch (err) {
           if (err instanceof MoleculerError) throw err;
+          if (visionTimedOut(err)) {
+            this.logger.warn('companion: vision call timed out', { task: p.task });
+            throw new MoleculerError('Vision model did not answer in time.', 504, 'VISION_TIMEOUT');
+          }
           this.logger.warn('companion: vision provider failed', {
             task: p.task,
             status: err.response?.status ?? err.status ?? null,
@@ -606,6 +650,15 @@ module.exports = {
           throw new MoleculerError('Vision provider failed.', 502, 'VISION_FAILED');
         }
         const result = screen.interpret(p.task, raw, p.screen, mode, p);
+        if (!result.ok || result.cut) {
+          // Length only, never the content (screen data): shows whether the output limit was hit.
+          this.logger.warn('companion: vision answer unreadable or cut off', {
+            task: p.task,
+            chars: String(raw || '').length,
+            maxTokens: screen.maxTokens(p.task),
+            cut: Boolean(result.cut),
+          });
+        }
         if (!result.ok) {
           throw new MoleculerError('Vision model answer was unreadable.', 502, result.error);
         }
@@ -660,6 +713,11 @@ module.exports = {
                         hint: {
                           type: 'object',
                           example: { x: 350, y: 160, width: 1280, height: 800 },
+                        },
+                        colour: {
+                          type: 'string',
+                          enum: screen.COLOURS,
+                          description: "a button's colour when recorded",
                         },
                       },
                     },
@@ -1209,7 +1267,7 @@ module.exports = {
       openapi: {
         summary: 'Save a flow: building blocks of one connection in a fixed order',
         description:
-          "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run once with every step confirmed by hand before it may run automatically; changing its blocks, or a new active version of one of them, requires that manual run again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block. finish names a return path that runs after the last block and restores the origin (e.g. the main page); a later run whose screen already shows the start of a later block skips the blocks before it (result skipped).",
+          "A flow names its blocks; each run uses the active version of every block. Saving under an existing flow name of the connection replaces that flow. The answer lists gaps, where a block ends in another state than the next one starts in; a flow with gaps can be saved but a run will stop there. A flow must run by hand three times in a row with every step confirmed and nothing corrected (learning counts them), and the person must then approve it (POST /flows/:id/approve), before it may run automatically; changing its blocks, or a new active version of one of them, starts the count again. Input values (e.g. a market location id) are asked for at run time and never stored. prepare names a return path that runs first and brings any screen to the first block's start state (e.g. the desktop); it is part of runs and approval like a block. finish names a return path that runs after the last block and restores the origin (e.g. the main page); a later run whose screen already shows the start of a later block skips the blocks before it (result skipped).",
         tags: [OPENAPI_TAG],
         requestBody: {
           required: true,
@@ -1292,8 +1350,9 @@ module.exports = {
           blocks,
           prepare,
           finish,
-          // Another order or other blocks: the manual run has to be repeated.
+          // Another order or other blocks: the manual runs have to be repeated.
           approval: sameBlocks ? existing.approval || null : null,
+          learning: sameBlocks ? existing.learning || null : null,
           updatedAt: at,
         };
         await this.db.put(doc);
@@ -1420,13 +1479,64 @@ module.exports = {
       },
     },
 
+    // A flow that is not approved yet becomes automatable only by the person: after enough manual
+    // runs in a row without correction (see flows.LEARN_RUNS) they confirm it here.
+    approveFlow: {
+      rest: 'POST /flows/:id/approve',
+      params: { id: { type: 'uuid' } },
+      openapi: {
+        summary: 'Let a learned flow run by itself',
+        description:
+          'The person confirms that the flow may run automatically. Only after three manual runs in a row of the current block versions in which every step was confirmed and nothing was corrected (learning.ready in the flow); the approval then uses the pauses of the latest of these runs and names all three runs. Refused (409 NOT_LEARNED) before that. A flow that is already automatable is returned unchanged.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const doc = await this.loadOwned(FLOW_PREFIX, ctx.params.id, tenantId);
+        const view = await this.flowView(doc, tenantId);
+        if (view.automatable) return view;
+        if (!view.learning?.ready || !doc.learning?.pauses) {
+          throw new MoleculerClientError(
+            'The flow has not run often enough without correction.',
+            409,
+            'NOT_LEARNED',
+            { learning: view.learning }
+          );
+        }
+        const at = nowIso();
+        const { learning: _l, ...rest } = doc;
+        const runIds = view.learning.runIds;
+        await this.db.put({
+          ...rest,
+          approval: {
+            runId: runIds[runIds.length - 1],
+            at,
+            by: userId,
+            blockIds: doc.learning.blockIds,
+            pauses: doc.learning.pauses,
+            learnedFrom: runIds,
+          },
+          updatedAt: at,
+        });
+        return this.flowView(await this.db.get(doc._id), tenantId);
+      },
+    },
+
     startFlowRun: {
       rest: 'POST /flows/:id/runs',
-      params: { id: { type: 'uuid' }, mode: { type: 'enum', values: ['manual', 'auto'] } },
+      params: {
+        id: { type: 'uuid' },
+        mode: { type: 'enum', values: ['manual', 'auto'] },
+        // The job a case queued, when the run carries it out: its log then names the job.
+        jobId: { type: 'uuid', optional: true },
+      },
       openapi: {
         summary: 'Start a run of a flow, by hand or automatically',
         description:
-          'manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only after such a complete manual run of the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.',
+          'manual: the user confirms every step; the companion records how long the user looked at each step before confirming. auto: only once the flow is approved for the same block versions; the steps are confirmed after the recorded pauses, the user can stop at any time and any deviation hands control back. The answer holds the blocks to run and, for auto, the pauses. Input values are not sent to or stored by the server.',
         tags: [OPENAPI_TAG],
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
@@ -1438,7 +1548,14 @@ module.exports = {
               schema: {
                 type: 'object',
                 required: ['mode'],
-                properties: { mode: { type: 'string', enum: ['manual', 'auto'] } },
+                properties: {
+                  mode: { type: 'string', enum: ['manual', 'auto'] },
+                  jobId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'The job this run carries out (claimed by the same person).',
+                  },
+                },
               },
             },
           },
@@ -1464,6 +1581,11 @@ module.exports = {
             'FLOW_NOT_APPROVED'
           );
         }
+        const job = ctx.params.jobId
+          ? await this.claimedJob(ctx.params.jobId, tenantId, userId)
+          : null;
+        if (job && job.flowId !== ctx.params.id)
+          throw new MoleculerClientError('The job is for another flow.', 409, 'JOB_OTHER_FLOW');
         const at = nowIso();
         const run = {
           _id: `${RUN_PREFIX}${crypto.randomUUID()}`,
@@ -1471,6 +1593,7 @@ module.exports = {
           tenantId,
           flowId: ctx.params.id,
           connectionKey: flow.connectionKey,
+          ...(job ? { jobId: ctx.params.jobId } : {}),
           mode,
           status: 'running',
           blocks: view.blocks.map(({ id, name, version }) => ({ id, name, version })),
@@ -1478,6 +1601,11 @@ module.exports = {
           startedAt: at,
         };
         await this.db.put(run);
+        if (job)
+          await this.updateJob(job._id, (doc) => ({
+            ...doc,
+            runId: run._id.slice(RUN_PREFIX.length),
+          }));
         return {
           runId: run._id.slice(RUN_PREFIX.length),
           mode,
@@ -1530,7 +1658,7 @@ module.exports = {
       openapi: {
         summary: 'Finish a flow run and record its outcome',
         description:
-          'Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, allows automatic runs with the recorded pauses (each at most 10 minutes). The run log never contains input values.',
+          'Records the status and the result of every block. A completed manual run in which every step was confirmed by the user, of the block versions that are still active, counts towards learning the flow (learning in the answer: cleanRuns of needed); any other manual run starts the count again. Of an approved flow, such a run renews the approval with the recorded pauses (each at most 10 minutes). The run log never contains input values.',
         tags: [OPENAPI_TAG],
         parameters: [
           { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
@@ -1594,39 +1722,23 @@ module.exports = {
           view.blocks.length === run.blocks.length &&
           view.blocks.every((block, index) => block.id === run.blocks[index].id);
         // Blocks skipped at the start (the screen already showed a later block's start) count as
-        // done; their pauses come from the previous approval of the same block versions.
+        // done; their pauses come from the previous approval (or clean run) of the same versions.
         const complete =
           status === 'completed' &&
           results.length === run.blocks.length &&
           flows.approvableResults(results);
-        let approved = false;
-        if (run.mode === 'manual' && complete && allConfirmed === true && sameVersions) {
-          const pauses = flows.mergeSkippedPauses(
-            flows.normalizePauses(ctx.params.pauses, view.blocks),
-            results,
-            flow.approval,
-            run.blocks
-          );
-          if (!pauses) {
-            throw new MoleculerClientError(
-              'Pauses must list every step of every block.',
-              422,
-              'INVALID_PAUSES'
-            );
-          }
-          await this.db.put({
-            ...flow,
-            approval: {
-              runId,
-              at,
-              by: userId,
-              blockIds: run.blocks.map((block) => block.id),
-              pauses,
-            },
-            updatedAt: at,
-          });
-          approved = true;
-        }
+        const clean = run.mode === 'manual' && complete && allConfirmed === true && sameVersions;
+        const pauses = clean
+          ? this.cleanRunPauses(flow, view, run, results, ctx.params.pauses)
+          : null;
+        const { approved, learning } = await this.recordFlowOutcome(flow, view, run, {
+          runId,
+          at,
+          userId,
+          clean,
+          pauses,
+          counts: run.mode === 'manual' && sameVersions,
+        });
         await this.db.put({
           ...run,
           status,
@@ -1635,10 +1747,20 @@ module.exports = {
           ...(ctx.params.vision ? { vision: ctx.params.vision } : {}),
           ...(run.mode === 'manual' ? { allConfirmed: allConfirmed === true } : {}),
           approved,
+          // The count after this run while the flow is learned (cleanRuns 0 = started again).
+          ...(learning
+            ? { learning: { cleanRuns: learning.cleanRuns, needed: learning.needed } }
+            : {}),
           finishedBy: userId,
           finishedAt: at,
         });
-        return { runId, status, approved, automatable: approved || view.automatable };
+        return {
+          runId,
+          status,
+          approved,
+          automatable: approved || view.automatable,
+          ...(learning ? { learning } : {}),
+        };
       },
     },
 
@@ -1667,8 +1789,14 @@ module.exports = {
                 result: (run.results || [])[index] || null,
               })),
               approved: Boolean(run.approved),
+              learning: run.learning || null,
               note: run.note || '',
               vision: run.vision || null,
+              jobId: run.jobId || null,
+              // The step log: phases with start and end, durations, outcome codes (no values).
+              events: run.events || [],
+              eventsDropped: run.eventsDropped || 0,
+              lastEventAt: run.lastEventAt || null,
               startedBy: run.startedBy || null,
               startedAt: run.startedAt,
               finishedAt: run.finishedAt || null,
@@ -1676,6 +1804,101 @@ module.exports = {
             .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
             .slice(0, MAX_RUNS_LISTED),
         };
+      },
+    },
+
+    recordRunEvents: {
+      rest: 'POST /flows/:id/runs/:runId/events',
+      params: {
+        id: { type: 'uuid' },
+        runId: { type: 'uuid' },
+        events: {
+          type: 'array',
+          min: 1,
+          max: runEvents.MAX_BATCH,
+          items: {
+            type: 'object',
+            strict: 'remove',
+            props: {
+              phase: { type: 'enum', values: runEvents.PHASES },
+              edge: { type: 'enum', values: runEvents.EDGES },
+              block: RUN_EVENT_INDEX,
+              step: RUN_EVENT_INDEX,
+              t: RUN_EVENT_MS,
+              ms: RUN_EVENT_MS,
+              visionMs: RUN_EVENT_MS,
+              code: { type: 'string', optional: true, pattern: runEvents.CODE },
+            },
+          },
+        },
+      },
+      openapi: {
+        summary: 'Add step events to the log of a running flow run',
+        description:
+          'The companion reports when a phase of a block or step starts and ends (edge stall: reported as hanging): entry, block, start_check, locate, step, end_check, ask (waiting for the person). Each event names the block and step by number and may carry its duration, the vision model time and a short outcome code. No input values, screen contents or target descriptions. A long log keeps its first and its newest events.',
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'runId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['events'],
+                properties: {
+                  events: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['phase', 'edge'],
+                      properties: {
+                        phase: { type: 'string', enum: runEvents.PHASES },
+                        edge: { type: 'string', enum: runEvents.EDGES },
+                        block: { type: 'integer' },
+                        step: { type: 'integer' },
+                        t: { type: 'number' },
+                        ms: { type: 'number' },
+                        visionMs: { type: 'number' },
+                        code: { type: 'string' },
+                      },
+                    },
+                    example: [
+                      { phase: 'locate', edge: 'start', block: 1, step: 2, t: 41200 },
+                      {
+                        phase: 'locate',
+                        edge: 'end',
+                        block: 1,
+                        step: 2,
+                        t: 44900,
+                        ms: 3700,
+                        visionMs: 3400,
+                        code: 'ok',
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId } = guard(ctx);
+        const { id, runId, events } = ctx.params;
+        const run = await this.loadOwned(RUN_PREFIX, runId, tenantId);
+        if (run.flowId !== id) throw new MoleculerClientError('Not found.', 404, 'NOT_FOUND');
+        if (run.status !== 'running') {
+          throw new MoleculerClientError('Run is already finished.', 409, 'RUN_FINISHED');
+        }
+        const at = nowIso();
+        const saved = await this.updateJob(run._id, (doc) => ({
+          ...doc,
+          ...runEvents.appendEvents(doc, events, at),
+        }));
+        return { runId, events: saved.events.length, eventsDropped: saved.eventsDropped };
       },
     },
 
@@ -1782,6 +2005,23 @@ module.exports = {
             columns: CATALOG_LABELS,
             features: CATALOG_LABELS,
             summary: { type: 'string', optional: true, max: 500 },
+            searchBy: {
+              type: 'array',
+              optional: true,
+              max: 10,
+              items: {
+                type: 'object',
+                props: {
+                  idKind: { type: 'string', max: 40 },
+                  field: { type: 'string', max: 160 },
+                  button: { type: 'string', optional: true, max: 160 },
+                  buttonColour: { type: 'string', optional: true, max: 20 },
+                  resultColumns: CATALOG_LABELS,
+                  worked: { type: 'boolean', optional: true },
+                  at: { type: 'string', optional: true, max: 40 },
+                },
+              },
+            },
           },
         },
       },
@@ -1823,6 +2063,24 @@ module.exports = {
                       columns: { type: 'array', items: { type: 'string' } },
                       features: { type: 'array', items: { type: 'string' } },
                       summary: { type: 'string' },
+                      searchBy: {
+                        type: 'array',
+                        description:
+                          'Searches learned on this view: which field and button found an identifier kind. Labels only; the searched values belong to the case, not the catalog.',
+                        items: {
+                          type: 'object',
+                          required: ['idKind', 'field'],
+                          properties: {
+                            idKind: { type: 'string', example: 'MaLo' },
+                            field: { type: 'string' },
+                            button: { type: 'string' },
+                            buttonColour: { type: 'string', example: 'blue' },
+                            resultColumns: { type: 'array', items: { type: 'string' } },
+                            worked: { type: 'boolean' },
+                            at: { type: 'string', format: 'date-time' },
+                          },
+                        },
+                      },
                     },
                   },
                 },
@@ -2521,9 +2779,127 @@ module.exports = {
         return { job: jobs.publicJob(closed) };
       },
     },
+
+    reportJobStall: {
+      rest: 'POST /jobs/:jobId/stalled',
+      params: {
+        jobId: { type: 'uuid' },
+        phase: { type: 'enum', values: runEvents.PHASES },
+        block: RUN_EVENT_INDEX,
+        step: RUN_EVENT_INDEX,
+        seconds: { type: 'number', integer: true, min: 1, max: 86400, convert: true },
+      },
+      openapi: {
+        summary: 'A job hangs: the case chat hears where',
+        description:
+          "The companion's run of a job has been in one phase for a while (it reports after 60 s). The case conversation gets one message per job, block, step and phase naming the flow, the block, the step and what the companion is doing there; the job stays claimed and the run goes on. The run's log records the report.",
+        tags: [OPENAPI_TAG],
+        parameters: [
+          { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['phase', 'seconds'],
+                properties: {
+                  phase: { type: 'string', enum: runEvents.PHASES },
+                  block: { type: 'integer' },
+                  step: { type: 'integer' },
+                  seconds: { type: 'integer' },
+                },
+                example: { phase: 'ask', block: 0, step: 3, seconds: 60 },
+              },
+            },
+          },
+        },
+      },
+      async handler(ctx) {
+        const { tenantId, userId } = guard(ctx);
+        const { jobId, phase, block = null, step = null, seconds } = ctx.params;
+        const job = await this.claimedJob(jobId, tenantId, userId);
+        const run = job.runId
+          ? await this.loadOwned(RUN_PREFIX, job.runId, tenantId).catch(() => null)
+          : null;
+        if (run?.status === 'running') {
+          const at = nowIso();
+          await this.updateJob(run._id, (doc) => ({
+            ...doc,
+            ...runEvents.appendEvents(
+              doc,
+              [{ phase, edge: 'stall', block, step, ms: seconds * 1000 }],
+              at
+            ),
+          })).catch((err) => this.logger.warn(`Companion stall not logged: ${err.message}`));
+        }
+        const text = runEvents.stallText({
+          flowName: job.flowName,
+          blockName: block === null ? null : run?.blocks?.[block]?.name || null,
+          block,
+          step,
+          phase,
+          seconds,
+        });
+        const told = await this.deliverToCase(
+          job,
+          text,
+          `companion-stall:${job._id}:${block ?? '-'}:${step ?? '-'}:${phase}`
+        );
+        return { told };
+      },
+    },
   },
 
   methods: {
+    // The pauses of a clean manual run; skipped leading blocks take theirs from the approval (or,
+    // while the flow is learned, from the previous clean run) of the same versions.
+    cleanRunPauses(flow, view, run, results, rawPauses) {
+      const previous = view.automatable ? flow.approval : flow.learning || flow.approval;
+      const pauses = flows.mergeSkippedPauses(
+        flows.normalizePauses(rawPauses, view.blocks),
+        results,
+        previous,
+        run.blocks
+      );
+      if (!pauses) {
+        throw new MoleculerClientError(
+          'Pauses must list every step of every block.',
+          422,
+          'INVALID_PAUSES'
+        );
+      }
+      return pauses;
+    },
+
+    // What a finished run does to the flow: an approved flow renews its approval after a clean
+    // manual run; a flow not approved yet counts manual runs in a row without correction. After
+    // enough of them the person decides (approveFlow); nothing switches by itself.
+    async recordFlowOutcome(flow, view, run, { runId, at, userId, clean, pauses, counts }) {
+      const blockIds = run.blocks.map((block) => block.id);
+      if (view.automatable && clean) {
+        const learnedFrom = flow.approval?.learnedFrom;
+        await this.db.put({
+          ...flow,
+          approval: {
+            runId,
+            at,
+            by: userId,
+            blockIds,
+            pauses,
+            ...(learnedFrom ? { learnedFrom } : {}),
+          },
+          updatedAt: at,
+        });
+        return { approved: true, learning: null };
+      }
+      if (view.automatable || !counts) return { approved: false, learning: null };
+      const next = flows.learningAfter(flow.learning, blockIds, { runId, clean, pauses });
+      await this.db.put({ ...flow, learning: next, updatedAt: at });
+      return { approved: false, learning: flows.learningView(next, blockIds) };
+    },
+
     // The approved flows of a tenant a case may start, with what they need.
     async automatableFlows(tenantId) {
       const docs = await this.findDocs(tenantId, 'flow');
@@ -2593,6 +2969,14 @@ module.exports = {
       return job;
     },
 
+    // A job the person's own companion claimed and still holds; 404 for anyone else's.
+    async claimedJob(jobId, tenantId, userId) {
+      const job = await this.openJob(jobId, tenantId);
+      if (job.status !== 'claimed' || job.claimedBy !== userId)
+        throw new MoleculerClientError('Job not found.', 404, 'JOB_NOT_FOUND');
+      return job;
+    },
+
     async updateJob(id, change) {
       for (let attempt = 0; ; attempt += 1) {
         const doc = await this.db.get(id);
@@ -2646,7 +3030,7 @@ module.exports = {
       }
     },
 
-    // Ends a job: drops its values and tells the case chat.
+    // Ends a job: drops its values, tells the case chat and announces the end.
     async closeJob(job, { status, note = '' }) {
       const closed = await this.updateJob(job._id, (doc) => ({
         ...doc,
@@ -2659,7 +3043,30 @@ module.exports = {
         this.logger.warn(`Companion upload parts not removed: ${err.message}`)
       );
       await this.tellCase(closed);
+      this.announceClosed(closed);
       return closed;
+    },
+
+    // Tells other services that a job ended: who, which case and flow, which files arrived.
+    // No input values and no file contents.
+    announceClosed(job) {
+      Promise.resolve()
+        .then(() =>
+          this.broker.emit('companion.job.closed', {
+            jobId: job._id.slice(jobs.JOB_PREFIX.length),
+            tenantId: job.tenantId,
+            actorId: job.principal?.actorId || null,
+            caseId: job.caseId,
+            flowId: job.flowId,
+            status: job.status,
+            ...(job.group ? { group: job.group } : {}),
+            files: (job.files || []).map(({ name, accepted }) => ({
+              name,
+              accepted: accepted === true,
+            })),
+          })
+        )
+        .catch((err) => this.logger.warn(`Companion job end not announced: ${err.message}`));
     },
 
     // A case of the person themselves (their own, visible to them); 404 for any other.
@@ -2766,6 +3173,14 @@ module.exports = {
         text = jobs.groupResultText(group);
         dedupKey = `companion-group:${job.group.id}`;
       }
+      await this.deliverToCase(job, text, dedupKey);
+    },
+
+    // One message from the companion into the job's case conversation; false if it has none.
+    async deliverToCase(job, text, dedupKey) {
+      const delivery = require('../src/chat-delivery');
+      const envelope = job.delivery || {};
+      if (!delivery.deliverable(this, envelope)) return false;
       try {
         await this.broker.call('chat-deliveries.enqueue', {
           tenantId: job.tenantId,
@@ -2780,8 +3195,10 @@ module.exports = {
           text,
           dedupKey,
         });
+        return true;
       } catch (err) {
-        this.logger.warn(`Companion job result not delivered: ${err.message}`);
+        this.logger.warn(`Companion job message not delivered: ${err.message}`);
+        return false;
       }
     },
 
@@ -2821,12 +3238,22 @@ module.exports = {
         prepare: resolved.prepare,
         finish: resolved.finish,
         automatable: resolved.automatable,
+        // Manual runs in a row without correction for these block versions (not approved yet).
+        learning: resolved.learning,
         // Marked by the person as only reading, for exactly these block versions.
         readOnly: resolved.readOnly,
         readOnlyBlockers: resolved.readOnlyBlockers,
         readOnlyMark: doc.readOnly ? { at: doc.readOnly.at, by: doc.readOnly.by } : null,
         // An approval for older block versions is shown but no longer allows automatic runs.
-        approval: approval ? { runId: approval.runId, at: approval.at, by: approval.by } : null,
+        approval: approval
+          ? {
+              runId: approval.runId,
+              at: approval.at,
+              by: approval.by,
+              // The manual runs without correction the person approved it after.
+              learnedFrom: approval.learnedFrom || null,
+            }
+          : null,
         createdAt: doc.createdAt,
         updatedAt: doc.updatedAt,
       };
