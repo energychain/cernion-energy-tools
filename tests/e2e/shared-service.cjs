@@ -33,7 +33,17 @@ let proposalModelCalls = 0;
 let contentModelCalls = 0;
 const contentStub = require(path.join(root, 'tests/helpers/workbench-llm-stub'));
 const contentLatencies = [];
+// The offline disclosure review of a reply to the counterpart releases every paragraph.
+const releaseAll = (prompt) => ({
+  paragraphs: JSON.parse(prompt).paragraphs.map(({ index }) => ({
+    index,
+    safe: true,
+    replacement: '',
+    reason: '',
+  })),
+});
 llm.generateStructured = async (schema, prompt) => {
+  if (schema.properties?.paragraphs) return releaseAll(prompt);
   if (schema.properties?.turnKind) {
     contentModelCalls++;
     return contentStub.generateStructured(schema, prompt);
@@ -193,6 +203,7 @@ async function validateConversationMode(chat) {
   const savedAnswer = llm.generateText;
   let failAnswer = false;
   llm.generateStructured = async (schema, prompt) => {
+    if (schema.properties?.paragraphs) return savedUnderstanding(schema, prompt);
     const input = JSON.parse(prompt);
     if (input.message === conversationFixture.liveTurns[1]) {
       failAnswer = true;

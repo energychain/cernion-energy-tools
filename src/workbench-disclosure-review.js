@@ -31,8 +31,11 @@ const validate = new Ajv().compile(SCHEMA);
 
 async function reviewDisclosure(parsed, situation, options) {
   const request = situation.requestedOutput;
+  // A letter is the result whenever the understanding reads the work's output as correspondence,
+  // also when the turn ordered no explicit form (a due reply in a running case).
   const needsReview =
     situation.disclosure?.external ||
+    situation.outputKind === 'correspondence' ||
     request?.kind === 'correspondence' ||
     request?.parts.some((part) => part.audience === 'external');
   if (!needsReview) return parsed;
