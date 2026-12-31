@@ -27,6 +27,9 @@ const KEEP_FIRST = 100;
 const MAX_BATCH = 50;
 // A phase open this long without an end is reported as hanging.
 const STALL_MS = 60 * 1000;
+// A running run that logged before and then went silent this long counts as abandoned (the
+// companion was closed or waits for nobody); its job fails and the case chat hears why.
+const ABANDON_MS = 30 * 60 * 1000;
 
 const PHASE_TEXT = Object.freeze({
   entry: 'sucht den Einstieg in den Ablauf',
@@ -116,7 +119,39 @@ function stallText({ flowName, blockName, block, step, phase, seconds }) {
   return `${lead}${activity}${since}. ${tail}`;
 }
 
+/** Whether a run logged steps and then went silent for ABANDON_MS (and is not marked yet). */
+function abandoned(run, now = Date.now()) {
+  return (
+    run?.status === 'running' &&
+    !run.abandonedAt &&
+    Boolean(run.lastEventAt) &&
+    now - Date.parse(run.lastEventAt) >= ABANDON_MS
+  );
+}
+
+/** Where an abandoned run stood, for the job's note: block by name, step, what it was doing. */
+function lastWhere(run) {
+  const open = openPhase(run.events || []);
+  if (!open) return '';
+  const name = open.block === null ? null : run.blocks?.[open.block]?.name;
+  const parts = [];
+  if (name) parts.push(`bei „${name}“`);
+  if (open.step !== null && open.step !== undefined) parts.push(`Schritt ${open.step + 1}`);
+  const doing = PHASE_TEXT[open.phase];
+  return [parts.join(', '), doing].filter(Boolean).join(': ');
+}
+
+/** The job's note when its run was abandoned (at most 300 characters, no values). */
+function abandonNote(run) {
+  const where = lastWhere(run);
+  const last = where ? `; zuletzt ${where}` : '';
+  return `seit ${ABANDON_MS / 60000} min ohne Lebenszeichen abgebrochen${last}`.slice(0, 300);
+}
+
 module.exports = {
+  ABANDON_MS,
+  abandoned,
+  abandonNote,
   PHASES,
   EDGES,
   CODE,

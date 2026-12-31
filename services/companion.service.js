@@ -135,6 +135,7 @@ const RUN_EVENT_INDEX = {
   convert: true,
   optional: true,
 };
+const ABANDON_SWEEP_MS = 5 * 60 * 1000;
 const RUN_EVENT_MS = { type: 'number', min: 0, max: 86400000, convert: true, optional: true };
 // How long one screen reading may take: below the minute a proxy in front of CET waits.
 const VISION_CALL_MS = 55 * 1000;
@@ -406,9 +407,26 @@ module.exports = {
       indexes: [
         ['tenantId', 'type'],
         ['tenantId', 'sessionId'],
+        // running flow runs of all tenants, for the abandoned-run sweep
+        ['type', 'status'],
       ],
     }),
   ],
+
+  // Every few minutes: runs that logged steps and then went silent for 30 minutes are marked
+  // abandoned; a job they carried out fails, and its case chat hears where the run stood.
+  started() {
+    this.abandonTimer = setInterval(() => {
+      this.sweepAbandonedRuns().catch((err) =>
+        this.logger.warn(`Companion abandoned-run sweep failed: ${err.message}`)
+      );
+    }, ABANDON_SWEEP_MS);
+    this.abandonTimer.unref?.();
+  },
+
+  stopped() {
+    clearInterval(this.abandonTimer);
+  },
 
   actions: {
     analyze: {
@@ -1783,7 +1801,9 @@ module.exports = {
             .map((run) => ({
               id: run._id.slice(RUN_PREFIX.length),
               mode: run.mode,
-              status: run.status,
+              // A run still open whose companion went silent for 30 minutes shows as abandoned.
+              status: run.status === 'running' && run.abandonedAt ? 'abandoned' : run.status,
+              abandonedAt: run.abandonedAt || null,
               blocks: run.blocks.map((block, index) => ({
                 ...block,
                 result: (run.results || [])[index] || null,
@@ -1894,9 +1914,11 @@ module.exports = {
           throw new MoleculerClientError('Run is already finished.', 409, 'RUN_FINISHED');
         }
         const at = nowIso();
+        // A run marked abandoned that logs again is alive after all (its job stays closed).
         const saved = await this.updateJob(run._id, (doc) => ({
           ...doc,
           ...runEvents.appendEvents(doc, events, at),
+          abandonedAt: null,
         }));
         return { runId, events: saved.events.length, eventsDropped: saved.eventsDropped };
       },
@@ -2967,6 +2989,37 @@ module.exports = {
         throw new MoleculerClientError('Job is already finished.', 409, 'JOB_FINISHED');
       }
       return job;
+    },
+
+    // Marks silent runs as abandoned and fails the claimed job each carried out (the case chat
+    // hears where the run stood). Returns how many runs it marked.
+    async sweepAbandonedRuns(now = Date.now()) {
+      if (!enabled()) return 0;
+      const { docs } = await this.db.find({
+        selector: { type: 'flow_run', status: 'running' },
+        limit: FIND_LIMIT,
+      });
+      let marked = 0;
+      for (const run of docs.filter((doc) => runEvents.abandoned(doc, now))) {
+        const at = new Date(now).toISOString();
+        const saved = await this.updateJob(run._id, (doc) =>
+          runEvents.abandoned(doc, now) ? { ...doc, abandonedAt: at } : doc
+        ).catch((err) => {
+          this.logger.warn(`Companion run not marked abandoned: ${err.message}`);
+          return null;
+        });
+        if (saved?.abandonedAt !== at) continue;
+        marked += 1;
+        const job = run.jobId
+          ? await this.loadOwned(jobs.JOB_PREFIX, run.jobId, run.tenantId).catch(() => null)
+          : null;
+        if (job?.status === 'claimed' && job.runId === run._id.slice(RUN_PREFIX.length))
+          await this.closeJob(job, { status: 'failed', note: runEvents.abandonNote(saved) }).catch(
+            (err) =>
+              this.logger.warn(`Companion job of an abandoned run not closed: ${err.message}`)
+          );
+      }
+      return marked;
     },
 
     // A job the person's own companion claimed and still holds; 404 for anyone else's.
