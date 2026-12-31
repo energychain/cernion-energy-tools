@@ -210,6 +210,34 @@ test('a requested draft keeps the structured path', async () => {
   expect(llm.generateText.mock.calls[0][1].responseMimeType).toBe('application/json');
 });
 
+test('a reply to an outside party keeps the structured path even without a due draft', async () => {
+  process.env.WORKBENCH_FREE_ANSWER = 'all';
+  llm.generateText.mockResolvedValue(
+    JSON.stringify({
+      expectation: [],
+      nextSteps: [],
+      interpretation: [],
+      assumptions: [],
+      draft: [],
+    })
+  );
+  for (const variant of [
+    { outputKind: 'correspondence' },
+    { disclosure: { external: true, recipient: 'Lieferant A', restricted: [] } },
+  ]) {
+    llm.generateText.mockClear();
+    await answer({
+      situation: { ...situation, ...variant },
+      retrieval: { evidence },
+      message: 'Was soll ich dem Lieferanten antworten?',
+      tenantId: 't',
+    }).catch(() => null);
+    const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
+    expect(prompt.instruction).not.toMatch(/Kennzeichne jeden Absatz/u);
+    expect(llm.generateText.mock.calls[0][1].responseMimeType).toBe('application/json');
+  }
+});
+
 test('a code fence around the whole answer is dropped', () => {
   expect(paragraphs('```markdown\nErster Absatz.\n\nZweiter Absatz.\n```')).toEqual([
     'Erster Absatz.',

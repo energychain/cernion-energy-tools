@@ -8,6 +8,26 @@
   Sie stehen unter seinen Anlagen, sind Beleg der Fallantwort, und der Turn läuft durch den Fall.
   Ohne laufenden Fall bleibt es wie bisher.
 
+## Unreleased — Antwort an Dritte immer mit Offenlegungsprüfung
+
+- Fragte die Person in einem laufenden Fall, was sie dem Gegenüber antworten soll, und waren
+  noch Angaben offen, schrieb der freie Antwortweg den Brief direkt in die Antwort. Die
+  Offenlegungsprüfung lief dabei nicht. So konnte ein Entwurf an einen Lieferanten Vertragsdaten
+  eines anderen, nur aus einem Fall-Export bekannten Lieferanten nennen. Eine Antwort an Dritte
+  (ein Schreiben als Arbeitsergebnis oder eine externe Offenlegung) nimmt jetzt immer den
+  strukturierten Weg. Ein Brief entsteht dort nur als Entwurf.
+- Die Offenlegungsprüfung prüft jetzt jeden Entwurf, den das Lagebild als Schreiben liest, auch
+  ohne ausdrücklich bestellte Ausgabeform.
+
+## Unreleased — Companion: Titel der Ansicht statt Browser-Tab, Untergruppen auf jeder Ebene
+
+- Beim Beschreiben und Auslesen einer Ansicht ist der Titel der Titel innerhalb der
+  Anwendung (Reiter oder Überschrift der Maske), nie der Titel des Browser-Tabs oder Fensters:
+  Der nennt meist nur Anwendung oder Mandant und ist bei jeder Ansicht gleich, sodass ein nur
+  aufgeklappter statt geöffneter Eintrag nicht zu erkennen war.
+- Beim Lesen eines Menüs gilt ein Auf- oder Zuklappzeichen (auch „>“) auf jeder Ebene: Ein
+  Eintrag unter einer aufgeklappten Gruppe mit eigenem Pfeil ist eine Untergruppe, keine
+  Ansicht. So werden dreistufige Menüs nicht mehr als Ansichten auf der zweiten Ebene gelesen.
 ## Unreleased — Gesprächskern: Exporte und Nachrichten ohne Frage gehören zum laufenden Fall
 
 - Im laufenden Fall eines Mandanten mit Gesprächskern landeten Tabellen-Exporte und
