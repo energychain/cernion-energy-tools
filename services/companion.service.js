@@ -2783,7 +2783,7 @@ module.exports = {
       openapi: {
         summary: 'Send the screen the person shows right now as a turn into one of their cases',
         description:
-          'The picture of the connected application and, optionally, the question about it and what the companion recognised (view title, menu path, buttons with colour and effect: reads, writes or unknown, as the companion judged them for this application) go into the case as one turn: the picture is stored as an original of the tenant and read once as a document of the turn; the view as the catalog knows it (title, route, purpose, search criteria, columns, learned searches, buttons; labels only, no values) is given to the answer, which refers to this view and names exactly one next step there. CET only advises: a writing step is triggered by the person. The turn runs in a conversation of its own for the case; the answer comes back in the response and is mirrored into the case chat. Needs a token with an energy role of the person.',
+          "The picture of the connected application and, optionally, the question about it and what the companion recognised (view title, menu path, buttons with colour and effect: reads, writes or unknown, as the companion judged them for this application) go into the case as one turn: the picture is stored as an original of the tenant and read once as a document of the turn; the view as the catalog knows it (title, route, purpose, search criteria, columns, learned searches, buttons; labels only, no values) is given to the answer, which refers to this view and names exactly one next step there. CET only advises: a writing step is triggered by the person. The turn runs in a conversation of its own for the case; the answer comes back in the response and is mirrored into the case chat. Needs an energy role: the token's own, or for a token without one the roles of the person's own chat mapping (same person and tenant; the token's clearance stays).",
         tags: [OPENAPI_TAG],
         parameters: [{ name: 'caseId', in: 'path', required: true, schema: { type: 'string' } }],
         requestBody: {
@@ -2833,16 +2833,10 @@ module.exports = {
       },
       async handler(ctx) {
         const p = casePrincipal(ctx);
-        // The turn acts as the person in the case store: only a token with their energy role.
-        const roles = [...p.roles, ...(ctx.meta?.apiToken?.roles || [])];
-        if (!roles.some((role) => /^ROLE_[A-Z_]+$/u.test(String(role).toUpperCase())))
-          throw new MoleculerClientError(
-            'A screen turn needs a token with an energy role of the person.',
-            403,
-            'ROLE_REQUIRED'
-          );
         await this.ownCase(p, ctx.params.caseId);
-        return this.runScreenTurn(ctx, p);
+        const delivery = await this.caseDelivery(p.tenantId, ctx.params.caseId);
+        const meta = await this.screenTurnMeta(ctx, p, delivery);
+        return this.runScreenTurn(ctx, p, { delivery, meta });
       },
     },
 
@@ -3140,7 +3134,51 @@ module.exports = {
 
     // A screen turn (POST /cases/:caseId/screen-turns): the picture into the tenant's originals,
     // the turn in the case's own companion conversation, the answer mirrored into the case chat.
-    async runScreenTurn(ctx, p) {
+    // The turn acts as the person in the case store, so it needs an energy role. A companion
+    // token carrying one acts as itself. A token without one takes the roles of the person's own
+    // chat mapping (the case's Open WebUI chat), only when that mapping names the same person in
+    // the same tenant; clearance stays the token's own. Otherwise 403 ROLE_REQUIRED.
+    async screenTurnMeta(ctx, p, delivery) {
+      const energy = (roles) =>
+        (roles || []).filter((role) => /^ROLE_[A-Z_]+$/u.test(String(role).toUpperCase()));
+      if (energy([...p.roles, ...(ctx.meta?.apiToken?.roles || [])]).length) return ctx.meta;
+      const store = this.broker.getLocalService('workbench')?.store;
+      const mapping =
+        store?.getUserMapping && delivery.openWebuiOrgId && delivery.openWebuiUserId
+          ? await store
+              .getUserMapping(
+                {
+                  client: 'open-webui',
+                  externalOrgId: delivery.openWebuiOrgId,
+                  externalUserId: delivery.openWebuiUserId,
+                },
+                { optional: true }
+              )
+              .catch(() => null)
+          : null;
+      const roles =
+        mapping?.cetTenantId === p.tenantId && mapping?.cetActorId === p.actorId
+          ? energy(mapping.roles)
+          : [];
+      if (!roles.length)
+        throw new MoleculerClientError(
+          'A screen turn needs a token with an energy role of the person.',
+          403,
+          'ROLE_REQUIRED'
+        );
+      return {
+        ...ctx.meta,
+        authUser: {
+          ...ctx.meta?.authUser,
+          userId: p.actorId,
+          tenantId: p.tenantId,
+          roles,
+          sensitivityFlags: p.clearance,
+        },
+      };
+    },
+
+    async runScreenTurn(ctx, p, { delivery, meta }) {
       const { caseId, connectionKey, image } = ctx.params;
       const files = this.broker.getLocalService('files');
       if (!files || !this.broker.getLocalService('workbench'))
@@ -3150,10 +3188,7 @@ module.exports = {
         ? await this.catalogDoc(catalog.maskId(p.tenantId, connectionKey, wanted.maskTitle))
         : null;
       const view = catalog.screenView(mask, wanted);
-      const [caseRef, delivery] = await Promise.all([
-        this.caseRefOf(p.tenantId, caseId),
-        this.caseDelivery(p.tenantId, caseId),
-      ]);
+      const caseRef = await this.caseRefOf(p.tenantId, caseId);
       const extension = image.mimeType.split('/')[1].replace('jpeg', 'jpg');
       const name = `Bildschirm${view ? ` ${view.title}` : ''}.${extension}`.slice(0, 200);
       // Stored only: the turn reads it once through its file reference (one vision call).
@@ -3165,12 +3200,11 @@ module.exports = {
         sourceRef: 'companion:screen',
       });
       const conversationId = `companion:${caseId}`;
-      await ctx.call('workbench.conversations.linkCase', {
-        client: 'api',
-        conversationId,
-        caseId,
-        overwrite: true,
-      });
+      await ctx.call(
+        'workbench.conversations.linkCase',
+        { client: 'api', conversationId, caseId, overwrite: true },
+        { meta }
+      );
       const question = ctx.params.question || SCREEN_TURN_QUESTION;
       const result = await ctx.call(
         'workbench.chat',
@@ -3184,7 +3218,7 @@ module.exports = {
           ],
           ...(ctx.params.requestId ? { requestId: ctx.params.requestId } : {}),
         },
-        { meta: { ...ctx.meta, companionScreen: view || null } }
+        { meta: { ...meta, companionScreen: view || null } }
       );
       const answer = require('../src/workbench-intent-router').renderWorkbenchResponse(
         result,

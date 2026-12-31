@@ -28,6 +28,8 @@ describe('companion screen turn into a case', () => {
   const turns = [];
   const enqueued = [];
   let nextAnswer = null;
+  // The person's own chat mapping (the case's Open WebUI chat).
+  let mapping = null;
   broker.createService(CompanionService);
   broker.createService({
     name: 'files',
@@ -43,6 +45,8 @@ describe('companion screen turn into a case', () => {
     created() {
       this.store = {
         existingDisplayRef: async ({ caseId }) => (caseId === 'case-1' ? 'F-1' : null),
+        getUserMapping: async ({ externalOrgId, externalUserId }) =>
+          externalOrgId === 'org-1' && externalUserId === 'owui-user-1' ? mapping : null,
         conversationsDb: {
           find: async () => ({
             docs: [
@@ -67,7 +71,11 @@ describe('companion screen turn into a case', () => {
         return { linked: true };
       },
       chat(ctx) {
-        turns.push({ params: ctx.params, screen: ctx.meta.companionScreen });
+        turns.push({
+          params: ctx.params,
+          screen: ctx.meta.companionScreen,
+          roles: ctx.meta.authUser.roles,
+        });
         return {
           responseText:
             nextAnswer || 'Die Ansicht zeigt drei offene Aufgaben. Nächster Schritt: „Suchen“.',
@@ -205,11 +213,34 @@ describe('companion screen turn into a case', () => {
     expect(turns[0].screen).toMatchObject({ title: 'Neue Ansicht', known: false, buttons: [] });
   });
 
-  it('refuses a token without an energy role and a case of someone else', async () => {
+  it("refuses a token without an energy role when no own mapping has one, and others' cases", async () => {
+    mapping = null;
     await expect(send({}, authed([]))).rejects.toMatchObject({ code: 403, type: 'ROLE_REQUIRED' });
+    // A mapping of another person or tenant lends no roles.
+    mapping = { cetTenantId: TENANT, cetActorId: 'someone-else', roles: ['ROLE_CASE_WORKER'] };
+    await expect(send({}, authed([]))).rejects.toMatchObject({ code: 403, type: 'ROLE_REQUIRED' });
+    mapping = { cetTenantId: 'other-tenant', cetActorId: PERSON, roles: ['ROLE_CASE_WORKER'] };
+    await expect(send({}, authed([]))).rejects.toMatchObject({ code: 403, type: 'ROLE_REQUIRED' });
+    mapping = { cetTenantId: TENANT, cetActorId: PERSON, roles: ['reader'] };
+    await expect(send({}, authed([]))).rejects.toMatchObject({ code: 403, type: 'ROLE_REQUIRED' });
+    mapping = null;
     await expect(send({ caseId: 'case-2' })).rejects.toMatchObject({ code: 404 });
     expect(turns).toHaveLength(0);
     expect(stored).toHaveLength(0);
+  });
+
+  it("lets a token without an energy role act with the roles of the person's own mapping", async () => {
+    mapping = {
+      cetTenantId: TENANT,
+      cetActorId: PERSON,
+      roles: ['ROLE_CASE_WORKER', 'reader'],
+      sensitivityClearance: ['confidential'],
+    };
+    await send({}, authed([]));
+    mapping = null;
+    expect(turns).toHaveLength(1);
+    expect(turns[0].roles).toEqual(['ROLE_CASE_WORKER']);
+    expect(linked).toHaveLength(1);
   });
 
   it('clips the mirrored message to what the case chat takes', async () => {

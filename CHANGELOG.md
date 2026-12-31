@@ -15,8 +15,10 @@
 - Das Bild wird als Original des Mandanten abgelegt und im Turn einmal gelesen. Der Turn läuft in
   einem eigenen Gespräch des Falls; die Antwort kommt in der Rückmeldung zurück und erscheint
   zusätzlich im Fall-Chat (gekürzt auf 4000 Zeichen).
-- Nur mit einem Token, das eine Fachrolle der Person trägt (sonst 403 `ROLE_REQUIRED`), und nur
-  für eigene Fälle. Wirkt nur mit aktivem Companion (`COMPANION_ENABLED`).
+- Nur für eigene Fälle und nur mit einer Fachrolle: der eigenen des Tokens, oder bei einem
+  Companion-Token ohne Fachrolle die Rollen der eigenen Chat-Zuordnung der Person (dieselbe Person
+  im selben Mandanten; die Freigabestufen bleiben die des Tokens). Sonst 403 `ROLE_REQUIRED`. Wirkt
+  nur mit aktivem Companion (`COMPANION_ENABLED`).
 
 ## Unreleased — Companion: Ein Ablauf lernt in drei Durchläufen ohne Korrektur
 
