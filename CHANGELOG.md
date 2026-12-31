@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Gesprächskern: Exporte und Nachrichten ohne Frage gehören zum laufenden Fall
+
+- Im laufenden Fall eines Mandanten mit Gesprächskern landeten Tabellen-Exporte und
+  EDIFACT-Dateien, die ohne eigene Frage geschickt wurden, nur im Datenkatalog. Die Antwort war
+  eine Ablagequittung („Hab ich abgelegt …“), der Fall sah die Datei nie. Jetzt stehen sie unter
+  den Anlagen des Falls, ihre Zeilen sind Beleg der Fallantwort, und der Turn läuft durch den
+  Fall. Ohne laufenden Fall oder ohne Kern bleibt es bei der Quittung.
+- Eine Tabelle mit Frage im laufenden Fall steht jetzt ebenfalls unter den Anlagen des Falls.
+  Der Inhaltsturn liest dieselben Tabellen nicht ein zweites Mal aus.
+
 ## Unreleased — Companion-Ablauf auch ohne offenen Fall
 
 - Eine Bitte in einem Gespräch ohne Fall, die genau das braucht, was ein freigegebener Companion-Ablauf liefert (etwa „hol mir die Anschlussakte zur MaLo …“), startet den Ablauf jetzt auch dann. Vorher hielt CET sie für eine Wissensfrage, eröffnete keinen Fall und startete deshalb nichts. Jetzt entscheidet das Modell schon vor der Fallanlage, ob ein Ablauf gebraucht wird. Wenn ja, eröffnet CET einen Fall und startet den Ablauf darin.

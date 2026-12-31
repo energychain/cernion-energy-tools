@@ -88,3 +88,53 @@ test('the attached table text itself is evidence of the case answer', async () =
   });
   expect(envelope.tableEvidence[0].value).toContain('REC-B1;REQ-B');
 });
+
+// G1 T3/T6: an export or message sent without a question in a running case went to the dataset
+// store with a storage receipt only; the case never saw it.
+const receiptRun = (pending, extra = {}) => {
+  const envelope = {
+    userRequest: 'Dokument aufnehmen.',
+    conversationId: 'c',
+    datasetIds: ['ds-register'],
+    datasetConfirmations: ['Hab ich abgelegt: register.csv, Version 1.'],
+    attachedTables: [{ name: 'register.csv', text: 'record;reference\nREC-B1;REQ-B' }],
+    ...extra,
+  };
+  return incomingDatasetReply(
+    { conversationsDb: {}, logger: { info: jest.fn() } },
+    { call, broker: { getLocalService: () => ({}), logger: { warn: jest.fn() } } },
+    { p: { tenantId: 'tenant-core', actorId: 'a' }, envelope, pending, meta: {} }
+  ).then((reply) => ({ reply, envelope }));
+};
+
+test('a table sent without a question in a running case is case material, not a receipt', async () => {
+  process.env.WORKBENCH_CONVERSATION_CORE = 'tenant-core';
+  const datasetRouting = require('../src/dataset-routing');
+  datasetRouting.selectDatasetCandidates.mockImplementationOnce(async () => []);
+  const { reply, envelope } = await receiptRun({ caseState: { turn: 2 } });
+  expect(reply).toBeNull();
+  expect(envelope.caseTableFiles.map((doc) => doc.name)).toEqual(['register.csv']);
+  expect(envelope.tableEvidence[0].value).toContain('REC-B1;REQ-B');
+  // The content turn's own call does not read the tables a second time.
+  call.mockClear();
+  expect(await incomingDatasetReply(
+    { conversationsDb: {}, logger: { info: jest.fn() } },
+    { call, broker: { getLocalService: () => ({}), logger: { warn: jest.fn() } } },
+    { p: { tenantId: 'tenant-core', actorId: 'a' }, envelope, pending: { caseState: {} }, meta: {} }
+  )).toBeNull();
+  expect(call).not.toHaveBeenCalled();
+});
+
+test('without a running case or the core a table without a question keeps its receipt', async () => {
+  const tenantEvidence = require('../src/workbench-tenant-evidence');
+  jest.spyOn(tenantEvidence, 'uploadCaseProposal').mockResolvedValue(null);
+  process.env.WORKBENCH_CONVERSATION_CORE = 'tenant-core';
+  const datasetRouting = require('../src/dataset-routing');
+  datasetRouting.selectDatasetCandidates.mockImplementation(async () => []);
+  expect((await receiptRun({})).reply.responseText).toContain('Hab ich abgelegt');
+  delete process.env.WORKBENCH_CONVERSATION_CORE;
+  const { reply, envelope } = await receiptRun({ caseState: { turn: 2 } });
+  expect(reply.responseText).toContain('Hab ich abgelegt');
+  expect(envelope.caseTableFiles).toBeUndefined();
+  datasetRouting.selectDatasetCandidates.mockImplementation(async (records) => records);
+});
