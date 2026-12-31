@@ -36,7 +36,14 @@ describe('companion screen turn into a case', () => {
     methods: {
       async storeFile(ctx, p, input) {
         stored.push({ p, input });
-        return { fileId: 'b'.repeat(64), hash: 'b'.repeat(64), size: 48 };
+        // A picture stored before keeps its first name and type.
+        return {
+          fileId: 'b'.repeat(64),
+          hash: 'b'.repeat(64),
+          name: 'Bildschirm früher.png',
+          mimeType: 'image/png',
+          size: 48,
+        };
       },
     },
   });
@@ -173,7 +180,15 @@ describe('companion screen turn into a case', () => {
       conversationId: 'companion:case-1',
       message: 'Was mache ich hier als Nächstes?',
     });
-    expect(params.fileRefs).toHaveLength(1);
+    expect(params.fileRefs).toEqual([
+      {
+        fileId: 'b'.repeat(64),
+        hash: 'b'.repeat(64),
+        name: 'Bildschirm früher.png',
+        mimeType: 'image/png',
+        size: 48,
+      },
+    ]);
     expect(screen).toMatchObject({
       title: 'Aufgaben verwalten',
       known: true,

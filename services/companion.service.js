@@ -3213,8 +3213,15 @@ module.exports = {
           client: 'api',
           conversationId,
           message: question,
+          // The stored file's own reference: a picture stored before keeps its first name.
           fileRefs: [
-            { fileId: ref.fileId, hash: ref.hash, name, mimeType: image.mimeType, size: ref.size },
+            {
+              fileId: ref.fileId,
+              hash: ref.hash,
+              name: ref.name,
+              mimeType: ref.mimeType,
+              size: ref.size,
+            },
           ],
           ...(ctx.params.requestId ? { requestId: ctx.params.requestId } : {}),
         },
@@ -3235,7 +3242,7 @@ module.exports = {
         caseRef,
         answer,
         screen: view ? { title: view.title, known: view.known } : null,
-        file: { name, fileId: ref.fileId },
+        file: { name: ref.name || name, fileId: ref.fileId },
         mirrored,
       };
     },
