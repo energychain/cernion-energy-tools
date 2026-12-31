@@ -8,6 +8,16 @@
   lesende Anfrage zuerst nach, ob der Index schon besteht, und nutzt ihn sofort. Nur ein
   fehlender Index wird im Hintergrund gebaut; bis dahin gilt wie bisher der Scan.
 
+## Unreleased — Companion-Ablauf auch ohne offenen Fall
+
+- Eine Bitte in einem Gespräch ohne Fall, die genau das braucht, was ein freigegebener Companion-Ablauf liefert (etwa „hol mir die Anschlussakte zur MaLo …“), startet den Ablauf jetzt auch dann. Vorher hielt CET sie für eine Wissensfrage, eröffnete keinen Fall und startete deshalb nichts. Jetzt entscheidet das Modell schon vor der Fallanlage, ob ein Ablauf gebraucht wird. Wenn ja, eröffnet CET einen Fall und startet den Ablauf darin.
+- Es gibt nur eine Entscheidung je Turn: Der Fallweg übernimmt die schon getroffene. Wie im Fall müssen alle Eingabewerte Kennungen aus der Nachricht sein.
+- Die Antwort weiß, welche Abläufe CET in diesem Turn gestartet hat. Sie bietet diese nicht mehr zum Selbststarten an und sagt nicht mehr, dass ihr das Werkzeug fehlt.
+- Die Entscheidung kennt jetzt die Abläufe, die in diesem Fall schon erfolgreich gelaufen sind, mit Zeitpunkt und gelieferten Dateien. Sie startet einen davon nur erneut, wenn die Person ausdrücklich einen neuen Stand will.
+## Unreleased — Fallstart: Antwort zuerst, Hinweise zum Fall kompakt danach
+
+- Eröffnet ein Turn einen neuen Fall, folgen die Hinweise zum Fall nicht mehr als eigene Absätze in der Antwort, sondern gesammelt in einem kurzen Block „Zum Fall:“ am Ende – je Hinweis eine Zeile: vorgeschlagene Wiedervorlage, Wert der Klärung, Übergabe zur Triage, genutzte Skills, Frage nach einem vergleichbaren Vorgang und die Fallreferenz. Die Antwort selbst bleibt Lage und nächster Schritt.
+- In späteren Turns und bei einer Ausgabe, die die Person bestellt hat, bleibt die bisherige Darstellung.
 ## Unreleased — Companion: verlassene Durchläufe
 
 - Ein laufender Ablaufdurchlauf, der Schritte protokolliert hat und dann 30 Minuten still bleibt,

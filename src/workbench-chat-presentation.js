@@ -145,6 +145,27 @@ function caseReferenceLine({
   return opened ? `---\nCET-Referenz (nicht Teil der Ausgabe): Fall ${displayRef}${discard}` : '';
 }
 
+// One line per note about a case: a heading is dropped and a list becomes one sentence.
+function compactNote(note) {
+  const lines = String(note || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) return '';
+  const [first, ...rest] = lines;
+  const head = first.startsWith('#') ? first.replace(/^#+\s*/u, '') : '';
+  const items = (head ? rest : lines).map((line) => line.replace(/^[-*]\s+/u, ''));
+  return head ? `${head}: ${items.join('; ')}` : items.join(' ');
+}
+
+// The notes about a case that opened in this turn, compact after the answer, so the answer
+// itself stays the situation and the next step (V1: short, next step first).
+function caseNotesBlock(notes = []) {
+  const lines = [...new Set(notes.map(compactNote).filter(Boolean))];
+  if (!lines.length) return '';
+  return ['Zum Fall:', ...lines.map((line) => '- ' + line)].join('\n');
+}
+
 // A paragraph that repeats the one before it word for word is a rendering defect (a rewrite that
 // put the same neutral sentence in place of several passages, Bester-Kollege blind test T4); the
 // repetition is dropped, every other paragraph stays as it is.
@@ -160,6 +181,8 @@ function withoutRepeatedParagraphs(text) {
 }
 
 module.exports = {
+  caseNotesBlock,
+  compactNote,
   withoutRepeatedParagraphs,
   caseReferenceLine,
   humanNoticeText,
