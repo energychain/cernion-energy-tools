@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Entwurf: eine ersetzte zweite Variante fällt weg
+
+- Ersetzte die Offenlegungsprüfung in einem Entwurf mit zwei Varianten die zweite, blieb ihr
+  neutraler Platzhalter („Guten Tag …, Der Sachstand ist in Klärung mit beteiligten Stellen.“)
+  als zweiter Brief hinter der ersten Variante stehen. Steht davor schon erhaltener Text des
+  Entwurfs, fällt der ersetzte weitere Brief jetzt weg. Ist der ersetzte Absatz die Eröffnung des
+  Entwurfs, bleibt der neutrale Brief wie bisher; ein ersetzter einzelner Satz bleibt ebenso.
+
 ## Unreleased — Companion: der gezeigte Bildschirm als Turn im Fall
 
 - Der Companion kann den Bildschirm, den die Person gerade vor sich hat, als Turn in einen ihrer

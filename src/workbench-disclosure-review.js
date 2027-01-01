@@ -151,15 +151,27 @@ async function reviewDisclosure(parsed, situation, options) {
           if ([...fallbacks].some((earlier) => earlier.includes(item.replacement)))
             item.omit = true;
           fallbacks.add(item.replacement);
+          item.fallback = true;
         }
       }
       return result;
     },
   });
+  // A further letter or variant the boundary replaced is dropped when kept text of the draft
+  // stands before it: its placeholder would stand as a second letter (gate G3 T4). The placeholder
+  // letter is the fallback that spans several lines; a replaced sentence stays.
+  const keptDraft = review.paragraphs
+    .filter((item) => records[item.index].role === 'draft' && !item.fallback)
+    .map((item) => item.index);
+  const secondLetter = (item) =>
+    item.fallback &&
+    records[item.index].role === 'draft' &&
+    item.replacement.includes('\n') &&
+    keptDraft.some((index) => index < item.index);
   for (const item of review.paragraphs)
     if (!item.safe && item.audience !== 'internal') {
       // A neutral paraphrase retains the existing provenance, never invents a source.
-      claims[item.index].text = item.omit ? '' : item.replacement;
+      claims[item.index].text = item.omit || secondLetter(item) ? '' : item.replacement;
     }
   const kept = (claim) => String(claim.text || '').trim();
   if (parsed.draft?.some((claim) => !kept(claim))) parsed.draft = parsed.draft.filter(kept);
