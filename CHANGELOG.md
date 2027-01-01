@@ -7,6 +7,33 @@
   Codebedeutungen aus dem Codeverzeichnis blieb in der Datensatzantwort. Das Dokument des Falls
   beginnt jetzt mit dieser Auslesung, die Originalnachricht folgt darunter; Fallantwort und spätere
   Turns lesen beides.
+## Unreleased — Berichtete Unterlage ohne Übergabe wird als fehlend genannt
+
+- Berichtete die Person, dass sie in einer anderen Anwendung eine Akte oder Unterlage erstellt
+  hat, die im Fall nicht liegt, nahm die Antwort sie als bekannt hin. Die Pflicht, das zu sagen
+  und den Weg in den Fall zu nennen, galt bisher nur mit gelernter Systemkarte. Jetzt gilt sie in
+  jedem Arbeitsturn: CET sagt, dass die Unterlage dem Fall noch nicht vorliegt und deshalb nicht
+  geprüft ist, und wie sie in den Fall kommt. Mit Systemkarte ist das deren Übergabeweg, sonst
+  eine Datei in diesem Gespräch.
+## Unreleased — Entwurf bleibt bei geratener Anrede und berichteter Handlung erhalten
+
+- Schrieb ein Entwurf eine Anrede mit Geschlecht, die die Person selbst nicht so geschrieben
+  hatte („Sehr geehrte Frau …“), verwarf CET den ganzen Absatz. Damit fielen auch alle
+  Varianten, die ihn teilten, und die Bitte um eine Formulierung endete ohne Entwurf. Jetzt
+  ersetzt CET nur die geratene Anrede durch „Guten Tag“. Der Brief bleibt erhalten.
+- Gibt ein Entwurfsabsatz eine Handlung wieder, die die Person im Gespräch selbst berichtet hat
+  (wörtlich belegt aus ihren Nachrichten), gilt das nicht mehr als eigene Erledigungsbehauptung
+  von CET. Ein Beleg von wenigen Zeichen reicht dafür nicht.
+- Endet ein Turn wegen der Prüfungen ohne Antwort, hält das Turn-Protokoll des Mandanten jetzt
+  neben der Regel auch einen kurzen Auszug (höchstens 120 Zeichen) jedes verworfenen Absatzes
+  fest. Die Chat-Antwort enthält diese Auszüge nicht.
+## Unreleased — Fallhinweise nach der Antwort, natürliche Sätze statt Formeln
+
+- In späteren Turns eines Falls stehen Wiedervorlage und „Wert der Klärung“ jetzt wie im
+  Eröffnungsturn als kurze Zeilen unter „Zum Fall:“ nach der Antwort, nicht mehr als eigener
+  Abschnitt mit Überschrift in ihr. Bestellte Ausgaben behalten ihre Form.
+- Das Umformulieren nicht belegter Aussagen schreibt einen natürlichen Satz und nennt, wo bekannt,
+  wer etwas klärt oder prüft, statt Formeln wie „… ist noch offen, mit der Funktion, die …“.
 
 ## Unreleased — Fall: Diagnosestand mit Prüfpunkten bei gezeigtem Bildschirm
 
