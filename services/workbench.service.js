@@ -2339,12 +2339,16 @@ module.exports = {
           // of the regular answer, where the domain packs expand it (BK-01: an APERAK was answered
           // as "Bedeutung ungeklärt: ERC TZ07" by the storage receipt alone).
           // A consent question about another person's stored message is asked as it is (S-1).
+          // In a running case of a core tenant the same holds without the micro-agent tier: an
+          // EDIFACT message sent alone or with exports is case material, never only a receipt
+          // (gate G1 T6, G3 T3: "Inhalt im Datenkatalog abgelegt", no case answer).
           if (
             datasetTurn.handled &&
             datasetTurn.responseText &&
             !datasetTurn.consent &&
-            require('../src/workbench-conversation-core').conversationCoreEnabled(p.tenantId) &&
-            require('../src/micro-agents/orchestrator').microAgentsEnabled(p.tenantId)
+            core &&
+            (pending?.caseState ||
+              require('../src/micro-agents/orchestrator').microAgentsEnabled(p.tenantId))
           ) {
             envelope.tableEvidence = [
               ...(envelope.tableEvidence || []),
@@ -2398,7 +2402,9 @@ module.exports = {
             // list of attachments names them and later turns read them (T5 validation 18.12.:
             // "only the attached files" saw the documents, not the tables). A table on its own
             // stays with the dataset answer.
-            if (datasetTurn.documents.length) envelope.caseTableFiles = tables;
+            // In a running case of a core tenant they are files of the case on their own as well.
+            if (datasetTurn.documents.length || (core && pending?.caseState))
+              envelope.caseTableFiles = tables;
             envelope.documents = datasetTurn.documents;
           }
           envelope.datasetConfirmations = datasetTurn.confirmations || [];
