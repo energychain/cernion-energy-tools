@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Nachprüfung der Antwortform für einen gezeigten Bildschirm
+
+- Die Antwort auf einen gezeigten Bildschirm wird jetzt nach dem Modell fest gegen die Antwortform
+  geprüft: die Teile mit ihren Bezeichnungen in der Reihenfolge Befund, Einordnung, Nächster Schritt,
+  Nicht anfassen, der Befund zuerst, genau ein nächster Schritt und höchstens 120 Wörter ohne die
+  Go-Liste. Weicht sie ab, gibt es eine Korrektur mit den konkreten Abweichungen; Werte darf sie nur
+  aus der Antwort und der Bildabschrift nehmen. Weicht auch die Korrektur ab, wird die Antwort aus
+  ihren eigenen Teilen in der Form gekürzt; was ihr dann noch fehlt, hält das Turn-Protokoll fest.
+- An die Antwort auf einen gezeigten Bildschirm hängt das System keine Fallblöcke (Wiedervorlage,
+  Zuständigkeitshinweis, Arbeitsartefakt) und keinen Ablagehinweis mehr an; Hinweise zu nicht
+  lesbaren Dateien, Fallabschluss und gesperrten Aktionen bleiben.
+
 ## Unreleased — Harte Längengrenze für die Antwort
 
 - Die Antwort des Modells hat jetzt eine feste Obergrenze von 180 Wörtern (pro Installation über

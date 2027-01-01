@@ -2278,6 +2278,13 @@ async function runContentTurn(
       retrieval.evidence = require('./workbench-communication').restrictedEvidence(
         retrieval.evidence
       );
+    // The fixed short form when this turn shows a screen (companion or pasted image).
+    const shownScreen =
+      !documentResult &&
+      require('./workbench-screen-answer').screenShown({
+        systemMap: restricted ? null : await systemMapJob,
+        documents: envelope.documents,
+      });
     reply = documentResult
       ? documentResult.conversationReply || documentFlow.documentAnswer(documentResult)
       : await understanding.answer({
@@ -2313,20 +2320,26 @@ async function runContentTurn(
           skills: restricted ? [] : turnSkills.skills,
           systemMap: restricted ? null : await startedSystemMap(systemMapJob, companionJob),
           // The fixed short form when this turn shows a screen (companion or pasted image).
-          screenShown: require('./workbench-screen-answer').screenShown({
-            systemMap: restricted ? null : await systemMapJob,
-            documents: envelope.documents,
-          }),
+          screenShown: shownScreen,
           logger: service.logger,
         });
-    // Hard length budget for the model's answer (P4); system additions below are not counted.
+    // Hard length budget for the model's answer (P4); system additions below are not counted. The
+    // answer to a shown screen is checked against the screen form instead (PR-A post-check).
     if (!documentResult) {
       const budgetStarted = performance.now();
-      reply = await require('./workbench-answer-budget').budgetAnswer(reply, {
-        situation,
-        tenantId: p.tenantId,
-        logger: service.logger,
-      });
+      const budget = require('./workbench-answer-budget');
+      reply =
+        shownScreen && !budget.exempt({ situation, reply })
+          ? await require('./workbench-screen-check').checkScreenAnswer(reply, {
+              tenantId: p.tenantId,
+              logger: service.logger,
+              sources: (envelope.documents || []).map((doc) => String(doc?.text || '')),
+            })
+          : await budget.budgetAnswer(reply, {
+              situation,
+              tenantId: p.tenantId,
+              logger: service.logger,
+            });
       phaseTimes.budgetMs = Math.round(performance.now() - budgetStarted);
     }
     if (!documentResult)
@@ -2339,7 +2352,9 @@ async function runContentTurn(
         lastAnswer: () => reply?.responseText || '',
         caseState: () => caseState,
       });
-    if (storageNote) reply = { ...reply, responseText: `${reply.responseText}\n\n${storageNote}` };
+    // The answer to a shown screen gets no appended notes (PR-A): the form is the whole answer.
+    if (storageNote && !shownScreen)
+      reply = { ...reply, responseText: `${reply.responseText}\n\n${storageNote}` };
     // The addendum is checked together with the answer it precedes.
     const beforeAddendum = caseState;
     ({ reply, caseState } = workbenchCaseState.withAddendum(reply, caseState));
@@ -2402,7 +2417,9 @@ async function runContentTurn(
       // A structure the person ordered gets no appended method blocks.
       ordered: Boolean(situation.requestedOutput?.requested),
       // A knowledge question gets no case blocks (review day, route note, artefact).
-      knowledge: require('./case-state').knowledgeTurn(situation),
+      // A knowledge question and the answer to a shown screen get no case blocks (review day, route
+      // note, artefact); lifecycle notices stay.
+      knowledge: require('./case-state').knowledgeTurn(situation) || Boolean(shownScreen),
     });
     phaseTimes.reviewMs = Math.round(performance.now() - reviewStarted);
     // Mitdenken 1.4: the delivery record of an outlined artifact, before notes are appended.
