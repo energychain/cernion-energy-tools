@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Was ein gelieferter Export nicht zeigt, ist ein Befund
+
+- Zeigte ein im Fall gelieferter Export für einen Gegenstand keinen Eintrag der gefragten Art,
+  kam das im nächsten Turn als Annahme mit Prüfauftrag zurück („Ich nehme an …“). Es ist jetzt ein
+  Befund mit der Reichweite dieses Exports (im Export, zum Gegenstand mit seiner Kennung, kein
+  solcher Eintrag). Einen Prüfschritt gibt es nur, wenn Filter, Zeitraum oder Ausschnitt des
+  Exports den Eintrag verbergen könnten, mit genau diesem Grund.
+
 ## Unreleased — Feste Antwortform für einen gezeigten Bildschirm
 
 - Zeigt die Person CET einen Bildschirm – über den Companion oder als Bildschirmfoto im Chat –,

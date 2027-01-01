@@ -1397,6 +1397,11 @@ const CASE_VIEW_RULE_ENTRIES = [
       'Aktive Aufträge aus nextActions erscheinen mit unverändertem Suchraum (searchSpace), Zeitraum (period) und Suchwert; nenne eine Änderung nur mit dem Grund aus scopeChangeReason. Ein ergebnisloser Suchlauf steht immer mit Suchraum, Zeitraum und Suchwert da, nie als allgemeines Fehlen. Ein Kontrolltermin ist ein Datum nur mit belegter Frist, sonst festzulegen, auch nicht vorschlagsweise.'
     )
   ),
+  // Case gate N5 (after #426): a supplied export showed no entry of the kind in question for the
+  // object, yet the next turn brought it back as an assumption with a check ("Ich nehme an …").
+  work(
+    'Zeigt ein gelieferter Export oder eine Liste in evidence für einen Gegenstand keinen Eintrag der gefragten Art, ist das ein Befund mit der Reichweite dieses Exports: nenne ihn so (im Export, zum Gegenstand mit seiner Kennung, kein solcher Eintrag), nicht als Annahme und nicht als allgemeines Fehlen. Einen Prüfschritt dazu nur, wenn Filter, Zeitraum oder Ausschnitt des Exports den Eintrag verbergen könnten, mit genau diesem Grund.'
+  ),
   work(
     'Schließe mit dem nächsten ausführbaren Schritt aus nextActions (Input, benötigte Funktion, erwartetes Ergebnis, Abschlusskriterium) und höchstens den Rückfragen aus openQuestions. Ist orderedOutput gesetzt, hat die Person die Ausgabe bestellt: die Antwort besteht nur aus den bestellten Teilen, ohne vorangestellten Hinweis zu Methode oder Vorgehen und ohne angehängten Arbeitsschritt, Arbeitsauftrag, Kontrolltermin oder Grenzenblock; offene Aufträge erscheinen nur, wo ein bestellter Teil nach ihnen fragt.'
   ),

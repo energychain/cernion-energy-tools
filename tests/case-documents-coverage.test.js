@@ -69,6 +69,15 @@ describe('D1 every attachment reaches the answer', () => {
     expect(prepared[1].value.length).toBeGreaterThan(2000);
   });
 
+  test('no entry of the kind in question in a supplied export is a finding within its scope', () => {
+    // Case gate N5: an absence the export already showed came back as an assumption with a check.
+    const { caseViewRules } = require('../src/case-state');
+    const rule = /ist das ein Befund mit der Reichweite dieses Exports/u;
+    expect(caseViewRules({}).join(' ')).toMatch(rule);
+    expect(caseViewRules({}).join(' ')).toMatch(/Filter, Zeitraum oder Ausschnitt des Exports/u);
+    expect(caseViewRules({}, { knowledge: true }).join(' ')).not.toMatch(rule);
+  });
+
   test('the case view rules bind file names to the inventory', () => {
     expect(CASE_VIEW_RULES.join(' ')).toMatch(
       /Anlagenverzeichnis des Falls, ist es die vollständige Liste/u
