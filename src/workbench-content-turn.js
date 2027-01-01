@@ -2155,6 +2155,10 @@ async function runContentTurn(
   // compact block, so the answer is the situation and the next step (V1 M2b). An output the
   // person ordered keeps its own layout.
   const caseNotes = operation === 'classify' && !situation.requestedOutput?.requested ? [] : null;
+  // In a later turn of the case the review day and the value of clarification follow the answer
+  // as compact notes too, not as headed sections inside it (gate G1 T2: "### Wert der Klärung"
+  // under a two-sentence answer).
+  const laterNotes = !caseNotes && !situation.requestedOutput?.requested ? [] : null;
   let loopAdmission = null;
   if (loopJob !== null) {
     // Planned lookups ran next to the case-state update (latency, AP7); their hits pass the same
@@ -2355,7 +2359,7 @@ async function runContentTurn(
     }
     const reviewStarted = performance.now();
     reply = await workbenchCaseState.reviewTurnReply(reply, caseState, {
-      deferred: caseNotes,
+      deferred: caseNotes || laterNotes,
       tenantId: p.tenantId,
       logger: service.logger,
       unsourced,
@@ -2610,6 +2614,7 @@ async function runContentTurn(
             ])
           : ''
       )
+      .concat(laterNotes ? require('./workbench-chat-presentation').caseNotesBlock(laterNotes) : '')
       .filter(Boolean)
       .join('\n\n')
   );
