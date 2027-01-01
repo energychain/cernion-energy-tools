@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Offenlegungsprüfung auch für den Satz, der die Antwort vorgibt
+
+- Die Offenlegungsprüfung einer Antwort an Dritte sah nur den Entwurf. Ein Satz an die Person,
+  der vorgibt, was sie der Empfängerin mitteilen soll („Antworte … mit den belegten Fakten: …“),
+  konnte so einen anderen Beteiligten nennen. Deutung und nächste Schritte gehen jetzt mit in die
+  Prüfung: Liest sie einen Satz als vorgegebenen Inhalt für die Empfängerin, gilt für ihn dieselbe
+  Grenze wie für den Entwurf; der Ersatz bleibt eine Anweisung an die Person. Die eigene Analyse
+  für die Person bleibt unverändert.
 ## Unreleased — Gesprächskern: eine EDIFACT-Nachricht im Fall bringt ihre Auslesung mit
 
 - Seit die EDIFACT-Nachricht im laufenden Fall Material des Falls ist, lag sie dort nur als
