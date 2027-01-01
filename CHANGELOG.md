@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Nächster Schritt: welche Ansicht in den Fall gehört, wenn kein Companion-Ablauf sie holt
+
+- Fehlte für den nächsten Schritt eine Angabe aus einer Anwendung der Person, endete die Antwort
+  ohne gelernte Systemkarte mit „schau im System nach“. Nennt die Systemkarte keinen Ablauf, der die
+  Angabe in den Fall holt, ist der nächste Schritt jetzt: die Person gibt genau diese Ansicht als
+  Bildschirmfoto oder die Liste als Export in das Gespräch, mit der Kennung aus dem Fall, nach der
+  sie sucht, und dem, was darauf zu sehen sein muss. Mit gelerntem Ablauf bietet die Antwort wie
+  bisher den Ablauf an.
+
 ## Unreleased — Feste Antwortform für einen gezeigten Bildschirm
 
 - Zeigt die Person CET einen Bildschirm – über den Companion oder als Bildschirmfoto im Chat –,

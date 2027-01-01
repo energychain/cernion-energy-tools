@@ -69,6 +69,15 @@ describe('D1 every attachment reaches the answer', () => {
     expect(prepared[1].value.length).toBeGreaterThan(2000);
   });
 
+  test('a fact only in an application of the person is asked for as a screenshot or export', () => {
+    // Case gate R2: without a learned system map the next step was only "look it up in the system".
+    const { caseViewRules } = require('../src/case-state');
+    const rule = /als Bildschirmfoto oder die Liste als Export in dieses Gespräch gibt/u;
+    expect(caseViewRules({}).join(' ')).toMatch(rule);
+    expect(caseViewRules({}).join(' ')).toMatch(/nennt systemMap keinen flow/u);
+    expect(caseViewRules({}, { knowledge: true }).join(' ')).not.toMatch(rule);
+  });
+
   test('the case view rules bind file names to the inventory', () => {
     expect(CASE_VIEW_RULES.join(' ')).toMatch(
       /Anlagenverzeichnis des Falls, ist es die vollständige Liste/u
