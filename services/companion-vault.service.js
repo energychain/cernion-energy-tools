@@ -56,6 +56,7 @@ function callerOf(ctx) {
     tenantId,
     userId,
     roles,
+    service: vault.isCompanionService(ctx.meta),
     clearance: Array.isArray(auth.sensitivityFlags) ? auth.sensitivityFlags : [],
   };
 }
@@ -157,7 +158,8 @@ module.exports = {
       handler(ctx) {
         callerOf(ctx);
         const { reason } = vault.vaultKey();
-        return reason ? { enabled: false, reason } : { enabled: true };
+        const allowlist = vault.allowedHosts().length ? 'set' : 'not_set';
+        return reason ? { enabled: false, reason, allowlist } : { enabled: true, allowlist };
       },
     },
 
@@ -204,6 +206,7 @@ module.exports = {
         } catch (err) {
           throw clientError(err);
         }
+        this.requireAllowedHosts(fields);
         const profileId = crypto.randomUUID();
         const at = nowIso();
         const doc = {
@@ -240,6 +243,7 @@ module.exports = {
         } catch (err) {
           throw clientError(err);
         }
+        this.requireAllowedHosts(fields);
         const doc = { ...current, ...fields, updatedAt: nowIso(), updatedBy: caller.userId };
         await this.db.put(doc);
         await this.audit(caller, 'profile_changed', { profileId: current.profileId });
@@ -466,6 +470,9 @@ module.exports = {
           throw err;
         }
         const profile = await this.profileOf(session.tenantId, session.profileId);
+        // The allowlist may have been narrowed since the profile was stored: the code is used up.
+        if (vault.hostRefusal(profile, vault.allowedHosts()))
+          return this.refuse(caller, session, 'host_not_allowed');
         const stored = await this.db
           .get(credentialDocId(session.tenantId, session.profileId, session.userId))
           .catch(() => null);
@@ -526,6 +533,19 @@ module.exports = {
   },
 
   methods: {
+    // Only hosts of the operator's allowlist can become a target; without the list, none.
+    requireAllowedHosts(fields) {
+      const refusal = vault.hostRefusal(fields, vault.allowedHosts());
+      if (!refusal) return;
+      throw new MoleculerClientError(
+        refusal === 'allowlist_unset'
+          ? `No target hosts are allowed: ${vault.ALLOWED_HOSTS_ENV} is not set.`
+          : `${refusal} is not on the operator's list of allowed target hosts.`,
+        422,
+        'VAULT_HOST_NOT_ALLOWED'
+      );
+    },
+
     requireKey() {
       const { key, reason } = vault.vaultKey();
       if (!key)
@@ -571,7 +591,12 @@ module.exports = {
           : {}),
       });
       const status =
-        { not_companion_service: 403, other_tenant: 404, unknown_code: 404 }[reason] || 410;
+        {
+          not_companion_service: 403,
+          host_not_allowed: 403,
+          other_tenant: 404,
+          unknown_code: 404,
+        }[reason] || 410;
       throw new MoleculerClientError(
         status === 410 ? 'Session code expired or already used.' : 'Session code not accepted.',
         status,

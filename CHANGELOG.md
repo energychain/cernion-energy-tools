@@ -9,8 +9,13 @@
 - Herausgegeben werden Zugangsdaten nur über einen Sitzungscode: Die Person fordert ihn für einen
   eigenen Fall und ein Profil an; er gilt einmal und fünf Minuten. Einlösen darf nur der
   Companion-Server mit einem eigenen Lese-Token (Scope `companion-vault`, Service-Nutzer `svc:…`,
-  gleicher Mandant). Ein zweites Einlösen, ein abgelaufener Code, ein fremder Mandant oder ein
-  anderer Aufrufer wird abgelehnt.
+  gleicher Mandant). Als Companion-Server zählt nur ein von CET ausgestelltes API-Token; Rollen
+  oder Gruppen aus einer Anmeldesitzung (IdP) zählen nie. Ein zweites Einlösen, ein abgelaufener
+  Code, ein fremder Mandant oder ein anderer Aufrufer wird abgelehnt.
+- Ziel-Hosts nur aus der Betreiberliste `CET_COMPANION_VAULT_ALLOWED_HOSTS` (Namen, IP-Adressen
+  oder `*.domain`): Profile mit anderem Host oder Gateway werden abgelehnt, ohne Liste lässt sich
+  kein Profil anlegen oder ändern, und ein Code für einen inzwischen nicht mehr erlaubten Host wird
+  nicht eingelöst.
 - Jede Ablage, Änderung, Löschung, Ausgabe, Einlösung und abgelehnte Einlösung steht im Audit des
   Tresors (wer, wann, Profil, Fall – nie ein Geheimnis); Mandanten-Administratoren lesen es.
 - Der Schlüssel kommt aus `CET_COMPANION_VAULT_KEY` (mindestens 32 Zeichen). Ohne ihn ist der

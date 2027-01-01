@@ -63,6 +63,70 @@ describe('companion vault helpers', () => {
     }
   });
 
+  test('target hosts: exact names or *.domain of the operator list, nothing without the list', () => {
+    const list = vault.allowedHosts({
+      [vault.ALLOWED_HOSTS_ENV]: ' RDS.example.test , *.apps.example.test ',
+    });
+    expect(list).toEqual(['rds.example.test', '*.apps.example.test']);
+    expect(vault.hostAllowed('rds.example.test', list)).toBe(true);
+    expect(vault.hostAllowed('RDS.Example.Test.', list)).toBe(true);
+    expect(vault.hostAllowed('a.apps.example.test', list)).toBe(true);
+    expect(vault.hostAllowed('a.b.apps.example.test', list)).toBe(true);
+    expect(vault.hostAllowed('apps.example.test', list)).toBe(false);
+    expect(vault.hostAllowed('evilapps.example.test', list)).toBe(false);
+    expect(vault.hostAllowed('rds.example.test.attacker.test', list)).toBe(false);
+    expect(vault.hostRefusal({ hostname: 'rds.example.test' }, [])).toBe('allowlist_unset');
+    expect(
+      vault.hostRefusal(
+        { hostname: 'rds.example.test', gateway: { hostname: 'gw.elsewhere.test' } },
+        list
+      )
+    ).toBe('gateway.hostname');
+  });
+
+  test('only a CET API token with the vault scope and a service user is the companion service', () => {
+    const token = (extra = {}) => ({
+      apiToken: {
+        userId: 'svc:companion',
+        scope: 'read-only',
+        scopes: ['read-only', 'companion-vault'],
+        ...extra,
+      },
+    });
+    expect(vault.isCompanionService(token())).toBe(true);
+    expect(
+      vault.isCompanionService({
+        ...token(),
+        authUser: { authType: 'legacy-token', userId: 'svc:companion' },
+      })
+    ).toBe(true);
+    // A login session never counts, whatever its IdP groups, roles or user id say.
+    expect(
+      vault.isCompanionService({
+        authUser: {
+          authType: 'session',
+          userId: 'svc:x',
+          groups: ['companion-vault'],
+          roles: ['companion-vault'],
+        },
+      })
+    ).toBe(false);
+    expect(
+      vault.isCompanionService({
+        ...token(),
+        authUser: { authType: 'session', userId: 'svc:companion' },
+      })
+    ).toBe(false);
+    expect(vault.isCompanionService(token({ scopes: ['read-only'] }))).toBe(false);
+    expect(vault.isCompanionService(token({ userId: 'person-1' }))).toBe(false);
+    expect(
+      vault.isCompanionService({
+        ...token(),
+        authUser: { authType: 'legacy-token', userId: 'svc:other' },
+      })
+    ).toBe(false);
+  });
+
   test('only the exact redemption path is exempt from the write-scope rule', () => {
     expect(isCompanionVaultRedemption('POST', '/api/companion/vault/sessions/redeem')).toBe(true);
     expect(isCompanionVaultRedemption('POST', '/api/companion/vault/sessions')).toBe(false);
@@ -100,7 +164,11 @@ describe('companion vault service', () => {
       },
     },
   });
-  const env = { enabled: process.env.COMPANION_ENABLED, key: process.env[vault.KEY_ENV] };
+  const env = {
+    enabled: process.env.COMPANION_ENABLED,
+    key: process.env[vault.KEY_ENV],
+    hosts: process.env[vault.ALLOWED_HOSTS_ENV],
+  };
   let profileId;
   const call = (action, params, opts) => broker.call(`companion-vault.${action}`, params, opts);
   const issue = () => call('issueSession', { profileId, caseId: 'case-1' }, person());
@@ -108,6 +176,7 @@ describe('companion vault service', () => {
   beforeAll(async () => {
     process.env.COMPANION_ENABLED = 'true';
     delete process.env[vault.KEY_ENV];
+    process.env[vault.ALLOWED_HOSTS_ENV] = '*.example.test';
     await broker.start();
   });
   afterAll(async () => {
@@ -115,13 +184,20 @@ describe('companion vault service', () => {
     process.env.COMPANION_ENABLED = env.enabled;
     if (env.key === undefined) delete process.env[vault.KEY_ENV];
     else process.env[vault.KEY_ENV] = env.key;
+    if (env.hosts === undefined) delete process.env[vault.ALLOWED_HOSTS_ENV];
+    else process.env[vault.ALLOWED_HOSTS_ENV] = env.hosts;
   });
   afterEach(() => {
     process.env[vault.KEY_ENV] = KEY;
+    process.env[vault.ALLOWED_HOSTS_ENV] = '*.example.test';
   });
 
   test('without a key the vault is off: profiles work, nothing secret is stored or issued', async () => {
-    expect(await call('status', {}, person())).toEqual({ enabled: false, reason: 'key_missing' });
+    expect(await call('status', {}, person())).toEqual({
+      enabled: false,
+      reason: 'key_missing',
+      allowlist: 'set',
+    });
     const created = await call(
       'createProfile',
       { name: 'Abrechnung (synthetisch)', hostname: 'rds.example.test', remoteApp: 'Abrechnung' },
@@ -221,6 +297,57 @@ describe('companion vault service', () => {
     const doc = await service$.db.get(`session:${vault.hashCode(code)}`);
     expect(doc.redeemedAt).toBeNull();
     await service$.db.put({ ...doc, expiresAt: new Date(Date.now() - 1000).toISOString() });
+    await expect(call('redeemSession', { code }, service())).rejects.toMatchObject({ code: 410 });
+  });
+
+  test('a login session is never the companion service, whatever its groups and user id', async () => {
+    const { code } = await issue();
+    const session = {
+      meta: {
+        tenantId: TENANT,
+        authUser: {
+          authType: 'session',
+          userId: 'svc:x',
+          tenantId: TENANT,
+          groups: ['companion-vault'],
+          roles: ['companion-vault'],
+        },
+      },
+    };
+    await expect(call('redeemSession', { code }, session)).rejects.toMatchObject({
+      code: 403,
+      type: 'VAULT_CODE_REFUSED',
+    });
+    const entries = (await call('listAudit', {}, admin())).entries;
+    expect(entries.find((entry) => entry.actor === 'svc:x')).toMatchObject({
+      event: 'session_refused',
+      reason: 'not_companion_service',
+    });
+  });
+
+  test('only hosts of the operator list become targets; a narrowed list stops redemption', async () => {
+    await expect(
+      call('createProfile', { name: 'Fremd', hostname: 'host.elsewhere.test' }, admin())
+    ).rejects.toMatchObject({ code: 422, type: 'VAULT_HOST_NOT_ALLOWED' });
+    await expect(
+      call(
+        'createProfile',
+        { name: 'Fremd', hostname: 'rds.example.test', gateway: { hostname: 'gw.elsewhere.test' } },
+        admin()
+      )
+    ).rejects.toMatchObject({ code: 422, type: 'VAULT_HOST_NOT_ALLOWED' });
+    await expect(
+      call('updateProfile', { id: profileId, hostname: 'host.elsewhere.test' }, admin())
+    ).rejects.toMatchObject({ code: 422, type: 'VAULT_HOST_NOT_ALLOWED' });
+    delete process.env[vault.ALLOWED_HOSTS_ENV];
+    await expect(
+      call('createProfile', { name: 'Ohne Liste', hostname: 'rds.example.test' }, admin())
+    ).rejects.toMatchObject({ code: 422, type: 'VAULT_HOST_NOT_ALLOWED' });
+    process.env[vault.ALLOWED_HOSTS_ENV] = '*.example.test';
+    const { code } = await issue();
+    process.env[vault.ALLOWED_HOSTS_ENV] = 'other.example.test';
+    await expect(call('redeemSession', { code }, service())).rejects.toMatchObject({ code: 403 });
+    process.env[vault.ALLOWED_HOSTS_ENV] = '*.example.test';
     await expect(call('redeemSession', { code }, service())).rejects.toMatchObject({ code: 410 });
   });
 

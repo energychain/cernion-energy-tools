@@ -12,6 +12,10 @@
 const crypto = require('crypto');
 
 const KEY_ENV = 'CET_COMPANION_VAULT_KEY';
+// Operator allowlist of target hosts: comma-separated names, IP addresses or `*.domain`. Without
+// it no profile can be created or changed, and no session is redeemed: a tenant administrator
+// must not be able to point the companion at any host reachable from the operator's network.
+const ALLOWED_HOSTS_ENV = 'CET_COMPANION_VAULT_ALLOWED_HOSTS';
 // Key material shorter than this is refused (the vault stays off): a typo or a placeholder must
 // not become the key.
 const MIN_KEY_LENGTH = 32;
@@ -40,6 +44,37 @@ function vaultKey(env = process.env) {
   if (!value) return { key: null, reason: 'key_missing' };
   if (value.length < MIN_KEY_LENGTH) return { key: null, reason: 'key_too_short' };
   return { key: value, reason: null };
+}
+
+/** The operator's allowlist of target hosts, lower case. */
+function allowedHosts(env = process.env) {
+  return String(env[ALLOWED_HOSTS_ENV] || '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** Exact match, or `*.domain` for any host below that domain (not the domain itself). */
+function hostAllowed(hostname, list) {
+  const host = String(hostname || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/u, '');
+  if (!host) return false;
+  return list.some((entry) =>
+    entry.startsWith('*.')
+      ? host.endsWith(entry.slice(1)) && host.length > entry.length - 1
+      : host === entry
+  );
+}
+
+/** The first target host of a profile the allowlist does not cover, by field; null when all are. */
+function hostRefusal(profile, list) {
+  if (!list.length) return 'allowlist_unset';
+  if (!hostAllowed(profile.hostname, list)) return 'hostname';
+  if (profile.gateway?.hostname && !hostAllowed(profile.gateway.hostname, list))
+    return 'gateway.hostname';
+  return null;
 }
 
 function text(value, field, { max = MAX_FIELD, required = false } = {}) {
@@ -162,9 +197,22 @@ const isServiceUser = (userId) => String(userId || '').startsWith(SERVICE_USER_P
  * Why a redemption is refused, or null. `session`: the stored session (null: unknown code);
  * `caller`: { tenantId, userId, roles } of the redeeming token (roles: its role-like values, scopes included).
  */
+/**
+ * Whether the request comes from the companion server: only a CET API token issued by
+ * token-manager counts, with the vault scope and a service user bound to that token. Roles or
+ * groups from a login session (an IdP, a customer's SSO) never do, whatever their names.
+ */
+function isCompanionService(meta = {}) {
+  const token = meta.apiToken;
+  if (!token || meta.authUser?.authType === 'session') return false;
+  const scopes = Array.isArray(token.scopes) ? token.scopes : [];
+  if (!scopes.includes(SERVICE_SCOPE) && token.scope !== SERVICE_SCOPE) return false;
+  if (!isServiceUser(token.userId)) return false;
+  return !meta.authUser?.userId || meta.authUser.userId === token.userId;
+}
+
 function redemptionRefusal(session, caller, now = Date.now()) {
-  if (!(caller.roles || []).includes(SERVICE_SCOPE) || !isServiceUser(caller.userId))
-    return 'not_companion_service';
+  if (!caller.service) return 'not_companion_service';
   if (!session) return 'unknown_code';
   if (session.tenantId !== caller.tenantId) return 'other_tenant';
   if (session.redeemedAt) return 'already_redeemed';
@@ -174,6 +222,7 @@ function redemptionRefusal(session, caller, now = Date.now()) {
 
 module.exports = {
   KEY_ENV,
+  ALLOWED_HOSTS_ENV,
   MIN_KEY_LENGTH,
   SERVICE_SCOPE,
   TENANT_ADMIN_ROLE,
@@ -182,6 +231,10 @@ module.exports = {
   MAX_OPEN_CODES,
   VaultInputError,
   vaultKey,
+  allowedHosts,
+  hostAllowed,
+  hostRefusal,
+  isCompanionService,
   profileFields,
   credentialFields,
   profileView,

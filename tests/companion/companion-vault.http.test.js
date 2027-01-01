@@ -16,6 +16,7 @@ Object.assign(process.env, {
   COMPANION_ENABLED: 'true',
   COMPANION_VAULT_DB_PATH: path.join(dir, 'vault'),
   CET_COMPANION_VAULT_KEY: 'synthetic-http-test-key-0123456789abcdef',
+  CET_COMPANION_VAULT_ALLOWED_HOSTS: '*.example.test',
   CERNION_SUPPORT_TOKEN: 'synthetic-bootstrap',
   CERNION_SUPPORT_TOKEN_INPUT: 'synthetic-bootstrap',
   CERNION_TENANT_REGISTRY_FILE: path.join(dir, 'tenants.json'),
