@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Entwurf bleibt bei geratener Anrede und berichteter Handlung erhalten
+
+- Schrieb ein Entwurf eine Anrede mit Geschlecht, die die Person selbst nicht so geschrieben
+  hatte („Sehr geehrte Frau …“), verwarf CET den ganzen Absatz. Damit fielen auch alle
+  Varianten, die ihn teilten, und die Bitte um eine Formulierung endete ohne Entwurf. Jetzt
+  ersetzt CET nur die geratene Anrede durch „Guten Tag“. Der Brief bleibt erhalten.
+- Gibt ein Entwurfsabsatz eine Handlung wieder, die die Person im Gespräch selbst berichtet hat
+  (wörtlich belegt aus ihren Nachrichten), gilt das nicht mehr als eigene Erledigungsbehauptung
+  von CET. Ein Beleg von wenigen Zeichen reicht dafür nicht.
+- Endet ein Turn wegen der Prüfungen ohne Antwort, hält das Turn-Protokoll des Mandanten jetzt
+  neben der Regel auch einen kurzen Auszug (höchstens 120 Zeichen) jedes verworfenen Absatzes
+  fest. Die Chat-Antwort enthält diese Auszüge nicht.
 ## Unreleased — Fallhinweise nach der Antwort, natürliche Sätze statt Formeln
 
 - In späteren Turns eines Falls stehen Wiedervorlage und „Wert der Klärung“ jetzt wie im
