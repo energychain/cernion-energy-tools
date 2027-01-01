@@ -30,6 +30,7 @@ const {
   isKnowledgeGatewayRequest,
   isChatDeliveryRequest,
   isSkillsRegistryReport,
+  isCompanionVaultRedemption,
   requiresAuthenticatedCaller,
   operatorRoleMissing,
   anonymousMode,
@@ -1246,7 +1247,9 @@ function enforceRbacForPath(roles, method, requestPath) {
     // Acknowledging a chat delivery; the delivery service accepts gateway tokens only.
     !isChatDeliveryRequest(m, requestPath) &&
     // Skill activation counts of a licensed instance; the registry checks the licence scope.
-    !isSkillsRegistryReport(m, requestPath)
+    !isSkillsRegistryReport(m, requestPath) &&
+    // A companion session code; the vault checks scope, service user and tenant.
+    !isCompanionVaultRedemption(m, requestPath)
   ) {
     if (!hasRole(roles, 'full-access')) {
       throw new Errors.MoleculerClientError('Role required: full-access.', 403, 'ROLE_REQUIRED');
@@ -3171,7 +3174,8 @@ module.exports = {
                 !isOperationsRunbookInvocation(req?.method, requestPath) &&
                 !isKnowledgeGatewayRequest(req?.method, requestPath) &&
                 !isChatDeliveryRequest(req?.method, requestPath) &&
-                !isSkillsRegistryReport(req?.method, requestPath)
+                !isSkillsRegistryReport(req?.method, requestPath) &&
+                !isCompanionVaultRedemption(req?.method, requestPath)
               ) {
                 throw new Errors.MoleculerClientError(
                   'Scope violation: read-only token cannot call write endpoints.',

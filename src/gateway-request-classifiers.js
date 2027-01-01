@@ -58,6 +58,14 @@ function isSkillsRegistryReport(method, requestPath) {
   return m === 'POST' && pathOnly === '/api/registry/activations';
 }
 
+// The companion server redeems a session code with a read-only token of scope companion-vault;
+// services/companion-vault.service.js checks the scope, the service user and the tenant.
+function isCompanionVaultRedemption(method, requestPath) {
+  const m = String(method || '').toUpperCase();
+  const pathOnly = String(requestPath || '').split('?')[0];
+  return m === 'POST' && pathOnly === '/api/companion/vault/sessions/redeem';
+}
+
 // Reading the status or the persisted answer of an own asynchronous chat turn (DEV-UAT-006);
 // the job lookup itself is tenant-scoped (src/async-chat-turns.js).
 function isChatJobRequest(method, requestPath) {
@@ -176,6 +184,7 @@ module.exports = {
   isReadOnlySidecarInvocation,
   isOperationsRunbookInvocation,
   isSkillsRegistryReport,
+  isCompanionVaultRedemption,
   isDomainRouterAdvisoryInvocation,
   requiresAuthenticatedCaller,
   operatorRoleMissing,
