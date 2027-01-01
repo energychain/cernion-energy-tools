@@ -82,6 +82,7 @@ const LIMITS = {
   evidence: 60,
   claims: 40,
   hypotheses: 12,
+  checks: 12,
   contradictions: 20,
   openQuestions: 3,
   nextActions: 6,
@@ -132,6 +133,9 @@ function createCaseState() {
     evidence: [],
     claims: [],
     hypotheses: [],
+    // Diagnosis status of a guided screen session (package "Führung", F3): check points open,
+    // ok or failed; ok and failed only with evidence. Filled only from turns that show a screen.
+    checks: [],
     contradictions: [],
     openQuestions: [],
     nextActions: [],
@@ -457,6 +461,54 @@ function applyHypothesisUpdate(state, update, { turn, idByRef, evidenceIds }) {
   if (supersededBy) existing.supersededBy = supersededBy;
 }
 
+const CHECK_STATES = ['open', 'ok', 'failed'];
+
+// A check point of the diagnosis status. ok and failed need evidence of this turn or the case
+// (what the screen shows, a source, or the person's own report); without it the point stays open
+// and the attempt is noted as a violation. A new point enters only in a turn that shows a screen.
+function applyCheckUpdate(state, update, { turn, idByRef, evidenceIds, screenShown }) {
+  const evidence = resolveRefs(update.evidenceRefs, idByRef, evidenceIds);
+  const label = text(update.label, 200);
+  const existing = update.checkId
+    ? state.checks.find((item) => item.id === update.checkId)
+    : state.checks.find((item) => sameStatement(item.label, label)) || null;
+  let status = oneOf(update.status, CHECK_STATES, existing?.status || 'open');
+  if (status !== 'open' && !evidence.length) {
+    state.violations.push({
+      turn,
+      rule: 'check_without_evidence',
+      checkId: existing?.id || null,
+      to: status,
+    });
+    status = existing?.status || 'open';
+  }
+  if (!existing) {
+    if (!screenShown || !label || state.checks.length >= LIMITS.checks) return;
+    state.checks.push({
+      id: nextId('C', state.checks),
+      label,
+      status,
+      evidenceIds: evidence,
+      turn,
+      history: [
+        { turn, from: null, to: status, evidenceIds: evidence, reason: text(update.reason) },
+      ],
+    });
+    return;
+  }
+  existing.evidenceIds = [...new Set([...existing.evidenceIds, ...evidence])];
+  if (status === existing.status) return;
+  existing.history.push({
+    turn,
+    from: existing.status,
+    to: status,
+    evidenceIds: evidence,
+    reason: text(update.reason),
+  });
+  existing.status = status;
+  existing.turn = turn;
+}
+
 // A status that settles authority or a decision needs evidence cited for exactly that; without it
 // the entry stays a proposal (or a needed function when no holder is named).
 function applyRoleUpdate(state, update, { idByRef, evidenceIds, now }) {
@@ -700,10 +752,22 @@ function nextActionOf(row, hypothesisIds) {
   };
 }
 
+// Claims, hypotheses, check points and identifiers of one update, in this order.
+function applyItemUpdates(state, delta, { idByRef, evidenceIds, evidenceById, now, screenShown }) {
+  for (const claim of list(delta.claims))
+    applyClaim(state, claim, { idByRef, evidenceIds, evidenceById, now });
+  for (const update of list(delta.hypothesisUpdates))
+    applyHypothesisUpdate(state, update, { turn: now, idByRef, evidenceIds });
+  for (const update of list(delta.checkUpdates).slice(0, LIMITS.checks))
+    applyCheckUpdate(state, update, { turn: now, idByRef, evidenceIds, screenShown });
+  for (const update of list(delta.identifierUpdates))
+    applyIdentifierUpdate(state, update, { turn: now, idByRef, evidenceIds });
+}
+
 /**
  * Apply an LLM-proposed delta to the case state. Pure: returns a new state.
  */
-function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
+function applyCaseUpdate(previous, delta = {}, { turn, at, actorId, screenShown = false } = {}) {
   const state = structuredClone(normalizeCaseState(previous));
   state.turn = Number.isInteger(turn) ? turn : state.turn + 1;
   const now = state.turn;
@@ -718,14 +782,7 @@ function applyCaseUpdate(previous, delta = {}, { turn, at, actorId } = {}) {
   const evidenceById = new Map(state.evidence.map((item) => [item.id, item]));
   const evidenceIds = new Set(evidenceById.keys());
 
-  for (const claim of list(delta.claims))
-    applyClaim(state, claim, { idByRef, evidenceIds, evidenceById, now });
-
-  for (const update of list(delta.hypothesisUpdates))
-    applyHypothesisUpdate(state, update, { turn: now, idByRef, evidenceIds });
-
-  for (const update of list(delta.identifierUpdates))
-    applyIdentifierUpdate(state, update, { turn: now, idByRef, evidenceIds });
+  applyItemUpdates(state, delta, { idByRef, evidenceIds, evidenceById, now, screenShown });
 
   const hypothesisIds = new Set(state.hypotheses.map((item) => item.id));
   for (const update of list(delta.roleUpdates))
@@ -1289,6 +1346,17 @@ function caseStateView(state) {
             ? 'Abgleich des erkannten Werts mit dem Originalwert und Bestätigung der Zugehörigkeit'
             : 'Bestätigung der Zugehörigkeit zum Gegenstand durch die Person oder eine maßgebliche Quelle',
       })),
+    // The diagnosis status (F3): every check point with ✅ ok, ❌ failed or open.
+    ...(s.checks.length
+      ? {
+          checks: s.checks.map(({ id, label, status, turn }) => ({
+            id,
+            label,
+            status,
+            changedThisTurn: turn === s.turn || undefined,
+          })),
+        }
+      : {}),
     evidenceStatus: evidenceStatus(s),
   };
 
@@ -1327,6 +1395,10 @@ const has = (value) => Array.isArray(value) && value.length > 0;
 // case work: a knowledge question gets the answer to its question, not the case machinery.
 const work = (entry) => ({ ...(typeof entry === 'string' ? { rule: entry } : entry), work: true });
 const CASE_VIEW_RULE_ENTRIES = [
+  when(
+    (v) => Array.isArray(v.checks) && v.checks.some((item) => item.changedThisTurn),
+    'checks ist der Diagnosestand des Falls. Hat sich in diesem Turn ein Prüfpunkt geändert, zeige am Ende der Antwort den Diagnosestand als kurze Liste, je Punkt eine Zeile: ✅ für ok, ❌ für failed, ⬜ für open, mit dem label; nichts als ok zeigen, was dort nicht ok ist.'
+  ),
   'Bediene den Auftrag aus workIntent (task, requestedOutcome) für die genannte Rolle.',
   work(
     when(
@@ -1809,17 +1881,38 @@ const learnedRuleRows = (rules) =>
       notWhen: text(rule.notWhen, 300),
     }));
 
-const updateSchema = (rules) =>
-  rules.length
-    ? {
-        ...CASE_UPDATE_SCHEMA,
-        properties: {
-          ...CASE_UPDATE_SCHEMA.properties,
-          appliedRules: arr(str(10), LEARNED_RULE_LIMIT),
-        },
-        required: [...CASE_UPDATE_SCHEMA.required, 'appliedRules'],
-      }
-    : CASE_UPDATE_SCHEMA;
+const CHECK_UPDATES_SCHEMA = arr(
+  obj(
+    {
+      checkId: str(20),
+      label: str(200),
+      status: { type: 'string', enum: CHECK_STATES },
+      evidenceRefs: arr(str(20), 6),
+      reason: str(LIMITS.text),
+    },
+    ['label', 'status', 'evidenceRefs', 'reason']
+  ),
+  LIMITS.checks
+);
+
+const CHECK_INSTRUCTION =
+  'checkUpdates: der Diagnosestand dieses Falls als Prüfpunkte (label: was geprüft wird, in wenigen Worten; status: open, ok oder failed). Lege einen Prüfpunkt an, wenn der gezeigte Bildschirm oder die Nachricht eine Prüfung aufwirft, die für den Fall entscheidet; führe bestehende Prüfpunkte mit checkId fort. ok oder failed nur mit evidenceRefs auf das, was es zeigt (Bildschirm, Quelle oder die Angabe der Person, auch dass sie etwas geändert hat); sonst bleibt der Punkt open. Ohne neuen Befund zu einem Prüfpunkt [].';
+
+// The update schema of the turn: learned rules add appliedRules; the diagnosis status (checks)
+// is asked for only when the turn shows a screen or the case already holds check points, so
+// every other turn keeps exactly the schema it had.
+const updateSchema = (rules, { checks = false } = {}) => {
+  const extra = {
+    ...(rules.length ? { appliedRules: arr(str(10), LEARNED_RULE_LIMIT) } : {}),
+    ...(checks ? { checkUpdates: CHECK_UPDATES_SCHEMA } : {}),
+  };
+  if (!Object.keys(extra).length) return CASE_UPDATE_SCHEMA;
+  return {
+    ...CASE_UPDATE_SCHEMA,
+    properties: { ...CASE_UPDATE_SCHEMA.properties, ...extra },
+    required: [...CASE_UPDATE_SCHEMA.required, ...Object.keys(extra)],
+  };
+};
 
 // The rules whose value the classification carries.
 const followedRules = (rules, intent) =>
@@ -1901,6 +1994,9 @@ function stateForPrompt(state) {
       status,
     })),
     decisions: state.decisions.map(({ id, statement, status }) => ({ id, statement, status })),
+    ...(state.checks.length
+      ? { checks: state.checks.map(({ id, label, status }) => ({ id, label, status })) }
+      : {}),
     closureCriteria: list(state.closureCriteria),
     core: promptCore(state),
     lifecycle: { state: require('./case-core').coreView(state).lifecycle.state },
@@ -1942,10 +2038,12 @@ async function updateCaseState(previous, input = {}, options = {}) {
   const state = normalizeCaseState(previous);
   const llm = options.llm || require('./llm-client');
   const rules = learnedRuleRows(input.learnedRules);
+  const screenShown = input.screenShown === true;
+  const checks = screenShown || state.checks.length > 0;
   const raw = await llm.generateStructured(
-    providerSchema(updateSchema(rules)),
+    providerSchema(updateSchema(rules, { checks })),
     JSON.stringify({
-      instruction: UPDATE_INSTRUCTION,
+      instruction: checks ? `${UPDATE_INSTRUCTION}\n${CHECK_INSTRUCTION}` : UPDATE_INSTRUCTION,
       // K5: the calendar day, so a deadline named in this very turn is already read as passed.
       today: calendarDay(options.now || new Date()),
       caseState: stateForPrompt(state),
@@ -2012,7 +2110,11 @@ async function updateCaseState(previous, input = {}, options = {}) {
   )
     checked.artifactUpdate = { ...artifact, set: false };
   return keepRuleRefs(
-    applyCaseUpdate(state, checked, { turn: state.turn + 1, actorId: options.actorId }),
+    applyCaseUpdate(state, checked, {
+      turn: state.turn + 1,
+      actorId: options.actorId,
+      screenShown,
+    }),
     applied
   );
 }
