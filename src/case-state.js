@@ -752,6 +752,18 @@ function nextActionOf(row, hypothesisIds) {
   };
 }
 
+// Claims, hypotheses, check points and identifiers of one update, in this order.
+function applyItemUpdates(state, delta, { idByRef, evidenceIds, evidenceById, now, screenShown }) {
+  for (const claim of list(delta.claims))
+    applyClaim(state, claim, { idByRef, evidenceIds, evidenceById, now });
+  for (const update of list(delta.hypothesisUpdates))
+    applyHypothesisUpdate(state, update, { turn: now, idByRef, evidenceIds });
+  for (const update of list(delta.checkUpdates).slice(0, LIMITS.checks))
+    applyCheckUpdate(state, update, { turn: now, idByRef, evidenceIds, screenShown });
+  for (const update of list(delta.identifierUpdates))
+    applyIdentifierUpdate(state, update, { turn: now, idByRef, evidenceIds });
+}
+
 /**
  * Apply an LLM-proposed delta to the case state. Pure: returns a new state.
  */
@@ -770,17 +782,7 @@ function applyCaseUpdate(previous, delta = {}, { turn, at, actorId, screenShown 
   const evidenceById = new Map(state.evidence.map((item) => [item.id, item]));
   const evidenceIds = new Set(evidenceById.keys());
 
-  for (const claim of list(delta.claims))
-    applyClaim(state, claim, { idByRef, evidenceIds, evidenceById, now });
-
-  for (const update of list(delta.hypothesisUpdates))
-    applyHypothesisUpdate(state, update, { turn: now, idByRef, evidenceIds });
-
-  for (const update of list(delta.checkUpdates).slice(0, LIMITS.checks))
-    applyCheckUpdate(state, update, { turn: now, idByRef, evidenceIds, screenShown });
-
-  for (const update of list(delta.identifierUpdates))
-    applyIdentifierUpdate(state, update, { turn: now, idByRef, evidenceIds });
+  applyItemUpdates(state, delta, { idByRef, evidenceIds, evidenceById, now, screenShown });
 
   const hypothesisIds = new Set(state.hypotheses.map((item) => item.id));
   for (const update of list(delta.roleUpdates))
