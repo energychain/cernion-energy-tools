@@ -4,7 +4,10 @@ const path = require('path');
 const os = require('os');
 const { ServiceBroker } = require('moleculer');
 
-process.env.COMPANION_VAULT_DB_PATH = path.join(os.tmpdir(), `cernion-companion-vault-${Date.now()}`);
+process.env.COMPANION_VAULT_DB_PATH = path.join(
+  os.tmpdir(),
+  `cernion-companion-vault-${Date.now()}`
+);
 
 const VaultService = require('../../services/companion-vault.service');
 const { sealSecret, openSecret } = require('../../src/secret-box');
@@ -22,7 +25,10 @@ const person = (userId = PERSON, tenantId = TENANT, roles = []) => ({
   meta: { tenantId, authUser: { userId, tenantId, roles } },
 });
 const admin = (tenantId = TENANT) => person('admin-1', tenantId, ['ROLE_TENANT_ADMIN']);
-const service = (tenantId = TENANT, { userId = 'svc:companion', scopes = ['read-only', 'companion-vault'] } = {}) => ({
+const service = (
+  tenantId = TENANT,
+  { userId = 'svc:companion', scopes = ['read-only', 'companion-vault'] } = {}
+) => ({
   meta: { tenantId, apiToken: { userId, tenantId, scope: 'read-only', scopes } },
 });
 
@@ -40,7 +46,10 @@ describe('secret box', () => {
 describe('companion vault helpers', () => {
   test('the key must be set and long enough', () => {
     expect(vault.vaultKey({})).toEqual({ key: null, reason: 'key_missing' });
-    expect(vault.vaultKey({ [vault.KEY_ENV]: 'short' })).toEqual({ key: null, reason: 'key_too_short' });
+    expect(vault.vaultKey({ [vault.KEY_ENV]: 'short' })).toEqual({
+      key: null,
+      reason: 'key_too_short',
+    });
     expect(vault.vaultKey({ [vault.KEY_ENV]: KEY }).key).toBe(KEY);
   });
 
@@ -67,7 +76,13 @@ describe('companion vault service', () => {
   const broker = new ServiceBroker({
     logger: {
       type: 'Console',
-      options: { level: 'debug', formatter: (type, args) => { logs.push(args.join(' ')); return []; } },
+      options: {
+        level: 'debug',
+        formatter: (type, args) => {
+          logs.push(args.join(' '));
+          return [];
+        },
+      },
     },
   });
   broker.createService(VaultService);
@@ -128,7 +143,11 @@ describe('companion vault service', () => {
       { id: profileId, name: 'Abrechnung (synthetisch)', credentials: 'not_set' },
     ]);
     const full = await call('listProfiles', {}, admin());
-    expect(full.profiles[0]).toMatchObject({ hostname: 'rds.example.test', remoteApp: 'Abrechnung', port: 3389 });
+    expect(full.profiles[0]).toMatchObject({
+      hostname: 'rds.example.test',
+      remoteApp: 'Abrechnung',
+      port: 3389,
+    });
     expect((await call('listProfiles', {}, person('p', OTHER_TENANT))).profiles).toEqual([]);
     await expect(
       call('updateProfile', { id: profileId, port: 'x' }, admin())
@@ -136,7 +155,11 @@ describe('companion vault service', () => {
   });
 
   test('a person stores their own credentials; responses and stored documents hold no plaintext', async () => {
-    const stored = await call('setCredentials', { id: profileId, username: 'synth-user', password: PASSWORD }, person());
+    const stored = await call(
+      'setCredentials',
+      { id: profileId, username: 'synth-user', password: PASSWORD },
+      person()
+    );
     expect(stored).toEqual({ id: profileId, credentials: 'set' });
     const service$ = broker.getLocalService('companion-vault');
     const { rows } = await service$.db.allDocs({ include_docs: true });
@@ -144,7 +167,9 @@ describe('companion vault service', () => {
     expect(JSON.stringify(rows)).not.toContain('synth-user');
     expect((await call('listProfiles', {}, person())).profiles[0].credentials).toBe('set');
     // A colleague and the administrator see their own state only.
-    expect((await call('listProfiles', {}, person('colleague'))).profiles[0].credentials).toBe('not_set');
+    expect((await call('listProfiles', {}, person('colleague'))).profiles[0].credentials).toBe(
+      'not_set'
+    );
     expect((await call('listProfiles', {}, admin())).profiles[0].credentials).toBe('not_set');
     // An invalid value is refused without echoing it.
     const error = await call(
@@ -185,10 +210,12 @@ describe('companion vault service', () => {
     await expect(
       call('redeemSession', { code }, service(TENANT, { userId: PERSON }))
     ).rejects.toMatchObject({ code: 403 });
-    await expect(call('redeemSession', { code }, service(OTHER_TENANT))).rejects.toMatchObject({ code: 404 });
-    await expect(
-      call('redeemSession', { code: 'x'.repeat(43) }, service())
-    ).rejects.toMatchObject({ code: 404 });
+    await expect(call('redeemSession', { code }, service(OTHER_TENANT))).rejects.toMatchObject({
+      code: 404,
+    });
+    await expect(call('redeemSession', { code: 'x'.repeat(43) }, service())).rejects.toMatchObject({
+      code: 404,
+    });
     // Still unused after the refusals; expired now.
     const service$ = broker.getLocalService('companion-vault');
     const doc = await service$.db.get(`session:${vault.hashCode(code)}`);
@@ -208,7 +235,13 @@ describe('companion vault service', () => {
   test('every store, issue, redemption and refusal is audited without a secret', async () => {
     const { entries } = await call('listAudit', {}, admin());
     const events = entries.map((entry) => entry.event);
-    for (const event of ['profile_created', 'credentials_stored', 'session_issued', 'session_redeemed', 'session_refused'])
+    for (const event of [
+      'profile_created',
+      'credentials_stored',
+      'session_issued',
+      'session_redeemed',
+      'session_refused',
+    ])
       expect(events).toContain(event);
     expect(entries.find((entry) => entry.event === 'session_redeemed')).toMatchObject({
       actor: 'svc:companion',

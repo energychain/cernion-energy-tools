@@ -78,7 +78,12 @@ describe('companion vault over HTTP', () => {
       scope: 'read-only',
       scopes: 'companion-vault',
     });
-    await issue('reader', { tenant: 'vault-tenant', user: 'reader', scope: 'read-only', roles: 'ROLE_USER' });
+    await issue('reader', {
+      tenant: 'vault-tenant',
+      user: 'reader',
+      scope: 'read-only',
+      roles: 'ROLE_USER',
+    });
   });
 
   afterAll(async () => {
@@ -107,16 +112,26 @@ describe('companion vault over HTTP', () => {
     });
     expect(created.status).toBe(200);
     profileId = json(created).id;
-    const stored = await request('PUT', `/api/companion/vault/profiles/${profileId}/credentials`, tokens.person, {
-      username: 'synth-user',
-      password: PASSWORD,
-    });
+    const stored = await request(
+      'PUT',
+      `/api/companion/vault/profiles/${profileId}/credentials`,
+      tokens.person,
+      {
+        username: 'synth-user',
+        password: PASSWORD,
+      }
+    );
     expect(stored.status).toBe(200);
     expect(stored.text).not.toContain(PASSWORD);
-    const tooLong = await request('PUT', `/api/companion/vault/profiles/${profileId}/credentials`, tokens.person, {
-      username: 'synth-user',
-      password: `${PASSWORD}${'x'.repeat(600)}`,
-    });
+    const tooLong = await request(
+      'PUT',
+      `/api/companion/vault/profiles/${profileId}/credentials`,
+      tokens.person,
+      {
+        username: 'synth-user',
+        password: `${PASSWORD}${'x'.repeat(600)}`,
+      }
+    );
     expect(tooLong.status).toBe(422);
     expect(tooLong.text).not.toContain(PASSWORD);
     for (const token of [tokens.person, tokens.admin]) {
@@ -135,11 +150,17 @@ describe('companion vault over HTTP', () => {
     expect(issued.status).toBe(200);
     const { code } = json(issued);
     // Neither a plain reader nor the companion token of another tenant gets it.
-    expect((await request('POST', '/api/companion/vault/sessions/redeem', tokens.reader, { code })).status).toBe(403);
     expect(
-      (await request('POST', '/api/companion/vault/sessions/redeem', tokens.otherService, { code })).status
+      (await request('POST', '/api/companion/vault/sessions/redeem', tokens.reader, { code }))
+        .status
+    ).toBe(403);
+    expect(
+      (await request('POST', '/api/companion/vault/sessions/redeem', tokens.otherService, { code }))
+        .status
     ).toBe(404);
-    const redeemed = await request('POST', '/api/companion/vault/sessions/redeem', tokens.service, { code });
+    const redeemed = await request('POST', '/api/companion/vault/sessions/redeem', tokens.service, {
+      code,
+    });
     expect(redeemed.status).toBe(200);
     expect(json(redeemed)).toMatchObject({
       userId: 'person-1',
@@ -147,17 +168,30 @@ describe('companion vault over HTTP', () => {
       profile: { hostname: 'rds.example.test', remoteApp: 'Abrechnung' },
       credentials: { username: 'synth-user', password: PASSWORD },
     });
-    expect((await request('POST', '/api/companion/vault/sessions/redeem', tokens.service, { code })).status).toBe(410);
+    expect(
+      (await request('POST', '/api/companion/vault/sessions/redeem', tokens.service, { code }))
+        .status
+    ).toBe(410);
     // The companion token is read-only everywhere else.
     expect(
-      (await request('POST', '/api/companion/vault/sessions', tokens.service, { profileId, caseId: 'case-1' })).status
+      (
+        await request('POST', '/api/companion/vault/sessions', tokens.service, {
+          profileId,
+          caseId: 'case-1',
+        })
+      ).status
     ).toBe(403);
     expect(
       (
-        await request('PUT', `/api/companion/vault/profiles/${profileId}/credentials`, tokens.service, {
-          username: 'x',
-          password: 'y',
-        })
+        await request(
+          'PUT',
+          `/api/companion/vault/profiles/${profileId}/credentials`,
+          tokens.service,
+          {
+            username: 'x',
+            password: 'y',
+          }
+        )
       ).status
     ).toBe(403);
   });
@@ -166,7 +200,9 @@ describe('companion vault over HTTP', () => {
     const audit = await request('GET', '/api/companion/vault/audit', tokens.admin);
     expect(audit.status).toBe(200);
     const events = json(audit).entries.map((entry) => entry.event);
-    expect(events).toEqual(expect.arrayContaining(['session_redeemed', 'session_refused', 'credentials_stored']));
+    expect(events).toEqual(
+      expect.arrayContaining(['session_redeemed', 'session_refused', 'credentials_stored'])
+    );
     expect(audit.text).not.toContain(PASSWORD);
   });
 });

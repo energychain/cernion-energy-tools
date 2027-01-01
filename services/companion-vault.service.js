@@ -44,7 +44,8 @@ function clientError(err) {
 // The caller: tenant, user id and role-like values. Every route needs an authenticated caller of
 // a tenant.
 function callerOf(ctx) {
-  if (!enabled()) throw new MoleculerClientError('Companion is not enabled.', 404, 'COMPANION_DISABLED');
+  if (!enabled())
+    throw new MoleculerClientError('Companion is not enabled.', 404, 'COMPANION_DISABLED');
   const auth = ctx.meta?.authUser || ctx.meta?.apiToken;
   const userId = auth?.userId || null;
   const tenantId = getTenantId(ctx);
@@ -74,7 +75,8 @@ function adminOf(ctx) {
   return caller;
 }
 
-const profileDocId = (tenantId, profileId) => `profile:${encodeURIComponent(tenantId)}:${profileId}`;
+const profileDocId = (tenantId, profileId) =>
+  `profile:${encodeURIComponent(tenantId)}:${profileId}`;
 const credentialDocId = (tenantId, profileId, userId) =>
   `credential:${encodeURIComponent(tenantId)}:${profileId}:${vault.personKey(userId)}`;
 const sessionDocId = (hash) => `session:${hash}`;
@@ -110,7 +112,15 @@ const PROFILE_PARAMS = {
   connectionKey: { type: 'any', optional: true },
   gateway: { type: 'any', optional: true },
 };
-const pathId = [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }];
+const pathId = [
+  { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+];
+
+const AUDIT_INTERNAL_FIELDS = new Set(['_id', '_rev', 'type', 'tenantId']);
+
+function auditEntry(doc) {
+  return Object.fromEntries(Object.entries(doc).filter(([key]) => !AUDIT_INTERNAL_FIELDS.has(key)));
+}
 
 module.exports = {
   name: 'companion-vault',
@@ -154,7 +164,8 @@ module.exports = {
     listProfiles: {
       rest: 'GET /profiles',
       openapi: {
-        summary: "The tenant's connection profiles, with whether the caller's own credentials are set",
+        summary:
+          "The tenant's connection profiles, with whether the caller's own credentials are set",
         description:
           'Every person sees id, name and "set / not set" for their own credentials; tenant administrators also see the connection details. Credentials are never shown.',
         tags: [TAG],
@@ -240,7 +251,8 @@ module.exports = {
       rest: 'DELETE /profiles/:id',
       params: { id: PROFILE_ID },
       openapi: {
-        summary: 'Delete a connection profile with every person\'s credentials for it (tenant administrator)',
+        summary:
+          "Delete a connection profile with every person's credentials for it (tenant administrator)",
         tags: [TAG],
         parameters: pathId,
       },
@@ -272,7 +284,7 @@ module.exports = {
         domain: { type: 'any', optional: true },
       },
       openapi: {
-        summary: 'Store the caller\'s own credentials for a profile, sealed',
+        summary: "Store the caller's own credentials for a profile, sealed",
         description:
           'Only the person themselves can store, change or delete their credentials; the response says "set", never the values. Needs the vault key (503 VAULT_DISABLED otherwise).',
         tags: [TAG],
@@ -326,7 +338,11 @@ module.exports = {
     deleteCredentials: {
       rest: 'DELETE /profiles/:id/credentials',
       params: { id: PROFILE_ID },
-      openapi: { summary: "Delete the caller's own credentials for a profile", tags: [TAG], parameters: pathId },
+      openapi: {
+        summary: "Delete the caller's own credentials for a profile",
+        tags: [TAG],
+        parameters: pathId,
+      },
       async handler(ctx) {
         const caller = personOf(ctx);
         const profile = await this.profileOf(caller.tenantId, ctx.params.id);
@@ -345,7 +361,8 @@ module.exports = {
       rest: 'POST /sessions',
       params: { profileId: PROFILE_ID, caseId: { type: 'string', min: 1, max: 120 } },
       openapi: {
-        summary: 'A one-time code for a companion session on one of the caller\'s cases and a profile',
+        summary:
+          "A one-time code for a companion session on one of the caller's cases and a profile",
         description:
           'The code is shown once and works once, within five minutes; only its hash is stored. The companion server redeems it (POST /sessions/redeem). At most five open codes per person.',
         tags: [TAG],
@@ -356,7 +373,10 @@ module.exports = {
               schema: {
                 type: 'object',
                 required: ['profileId', 'caseId'],
-                properties: { profileId: { type: 'string', format: 'uuid' }, caseId: { type: 'string' } },
+                properties: {
+                  profileId: { type: 'string', format: 'uuid' },
+                  caseId: { type: 'string' },
+                },
               },
             },
           },
@@ -381,7 +401,11 @@ module.exports = {
           await this.findDocs({ type: 'session', tenantId: caller.tenantId, userId: caller.userId })
         ).filter((doc) => !doc.redeemedAt && Date.parse(doc.expiresAt) > now);
         if (open.length >= vault.MAX_OPEN_CODES)
-          throw new MoleculerClientError('Too many open session codes.', 429, 'VAULT_TOO_MANY_CODES');
+          throw new MoleculerClientError(
+            'Too many open session codes.',
+            429,
+            'VAULT_TOO_MANY_CODES'
+          );
         const { code, hash } = vault.newCode();
         const expiresAt = new Date(now + vault.CODE_TTL_MS).toISOString();
         await this.db.put({
@@ -407,15 +431,20 @@ module.exports = {
       rest: 'POST /sessions/redeem',
       params: { code: { type: 'string', min: 16, max: 100 } },
       openapi: {
-        summary: 'Redeem a session code: the companion server gets the connection and the person\'s credentials',
+        summary:
+          "Redeem a session code: the companion server gets the connection and the person's credentials",
         description:
-          'Only for the companion server: a token with scope companion-vault and a service user id (svc:…) of the code\'s tenant. The code works once; a second redemption, an expired code, another tenant or another caller is refused (403/404/410) and audited. Server to server only: the response carries the credentials (null when the person has not stored any).',
+          "Only for the companion server: a token with scope companion-vault and a service user id (svc:…) of the code's tenant. The code works once; a second redemption, an expired code, another tenant or another caller is refused (403/404/410) and audited. Server to server only: the response carries the credentials (null when the person has not stored any).",
         tags: [TAG],
         requestBody: {
           required: true,
           content: {
             'application/json': {
-              schema: { type: 'object', required: ['code'], properties: { code: { type: 'string' } } },
+              schema: {
+                type: 'object',
+                required: ['code'],
+                properties: { code: { type: 'string' } },
+              },
             },
           },
         },
@@ -423,7 +452,9 @@ module.exports = {
       async handler(ctx) {
         const caller = callerOf(ctx);
         const key = this.requireKey();
-        const session = await this.db.get(sessionDocId(vault.hashCode(ctx.params.code))).catch(() => null);
+        const session = await this.db
+          .get(sessionDocId(vault.hashCode(ctx.params.code)))
+          .catch(() => null);
         const refusal = vault.redemptionRefusal(session, caller);
         if (refusal) return this.refuse(caller, session, refusal);
         const redeemedAt = nowIso();
@@ -477,7 +508,8 @@ module.exports = {
       rest: 'GET /audit',
       openapi: {
         summary: "The vault's audit entries of the tenant (tenant administrator), newest first",
-        description: 'Who stored, changed, deleted, issued, redeemed or was refused, when, for which profile and case. Never a secret.',
+        description:
+          'Who stored, changed, deleted, issued, redeemed or was refused, when, for which profile and case. Never a secret.',
         tags: [TAG],
       },
       async handler(ctx) {
@@ -487,7 +519,7 @@ module.exports = {
           entries: entries
             .sort((a, b) => b.at.localeCompare(a.at))
             .slice(0, AUDIT_LIST_LIMIT)
-            .map(({ _id, _rev, type, tenantId, ...entry }) => entry),
+            .map(auditEntry),
         };
       },
     },
@@ -497,7 +529,11 @@ module.exports = {
     requireKey() {
       const { key, reason } = vault.vaultKey();
       if (!key)
-        throw new MoleculerClientError(`Companion vault is off (${reason}).`, 503, 'VAULT_DISABLED');
+        throw new MoleculerClientError(
+          `Companion vault is off (${reason}).`,
+          503,
+          'VAULT_DISABLED'
+        );
       return key;
     },
 
@@ -508,7 +544,8 @@ module.exports = {
 
     async profileOf(tenantId, profileId) {
       const doc = await this.db.get(profileDocId(tenantId, profileId)).catch(() => null);
-      if (!doc) throw new MoleculerClientError('Profile not found.', 404, 'VAULT_PROFILE_NOT_FOUND');
+      if (!doc)
+        throw new MoleculerClientError('Profile not found.', 404, 'VAULT_PROFILE_NOT_FOUND');
       return doc;
     },
 
@@ -533,7 +570,8 @@ module.exports = {
           ? { profileId: session.profileId, caseId: session.caseId, person: session.userId }
           : {}),
       });
-      const status = { not_companion_service: 403, other_tenant: 404, unknown_code: 404 }[reason] || 410;
+      const status =
+        { not_companion_service: 403, other_tenant: 404, unknown_code: 404 }[reason] || 410;
       throw new MoleculerClientError(
         status === 410 ? 'Session code expired or already used.' : 'Session code not accepted.',
         status,
