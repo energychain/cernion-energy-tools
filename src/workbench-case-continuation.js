@@ -109,7 +109,7 @@ async function explicitNewCase(p, message, client = require('./llm-client')) {
   }
 }
 
-// Whether the turn carries anything a case is about: a reference, a file, a named party, a
+// Whether the turn carries anything a case is about: a reference, a file, a named participant, a
 // deadline, a described risk or sequence, a value, a link to another case, or an ordered output.
 // Structured fields of the understanding only, no wording (gate G1: a greeting that announced a
 // case opened one, with follow-up date and routing, in some runs and not in others).
