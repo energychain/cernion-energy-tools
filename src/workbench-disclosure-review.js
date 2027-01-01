@@ -32,7 +32,7 @@ const validate = new Ajv().compile(SCHEMA);
 // The fixed neutral text that stands where the literal disclosure boundary rejects a paragraph.
 function neutralFallback(role, text, recipient) {
   const to = recipient ? ` ${recipient}` : '';
-  if (role === 'title') return `Externer Entwurf${recipient ? ` an ${recipient}` : ''}`;
+  if (role === 'title') return recipient ? `Externer Entwurf an ${recipient}` : 'Externer Entwurf';
   if (role === 'instruction')
     return `Antworte${to} nur mit Angaben, die die Empfängerin selbst betreffen; andere Beteiligte nennst du nicht.`;
   if (/Guten Tag|Sehr geehrte|Mit freundlichen Grüßen|Freundliche Grüße|Viele Grüße/iu.test(text))
