@@ -2155,6 +2155,10 @@ async function runContentTurn(
   // compact block, so the answer is the situation and the next step (V1 M2b). An output the
   // person ordered keeps its own layout.
   const caseNotes = operation === 'classify' && !situation.requestedOutput?.requested ? [] : null;
+  // In a later turn of the case the review day and the value of clarification follow the answer
+  // as compact notes too, not as headed sections inside it (gate G1 T2: "### Wert der Klärung"
+  // under a two-sentence answer).
+  const laterNotes = !caseNotes && !situation.requestedOutput?.requested ? [] : null;
   let loopAdmission = null;
   if (loopJob !== null) {
     // Planned lookups ran next to the case-state update (latency, AP7); their hits pass the same
@@ -2355,7 +2359,7 @@ async function runContentTurn(
     }
     const reviewStarted = performance.now();
     reply = await workbenchCaseState.reviewTurnReply(reply, caseState, {
-      deferred: caseNotes,
+      deferred: caseNotes || laterNotes,
       tenantId: p.tenantId,
       logger: service.logger,
       unsourced,
@@ -2610,6 +2614,7 @@ async function runContentTurn(
             ])
           : ''
       )
+      .concat(laterNotes ? require('./workbench-chat-presentation').caseNotesBlock(laterNotes) : '')
       .filter(Boolean)
       .join('\n\n')
   );
@@ -2868,6 +2873,8 @@ async function runContentTurn(
       ? require('./case-state').provenanceOf(caseState, { turn: caseState.turn })
       : null,
     draft: reply.draft,
+    // Debug turn record only, like provenance (taken off the response in queuedContentTurn).
+    ...(reply.filterSamples ? { filterSamples: reply.filterSamples } : {}),
     evidence: reply.evidence,
     retrievalTrace: [...(retrieval.trace || []), reply.evidenceTrace],
     answerAttempts: reply.answerAttempts,
@@ -3028,12 +3035,13 @@ async function queuedContentTurn(service, ctx, input) {
       );
     // Debug record of the turn for development (src/turn-record.js); the provenance layers go to
     // the debug record, not to the chat response.
-    const provenance = response.provenance;
+    const { provenance, filterSamples } = response;
     delete response.provenance;
+    delete response.filterSamples;
     require('./turn-record').recordTurn(service, ctx, {
       p: input.p,
       envelope: input.envelope,
-      response: { ...response, provenance },
+      response: { ...response, provenance, ...(filterSamples ? { filterSamples } : {}) },
     });
     return response;
   } catch (error) {

@@ -245,6 +245,9 @@ async function structuredTurn(service, ctx, p) {
   );
   const deleted = await ctx.call('datapoint.datasetCatalog', { operation: 'deleted' });
   const answers = [];
+  // The deterministic reading of each message (segments, codes and their meanings), apart from
+  // the worded answer: a running case keeps it as the content of the message (gate G1 T6).
+  const readings = [];
   let askPurpose = false;
   const purposeUnclear = /was.*(?:sagen|dazu|kannst)|^\s*$/iu.test(question) || !documents.length;
   let answerMs = 0;
@@ -361,6 +364,7 @@ async function structuredTurn(service, ctx, p) {
     );
     answerMs += presented.answerMs || 0;
     answers.push(presented.responseText);
+    readings.push({ name: document.name, text: result.responseText });
   }
   if (askPurpose)
     answers.push(
@@ -369,6 +373,7 @@ async function structuredTurn(service, ctx, p) {
   return {
     handled: true,
     responseText: answers.join('\n\n'),
+    readings,
     answerMs,
     sources: [{ source: 'dataset.query', status: 'available', called: true }],
     documents: documents.filter((doc) => !incoming.some((item) => item.document === doc)),
@@ -427,4 +432,20 @@ async function presentStructured(ctx, record, request, result) {
   };
 }
 
-module.exports = { structuredTurn, queryStructured, foreignRecord, consentReply };
+// A structured message filed as a case document starts with its reading; the original follows.
+function withReadings(documents, readings = []) {
+  const byName = new Map((readings || []).map((reading) => [reading.name, reading.text]));
+  return documents.map((doc) => {
+    const reading = byName.get(doc?.name);
+    if (!reading || typeof doc.text !== 'string') return doc;
+    return { ...doc, text: `Ausgelesen:\n${reading}\n\nOriginalnachricht:\n${doc.text}` };
+  });
+}
+
+module.exports = {
+  structuredTurn,
+  queryStructured,
+  foreignRecord,
+  consentReply,
+  withReadings,
+};
