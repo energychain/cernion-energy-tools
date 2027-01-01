@@ -9,6 +9,7 @@ process.env.COMPANION_DB_PATH = path.join(os.tmpdir(), `cernion-companion-screen
 const CompanionService = require('../../services/companion.service');
 const catalog = require('../../src/companion/catalog');
 const systemMapModule = require('../../src/workbench-system-map');
+const screenAnswer = require('../../src/workbench-screen-answer');
 
 const TENANT = 'tenant-screen';
 const CONN = 'rds.example.test / ||Fallbearbeitung';
@@ -275,7 +276,28 @@ describe('system map with the current screen', () => {
     const map = await systemMapModule.systemMap(ctx, 'tenant-x', { env: {} });
     expect(map).toEqual({ systems: [], currentScreen: ctx.meta.companionScreen });
     expect(systemMapModule.systemMapRule(map)).toContain(systemMapModule.SCREEN_RULE);
+    // The screen form is a rule of its own (also for pasted pictures), not part of the map rule.
+    expect(systemMapModule.systemMapRule(map)).not.toContain(screenAnswer.SCREEN_ANSWER_FORM);
     expect(systemMapModule.systemMapRule({ systems: [] })).toBe(systemMapModule.SYSTEM_MAP_RULE);
     expect(await systemMapModule.systemMap({ meta: {} }, 'tenant-x', { env: {} })).toBeNull();
+  });
+});
+
+describe('screen answer form', () => {
+  it('applies when the companion sent the screen or the turn brings a picture', () => {
+    const { screenShown, SCREEN_ANSWER_FORM } = screenAnswer;
+    expect(screenShown({ systemMap: { systems: [], currentScreen: { title: 'Liste' } } })).toBe(
+      true
+    );
+    expect(screenShown({ documents: [{ reference: { mimeType: 'image/png' } }] })).toBe(true);
+    expect(screenShown({ documents: [{ original: { mimeType: 'image/jpeg' } }] })).toBe(true);
+    expect(screenShown({ documents: [{ reference: { mimeType: 'application/pdf' } }] })).toBe(
+      false
+    );
+    expect(screenShown({ systemMap: { systems: [] }, documents: [] })).toBe(false);
+    expect(screenShown()).toBe(false);
+    expect(SCREEN_ANSWER_FORM).toMatch(/höchstens 120 Wörter/);
+    expect(SCREEN_ANSWER_FORM).toMatch(/genau einer/);
+    expect(SCREEN_ANSWER_FORM).toMatch(/Aus meiner Sicht erfüllt/);
   });
 });
