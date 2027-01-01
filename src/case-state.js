@@ -1411,6 +1411,12 @@ const CASE_VIEW_RULE_ENTRIES = [
   work(
     'Parkstand und Wiedervorlage: den Ausführungsstatus nennen; eine Wiedervorlage, ein Termin, eine Erinnerung oder Nachricht ist ein Vorschlag, solange kein Werkzeugergebnis ihre Einrichtung zeigt. Ohne belegte Frist kein Datum, sondern Kontrolltermin: festzulegen durch die zuständige Funktion, und den nächsten Befassungspunkt; die nötige Autorisierung für jede Folgehandlung nennen.'
   ),
+  // G2 T2 (case gate after #431): the person reported a record made in another application; the
+  // answer took it as known without saying that the case does not hold it. The system map names the
+  // hand-over, but a tenant without a learned map had no rule at all.
+  work(
+    'Berichtet die Person, dass eine Unterlage, Akte, Datei, ein Export oder ein Ergebnis anderswo erstellt wurde oder vorliegt, und steht sie weder im Anlagenverzeichnis des Falls noch sonst in evidence, sag in einem eigenen Satz, dass sie dem Fall noch nicht vorliegt und du sie deshalb nicht geprüft hast, und wie sie in den Fall kommt: über den Weg, den systemMap dafür nennt, sonst als Datei in dieses Gespräch. Nimm keinen Inhalt daraus an, den die Person nicht selbst genannt hat.'
+  ),
   'Steht in evidence das Anlagenverzeichnis des Falls, ist es die vollständige Liste der beigefügten Dateien: nenne Dateien nur mit genau diesen Namen und nie eine andere Datei; eine Statusliste der Anlagen führt jede Datei des Verzeichnisses mit ihrem Lesestand (ganz gelesen, teilweise, nicht gelesen), und für nicht gelesene Teile wird kein Inhalt angenommen, sondern der fehlende Nachweis genannt.',
   when(
     (v) => v.delivery,

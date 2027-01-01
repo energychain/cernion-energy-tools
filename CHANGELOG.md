@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Berichtete Unterlage ohne Übergabe wird als fehlend genannt
+
+- Berichtete die Person, dass sie in einer anderen Anwendung eine Akte oder Unterlage erstellt
+  hat, die im Fall nicht liegt, nahm die Antwort sie als bekannt hin. Die Pflicht, das zu sagen
+  und den Weg in den Fall zu nennen, galt bisher nur mit gelernter Systemkarte. Jetzt gilt sie in
+  jedem Arbeitsturn: CET sagt, dass die Unterlage dem Fall noch nicht vorliegt und deshalb nicht
+  geprüft ist, und wie sie in den Fall kommt. Mit Systemkarte ist das deren Übergabeweg, sonst
+  eine Datei in diesem Gespräch.
+
 ## Unreleased — Companion: der gezeigte Bildschirm als Turn im Fall
 
 - Der Companion kann den Bildschirm, den die Person gerade vor sich hat, als Turn in einen ihrer
