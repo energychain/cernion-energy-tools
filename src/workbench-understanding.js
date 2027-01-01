@@ -1426,7 +1426,7 @@ function renderDraft(claims) {
   const heading = (condition, index) =>
     conditions.length === 1
       ? `Gilt, wenn ${condition}:`
-      : `Variante ${String.fromCharCode(65 + index)} – wenn ${condition}:`;
+      : `Variante ${String.fromCodePoint(65 + index)} – wenn ${condition}:`;
   return conditions
     .map(
       (condition, index) =>
