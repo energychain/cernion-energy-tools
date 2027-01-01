@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Bildschirm-Antwort: wer an wen übermittelt hat, ist ein eigener Befund
+
+- Zeigte ein Bildschirm ein Übertragungsprotokoll mit der Richtung „Eingang“, las die Antwort die
+  Zeile als Nachweis, dass die eigene Nachricht zugestellt wurde. Die feste Antwortform für einen
+  gezeigten Bildschirm nennt Richtung, Absender oder Empfänger jetzt als eigenen Befund mit dem Wert
+  aus dem Bild, und die Einordnung folgt ihm: Eine eingegangene Übertragung ist eine Nachricht des
+  Gegenübers und belegt keinen eigenen Versand.
+- Ein Bild, das im Chat eines laufenden Falls hochgeladen wird, zählt weiter als gezeigter
+  Bildschirm; die Antwortform geht jetzt ausdrücklich den allgemeinen Regeln zu Aufbau, Länge und
+  Gliederung vor, jeder Teil beginnt mit seiner Bezeichnung und der Befund steht immer zuerst (vorher
+  fehlte der Befund, und die Antwort begann mit der Einordnung).
 ## Unreleased — Offenlegungsprüfung auch für den Satz, der die Antwort vorgibt
 
 - Die Offenlegungsprüfung einer Antwort an Dritte sah nur den Entwurf. Ein Satz an die Person,
