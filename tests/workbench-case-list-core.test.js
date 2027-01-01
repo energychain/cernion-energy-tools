@@ -110,6 +110,7 @@ describe('GET /api/workbench/cases core status', () => {
     const seed = await app.create([{ kind: 'reference-a', value: 'ANON-CORE-SEED' }]);
     const doc = await app.router.db.get(key('tenant-a', seed.cetCaseId));
     const ids = Array.from({ length: 200 }, (_, index) => `case-core-load-${index}`);
+    const seededAt = Date.now() + 86400000;
     await app.router.db.bulkDocs(
       ids.map((cetCaseId, index) => {
         const { _rev, ...rest } = doc;
@@ -117,9 +118,10 @@ describe('GET /api/workbench/cases core status', () => {
           ...structuredClone(rest),
           _id: key('tenant-a', cetCaseId),
           cetCaseId,
-          // Far ahead of the clock so the seeded cases sort first; a date that the clock reaches
-          // lets the cases of the other tests into the page (CI red from 2027-01-01 00:03 UTC).
-          updatedAt: new Date(Date.UTC(2099, 0, 1, 0, 0, index)).toISOString(),
+          // A day ahead of the clock, whenever the test runs, so the seeded cases sort first; a
+          // fixed date that the clock reaches lets the other tests' cases into the page (CI red
+          // from 2027-01-01 00:03 UTC).
+          updatedAt: new Date(seededAt + index * 1000).toISOString(),
         };
       })
     );
