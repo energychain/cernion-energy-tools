@@ -3243,7 +3243,10 @@ module.exports = {
       const view = catalog.screenView(mask, wanted);
       const caseRef = await this.caseRefOf(p.tenantId, caseId);
       const extension = image.mimeType.split('/')[1].replace('jpeg', 'jpg');
-      const name = `Bildschirm${view ? ` ${view.title}` : ''}.${extension}`.slice(0, 200);
+      const name = `${['Bildschirm', view?.title].filter(Boolean).join(' ')}.${extension}`.slice(
+        0,
+        200
+      );
       // Stored only: the turn reads it once through its file reference (one vision call).
       const ref = await files.storeFile(ctx, p, {
         name,
