@@ -1805,7 +1805,7 @@ async function generateAnswerResult({
         ...(skills.length ? { skills, skillRules: require('./workbench-skills').SKILL_RULES } : {}),
         // The person's applications as the companion knows them (where a missing fact is found).
         ...(systemMap
-          ? { systemMap, systemMapRule: require('./workbench-system-map').SYSTEM_MAP_RULE }
+          ? { systemMap, systemMapRule: require('./workbench-system-map').systemMapRule(systemMap) }
           : {}),
         ...(continuesWork(situation, followup) && !draftRequested
           ? { continuationRule: CONTINUATION_RULE }
