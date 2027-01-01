@@ -8,6 +8,13 @@
   Go-Liste. Weicht sie ab, gibt es eine Korrektur mit den konkreten Abweichungen; Werte darf sie nur
   aus der Antwort und der Bildabschrift nehmen. Weicht auch die Korrektur ab, wird die Antwort aus
   ihren eigenen Teilen in der Form gekürzt; was ihr dann noch fehlt, hält das Turn-Protokoll fest.
+- Im selben Durchgang wird nach Bedeutung geprüft, ob der nächste Schritt auf etwas aufbaut, das
+  Befund oder Einordnung gerade als nicht belegt bezeichnen. Ein solcher Schritt wird korrigiert;
+  gelingt die Korrektur nicht, lässt die gekürzte Antwort den Schritt weg, statt den
+  widersprüchlichen zu behalten. Dafür läuft bei jeder Bildschirmantwort ein kurzer strukturierter
+  Modellaufruf.
+- Das Fall-Update schreibt eine Logzeile mit der Zahl der Prüfpunkte des Diagnosestands und wie viele
+  in diesem Turn neu dazukamen, sich änderten oder mangels Beleg offen blieben (nur Zahlen).
 - An die Antwort auf einen gezeigten Bildschirm hängt das System keine Fallblöcke (Wiedervorlage,
   Zuständigkeitshinweis, Arbeitsartefakt) und keinen Ablagehinweis mehr an; Hinweise zu nicht
   lesbaren Dateien, Fallabschluss und gesperrten Aktionen bleiben.

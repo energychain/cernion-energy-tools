@@ -1,6 +1,8 @@
 'use strict';
 // PR-A post-check: the answer to a shown screen is checked against the form. Synthetic texts only.
-jest.mock('../src/llm-client', () => ({ generateText: jest.fn() }));
+jest.mock('../src/llm-client', () => ({ generateStructured: jest.fn() }));
+// The check answers in one structured call: whether the step contradicts, and the rewritten text.
+const answers = (text, stepConflict = false) => ({ stepConflict, text });
 const llm = require('../src/llm-client');
 const { checkScreenAnswer, deviations, shortenedForm } = require('../src/workbench-screen-check');
 const { words } = require('../src/workbench-answer-budget');
@@ -54,27 +56,29 @@ test('order, several steps and length are caught; the go list does not count', (
 });
 
 test('a deviating answer gets one repair with the concrete deviations', async () => {
-  llm.generateText.mockResolvedValue(GOOD);
+  llm.generateStructured.mockResolvedValue(answers(GOOD));
   const text = `Einordnung: ${GOOD.split('\n')[4].slice(12)}\n\n${GOOD}`;
   const reply = await checkScreenAnswer({ responseText: text }, { tenantId: 't' });
-  expect(llm.generateText).toHaveBeenCalledTimes(1);
-  expect(String(llm.generateText.mock.calls[0][0])).toContain('Die Antwort beginnt nicht mit');
+  expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  expect(String(llm.generateStructured.mock.calls[0][1])).toContain(
+    'Die Antwort beginnt nicht mit'
+  );
   expect(reply.responseText).toBe(GOOD);
   expect(reply.metadata.screenForm).toMatchObject({ action: 'repaired', remaining: [] });
 });
 
 test('a repaired finding may take its values from the screen, not from anywhere else', async () => {
-  llm.generateText.mockResolvedValue(GOOD);
+  llm.generateStructured.mockResolvedValue(answers(GOOD));
   const accepted = await checkScreenAnswer({ responseText: G2 }, { sources: [SCREEN] });
   expect(accepted.metadata.screenForm.action).toBe('repaired');
-  expect(String(llm.generateText.mock.calls[0][0])).toContain('0000000000011');
+  expect(String(llm.generateStructured.mock.calls[0][1])).toContain('0000000000011');
   const rejected = await checkScreenAnswer({ responseText: G2 }, { sources: [] });
   expect(rejected.metadata.screenForm.action).toBe('shortened');
 });
 
 test('a repair with a new value or still deviating is replaced by the shortened form', async () => {
   for (const repaired of [`${GOOD}\n\nFrist: 31.12.2026.`, G2]) {
-    llm.generateText.mockResolvedValue(repaired);
+    llm.generateStructured.mockResolvedValue(answers(repaired));
     const long = GOOD.replace(
       'Status bestätigt',
       `${'Der Eintrag zeigt einen Wert. '.repeat(40)}Status bestätigt`
@@ -88,7 +92,7 @@ test('a repair with a new value or still deviating is replaced by the shortened 
 });
 
 test('a failed repair shortens in the form and records the parts the answer never had', async () => {
-  llm.generateText.mockRejectedValue(new Error('timeout'));
+  llm.generateStructured.mockRejectedValue(new Error('timeout'));
   const reply = await checkScreenAnswer({ responseText: G2 }, {});
   expect(reply.metadata.screenForm.action).toBe('shortened');
   expect(reply.responseText.startsWith('Einordnung: Das Protokoll')).toBe(true);
@@ -109,7 +113,49 @@ test('the shortened form takes the first step and keeps the go list', () => {
 test('a reply with a draft is left as it is', async () => {
   const reply = await checkScreenAnswer({ responseText: G2, draft: 'Guten Tag' }, {});
   expect(reply.responseText).toBe(G2);
-  expect(llm.generateText).not.toHaveBeenCalled();
+  expect(llm.generateStructured).not.toHaveBeenCalled();
+});
+
+// Gate G2 after #428: finding and classification say only the receipt is proven, the step then
+// assumes the sending. The check finds it by meaning in the same pass.
+const CONFLICT = GOOD.replace(
+  'Nächster Schritt: Stell in derselben Ansicht die Richtung auf „Ausgang“ und drück „Suchen“.',
+  'Nächster Schritt: Übermittle unsere Versandbestätigung an das Gegenüber.'
+);
+
+test('an answer in the form is kept when its step fits the classification', async () => {
+  llm.generateStructured.mockResolvedValue(answers(''));
+  const reply = await checkScreenAnswer({ responseText: GOOD }, { tenantId: 't' });
+  expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  expect(String(llm.generateStructured.mock.calls[0][1])).toContain('stepConflict=true');
+  expect(reply.responseText).toBe(GOOD);
+  expect(reply.metadata.screenForm).toEqual({ deviations: [], action: 'none', remaining: [] });
+});
+
+test('a step that builds on what the classification calls unproven is repaired', async () => {
+  llm.generateStructured.mockResolvedValue(answers(GOOD, true));
+  const reply = await checkScreenAnswer({ responseText: CONFLICT }, { tenantId: 't' });
+  expect(reply.responseText).toBe(GOOD);
+  expect(reply.metadata.screenForm).toMatchObject({
+    deviations: ['step_conflict'],
+    action: 'repaired',
+  });
+});
+
+test('without a usable repair the contradicting step is left out, not kept', async () => {
+  llm.generateStructured.mockResolvedValue(answers(`${GOOD}\n\nFrist: 31.12.2026.`, true));
+  const reply = await checkScreenAnswer({ responseText: CONFLICT }, { tenantId: 't' });
+  expect(reply.metadata.screenForm.action).toBe('shortened');
+  expect(reply.responseText.startsWith('Befund:')).toBe(true);
+  expect(reply.responseText).not.toContain('Übermittle');
+  expect(reply.metadata.screenForm.remaining).toContain('step_missing');
+});
+
+test('a failed check keeps an answer that is in the form', async () => {
+  llm.generateStructured.mockRejectedValue(new Error('timeout'));
+  const reply = await checkScreenAnswer({ responseText: GOOD }, {});
+  expect(reply.responseText).toBe(GOOD);
+  expect(reply.metadata.screenForm.action).toBe('none');
 });
 
 test('the transcript records the deviation codes, no text', () => {
@@ -166,7 +212,7 @@ test('a chat image upload gets the screen post-check in the turn', async () => {
       }),
     },
   });
-  freshLlm.generateStructured.mockResolvedValue({
+  const understood = {
     concern: 'Übertragung prüfen',
     situation: 'Die Person zeigt ein Übertragungsprotokoll.',
     participants: [],
@@ -180,25 +226,28 @@ test('a chat image upload gets the screen post-check in the turn', async () => {
     dataNeeds: '',
     outputKind: 'analysis',
     analysisRequest: { asked: false, basis: '', questions: [] },
-  });
-  freshLlm.generateText.mockImplementation(async (prompt) =>
-    String(prompt).includes('Abweichungen:')
-      ? GOOD
-      : JSON.stringify({
-          expectation: [],
-          interpretation: [
-            {
-              text: 'Einordnung: Das Protokoll zeigt den positiven Status.',
-              origin: 'model',
-              supported: 'model',
-              evidenceIds: [],
-              specific: false,
-              completedAction: false,
-            },
-          ],
-          nextSteps: [],
-          draft: [],
-        })
+  };
+  freshLlm.generateStructured.mockImplementation(async (schema, prompt) =>
+    schema?.properties?.stepConflict
+      ? { stepConflict: false, text: String(prompt).includes('Abweichungen') ? GOOD : '' }
+      : understood
+  );
+  freshLlm.generateText.mockImplementation(async () =>
+    JSON.stringify({
+      expectation: [],
+      interpretation: [
+        {
+          text: 'Einordnung: Das Protokoll zeigt den positiven Status.',
+          origin: 'model',
+          supported: 'model',
+          evidenceIds: [],
+          specific: false,
+          completedAction: false,
+        },
+      ],
+      nextSteps: [],
+      draft: [],
+    })
   );
   // The tenant runs the conversation core, as the gate tenant does: uploads are evidence of the
   // regular answer, not a document answer of their own.
@@ -225,14 +274,39 @@ test('a chat image upload gets the screen post-check in the turn', async () => {
       }
     );
     const prompts = freshLlm.generateText.mock.calls.map((call) => String(call[0]));
+    const checks = freshLlm.generateStructured.mock.calls
+      .filter(([schema]) => schema?.properties?.stepConflict)
+      .map((call) => String(call[1]));
     // The turn's answer is the repaired form, without appended case blocks or storage note.
     expect(String(result.responseText).startsWith('Befund:')).toBe(true);
     expect(String(result.responseText)).not.toContain('als Beleg dieses Falls gespeichert');
     expect(String(result.responseText)).not.toContain('Wiedervorlage vorgeschlagen');
     expect(prompts.some((prompt) => prompt.includes('Befund: was die Ansicht'))).toBe(true);
-    expect(prompts.some((prompt) => prompt.includes('Abweichungen:'))).toBe(true);
+    expect(checks.some((prompt) => prompt.includes('Abweichungen von dieser Form'))).toBe(true);
   } finally {
     delete process.env.WORKBENCH_CONVERSATION_CORE;
     await environment.cleanup();
   }
+});
+
+// The gate reads from the log whether a screen turn wrote check points (after #428 this could not
+// be verified): counts only, no labels.
+test('the case update logs the count of checks, new, changed and refused', () => {
+  const { checkProgress } = jest.requireActual('../src/workbench-case-state');
+  const previous = {
+    checks: [{ id: 'C1', label: 'Richtung', status: 'open', history: [] }],
+  };
+  const next = {
+    turn: 3,
+    checks: [
+      { id: 'C1', label: 'Richtung', status: 'ok', history: [{ turn: 3, from: 'open', to: 'ok' }] },
+      { id: 'C2', label: 'Status', status: 'open', history: [{ turn: 3, from: null, to: 'open' }] },
+    ],
+    violations: [
+      { turn: 3, rule: 'check_without_evidence' },
+      { turn: 2, rule: 'check_without_evidence' },
+    ],
+  };
+  expect(checkProgress(previous, next)).toEqual({ checks: 2, added: 1, changed: 1, refused: 1 });
+  expect(checkProgress(null, { turn: 1, checks: [], violations: [] })).toBeNull();
 });
