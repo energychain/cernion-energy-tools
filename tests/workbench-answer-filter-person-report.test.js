@@ -48,3 +48,20 @@ test('a short or foreign quote is no report: the claim of execution is removed',
     expect(parsed.draft).toHaveLength(0);
   }
 });
+
+test('a rejected paragraph is sampled with its rule and at most 120 characters', () => {
+  const samples = [];
+  const claim = { ...draft('Ich habe'), text: `Guten Tag,\nwir haben ${'y'.repeat(300)}` };
+  const parsed = { draft: [claim] };
+  filterAnswer(parsed, {
+    evidence: [],
+    answerEvidence: [],
+    unresolved: [],
+    message: 'Erstelle mir direkt eine Formulierung.',
+    normalizeCondition: (value) => value,
+    counts: new Map(),
+    userFacts: [report],
+    samples,
+  });
+  expect(samples).toEqual([{ rule: 'draft:completed_action', excerpt: claim.text.slice(0, 120) }]);
+});

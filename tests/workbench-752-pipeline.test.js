@@ -263,6 +263,39 @@ test.each(['Sehr geehrter Alex Beispiel,', 'Sehr geehrte Alex Beispiel,'])(
   }
 );
 
+test('the excerpts of rejected draft paragraphs never reach the chat response', async () => {
+  llm.generateText.mockResolvedValue(
+    JSON.stringify({
+      expectation: [],
+      nextSteps: [],
+      interpretation: [],
+      assumptions: [],
+      draft: [
+        {
+          ...claim(
+            'Guten Tag,\nwir haben die Abmeldung bereits versendet.\nMit freundlichen Grüßen'
+          ),
+          completedAction: true,
+        },
+      ],
+    })
+  );
+  const reply = await understanding.answer({
+    situation: {
+      ...situation,
+      requestedAction: { description: 'Antwort', draftRequested: true, externalEffect: false },
+    },
+    retrieval: { evidence: [] },
+    message: 'Schreib mir bitte die Antwort.',
+  });
+  expect(reply.answerStatus).toBe('fallback');
+  expect(reply.filterSamples[0]).toEqual(
+    expect.objectContaining({ rule: 'draft:completed_action' })
+  );
+  expect(JSON.stringify(reply)).not.toContain('Abmeldung bereits versendet');
+  expect({ ...reply }.filterSamples).toBeUndefined();
+});
+
 test('a salutation the person wrote stays as written', async () => {
   llm.generateText.mockResolvedValue(
     JSON.stringify({

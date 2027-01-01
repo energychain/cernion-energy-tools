@@ -9,6 +9,9 @@
 - Gibt ein Entwurfsabsatz eine Handlung wieder, die die Person im Gespräch selbst berichtet hat
   (wörtlich belegt aus ihren Nachrichten), gilt das nicht mehr als eigene Erledigungsbehauptung
   von CET. Ein Beleg von wenigen Zeichen reicht dafür nicht.
+- Endet ein Turn wegen der Prüfungen ohne Antwort, hält das Turn-Protokoll des Mandanten jetzt
+  neben der Regel auch einen kurzen Auszug (höchstens 120 Zeichen) jedes verworfenen Absatzes
+  fest. Die Chat-Antwort enthält diese Auszüge nicht.
 
 ## Unreleased — Antwort an Dritte immer mit Offenlegungsprüfung
 

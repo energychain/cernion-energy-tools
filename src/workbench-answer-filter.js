@@ -153,6 +153,8 @@ function asksQuestion(text) {
 }
 
 const MIN_REPORT_QUOTE = 20;
+const MAX_SAMPLES = 12;
+const SAMPLE_LENGTH = 120;
 
 function filterAnswer(
   parsed,
@@ -176,6 +178,9 @@ function filterAnswer(
     // quoting it word for word is the answer, not a copy (COR-004 chat-notes29: the verbatim
     // notes and references of F-361 were removed and only the limits paragraph was left).
     quotable = [],
+    // Collects the rejected paragraphs (rule and a short excerpt) for the tenant's own turn
+    // record only, never for the chat response (R4: reasons without guessing).
+    samples = null,
   }
 ) {
   const ids = new Set(answerEvidence.map((entry) => entry.evidenceId));
@@ -183,9 +188,11 @@ function filterAnswer(
     ? evidence.filter((hit) => !quotable.includes(hit))
     : evidence;
   const seenClaims = new Set();
-  const reject = (field, rule) => {
+  const reject = (field, rule, claim) => {
     const key = `${field}:${rule}`;
     counts.set(key, (counts.get(key) || 0) + 1);
+    if (samples && claim && samples.length < MAX_SAMPLES)
+      samples.push({ rule: key, excerpt: String(claim.text || '').slice(0, SAMPLE_LENGTH) });
   };
   for (const field of ['interpretation', 'expectation', 'nextSteps', 'assumptions', 'draft']) {
     const original = parsed[field] || [];
@@ -315,7 +322,7 @@ function filterAnswer(
           : !claim.evidenceIds.length || !claim.evidenceIds.every((id) => ids.has(id))
       )
         rules.push('evidence_rules');
-      for (const rule of rules) reject(field, rule);
+      for (const rule of rules) reject(field, rule, claim);
       if (rules.length) {
         if (field === 'draft') rejectedConditions.add(conditionOf(claim, normalizeCondition));
         return false;
@@ -333,7 +340,7 @@ function filterAnswer(
             // only itself (LON-A interim status). Letters and drafts stay whole or are dropped.
             if (partialContent && !variants) return true;
             if (rejectedConditions.has('') || rejectedConditions.has(condition)) {
-              reject(field, 'incomplete_variant');
+              reject(field, 'incomplete_variant', claim);
               return false;
             }
             return true;
