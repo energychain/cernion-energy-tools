@@ -7,6 +7,8 @@
   als zweiter Brief hinter der ersten Variante stehen. Steht davor schon erhaltener Text des
   Entwurfs, fällt der ersetzte weitere Brief jetzt weg. Ist der ersetzte Absatz die Eröffnung des
   Entwurfs, bleibt der neutrale Brief wie bisher; ein ersetzter einzelner Satz bleibt ebenso.
+- Bleibt nur eine Variante übrig, steht ihre Bedingung als Satz vor dem Entwurf („Gilt, wenn …:“)
+  statt unter der Überschrift „Variante A – wenn …“, die wie ein unfertiger Entwurf wirkte.
 
 ## Unreleased — Companion: der gezeigte Bildschirm als Turn im Fall
 
