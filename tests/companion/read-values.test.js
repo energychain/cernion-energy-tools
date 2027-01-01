@@ -128,6 +128,20 @@ describe('companion: reading the values a view shows', () => {
     expect(prompt).toMatch(/blue, green, yellow, red, grey/u);
   });
 
+  test('describe_mask and read_values take the view title, never the browser tab title', () => {
+    for (const task of ['describe_mask', 'read_values']) {
+      const prompt = screen.buildPrompt(task, { target: 'Verträge verwalten' }, SIZE, 'pixel');
+      expect(prompt).toMatch(/innerhalb der Anwendung/u);
+      expect(prompt).toMatch(/nie der Titel des Browser-Tabs/u);
+    }
+  });
+
+  test('menu_entries counts a chevron on a deeper level as a subgroup', () => {
+    const prompt = screen.buildPrompt('menu_entries', { path: ['Abrechnung'] }, SIZE, 'pixel');
+    expect(prompt).toMatch(/auf jeder Ebene/u);
+    expect(prompt).toMatch(/Untergruppe \(group\)/u);
+  });
+
   test('locate and describe_point name the colour of a button', () => {
     const located = screen.interpret(
       'locate',

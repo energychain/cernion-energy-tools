@@ -9544,6 +9544,133 @@
         }
       }
     },
+    "/api/companion/cases/:caseId/screen-turns": {
+      "post": {
+        "operationId": "companion_screenTurn",
+        "summary": "Send the screen the person shows right now as a turn into one of their cases",
+        "tags": [
+          "Companion"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The picture of the connected application and, optionally, the question about it and what the companion recognised (view title, menu path, buttons with colour and effect: reads, writes or unknown, as the companion judged them for this application) go into the case as one turn: the picture is stored as an original of the tenant and read once as a document of the turn; the view as the catalog knows it (title, route, purpose, search criteria, columns, learned searches, buttons; labels only, no values) is given to the answer, which refers to this view and names exactly one next step there. CET only advises: a writing step is triggered by the person. The turn runs in a conversation of its own for the case; the answer comes back in the response and is mirrored into the case chat. Needs an energy role: the token's own, or for a token without one the roles of the person's own chat mapping (same person and tenant; the token's clearance stays).",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "connectionKey",
+                  "image"
+                ],
+                "properties": {
+                  "connectionKey": {
+                    "type": "string"
+                  },
+                  "image": {
+                    "type": "object",
+                    "required": [
+                      "mimeType",
+                      "contentBase64"
+                    ],
+                    "properties": {
+                      "mimeType": {
+                        "type": "string",
+                        "enum": [
+                          "image/png",
+                          "image/jpeg",
+                          "image/webp"
+                        ]
+                      },
+                      "contentBase64": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "question": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "screen": {
+                    "type": "object",
+                    "properties": {
+                      "maskTitle": {
+                        "type": "string"
+                      },
+                      "menuPath": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "buttons": {
+                        "type": "array",
+                        "maxItems": 30,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "label"
+                          ],
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "colour": {
+                              "type": "string",
+                              "enum": [
+                                "blue",
+                                "green",
+                                "yellow",
+                                "red",
+                                "grey",
+                                "other"
+                              ]
+                            },
+                            "effect": {
+                              "type": "string",
+                              "enum": [
+                                "reads",
+                                "writes",
+                                "unknown"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/:jobId/finish": {
       "post": {
         "operationId": "companion_finishJob",

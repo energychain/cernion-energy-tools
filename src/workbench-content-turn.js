@@ -336,6 +336,42 @@ async function tableAnalysisReply(ctx, p, envelope, candidates, meta) {
   }
 }
 
+// Conversation core, running case: attached tables and messages (a register export, an EDIFACT
+// file) are material of the case. They are listed among its attachments and their rows are
+// evidence of the case answer, with or without a question in the same turn; a storage receipt
+// alone would leave them outside the case (G1 T3/T6: "Hab ich abgelegt" with no case answer).
+async function keepTablesInCase(
+  service,
+  p,
+  envelope,
+  { datasetIds, lastDatasetId, evidence = [], answer = '' }
+) {
+  await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
+    datasetContext: { datasetIds, lastDatasetId },
+  });
+  const tables = envelope.attachedTables || [];
+  const listed = new Set((envelope.caseTableFiles || []).map((doc) => doc.text));
+  envelope.caseTableFiles = [
+    ...(envelope.caseTableFiles || []),
+    ...tables.filter((doc) => !listed.has(doc.text)),
+  ];
+  envelope.tablesInCase = true;
+  envelope.tableEvidence = [
+    ...(envelope.tableEvidence || []),
+    ...tables.map((doc) => ({
+      source: String(doc.name || 'Tabelle').slice(0, 120),
+      retrievalSource: 'documents',
+      value: doc.text.slice(0, 4000),
+      metadata: { name: doc.name, ownConversation: true },
+    })),
+    ...evidence,
+    ...(answer
+      ? [{ source: 'dataset.query', retrievalSource: 'dataset', value: answer, metadata: {} }]
+      : []),
+  ];
+  return null;
+}
+
 async function incomingDatasetReply(service, ctx, { p, envelope, pending, meta }) {
   const started = performance.now();
   if (
@@ -347,6 +383,8 @@ async function incomingDatasetReply(service, ctx, { p, envelope, pending, meta }
   )
     return null;
   if (!ctx.broker.getLocalService('dataset')) return null;
+  // The tables of this turn are already case material (the call before the content turn).
+  if (envelope.tablesInCase) return null;
   const fresh = envelope.datasetIds || [];
   // Replayed attachments retain the established answer phase and its grounded checks.
   if (fresh.length && !envelope.datasetConfirmations?.length) return null;
@@ -373,6 +411,14 @@ async function incomingDatasetReply(service, ctx, { p, envelope, pending, meta }
   }
   if (!datasetQuestion(envelope.userRequest)) {
     if (!fresh.length || !envelope.datasetConfirmations?.length) return null;
+    if (
+      pending?.caseState &&
+      require('./workbench-conversation-core').conversationCoreEnabled(p.tenantId)
+    )
+      return keepTablesInCase(service, p, envelope, {
+        datasetIds: fresh,
+        lastDatasetId: fresh.length === 1 ? fresh[0] : undefined,
+      });
     await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
       tenantMemoryFactIds: [],
       datasetContext: {
@@ -434,25 +480,12 @@ async function incomingDatasetReply(service, ctx, { p, envelope, pending, meta }
     // attachment (an EDIFACT message, a register extract) in the regular answer.
     (pending?.caseState || require('./micro-agents/orchestrator').microAgentsEnabled(p.tenantId))
   ) {
-    await conversationAssistance.saveTurn(service.conversationsDb, p, envelope, {
-      datasetContext: {
-        datasetIds: grounded,
-        lastDatasetId: candidates.length === 1 ? candidates[0].id : undefined,
-      },
+    return keepTablesInCase(service, p, envelope, {
+      datasetIds: grounded,
+      lastDatasetId: candidates.length === 1 ? candidates[0].id : undefined,
+      evidence,
+      answer,
     });
-    envelope.tableEvidence = [
-      ...(envelope.attachedTables || []).map((doc) => ({
-        source: String(doc.name || 'Tabelle').slice(0, 120),
-        retrievalSource: 'documents',
-        value: doc.text.slice(0, 4000),
-        metadata: { name: doc.name, ownConversation: true },
-      })),
-      ...evidence,
-      ...(answer
-        ? [{ source: 'dataset.query', retrievalSource: 'dataset', value: answer, metadata: {} }]
-        : []),
-    ];
-    return null;
   }
   const combined = await require('./workbench-project-manifest').supplementDatasetAnswer(
     service,
@@ -2277,6 +2310,11 @@ async function runContentTurn(
             : null,
           skills: restricted ? [] : turnSkills.skills,
           systemMap: restricted ? null : await startedSystemMap(systemMapJob, companionJob),
+          // The fixed short form when this turn shows a screen (companion or pasted image).
+          screenShown: require('./workbench-screen-answer').screenShown({
+            systemMap: restricted ? null : await systemMapJob,
+            documents: envelope.documents,
+          }),
           logger: service.logger,
         });
     if (!documentResult)

@@ -8,6 +8,87 @@
 - Das Umformulieren nicht belegter Aussagen schreibt einen natürlichen Satz und nennt, wo bekannt,
   wer etwas klärt oder prüft, statt Formeln wie „… ist noch offen, mit der Funktion, die …“.
 
+## Unreleased — Fall: Diagnosestand mit Prüfpunkten bei gezeigtem Bildschirm
+
+- Zeigt die Person in einem Fall Bildschirme (über den Companion oder als Bildschirmfoto im Chat),
+  führt CET einen Diagnosestand als Prüfpunkte: offen, ✅ erfüllt oder ❌ nicht erfüllt. Ändert
+  sich in einem Turn ein Prüfpunkt, zeigt die Antwort den Stand am Ende als kurze Liste.
+- Ein Prüfpunkt wird nur mit Beleg erfüllt oder nicht erfüllt: was der Bildschirm zeigt, eine
+  Quelle oder die Angabe der Person (auch, dass sie etwas geändert hat). Ohne Beleg bleibt er
+  offen. Neue Prüfpunkte entstehen nur in einem Turn mit Bildschirm; bestehende werden in jedem
+  Turn des Falls fortgeführt.
+- Alle anderen Turns fragen den Fallzustand genau wie bisher ab; bestehende Fälle laden ohne
+  Umstellung mit leerem Diagnosestand.
+
+## Unreleased — Feste Antwortform für einen gezeigten Bildschirm
+
+- Zeigt die Person CET einen Bildschirm – über den Companion oder als Bildschirmfoto im Chat –,
+  folgt die Antwort immer derselben kurzen Form (zusammen höchstens 120 Wörter): Befund aus der
+  Ansicht, Einordnung als Arbeitshypothese mit ausdrücklicher Sicherheit, genau ein nächster
+  Schritt mit dem Weg in der Ansicht und – falls nötig – was jetzt noch nicht angefasst wird.
+- Zeigt eine Suche keine Treffer, schlägt CET zuerst eine Gegenprobe mit einem bekannten Objekt vor
+  und verdächtigt Filter und Statusvorauswahl, bevor es „nicht vorhanden“ annimmt.
+- Ist der nächste Schritt ein schreibender, nennt CET die Go-Kriterien mit ✅/❌. Nur wenn alle
+  erfüllt sind, sagt es „Aus meiner Sicht erfüllt – du kannst … auslösen“ und gleich dazu, woran die
+  Person danach prüft, dass es gewirkt hat. Die Entscheidung bleibt bei der Person.
+- Bestellt die Person ausdrücklich eine Ausarbeitung oder einen Entwurf, gilt die Form nicht.
+
+## Unreleased — Companion: der gezeigte Bildschirm als Turn im Fall
+
+- Der Companion kann den Bildschirm, den die Person gerade vor sich hat, als Turn in einen ihrer
+  Fälle geben (`POST /api/companion/cases/:caseId/screen-turns`): das Bild, auf Wunsch ihre Frage
+  dazu und was der Companion erkannt hat (Titel der Ansicht, Menüweg, Schaltflächen mit Farbe und
+  Wirkung). CET antwortet wie im Fall-Chat und bezieht die Antwort auf genau diese Ansicht: was dort
+  zu sehen ist, was es für den Fall bedeutet und genau einen nächsten Schritt in der Ansicht.
+- Die Antwort kennt die Ansicht so, wie der Katalog sie gelernt hat: Zweck, Menüweg,
+  Suchkriterien, Spalten, gelernte Suchen und Schaltflächen – nur Beschriftungen, keine Werte; eine
+  Beschriftung mit einer längeren Ziffernfolge wird weggelassen. Ob eine Schaltfläche Daten ändert,
+  beurteilt der Companion für die Anwendung; CET deutet keine Farben.
+- CET berät nur: eine schreibende oder unklare Schaltfläche löst die Person selbst aus.
+- Das Bild wird als Original des Mandanten abgelegt und im Turn einmal gelesen. Der Turn läuft in
+  einem eigenen Gespräch des Falls; die Antwort kommt in der Rückmeldung zurück und erscheint
+  zusätzlich im Fall-Chat (gekürzt auf 4000 Zeichen).
+- Nur für eigene Fälle und nur mit einer Fachrolle: der eigenen des Tokens, oder bei einem
+  Companion-Token ohne Fachrolle die Rollen der eigenen Chat-Zuordnung der Person (dieselbe Person
+  im selben Mandanten; die Freigabestufen bleiben die des Tokens). Sonst 403 `ROLE_REQUIRED`. Wirkt
+  nur mit aktivem Companion (`COMPANION_ENABLED`).
+## Unreleased — Gesprächskern: auch EDIFACT-Nachrichten gehören zum laufenden Fall
+
+- Eine EDIFACT-Nachricht, allein oder zusammen mit Exporten geschickt, landete im laufenden Fall
+  eines Mandanten mit Gesprächskern weiter nur im Datenkatalog („Inhalt im Datenkatalog
+  abgelegt“, keine Fallantwort). Die Nachricht und ihre Auswertung sind jetzt Material des Falls:
+  Sie stehen unter seinen Anlagen, sind Beleg der Fallantwort, und der Turn läuft durch den Fall.
+  Ohne laufenden Fall bleibt es wie bisher.
+
+## Unreleased — Antwort an Dritte immer mit Offenlegungsprüfung
+
+- Fragte die Person in einem laufenden Fall, was sie dem Gegenüber antworten soll, und waren
+  noch Angaben offen, schrieb der freie Antwortweg den Brief direkt in die Antwort. Die
+  Offenlegungsprüfung lief dabei nicht. So konnte ein Entwurf an einen Lieferanten Vertragsdaten
+  eines anderen, nur aus einem Fall-Export bekannten Lieferanten nennen. Eine Antwort an Dritte
+  (ein Schreiben als Arbeitsergebnis oder eine externe Offenlegung) nimmt jetzt immer den
+  strukturierten Weg. Ein Brief entsteht dort nur als Entwurf.
+- Die Offenlegungsprüfung prüft jetzt jeden Entwurf, den das Lagebild als Schreiben liest, auch
+  ohne ausdrücklich bestellte Ausgabeform.
+
+## Unreleased — Companion: Titel der Ansicht statt Browser-Tab, Untergruppen auf jeder Ebene
+
+- Beim Beschreiben und Auslesen einer Ansicht ist der Titel der Titel innerhalb der
+  Anwendung (Reiter oder Überschrift der Maske), nie der Titel des Browser-Tabs oder Fensters:
+  Der nennt meist nur Anwendung oder Mandant und ist bei jeder Ansicht gleich, sodass ein nur
+  aufgeklappter statt geöffneter Eintrag nicht zu erkennen war.
+- Beim Lesen eines Menüs gilt ein Auf- oder Zuklappzeichen (auch „>“) auf jeder Ebene: Ein
+  Eintrag unter einer aufgeklappten Gruppe mit eigenem Pfeil ist eine Untergruppe, keine
+  Ansicht. So werden dreistufige Menüs nicht mehr als Ansichten auf der zweiten Ebene gelesen.
+## Unreleased — Gesprächskern: Exporte und Nachrichten ohne Frage gehören zum laufenden Fall
+
+- Im laufenden Fall eines Mandanten mit Gesprächskern landeten Tabellen-Exporte und
+  EDIFACT-Dateien, die ohne eigene Frage geschickt wurden, nur im Datenkatalog. Die Antwort war
+  eine Ablagequittung („Hab ich abgelegt …“), der Fall sah die Datei nie. Jetzt stehen sie unter
+  den Anlagen des Falls, ihre Zeilen sind Beleg der Fallantwort, und der Turn läuft durch den
+  Fall. Ohne laufenden Fall oder ohne Kern bleibt es bei der Quittung.
+- Eine Tabelle mit Frage im laufenden Fall steht jetzt ebenfalls unter den Anlagen des Falls.
+  Der Inhaltsturn liest dieselben Tabellen nicht ein zweites Mal aus.
 ## Unreleased — Erster Chat-Turn nach einem Deploy ohne Vollscan der Ereignisse
 
 - Der erste Chat-Turn nach einem Neustart wartete bis zu 2 s darauf, dass der vorhandene

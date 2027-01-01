@@ -48,6 +48,8 @@ function freeAnswerPrompt(value, { repairInstruction, deliverable } = {}) {
       deliverable ? `${GUIDE} ${DELIVERABLE_GUIDE}` : GUIDE,
       // The person's applications (systemMap) decide where a missing fact is found.
       value.systemMapRule || '',
+      // A shown screen gets the fixed short answer form (F2).
+      value.screenAnswerRule || '',
     ]
       .filter(Boolean)
       .join(' '),
