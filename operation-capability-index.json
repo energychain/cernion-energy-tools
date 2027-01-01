@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "17246e8b34f13213472b05e3db91cb558b9c3465301ec61af16917420c498528",
+  "sourceOpenApiHash": "8537e3fb6871c0b4877fad0d5528b8cc57eca4a59cb03b7deb10b9d2d0f6159d",
   "coverage": {
-    "rawOperationCount": 1432,
-    "operationCount": 1167,
-    "agentableCount": 1165,
+    "rawOperationCount": 1433,
+    "operationCount": 1168,
+    "agentableCount": 1166,
     "nonAgentableCount": 2,
     "byOperationKind": {
       "data_read": 516,
       "admin": 29,
-      "object_store_write": 314,
+      "object_store_write": 315,
       "process_step": 29,
       "process_start": 70,
       "advisory_plan": 53,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1147,
+    "resolvedActionCount": 1148,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -12424,6 +12424,122 @@
         "negativeCues": [],
         "examples": [
           "Please start handing files downloaded outside a flow over into one of my cases"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion_screenTurn",
+      "method": "POST",
+      "path": "/api/companion/cases/:caseId/screen-turns",
+      "service": "companion",
+      "action": "companion.screenTurn",
+      "summary": "Send the screen the person shows right now as a turn into one of their cases",
+      "tags": [
+        "Companion"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.screen_turn"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "Case"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "image",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "question",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "screen",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "requestId",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "screen",
+          "turn",
+          "send",
+          "person",
+          "shows",
+          "right",
+          "now",
+          "as",
+          "into",
+          "one",
+          "their",
+          "cases"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please send the screen the person shows right now as a turn into one of their cases"
         ],
         "synonyms": [
           "agent infrastructure",

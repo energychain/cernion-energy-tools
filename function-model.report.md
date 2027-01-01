@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `03e15ad4988f323b34c8f4997121c1d66952058c01638d96a5a5f48e0e504a84`
+Source SHA-256: `2026f9db97278323bd7edf9404145940e00a6d4a129e5dad25e3c7c0e7e0c945`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1167.
+Operation index entries without action: 20/1168.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.

@@ -280,6 +280,57 @@ function view(entryDocs, maskDocs) {
   };
 }
 
+const SCREEN_EFFECTS = Object.freeze(['reads', 'writes', 'unknown']);
+const MAX_SCREEN_BUTTONS = 30;
+
+// Labels only: a label carrying an identifier-like run of digits is left out (format rule).
+const labelOnly = (value, max) => {
+  const label = clip(value, max);
+  return label && !VALUE_LIKE.test(label) ? label : '';
+};
+
+/**
+ * The view the person shows right now, as the catalog knows it, for a turn in their case: title,
+ * menu route, what the view is for, its search criteria, columns and learned searches, and the
+ * buttons with colour and effect as the companion judged them. CET does not read colours itself;
+ * whether a button writes is the companion's judgement for this application. No data values.
+ */
+function screenView(maskDoc, screen = {}) {
+  const title = labelOnly(screen.maskTitle || maskDoc?.title);
+  if (!title) return null;
+  const route = (maskDoc?.routes || []).find((item) => item.via === 'menu');
+  const menuPath = cleanPath(screen.menuPath?.length ? screen.menuPath : route?.path)
+    .map((label) => labelOnly(label))
+    .filter(Boolean);
+  const buttons = (Array.isArray(screen.buttons) ? screen.buttons : [])
+    .map((button) => ({
+      label: labelOnly(button?.label),
+      colour: clip(button?.colour, 20) || null,
+      effect: SCREEN_EFFECTS.includes(button?.effect) ? button.effect : 'unknown',
+    }))
+    .filter((button) => button.label)
+    .slice(0, MAX_SCREEN_BUTTONS);
+  return {
+    title,
+    menuPath,
+    known: Boolean(maskDoc),
+    kind: maskDoc?.kind || null,
+    summary: maskDoc?.summary ? labelOnly(maskDoc.summary, 500) : '',
+    criteria: (maskDoc?.criteria || []).map((item) => labelOnly(item.label)).filter(Boolean),
+    columns: (maskDoc?.columns || []).map((label) => labelOnly(label)).filter(Boolean),
+    searchBy: (maskDoc?.searchBy || []).map((item) => ({
+      idKind: item.idKind,
+      field: item.field,
+      button: item.button || null,
+    })),
+    buttons: buttons.length
+      ? buttons
+      : (maskDoc?.buttons || [])
+          .map((label) => ({ label: labelOnly(label), colour: null, effect: 'unknown' }))
+          .filter((button) => button.label),
+  };
+}
+
 const ROUTE_SCHEMA = {
   type: 'object',
   properties: {
@@ -326,6 +377,7 @@ function readRoute(data, masks) {
 }
 
 module.exports = {
+  SCREEN_EFFECTS,
   ENTRY_PREFIX,
   MASK_PREFIX,
   OPENING_RESULTS,
@@ -343,6 +395,7 @@ module.exports = {
   publicEntry,
   publicMask,
   readRoute,
+  screenView,
   releaseEntry,
   strictestOpens,
   view,
