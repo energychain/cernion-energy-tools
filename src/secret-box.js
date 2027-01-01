@@ -4,7 +4,7 @@
 // keyRef }) goes into a document, the key material comes from the environment and is only named
 // (keyRef), never stored. Shared by the workbench mail secret store and the companion vault.
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 
 const ALGORITHM = 'aes-256-gcm';
 
@@ -48,9 +48,7 @@ function openSecret(sealed, { keyMaterial }) {
 }
 
 function isSealed(sealed) {
-  return Boolean(
-    sealed && sealed.alg === ALGORITHM && sealed.ciphertext && sealed.iv && sealed.tag
-  );
+  return Boolean(sealed?.alg === ALGORITHM && sealed.ciphertext && sealed.iv && sealed.tag);
 }
 
 module.exports = { ALGORITHM, sealSecret, openSecret, isSealed };

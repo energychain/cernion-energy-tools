@@ -9,7 +9,7 @@
 // Nothing in this module puts a credential into an error message: invalid credentials are named
 // by field only, never by value.
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 
 const KEY_ENV = 'CET_COMPANION_VAULT_KEY';
 // Operator allowlist of target hosts: comma-separated names, IP addresses or `*.domain`. Without

@@ -18,7 +18,7 @@
  * for credentials at most – their own, like every person. Off unless COMPANION_ENABLED=true.
  */
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 const { Errors } = require('moleculer');
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
 const { getTenantId } = require('../src/tenant-context');
