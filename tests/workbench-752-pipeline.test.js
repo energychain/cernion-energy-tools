@@ -167,7 +167,7 @@ test('AC-03 background title has no case, retrieval, coverage or notice side eff
   expect(llm.generateStructured).not.toHaveBeenCalled();
 });
 
-test('AC-04 rejects a guessed gendered salutation and hides internal source IDs', async () => {
+test('AC-04 replaces a guessed gendered salutation and hides internal source IDs', async () => {
   llm.generateText.mockResolvedValue(
     JSON.stringify({
       expectation: [],
@@ -182,7 +182,8 @@ test('AC-04 rejects a guessed gendered salutation and hides internal source IDs'
     retrieval: { evidence: [] },
     message: 'Alex Beispiel bittet um Antwort.',
   });
-  expect(reply.draft).toBe('');
+  // The guess is gone, the letter stays: a neutral salutation replaces it.
+  expect(reply.draft).toMatch(/^Guten Tag,\nbitte antworten Sie\./u);
   expect(reply.responseText).not.toContain('Sehr geehrte Frau');
   expect(
     sourceLine([
@@ -243,7 +244,7 @@ test('expired evidence is retrieved again for next-step questions', async () => 
 });
 
 test.each(['Sehr geehrter Alex Beispiel,', 'Sehr geehrte Alex Beispiel,'])(
-  'rejects inferred gender without Herr/Frau: %s',
+  'replaces inferred gender without Herr/Frau: %s',
   async (greeting) => {
     llm.generateText.mockResolvedValue(
       JSON.stringify({
@@ -257,9 +258,26 @@ test.each(['Sehr geehrter Alex Beispiel,', 'Sehr geehrte Alex Beispiel,'])(
       retrieval: { evidence: [] },
       message: 'Alex Beispiel bittet um Antwort.',
     });
-    expect(reply.draft).toBe('');
+    expect(reply.draft).not.toMatch(/Sehr geehrte/u);
+    expect(reply.draft).toMatch(/^Guten Tag,\nBitte antworten Sie\./u);
   }
 );
+
+test('a salutation the person wrote stays as written', async () => {
+  llm.generateText.mockResolvedValue(
+    JSON.stringify({
+      expectation: [],
+      nextSteps: [claim('Prüfe den Stand.')],
+      draft: [claim('Sehr geehrte Frau Beispiel,\nBitte antworten Sie.\nMit freundlichen Grüßen')],
+    })
+  );
+  const reply = await understanding.answer({
+    situation,
+    retrieval: { evidence: [] },
+    message: 'Schreib an Sehr geehrte Frau Beispiel, sie bittet um Antwort.',
+  });
+  expect(reply.draft).toMatch(/^Sehr geehrte Frau Beispiel,/u);
+});
 
 test('R3 followup supplies bounded timeline context without regenerating a proactive draft', async () => {
   await call(fixtures.R3);

@@ -152,6 +152,8 @@ function asksQuestion(text) {
   return false;
 }
 
+const MIN_REPORT_QUOTE = 20;
+
 function filterAnswer(
   parsed,
   {
@@ -254,12 +256,15 @@ function filterAnswer(
       const salutation =
         /Sehr geehrte[rn]?\s+(?!Damen\s+und\s+Herren)[^,\n]+/iu.exec(claim.text)?.[0] ||
         /Guten Tag\s+(?:Frau|Herr)\s+[^,\n]+/iu.exec(claim.text)?.[0];
+      // A gendered salutation the person did not write is a guess (AC-04). The letter keeps its
+      // paragraph with a neutral salutation instead of losing it, and with it every variant that
+      // shares it (G2 T4 after #431: three rejected salutations emptied the whole draft).
       if (
         field === 'draft' &&
         salutation &&
         !message.toLocaleLowerCase().includes(salutation.toLocaleLowerCase())
       )
-        rules.push('salutation');
+        claim.text = claim.text.replace(salutation, 'Guten Tag');
       if (
         field === 'draft' &&
         bindingDraftPatterns.some((pattern) => new RegExp(pattern, 'i').test(claim.text))
@@ -282,8 +287,16 @@ function filterAnswer(
         claim.supported === 'evidence' &&
         claim.evidenceIds.length > 0 &&
         claim.evidenceIds.every((id) => ids.has(id));
+      // An action the person reported in this conversation, quoted word for word from their own
+      // messages, is their report and no claim of CET's own execution. A quote of a few letters
+      // ("ich habe") proves no report.
+      const personReport =
+        typeof claim.inputQuote === 'string' &&
+        claim.inputQuote.trim().length >= MIN_REPORT_QUOTE &&
+        [message, ...userFacts].some((fact) => String(fact || '').includes(claim.inputQuote));
       if (
         claim.completedAction &&
+        !personReport &&
         !(field === 'draft' && claim.condition?.trim()) &&
         !(reportedOutput && citesEvidence) &&
         !(
