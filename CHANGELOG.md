@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Fallhinweise nach der Antwort, natürliche Sätze statt Formeln
+
+- In späteren Turns eines Falls stehen Wiedervorlage und „Wert der Klärung“ jetzt wie im
+  Eröffnungsturn als kurze Zeilen unter „Zum Fall:“ nach der Antwort, nicht mehr als eigener
+  Abschnitt mit Überschrift in ihr. Bestellte Ausgaben behalten ihre Form.
+- Das Umformulieren nicht belegter Aussagen schreibt einen natürlichen Satz und nennt, wo bekannt,
+  wer etwas klärt oder prüft, statt Formeln wie „… ist noch offen, mit der Funktion, die …“.
+
 ## Unreleased — Fall: Diagnosestand mit Prüfpunkten bei gezeigtem Bildschirm
 
 - Zeigt die Person in einem Fall Bildschirme (über den Companion oder als Bildschirmfoto im Chat),
