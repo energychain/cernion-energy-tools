@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Gesprächskern: eine EDIFACT-Nachricht im Fall bringt ihre Auslesung mit
+
+- Seit die EDIFACT-Nachricht im laufenden Fall Material des Falls ist, lag sie dort nur als
+  Rohtext vor; die Auslesung mit Nachrichtentyp, Segmenten (BGM, DTM, STS, LOC) und den
+  Codebedeutungen aus dem Codeverzeichnis blieb in der Datensatzantwort. Das Dokument des Falls
+  beginnt jetzt mit dieser Auslesung, die Originalnachricht folgt darunter; Fallantwort und spätere
+  Turns lesen beides.
+
 ## Unreleased — Companion: der gezeigte Bildschirm als Turn im Fall
 
 - Der Companion kann den Bildschirm, den die Person gerade vor sich hat, als Turn in einen ihrer
