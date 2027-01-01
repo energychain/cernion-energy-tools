@@ -2324,6 +2324,7 @@ async function runContentTurn(
       const budgetStarted = performance.now();
       reply = await require('./workbench-answer-budget').budgetAnswer(reply, {
         situation,
+        message: envelope.userRequest,
         tenantId: p.tenantId,
         logger: service.logger,
       });
