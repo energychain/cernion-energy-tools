@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "47fe38040b715311c9dbd1e8346a2c71976fb538d160e39d03d29a86f9116307",
+  "sourceHash": "f2c0d6bd2dc066d99efbea0d87cad66fc051b4e0923b6f80e272518f1f37c596",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -168917,6 +168917,10 @@
         {
           "kind": "service",
           "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/structured-message.js"
         },
         {
           "kind": "service",

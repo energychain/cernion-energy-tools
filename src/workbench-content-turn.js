@@ -2873,6 +2873,8 @@ async function runContentTurn(
       ? require('./case-state').provenanceOf(caseState, { turn: caseState.turn })
       : null,
     draft: reply.draft,
+    // Debug turn record only, like provenance (taken off the response in queuedContentTurn).
+    ...(reply.filterSamples ? { filterSamples: reply.filterSamples } : {}),
     evidence: reply.evidence,
     retrievalTrace: [...(retrieval.trace || []), reply.evidenceTrace],
     answerAttempts: reply.answerAttempts,
@@ -3033,12 +3035,13 @@ async function queuedContentTurn(service, ctx, input) {
       );
     // Debug record of the turn for development (src/turn-record.js); the provenance layers go to
     // the debug record, not to the chat response.
-    const provenance = response.provenance;
+    const { provenance, filterSamples } = response;
     delete response.provenance;
+    delete response.filterSamples;
     require('./turn-record').recordTurn(service, ctx, {
       p: input.p,
       envelope: input.envelope,
-      response: { ...response, provenance },
+      response: { ...response, provenance, ...(filterSamples ? { filterSamples } : {}) },
     });
     return response;
   } catch (error) {

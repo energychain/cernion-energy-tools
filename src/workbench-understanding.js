@@ -1903,6 +1903,7 @@ async function generateAnswerResult({
             message,
             normalizeCondition,
             counts: filterCounts,
+            samples: filterCounts.samples,
             userFacts: situation.personFacts || [],
             register: situation.conversationPreferences?.register,
           };
@@ -2017,6 +2018,7 @@ async function generateAnswerResult({
           message,
           normalizeCondition,
           counts: filterCounts,
+          samples: filterCounts.samples,
           userFacts: situation.personFacts || [],
           register: situation.conversationPreferences?.register,
           // An ordered output (e.g. the case envelope as a table) restates case facts on purpose
@@ -2619,7 +2621,8 @@ async function answer({
   let fallback = null;
   let modelFailed = false;
   let draftWithheld = false;
-  const filterCounts = new Map();
+  // The counts travel with the rejected paragraphs' excerpts for the turn record.
+  const filterCounts = Object.assign(new Map(), { samples: [] });
   const dueReply =
     followup &&
     !suppressDraft &&
@@ -3066,7 +3069,7 @@ async function answer({
   }
   if (retrieval.knowledgeSearch)
     lines.push(require('./workbench-self-knowledge').searchSummary(retrieval.knowledgeSearch));
-  return {
+  const answered = {
     responseText: restoreContext([...new Set(lines.filter(Boolean))].join('\n\n'), new Map()),
     draft: restoreContext(draft, new Map()),
     memorySummary: { assumptions: result.assumptions || [], nextSteps: result.nextSteps || [] },
@@ -3087,6 +3090,7 @@ async function answer({
       // A salvaged or shortened delivery is answered, but not in full (Mitdenken stage 0).
       ...(run.partial && answerStatus !== 'fallback' ? { partial: run.partial } : {}),
     },
+
     answerMs: Math.max(1, Math.round(performance.now() - phaseStarted)),
     answerAttempts: run.attempts,
     evidenceTrace: {
@@ -3095,6 +3099,11 @@ async function answer({
       selectedIds: preparedEvidence.map((hit) => hit.evidenceId),
     },
   };
+  // Rejected paragraphs (rule, short excerpt) for the tenant's turn record only. Not
+  // enumerable: no spread of the reply and no serialization carries them to the chat response.
+  if (answerStatus === 'fallback' && filterCounts.samples?.length)
+    Object.defineProperty(answered, 'filterSamples', { value: filterCounts.samples });
+  return answered;
 }
 
 // Filter rejections as "field:rule" → count, at most 20 entries (names only, never claim text).

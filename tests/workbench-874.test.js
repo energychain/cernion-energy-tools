@@ -217,6 +217,7 @@ test('scenario 4: separate disclosure pass replaces external internals while pre
           'Guten Tag Lieferant A,\nDie Zuordnung ist in Klärung mit beteiligten Stellen.\nMit freundlichen Grüßen',
         reason: 'Nicht erforderliche Interna',
       },
+      { index: 1, safe: true, replacement: '', reason: '', audience: 'internal' },
     ],
   });
   await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
@@ -252,6 +253,59 @@ test('the neutral fallback for restricted paragraphs stands once (conversation p
     'Guten Tag Lieferant A,\n\nDer Sachstand ist in Klärung mit beteiligten Stellen.\n\nMit freundlichen Grüßen',
     'Bitte melden Sie sich bis Freitag.',
   ]);
+});
+
+// Gate G3 T4: the draft was clean, but the sentence to the person said what to send and named
+// another supplier ("Antworte … mit den belegten Fakten: … Vertrag mit Lieferant B …").
+test('a sentence that dictates what goes to the recipient is reviewed like the draft', async () => {
+  const dictated = 'Antworte Lieferant A mit den Fakten: Der Vertrag lag bei Lieferant B.';
+  const diagnosis = 'Der Vertrag lag bis September bei Lieferant B.';
+  const parsed = {
+    interpretation: [fixture.claim(diagnosis)],
+    nextSteps: [fixture.claim(dictated)],
+    draft: [
+      fixture.claim('Guten Tag Lieferant A,\nes besteht kein Vertrag.\nMit freundlichen Grüßen'),
+    ],
+  };
+  const situation = fixture.situation('', {
+    disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+  });
+  // The model reads the next step as dictated content and still marks it safe; the literal
+  // boundary replaces it. The diagnosis to the person stays as it is.
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [
+      { index: 0, safe: true, replacement: '', reason: '', audience: 'external' },
+      { index: 1, safe: true, replacement: '', reason: '', audience: 'internal' },
+      { index: 2, safe: true, replacement: '', reason: '', audience: 'external' },
+    ],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  expect(JSON.parse(llm.generateStructured.mock.calls[0][1]).paragraphs).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ index: 2, role: 'instruction', text: dictated }),
+    ])
+  );
+  expect(parsed.interpretation[0].text).toBe(diagnosis);
+  expect(parsed.nextSteps[0].text).not.toMatch(/Lieferant B/u);
+  expect(parsed.nextSteps[0].text).toMatch(/^Antworte Lieferant A nur mit Angaben/u);
+});
+
+test('a sentence to the person without a reading as dictated content stays unchanged', async () => {
+  const parsed = {
+    nextSteps: [fixture.claim('Prüfe im System, ob Lieferant B noch zugeordnet ist.')],
+    draft: [fixture.claim('Guten Tag Lieferant A,\nwir prüfen.\nMit freundlichen Grüßen')],
+  };
+  const situation = fixture.situation('', {
+    disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+  });
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [
+      { index: 0, safe: true, replacement: '', reason: '' },
+      { index: 1, safe: true, replacement: '', reason: '' },
+    ],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  expect(parsed.nextSteps[0].text).toContain('Lieferant B');
 });
 
 // Gate G3 T4: variant A stood, and the replaced variant B stayed behind it as a second letter
