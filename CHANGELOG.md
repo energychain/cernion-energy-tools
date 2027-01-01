@@ -32,6 +32,51 @@
   Companion-Token ohne Fachrolle die Rollen der eigenen Chat-Zuordnung der Person (dieselbe Person
   im selben Mandanten; die Freigabestufen bleiben die des Tokens). Sonst 403 `ROLE_REQUIRED`. Wirkt
   nur mit aktivem Companion (`COMPANION_ENABLED`).
+## Unreleased — Gesprächskern: auch EDIFACT-Nachrichten gehören zum laufenden Fall
+
+- Eine EDIFACT-Nachricht, allein oder zusammen mit Exporten geschickt, landete im laufenden Fall
+  eines Mandanten mit Gesprächskern weiter nur im Datenkatalog („Inhalt im Datenkatalog
+  abgelegt“, keine Fallantwort). Die Nachricht und ihre Auswertung sind jetzt Material des Falls:
+  Sie stehen unter seinen Anlagen, sind Beleg der Fallantwort, und der Turn läuft durch den Fall.
+  Ohne laufenden Fall bleibt es wie bisher.
+
+## Unreleased — Antwort an Dritte immer mit Offenlegungsprüfung
+
+- Fragte die Person in einem laufenden Fall, was sie dem Gegenüber antworten soll, und waren
+  noch Angaben offen, schrieb der freie Antwortweg den Brief direkt in die Antwort. Die
+  Offenlegungsprüfung lief dabei nicht. So konnte ein Entwurf an einen Lieferanten Vertragsdaten
+  eines anderen, nur aus einem Fall-Export bekannten Lieferanten nennen. Eine Antwort an Dritte
+  (ein Schreiben als Arbeitsergebnis oder eine externe Offenlegung) nimmt jetzt immer den
+  strukturierten Weg. Ein Brief entsteht dort nur als Entwurf.
+- Die Offenlegungsprüfung prüft jetzt jeden Entwurf, den das Lagebild als Schreiben liest, auch
+  ohne ausdrücklich bestellte Ausgabeform.
+
+## Unreleased — Companion: Titel der Ansicht statt Browser-Tab, Untergruppen auf jeder Ebene
+
+- Beim Beschreiben und Auslesen einer Ansicht ist der Titel der Titel innerhalb der
+  Anwendung (Reiter oder Überschrift der Maske), nie der Titel des Browser-Tabs oder Fensters:
+  Der nennt meist nur Anwendung oder Mandant und ist bei jeder Ansicht gleich, sodass ein nur
+  aufgeklappter statt geöffneter Eintrag nicht zu erkennen war.
+- Beim Lesen eines Menüs gilt ein Auf- oder Zuklappzeichen (auch „>“) auf jeder Ebene: Ein
+  Eintrag unter einer aufgeklappten Gruppe mit eigenem Pfeil ist eine Untergruppe, keine
+  Ansicht. So werden dreistufige Menüs nicht mehr als Ansichten auf der zweiten Ebene gelesen.
+## Unreleased — Gesprächskern: Exporte und Nachrichten ohne Frage gehören zum laufenden Fall
+
+- Im laufenden Fall eines Mandanten mit Gesprächskern landeten Tabellen-Exporte und
+  EDIFACT-Dateien, die ohne eigene Frage geschickt wurden, nur im Datenkatalog. Die Antwort war
+  eine Ablagequittung („Hab ich abgelegt …“), der Fall sah die Datei nie. Jetzt stehen sie unter
+  den Anlagen des Falls, ihre Zeilen sind Beleg der Fallantwort, und der Turn läuft durch den
+  Fall. Ohne laufenden Fall oder ohne Kern bleibt es bei der Quittung.
+- Eine Tabelle mit Frage im laufenden Fall steht jetzt ebenfalls unter den Anlagen des Falls.
+  Der Inhaltsturn liest dieselben Tabellen nicht ein zweites Mal aus.
+## Unreleased — Erster Chat-Turn nach einem Deploy ohne Vollscan der Ereignisse
+
+- Der erste Chat-Turn nach einem Neustart wartete bis zu 2 s darauf, dass der vorhandene
+  Ereignis-Index neu angelegt wird; dauerte das länger, las er den ganzen Ereignisspeicher
+  (ein erster Turn eines neuen Falls: 118 s von 172 s). Ein Chat-Turn schlägt jetzt wie eine
+  lesende Anfrage zuerst nach, ob der Index schon besteht, und nutzt ihn sofort. Nur ein
+  fehlender Index wird im Hintergrund gebaut; bis dahin gilt wie bisher der Scan.
+
 ## Unreleased — Companion-Ablauf auch ohne offenen Fall
 
 - Eine Bitte in einem Gespräch ohne Fall, die genau das braucht, was ein freigegebener Companion-Ablauf liefert (etwa „hol mir die Anschlussakte zur MaLo …“), startet den Ablauf jetzt auch dann. Vorher hielt CET sie für eine Wissensfrage, eröffnete keinen Fall und startete deshalb nichts. Jetzt entscheidet das Modell schon vor der Fallanlage, ob ein Ablauf gebraucht wird. Wenn ja, eröffnet CET einen Fall und startet den Ablauf darin.

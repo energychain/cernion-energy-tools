@@ -267,7 +267,20 @@ describe('850 scenarios 4–5: real dataset paths', () => {
       displayName: fixtures.displayName,
       roles: ['ROLE_EDM'],
     });
-    structuredMock.mockResolvedValue({ ...situation, outputKind: 'correspondence' });
+    // The understanding reads a letter; the disclosure review of that letter releases it.
+    structuredMock.mockImplementation(async (_schema, prompt) => {
+      const review = JSON.parse(prompt).paragraphs;
+      return review
+        ? {
+            paragraphs: review.map(({ index }) => ({
+              index,
+              safe: true,
+              replacement: '',
+              reason: '',
+            })),
+          }
+        : { ...situation, outputKind: 'correspondence' };
+    });
     textMock.mockResolvedValue(
       JSON.stringify({
         interpretation: [],
