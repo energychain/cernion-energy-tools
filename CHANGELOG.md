@@ -10,6 +10,31 @@
 - Bleibt nur eine Variante übrig, steht ihre Bedingung als Satz vor dem Entwurf („Gilt, wenn …:“)
   statt unter der Überschrift „Variante A – wenn …“, die wie ein unfertiger Entwurf wirkte.
 
+## Unreleased — Fall: Diagnosestand mit Prüfpunkten bei gezeigtem Bildschirm
+
+- Zeigt die Person in einem Fall Bildschirme (über den Companion oder als Bildschirmfoto im Chat),
+  führt CET einen Diagnosestand als Prüfpunkte: offen, ✅ erfüllt oder ❌ nicht erfüllt. Ändert
+  sich in einem Turn ein Prüfpunkt, zeigt die Antwort den Stand am Ende als kurze Liste.
+- Ein Prüfpunkt wird nur mit Beleg erfüllt oder nicht erfüllt: was der Bildschirm zeigt, eine
+  Quelle oder die Angabe der Person (auch, dass sie etwas geändert hat). Ohne Beleg bleibt er
+  offen. Neue Prüfpunkte entstehen nur in einem Turn mit Bildschirm; bestehende werden in jedem
+  Turn des Falls fortgeführt.
+- Alle anderen Turns fragen den Fallzustand genau wie bisher ab; bestehende Fälle laden ohne
+  Umstellung mit leerem Diagnosestand.
+
+## Unreleased — Feste Antwortform für einen gezeigten Bildschirm
+
+- Zeigt die Person CET einen Bildschirm – über den Companion oder als Bildschirmfoto im Chat –,
+  folgt die Antwort immer derselben kurzen Form (zusammen höchstens 120 Wörter): Befund aus der
+  Ansicht, Einordnung als Arbeitshypothese mit ausdrücklicher Sicherheit, genau ein nächster
+  Schritt mit dem Weg in der Ansicht und – falls nötig – was jetzt noch nicht angefasst wird.
+- Zeigt eine Suche keine Treffer, schlägt CET zuerst eine Gegenprobe mit einem bekannten Objekt vor
+  und verdächtigt Filter und Statusvorauswahl, bevor es „nicht vorhanden“ annimmt.
+- Ist der nächste Schritt ein schreibender, nennt CET die Go-Kriterien mit ✅/❌. Nur wenn alle
+  erfüllt sind, sagt es „Aus meiner Sicht erfüllt – du kannst … auslösen“ und gleich dazu, woran die
+  Person danach prüft, dass es gewirkt hat. Die Entscheidung bleibt bei der Person.
+- Bestellt die Person ausdrücklich eine Ausarbeitung oder einen Entwurf, gilt die Form nicht.
+
 ## Unreleased — Companion: der gezeigte Bildschirm als Turn im Fall
 
 - Der Companion kann den Bildschirm, den die Person gerade vor sich hat, als Turn in einen ihrer
