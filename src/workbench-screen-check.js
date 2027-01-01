@@ -21,7 +21,7 @@ const GO_MARKS = ['✅', '❌'];
 const isGoLine = (line) => GO_MARKS.some((mark) => line.trim().startsWith(mark));
 const LEADING = new Set(['#', '*', '_', ' ', '(', ')', '.', '>', '-']);
 
-const EMPHASIS = ['*', '_', ' '];
+const EMPHASIS = new Set(['*', '_', ' ']);
 const isDigit = (char) => char >= '0' && char <= '9';
 
 // The index of the first character at or after `from` that `skip` does not match.
@@ -34,10 +34,10 @@ function skipWhile(text, from, skip) {
 // The text after a label: past emphasis marks and a colon. null when the label is only the start
 // of a longer word or sentence (no colon, text follows, not a heading).
 function afterLabel(rest, heading) {
-  const index = skipWhile(rest, 0, (char) => EMPHASIS.includes(char));
+  const index = skipWhile(rest, 0, (char) => EMPHASIS.has(char));
   if (rest[index] !== ':' && rest.slice(index).trim() && !heading) return null;
   const after = rest.slice(rest[index] === ':' ? index + 1 : index);
-  return after.slice(skipWhile(after, 0, (char) => EMPHASIS.includes(char)));
+  return after.slice(skipWhile(after, 0, (char) => EMPHASIS.has(char)));
 }
 
 // The label a line opens with ("Befund:", "**Befund:**", "### Befund", "(1) Befund:"), and the rest.
