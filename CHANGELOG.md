@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Bildschirm-Antwort: wer an wen übermittelt hat, ist ein eigener Befund
+
+- Zeigte ein Bildschirm ein Übertragungsprotokoll mit der Richtung „Eingang“, las die Antwort die
+  Zeile als Nachweis, dass die eigene Nachricht zugestellt wurde. Die feste Antwortform für einen
+  gezeigten Bildschirm nennt Richtung, Absender oder Empfänger jetzt als eigenen Befund mit dem Wert
+  aus dem Bild, und die Einordnung folgt ihm: Eine eingegangene Übertragung ist eine Nachricht des
+  Gegenübers und belegt keinen eigenen Versand.
+
 ## Unreleased — Feste Antwortform für einen gezeigten Bildschirm
 
 - Zeigt die Person CET einen Bildschirm – über den Companion oder als Bildschirmfoto im Chat –,
