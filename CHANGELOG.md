@@ -10,9 +10,10 @@
   ihren eigenen Teilen in der Form gekürzt; was ihr dann noch fehlt, hält das Turn-Protokoll fest.
 - Im selben Durchgang wird nach Bedeutung geprüft, ob der nächste Schritt auf etwas aufbaut, das
   Befund oder Einordnung gerade als nicht belegt bezeichnen. Ein solcher Schritt wird korrigiert;
-  gelingt die Korrektur nicht, lässt die gekürzte Antwort den Schritt weg, statt den
-  widersprüchlichen zu behalten. Dafür läuft bei jeder Bildschirmantwort ein kurzer strukturierter
-  Modellaufruf.
+  gelingt die Korrektur nicht, wird der nächste Schritt in der gekürzten Antwort zur Prüfung genau
+  des Punkts, den die Antwort als nicht belegt nennt („Prüfe, ob …“), und nur ohne diesen Punkt zur
+  Frage „Was möchtest Du als Nächstes prüfen?“, nie der widersprüchliche Schritt. Dafür läuft bei
+  jeder Bildschirmantwort ein kurzer strukturierter Modellaufruf.
 - Das Fall-Update schreibt eine Logzeile mit der Zahl der Prüfpunkte des Diagnosestands und wie viele
   in diesem Turn neu dazukamen, sich änderten oder mangels Beleg offen blieben (nur Zahlen).
 - An die Antwort auf einen gezeigten Bildschirm hängt das System keine Fallblöcke (Wiedervorlage,

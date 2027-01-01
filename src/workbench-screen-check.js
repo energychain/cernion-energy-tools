@@ -9,8 +9,9 @@
 // from the answer's own parts. Format markers only, no wording of the message.
 // The same pass checks by meaning whether the next step builds on what the finding or the
 // classification call unproven (gate G2 after #428: "only the receipt is proven", then a step
-// that assumes the sending): such a step is repaired too, and a shortened answer then leaves the
-// step out instead of keeping the contradicting one.
+// that assumes the sending): such a step is repaired too. Without a usable repair the shortened
+// answer gets the step of checking exactly the point called unproven (named by the same call), and
+// only without that point the question what to check next; never the contradicting step.
 
 const LABELS = ['Befund', 'Einordnung', 'Nächster Schritt', 'Nicht anfassen'];
 const SCREEN_WORDS = 120;
@@ -105,13 +106,14 @@ const REPAIR_SCHEMA = {
   type: 'object',
   properties: {
     stepConflict: { type: 'boolean' },
+    unproven: { type: 'string' },
     text: { type: 'string' },
   },
-  required: ['stepConflict', 'text'],
+  required: ['stepConflict', 'unproven', 'text'],
 };
 
 const STEP_RULE =
-  'Prüfe nach Bedeutung, ob der nächste Schritt auf etwas aufbaut, das Befund oder Einordnung gerade als nicht belegt, offen oder nur vermutet bezeichnen, etwa eine Handlung, ein Ereignis oder eine Ursache voraussetzt, die dort nicht belegt ist. Dann stepConflict=true, und der Schritt klärt stattdessen das Offene oder baut auf dem Belegten auf.';
+  'Prüfe nach Bedeutung, ob der nächste Schritt auf etwas aufbaut, das Befund oder Einordnung gerade als nicht belegt, offen oder nur vermutet bezeichnen, etwa eine Handlung, ein Ereignis oder eine Ursache voraussetzt, die dort nicht belegt ist. Dann stepConflict=true, und der Schritt klärt stattdessen das Offene oder baut auf dem Belegten auf; unproven nennt den nicht belegten Punkt als Nebensatz, der auf „Prüfe, ob“ folgen kann, nur mit Worten aus answer, sonst leer.';
 
 function repairPrompt(text, found, sources = []) {
   return JSON.stringify({
@@ -139,9 +141,9 @@ const firstSentences = (lines, count) => {
 
 // The shortened answer in the form, from the answer's own parts: the finding (from its part, or
 // the opening text), one sentence of classification, the first step, the do-not-touch note and the
-// go list as it was. Without `step` (the step contradicted the classification) the step is left
-// out rather than kept.
-function shortenedForm(text, { step = true } = {}) {
+// go list as it was. A `step` text (the answer's step contradicted the classification) replaces
+// the answer's own step.
+function shortenedForm(text, { step = null } = {}) {
   const { preamble, parts } = partsOf(text);
   const part = (label) => parts.find((row) => row.label === label)?.lines || [];
   const finding = part('Befund').length ? part('Befund') : preamble;
@@ -152,7 +154,7 @@ function shortenedForm(text, { step = true } = {}) {
     [
       ['Befund', firstSentences(finding, findingCount)],
       ['Einordnung', firstSentences(part('Einordnung'), 1)],
-      ['Nächster Schritt', step ? firstItem?.trim() || firstSentences(stepLines, 1) : ''],
+      ['Nächster Schritt', step || firstItem?.trim() || firstSentences(stepLines, 1)],
       ['Nicht anfassen', firstSentences(part('Nicht anfassen'), 1)],
     ]
       .filter(([, value]) => value)
@@ -171,6 +173,18 @@ function shortenedForm(text, { step = true } = {}) {
     )
       shortened = build(count);
   return shortened;
+}
+
+const NEXT_QUESTION = 'Was möchtest Du als Nächstes prüfen?';
+
+// The step that replaces a contradicting one: checking exactly the point the answer calls unproven,
+// as the check named it (no value the answer or the screen did not have); else the question.
+function checkStep(result, known) {
+  let point = String(result?.unproven || '').trim();
+  while (point && ['.', '!', '?', ' '].includes(point.at(-1))) point = point.slice(0, -1);
+  const { addsValue } = require('./workbench-answer-budget');
+  if (!point || point.includes('\n') || addsValue(known, point)) return NEXT_QUESTION;
+  return `Prüfe, ob ${point}.`;
 }
 
 /**
@@ -212,7 +226,10 @@ async function checkScreenAnswer(reply, { tenantId, logger, sources = [] } = {})
   const known = [text, ...sources.map(String)].join('\n');
   if (repaired && !deviations(repaired).length && !addsValue(known, repaired))
     return record('repaired', repaired);
-  return record('shortened', shortenedForm(text, { step: !conflict }));
+  return record(
+    'shortened',
+    shortenedForm(text, { step: conflict ? checkStep(result, known) : null })
+  );
 }
 
 module.exports = { checkScreenAnswer, deviations, partsOf, shortenedForm, SCREEN_WORDS, LABELS };

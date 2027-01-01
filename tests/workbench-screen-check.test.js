@@ -2,7 +2,7 @@
 // PR-A post-check: the answer to a shown screen is checked against the form. Synthetic texts only.
 jest.mock('../src/llm-client', () => ({ generateStructured: jest.fn() }));
 // The check answers in one structured call: whether the step contradicts, and the rewritten text.
-const answers = (text, stepConflict = false) => ({ stepConflict, text });
+const answers = (text, stepConflict = false, unproven = '') => ({ stepConflict, unproven, text });
 const llm = require('../src/llm-client');
 const { checkScreenAnswer, deviations, shortenedForm } = require('../src/workbench-screen-check');
 const { words } = require('../src/workbench-answer-budget');
@@ -142,13 +142,26 @@ test('a step that builds on what the classification calls unproven is repaired',
   });
 });
 
-test('without a usable repair the contradicting step is left out, not kept', async () => {
-  llm.generateStructured.mockResolvedValue(answers(`${GOOD}\n\nFrist: 31.12.2026.`, true));
+test('without a usable repair the step checks the unproven point, never the contradicting one', async () => {
+  const unusable = `${GOOD}\n\nFrist: 31.12.2026.`;
+  llm.generateStructured.mockResolvedValue(
+    answers(unusable, true, 'ein Versand von uns belegt ist.')
+  );
   const reply = await checkScreenAnswer({ responseText: CONFLICT }, { tenantId: 't' });
   expect(reply.metadata.screenForm.action).toBe('shortened');
   expect(reply.responseText.startsWith('Befund:')).toBe(true);
   expect(reply.responseText).not.toContain('Übermittle');
-  expect(reply.metadata.screenForm.remaining).toContain('step_missing');
+  expect(reply.responseText).toContain(
+    'Nächster Schritt: Prüfe, ob ein Versand von uns belegt ist.'
+  );
+  expect(reply.metadata.screenForm.remaining).toEqual([]);
+  // Without a usable point (missing, or with a value from nowhere) the step is the question.
+  for (const unproven of ['', 'die Nachricht vom 31.12.2026 ankam']) {
+    llm.generateStructured.mockResolvedValue(answers(unusable, true, unproven));
+    const asked = await checkScreenAnswer({ responseText: CONFLICT }, { tenantId: 't' });
+    expect(asked.responseText).toContain('Nächster Schritt: Was möchtest Du als Nächstes prüfen?');
+    expect(asked.responseText).not.toContain('Übermittle');
+  }
 });
 
 test('a failed check keeps an answer that is in the form', async () => {
