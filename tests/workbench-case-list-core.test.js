@@ -117,7 +117,9 @@ describe('GET /api/workbench/cases core status', () => {
           ...structuredClone(rest),
           _id: key('tenant-a', cetCaseId),
           cetCaseId,
-          updatedAt: new Date(Date.UTC(2027, 0, 1, 0, 0, index)).toISOString(),
+          // Far ahead of the clock so the seeded cases sort first; a date that the clock reaches
+          // lets the cases of the other tests into the page (CI red from 2027-01-01 00:03 UTC).
+          updatedAt: new Date(Date.UTC(2099, 0, 1, 0, 0, index)).toISOString(),
         };
       })
     );
