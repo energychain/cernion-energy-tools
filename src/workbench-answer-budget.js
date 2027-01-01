@@ -32,11 +32,45 @@ function exempt({ situation = {}, reply = {} } = {}) {
 }
 
 // Values with a digit (dates, identifiers, amounts): the shortened text may only keep them.
-const values = (text) => String(text || '').match(/[\p{L}\p{N}]*\d[\p{L}\p{N}.,:/-]*/gu) || [];
-const clean = (value) => value.replace(/[.,:/-]+$/u, '');
+// Plain string handling, no backtracking: whitespace-separated tokens, trimmed of punctuation.
+const EDGE = new Set(['.', ',', ':', ';', '/', '-', '(', ')', '„', '“', '"', '!', '?']);
+function clean(token) {
+  let start = 0;
+  let end = token.length;
+  while (start < end && EDGE.has(token[start])) start += 1;
+  while (end > start && EDGE.has(token[end - 1])) end -= 1;
+  return token.slice(start, end);
+}
+const hasDigit = (token) => [...token].some((char) => char >= '0' && char <= '9');
+const values = (text) =>
+  String(text || '')
+    .split(/\s+/u)
+    .map(clean)
+    .filter(hasDigit);
 function addsValue(original, shortened) {
-  const known = new Set(values(original).map(clean));
-  return values(shortened).some((value) => !known.has(clean(value)));
+  const known = new Set(values(original));
+  return values(shortened).some((value) => !known.has(value));
+}
+
+// Sentences of a paragraph, each with its end mark and the space after it (no regular expression).
+function sentencesOf(paragraph) {
+  const sentences = [];
+  let current = '';
+  for (let index = 0; index < paragraph.length; index += 1) {
+    const char = paragraph[index];
+    current += char;
+    const next = paragraph[index + 1];
+    if ('.!?'.includes(char) && (next === undefined || next === ' ' || next === '\n')) {
+      if (next !== undefined) {
+        current += next;
+        index += 1;
+      }
+      sentences.push(current);
+      current = '';
+    }
+  }
+  if (current) sentences.push(current);
+  return sentences;
 }
 
 // The first paragraphs that fit; a first paragraph over the budget is cut after a sentence.
@@ -53,7 +87,7 @@ function cutAtParagraph(text, budget) {
     count += size;
   }
   if (!kept.length && paragraphs.length) {
-    const sentences = paragraphs[0].match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/gu) || [paragraphs[0]];
+    const sentences = sentencesOf(paragraphs[0]);
     let sentenceText = '';
     for (const sentence of sentences) {
       if (words(sentenceText + sentence) > budget) break;
@@ -84,7 +118,7 @@ async function budgetAnswer(reply, { situation, tenantId, logger, env = process.
     ...reply,
     responseText: finalText,
     metadata: {
-      ...(reply.metadata || {}),
+      ...reply.metadata,
       answerBudget: { words: count, budget, action, finalWords: words(finalText) },
     },
   });
