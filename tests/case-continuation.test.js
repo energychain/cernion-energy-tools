@@ -72,7 +72,7 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     const empty = { ...situation, identifiers: [], concern: 'Einen Fall bearbeiten.' };
     let current = empty;
     llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
-      options?.phase === 'case_assignment' ? { requested: false, basis: '' } : current
+      options?.phase === 'case_assignment' ? { newCase: false, subject: false, basis: '' } : current
     );
     const greeting = await chat('announce', 'Ich möchte mit Dir einen Fall bearbeiten. Bereit?');
     expect(greeting.cetCaseId).toBeFalsy();
@@ -85,7 +85,7 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     const situation = await llm.generateStructured();
     llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
       options?.phase === 'case_assignment'
-        ? { requested: true, basis: 'Leg einen Fall an' }
+        ? { newCase: true, subject: false, basis: 'Leg einen Fall an' }
         : { ...situation, identifiers: [] }
     );
     const opened = await chat('explicit-empty', 'Leg einen Fall an.');
@@ -1023,5 +1023,32 @@ describe('case content of a turn', () => {
     expect(caseContent({ ...none, caseReference: 'F-1' }, {})).toBe(true);
     expect(caseContent({ ...none, requestedOutput: { requested: true } }, {})).toBe(true);
     expect(caseContent(none, { documents: [{ name: 'a.pdf' }] })).toBe(true);
+  });
+});
+
+describe('subject of a turn without case content', () => {
+  const { caseSubject } = require('../src/workbench-case-continuation');
+  const p = { tenantId: 'tenant-a' };
+  const client = (result) => ({ generateStructured: jest.fn().mockResolvedValue(result) });
+
+  test('a named subject or an explicit request counts only with a verbatim basis', async () => {
+    const message = 'Ordne die Temperatur im Depot West ein.';
+    const basis = 'Temperatur im Depot West';
+    expect(await caseSubject(p, message, client({ newCase: false, subject: true, basis }))).toBe(
+      true
+    );
+    expect(
+      await caseSubject(p, message, client({ newCase: false, subject: true, basis: 'Lager' }))
+    ).toBe(false);
+    expect(
+      await caseSubject(p, 'Guten Morgen!', client({ newCase: false, subject: false, basis: '' }))
+    ).toBe(false);
+    // On a failure the turn keeps the earlier behaviour.
+    const failing = { generateStructured: jest.fn().mockRejectedValue(new Error('400')) };
+    expect(await caseSubject(p, message, failing)).toBe(true);
+    expect(failing.generateStructured.mock.calls[0][2]).toMatchObject({
+      phase: 'case_assignment',
+      tenantId: 'tenant-a',
+    });
   });
 });

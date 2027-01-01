@@ -53,6 +53,9 @@ function installRealCaseStub() {
     controls.schemas.push({ schema, task: input.task });
     const message = input.currentUserMessage || input.message || '';
     let value = {};
+    // The replayed messages name their subject: a turn about it may open a case.
+    if (input.task === 'case_subject')
+      return { newCase: false, subject: true, basis: input.message };
     if (input.task === 'working_context_fields') {
       const { role, mandate, goal } = roleFor(message);
       value = { role, mandate, goal };
