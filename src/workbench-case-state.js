@@ -164,6 +164,10 @@ async function updateTurnCaseState({
           lastAnswer,
           processFamilies,
           learnedRules,
+          // A turn that shows a screen keeps the diagnosis status (checks) of the case.
+          screenShown: require('./workbench-screen-answer').screenShown({
+            documents: envelope?.documents,
+          }),
         },
         { tenantId, actorId }
       )
