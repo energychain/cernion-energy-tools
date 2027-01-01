@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Fall: Diagnosestand mit Prüfpunkten bei gezeigtem Bildschirm
+
+- Zeigt die Person in einem Fall Bildschirme (über den Companion oder als Bildschirmfoto im Chat),
+  führt CET einen Diagnosestand als Prüfpunkte: offen, ✅ erfüllt oder ❌ nicht erfüllt. Ändert
+  sich in einem Turn ein Prüfpunkt, zeigt die Antwort den Stand am Ende als kurze Liste.
+- Ein Prüfpunkt wird nur mit Beleg erfüllt oder nicht erfüllt: was der Bildschirm zeigt, eine
+  Quelle oder die Angabe der Person (auch, dass sie etwas geändert hat). Ohne Beleg bleibt er
+  offen. Neue Prüfpunkte entstehen nur in einem Turn mit Bildschirm; bestehende werden in jedem
+  Turn des Falls fortgeführt.
+- Alle anderen Turns fragen den Fallzustand genau wie bisher ab; bestehende Fälle laden ohne
+  Umstellung mit leerem Diagnosestand.
+
 ## Unreleased — Feste Antwortform für einen gezeigten Bildschirm
 
 - Zeigt die Person CET einen Bildschirm – über den Companion oder als Bildschirmfoto im Chat –,
