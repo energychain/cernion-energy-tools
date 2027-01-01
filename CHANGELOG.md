@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Entwurf: eine ersetzte zweite Variante fällt weg
+
+- Ersetzte die Offenlegungsprüfung in einem Entwurf mit zwei Varianten die zweite, blieb ihr
+  neutraler Platzhalter („Guten Tag …, Der Sachstand ist in Klärung mit beteiligten Stellen.“)
+  als zweiter Brief hinter der ersten Variante stehen. Steht davor schon erhaltener Text des
+  Entwurfs, fällt der ersetzte weitere Brief jetzt weg. Ist der ersetzte Absatz die Eröffnung des
+  Entwurfs, bleibt der neutrale Brief wie bisher; ein ersetzter einzelner Satz bleibt ebenso.
+- Bleibt nur eine Variante übrig, steht ihre Bedingung als Satz vor dem Entwurf („Gilt, wenn …:“)
+  statt unter der Überschrift „Variante A – wenn …“, die wie ein unfertiger Entwurf wirkte.
+
+
 ## Unreleased — Bildschirm-Antwort: wer an wen übermittelt hat, ist ein eigener Befund
 
 - Zeigte ein Bildschirm ein Übertragungsprotokoll mit der Richtung „Eingang“, las die Antwort die

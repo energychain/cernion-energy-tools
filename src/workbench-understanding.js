@@ -1421,10 +1421,16 @@ function renderDraft(claims) {
   if (!conditions.length) return entries.map(renderClaim).join('\n\n');
   const first = entries.findIndex((claim) => claim.condition);
   const last = entries.findLastIndex((claim) => claim.condition);
+  // A single variant is no choice: its condition leads the draft as one sentence, without a
+  // variant heading that reads like an unfinished draft (gate G3 T4).
+  const heading = (condition, index) =>
+    conditions.length === 1
+      ? `Gilt, wenn ${condition}:`
+      : `Variante ${String.fromCodePoint(65 + index)} – wenn ${condition}:`;
   return conditions
     .map(
       (condition, index) =>
-        `Variante ${String.fromCharCode(65 + index)} – wenn ${condition}:\n` +
+        `${heading(condition, index)}\n` +
         [
           ...entries.slice(0, first),
           ...entries.filter((claim) => claim.condition === condition),

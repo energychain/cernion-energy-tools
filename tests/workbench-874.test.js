@@ -308,6 +308,41 @@ test('a sentence to the person without a reading as dictated content stays uncha
   expect(parsed.nextSteps[0].text).toContain('Lieferant B');
 });
 
+// Gate G3 T4: variant A stood, and the replaced variant B stayed behind it as a second letter
+// ("Guten Tag …, Der Sachstand ist in Klärung mit beteiligten Stellen.").
+test('a replaced further letter after a kept letter is dropped, not left as a placeholder', async () => {
+  const texts = [
+    'Variante A:\nGuten Tag,\nfür Sie besteht kein Vertrag.',
+    'Bitte prüfen Sie Ihre Unterlagen.',
+    'Variante B:\nGuten Tag Lieferant A,\nder Vertrag lag bei Lieferant B.\nMit freundlichen Grüßen',
+  ];
+  const parsed = { draft: texts.map((text) => fixture.claim(text)) };
+  const situation = fixture.situation('', {
+    disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+  });
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: texts.map((_text, index) => ({ index, safe: true, replacement: '', reason: '' })),
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  expect(parsed.draft.map((claim) => claim.text)).toEqual(texts.slice(0, 2));
+});
+
+test('a replaced opening of the only letter keeps its neutral letter', async () => {
+  const texts = [
+    'Guten Tag Lieferant A,\nder Vertrag lag bei Lieferant B.',
+    'Mit freundlichen Grüßen',
+  ];
+  const parsed = { draft: texts.map((text) => fixture.claim(text)) };
+  const situation = fixture.situation('', {
+    disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+  });
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: texts.map((_text, index) => ({ index, safe: true, replacement: '', reason: '' })),
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  expect(parsed.draft[0].text).toContain('Der Sachstand ist in Klärung mit beteiligten Stellen.');
+});
+
 test('a draft is reviewed when the understanding reads the output as correspondence alone', async () => {
   const parsed = {
     draft: [

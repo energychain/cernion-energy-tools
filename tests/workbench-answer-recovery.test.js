@@ -259,6 +259,22 @@ test.each([
   expect(draft.match(/Mit freundlichen Grüßen/g)).toHaveLength(2);
 });
 
+// Gate G3 T4: after the disclosure review only variant A was left, under a heading that read like
+// an unfinished draft.
+test('a single remaining variant leads with its condition, without a variant heading', () => {
+  const draft = renderDraft([
+    claim('Guten Tag,'),
+    claim('Der vollständige Text.', [], 'Falls keine Zuordnung ermittelt werden kann'),
+    claim('Mit freundlichen Grüßen'),
+  ]);
+  expect(draft.startsWith('Gilt, wenn keine Zuordnung ermittelt werden kann:\nGuten Tag,')).toBe(
+    true
+  );
+  expect(draft).not.toMatch(/Variante/u);
+  expect(draft).toContain('Der vollständige Text.');
+  expect(draft.match(/Mit freundlichen Grüßen/g)).toHaveLength(1);
+});
+
 test('a proactive draft flag does not replace a follow-up explanation', async () => {
   llm.generateText.mockResolvedValue(JSON.stringify(good()));
   await answer({
