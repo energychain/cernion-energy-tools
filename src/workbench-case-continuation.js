@@ -109,10 +109,48 @@ async function explicitNewCase(p, message, client = require('./llm-client')) {
   }
 }
 
+// Whether the turn carries anything a case is about: a reference, a file, a named party, a
+// deadline, a described risk or sequence, a value, a link to another case, or an ordered output.
+// Structured fields of the understanding only, no wording (gate G1: a greeting that announced a
+// case opened one, with follow-up date and routing, in some runs and not in others).
+function caseContent(situation = {}, envelope = {}) {
+  const some = (value) => Array.isArray(value) && value.length > 0;
+  return (
+    [
+      situation.identifiers,
+      situation.participants,
+      situation.deadlines,
+      situation.risks,
+      situation.timeline,
+      situation.observations,
+      situation.quantities,
+      envelope.documents,
+      envelope.fileRefs,
+      envelope.inputIssues,
+    ].some(some) ||
+    Boolean(String(situation.caseReference || '').trim()) ||
+    situation.linkedCaseProposal?.requested === true ||
+    situation.requestedOutput?.requested === true ||
+    situation.requestedAction?.draftRequested === true ||
+    situation.requestedAction?.externalEffect === true
+  );
+}
+
 async function assignCase(service, ctx, p, envelope, situation, pending, meta) {
   const choice = selection(pending, envelope.userRequest);
   if (pending?.caseSelection && !choice)
     return { deferred: true, caseSelection: advanceSelection(pending).caseSelection };
+  // A turn without case content opens no case; the next turn with content opens it as usual. An
+  // explicit request for a new case still gets one (user decision 2026-12-29).
+  if (
+    !choice &&
+    !caseContent(situation, envelope) &&
+    !(await namedCaseIds(service, p, envelope.userRequest)).length &&
+    !(await explicitNewCase(p, envelope.userRequest))
+  ) {
+    service.logger?.info?.('Case not opened: turn without case content', { tenantId: p.tenantId });
+    return { withoutCase: true };
+  }
   const items = await candidates(service, ctx, p, situation, meta, envelope.userRequest);
   const named = items.filter((item) => item.named);
   // An explicit request for a new case always gets one; an own case with the same references is
@@ -572,6 +610,7 @@ module.exports = {
   recordContribution,
   existingCaseNote,
   explicitNewCase,
+  caseContent,
   duplicateProposal,
   mergeCommand,
   continueExistingCommand,

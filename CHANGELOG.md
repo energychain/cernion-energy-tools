@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Kein Fall ohne Fallinhalt
+
+- Ein Turn ohne Fallinhalt legt keinen Fall mehr an: ohne Kennung, Datei, genannte Beteiligte,
+  Frist, beschriebenes Risiko oder Ablauf, Wert, Fallbezug und ohne bestellte Ausarbeitung oder
+  Entwurf bleibt etwa eine Begrüßung, die nur einen Fall ankündigt, ohne Fall, Wiedervorlage und
+  Zuständigkeitshinweis. Der nächste Turn mit Inhalt legt den Fall wie bisher an. Entschieden wird
+  über die strukturierten Felder des Verständnisses, nicht über Wörter. Ein ausdrücklicher Auftrag
+  „Leg einen Fall an“ und eine genannte Fallnummer öffnen weiterhin einen Fall.
+
 ## Unreleased — Fall: Diagnosestand mit Prüfpunkten bei gezeigtem Bildschirm
 
 - Zeigt die Person in einem Fall Bildschirme (über den Companion oder als Bildschirmfoto im Chat),
