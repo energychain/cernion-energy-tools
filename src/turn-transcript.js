@@ -140,6 +140,15 @@ function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
           ...(samples ? { samples } : {}),
         }
       : null,
+    // The answer's length budget (P4): words before, budget, none|shortened|cut, words after.
+    budget: metadata.answerBudget
+      ? {
+          words: metadata.answerBudget.words,
+          budget: metadata.answerBudget.budget,
+          action: metadata.answerBudget.action,
+          finalWords: metadata.answerBudget.finalWords,
+        }
+      : null,
     partial: metadata.partial
       ? {
           part: metadata.partial.part || '',

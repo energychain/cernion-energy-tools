@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "1c466a3a29d3ad275ac7cd0c52aba3aee3327ead1d6d352329ce9959ba65d5fc",
+  "sourceHash": "b5fa3a16286891a4dbe620f46ef0b30a7514708a79b2759b49d857f6a6c0f5cf",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -169021,6 +169021,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-activity-taxonomy.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-answer-budget.js"
         },
         {
           "kind": "service",
