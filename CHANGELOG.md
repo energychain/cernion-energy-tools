@@ -19,9 +19,10 @@
   eingefügte Nachricht behauptet (etwa „wurde fristgerecht bestätigt“), gilt nicht mehr als Bericht
   der Person und bleibt ohne Beleg verboten, auch wenn der Absatz sie nicht als erledigt markiert.
   Eine Nachricht des Gegenübers oder ihre Quittung als unsere Antwort dargestellt ist die neue
-  Regel `reversed_direction`; gelesen wird dafür auch ein Brief, der nur auf einer Unterlage
-  dieses Gesprächs aufbaut („hiermit übersenden wir Ihnen die Bestätigungsreferenz …“). Schlägt
-  der Aufruf fehl, gilt die strenge Regel wie bisher.
+  Regel `reversed_direction`, auch wenn ein Absatz dem Gegenüber Daten oder Bestätigungsdaten
+  seiner eigenen Übertragung als von uns bereitgestellt anbietet. Gelesen wird dafür auch ein Brief
+  ohne als erledigt markierten Absatz, wenn das Gespräch eine eigene Unterlage oder einen
+  Bildschirm hat. Schlägt der Aufruf fehl, gilt die strenge Regel wie bisher.
 - Gibt die Prüfung einen Brief nicht frei, sagt die Antwort in einem Satz, was fehlt: die offene
   Frage des Falls, sonst den Beleg zu der Prüfung, die die meisten Absätze entfernt hat. Keine
   Fundstellenliste und keine allgemeinen Hinweise mehr.

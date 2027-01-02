@@ -234,6 +234,35 @@ describe('the restatement judgement', () => {
     expect(JSON.stringify(claims)).not.toContain('basis');
   });
 
+  // Gate G2 replay f3: the letter offered the counterpart the confirmation data of its own
+  // transfer as ours, in a letter with no paragraph marked as done; it was never read.
+  test('a letter offering the counterpart the data of its own transfer is read and filtered', async () => {
+    const offered = paragraph(
+      'Die entsprechenden Bestätigungsdaten zu Ihrer Übertragung stellen wir Ihnen hiermit zur Verfügung.'
+    );
+    const claims = [
+      paragraph('Sehr geehrte Damen und Herren,'),
+      paragraph(
+        'Wir prüfen den Vorgang und melden uns nach Abschluss der Prüfung mit dem Ergebnis.'
+      ),
+      offered,
+    ];
+    llm.generateStructured.mockResolvedValue({
+      paragraphs: [
+        { index: 0, statesDone: false, actor: 'none', basis: 'none', recipientOwnAsOurs: false },
+        { index: 1, statesDone: false, actor: 'own', basis: 'none', recipientOwnAsOurs: false },
+        { index: 2, statesDone: false, actor: 'own', basis: 'none', recipientOwnAsOurs: true },
+      ],
+    });
+    await judgeRestatements(claims, { evidence, message: 'Formulierung bitte.', tenantId: 't' });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+    const prompt = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+    expect(prompt.instruction).toContain('Bestätigungsdaten seiner eigenen Übertragung');
+    const { parsed, counts } = filter(claims);
+    expect(counts.get('draft:reversed_direction')).toBe(1);
+    expect(parsed.draft.map((claim) => claim.text).join(' ')).not.toContain('Bestätigungsdaten');
+  });
+
   test('no letter, no call; a failed call leaves no verdict', async () => {
     await judgeRestatements([], {});
     expect(llm.generateStructured).not.toHaveBeenCalled();
