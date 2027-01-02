@@ -476,6 +476,14 @@ function overview(record) {
   return `${headers || 'Kein Interchange-Kopf vorhanden'}. ${record.rowCount} Nachrichten (${data.types.join(', ') || 'Typ ungeklärt'}), ${data.segmentCount} Segmente; Inhalt im Datenkatalog abgelegt.\n\n${data.findings.length ? data.findings.map((f) => `- ${f.detail} (Nachricht ${f.messageRef || 'Interchange'}, Segment ${f.segment}).`).join('\n') : 'Formal ist die Datei in Ordnung: Aufbau, Pflichtsegmente und Summen passen. Eine vollständige fachliche Prüfung ist das nicht.'}`;
 }
 
+// Who each interchange of the file is addressed from and to (UNB sender and recipient), for the
+// case: the common addressee of the messages a case is about is the tenant's own organisation.
+function addresses(structured) {
+  return (structured?.interchanges || [])
+    .map((interchange) => ({ from: interchange.sender || '', to: interchange.receiver || '' }))
+    .filter((address) => address.from || address.to);
+}
+
 // One line per message: the amount and period where the type carries them (INVOIC, MSCONS), the
 // process content the code list names otherwise (K6: an UTILMD Abmeldung read as "Gesamtbetrag
 // ungeklärt; Zeitraum ungeklärt bis ungeklärt").
@@ -693,6 +701,7 @@ module.exports = {
   exactCodeToken,
   query,
   overview,
+  addresses,
   accepts,
   markers: answerRequirements,
 };

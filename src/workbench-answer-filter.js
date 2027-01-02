@@ -26,6 +26,8 @@ const REASONS = {
   greeting_only: 'Einen vollständigen fachlichen Entwurf liefern, nicht nur Anrede und Gruß.',
   incomplete_letter:
     'Jeden verlangten Entwurf einschließlich Anrede, fachlichem Text und Gruß vollständig liefern.',
+  reversed_direction:
+    'Eine Nachricht des Gegenübers oder ihre Empfangsquittung nie als unsere Antwort, Bestätigung oder unseren Versand darstellen oder als Nachweis dafür anbieten.',
   temporal_inference:
     'Ein unveränderter Zustand seit einem Datum belegt keinen früheren Start. Nur ausdrücklich belegte Zeitverhältnisse als Tatsache nennen; sonst bedingt formulieren.',
 };
@@ -260,6 +262,13 @@ function filterAnswer(
         )
       )
         rules.push('unresolved_code');
+      // A letter paragraph shows no citation; its evidence mark only records provenance. It keeps
+      // the evidence it names that exists and is model text without any: the mark alone dropped
+      // whole reply drafts (gate G3 T4 after #453: paragraphs marked as evidence without ids).
+      if (field === 'draft' && !artifact) {
+        claim.evidenceIds = (claim.evidenceIds || []).filter((id) => ids.has(id));
+        claim.supported = claim.evidenceIds.length ? 'evidence' : 'model';
+      }
       const salutation =
         /Sehr geehrte[rn]?\s+(?!Damen\s+und\s+Herren)[^,\n]+/iu.exec(claim.text)?.[0] ||
         /Guten Tag\s+(?:Frau|Herr)\s+[^,\n]+/iu.exec(claim.text)?.[0];
@@ -294,19 +303,52 @@ function filterAnswer(
         claim.supported === 'evidence' &&
         claim.evidenceIds.length > 0 &&
         claim.evidenceIds.every((id) => ids.has(id));
+      // A letter paragraph read by meaning (workbench-restatement): whether it states something as
+      // done, who did it, and where it has it from. Without a verdict the strict rule applies.
+      const verdict =
+        field === 'draft' ? claim[require('./workbench-restatement').VERDICT] || null : null;
+      // A restated action that a cited case document or screen of this conversation records
+      // claims no execution of CET's own, whoever acted (gate G2 T4: the recorded receipt of the
+      // counterpart's message; G1 T8: the recorded rejection). Our own unrecorded actions stay
+      // forbidden. Same provenance test as the case-file rule of the letter-substance change.
+      const recorded =
+        verdict?.basis === 'record' &&
+        citesEvidence &&
+        claim.evidenceIds.some((id) => {
+          const hit = evidence.find((entry) => entry.evidenceId === id);
+          return hit?.retrievalSource === 'documents' && hit.metadata?.ownConversation === true;
+        });
+      // The recipient's own action, as their message or a record states it, restated back to
+      // them ("your message of …") is a reference, no claim of ours.
+      const recipientsOwn =
+        verdict?.statesDone === true && verdict.actor === 'recipient' && verdict.basis !== 'none';
+      // Our own side's action that neither a record carries nor the person reports in their own
+      // words (a pasted mail thread: "was confirmed in time") is no fact (gate G2 T4: the letter
+      // repeated the claim as a fact, because the quote stood in the person's messages).
+      const ownClaimOnly =
+        verdict?.actor === 'own' && verdict.basis !== 'person' && verdict.basis !== 'record';
       // An action the person reported in this conversation, quoted word for word from their own
       // messages, is their report and no claim of CET's own execution. A quote of a few letters
-      // ("ich habe") proves no report.
+      // ("ich habe") proves no report, nor does the quote of an earlier claim they pasted.
       const personReport =
+        !ownClaimOnly &&
         typeof claim.inputQuote === 'string' &&
         claim.inputQuote.trim().length >= MIN_REPORT_QUOTE &&
         [message, ...userFacts].some((fact) => String(fact || '').includes(claim.inputQuote));
+      if (verdict?.recipientOwnAsOurs) rules.push('reversed_direction');
+      // Our own side's done action counts even where the paragraph did not mark it as one.
+      const statesDone =
+        claim.completedAction || (verdict?.statesDone === true && verdict.actor === 'own');
       if (
-        claim.completedAction &&
+        statesDone &&
+        !verdict?.recipientOwnAsOurs &&
         !personReport &&
+        !recorded &&
+        !recipientsOwn &&
         !(field === 'draft' && claim.condition?.trim()) &&
         !(reportedOutput && citesEvidence) &&
         !(
+          !ownClaimOnly &&
           claim.supported === 'evidence' &&
           claim.evidenceIds.some((id) =>
             evidence.find((hit) => hit.evidenceId === id)?.value?.includes(claim.text)

@@ -245,6 +245,20 @@ function caseDocumentTexts(evidence = []) {
   return [...byFile].map(([source, parts]) => ({ source, content: parts.join('\n') }));
 }
 
+// The revisions after the answer see the case documents: one that names a restricted term of the
+// turn's outward text more often than the answer it revises would undo the disclosure review of
+// that text, so the answer stands unrevised (gate G3: a letter got a third party's name back).
+function keptDisclosure(answer, revised, situation, evidence, logger) {
+  if (!situation || revised === answer) return revised;
+  const disclosure = require('./workbench-disclosure-review');
+  const terms = disclosure.disclosureTerms(situation, { evidence });
+  const before = disclosure.mentionCount(answer, terms);
+  const after = disclosure.mentionCount(revised, terms);
+  if (after <= before) return revised;
+  logger?.info?.('Workbench answer revision kept out', { before, after });
+  return answer;
+}
+
 async function reviewTurnReply(
   reply,
   caseState,
@@ -262,6 +276,11 @@ async function reviewTurnReply(
     ordered = false,
     knowledge = false,
     deferred = null,
+    situation = null,
+    // Applied again to a text the review or the authority gate revised: a revision that restores
+    // an open task of the case must still pass the turn's own check (gate G2 T3: the review put
+    // back the step of sending the counterpart its own acknowledged message as proof).
+    recheck = null,
   } = {}
 ) {
   // A fallback is no answer to correct: a revision would turn it into an invented one (TWL).
@@ -318,12 +337,20 @@ async function reviewTurnReply(
         unbacked: gate.unbacked.map((row) => row.subject),
         revised: gate.revised,
       });
+    const rechecked =
+      recheck && (review.revised || gate.revised) && gate.reply !== reply.responseText
+        ? await recheck(gate.reply).catch((error) => {
+            logger?.warn?.(`Workbench answer recheck failed: ${error.message}`);
+            return gate.reply;
+          })
+        : gate.reply;
+    const revised = keptDisclosure(reply.responseText, rechecked, situation, evidence, logger);
     // The station's artefact and the value of clarification follow as their own sections; a
     // document draft stays as it is.
     // A file the turn does not know never stands as a source, whatever the review left.
     const checked = files.markUnknownFileNames(
-      gate.reply,
-      files.unknownFileNames(gate.reply, knownFiles)
+      revised,
+      files.unknownFileNames(revised, knownFiles)
     );
     require('./processing-record').recordStep({
       step: 'Herkunft zitierter Dateinamen',

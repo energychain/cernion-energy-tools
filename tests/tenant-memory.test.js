@@ -749,9 +749,9 @@ describe('tenant memory acceptance and lifecycle', () => {
       envelope: { userRequest: 'Plan', channel: 'api', conversationId: 'invalid' },
     });
     expect(capture.ids).toEqual([]);
-    // The turn carries case content (a named participant), so normal assignment opens a case.
+    // The turn carries case content (a named risk), so normal assignment opens a case.
     const base = llm.generateStructured.getMockImplementation();
-    const withParticipant = (value) => ({ ...value, participants: ['Projektteam'] });
+    const withParticipant = (value) => ({ ...value, risks: ['Termin des Projektteams gefährdet'] });
     llm.generateStructured.mockImplementation(async (schema, prompt) => {
       const input = JSON.parse(prompt);
       const value = await base(schema, prompt);
