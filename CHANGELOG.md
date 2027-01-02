@@ -9,8 +9,8 @@
   wirklich Offenem und ob eine Frist des Gegenübers verstrichen ist). Die Antwort nennt ihn als
   Ergebnis oder Einschätzung, ein Entwurf trägt ihn als Kernaussage und entschuldigt sich bei
   verstrichener Frist für die Verspätung.
-- Nach der Antwort prüft ein zweiter Aufruf nach Bedeutung, ob der Entwurf dem Schluss widerspricht;
-  ein widersprechender Entwurf wird einmal mit dem Grund neu geschrieben. Ein Entwurf, der den
+- Nach der Antwort prüft ein zweiter Aufruf nach Bedeutung, ob die Chatantwort oder der Entwurf dem
+  Schluss widerspricht; eine widersprechende Antwort wird einmal mit dem Grund neu geschrieben. Ein Entwurf, der den
   Schluss nur auslässt, bleibt stehen. Ohne Falldateien, bei Wissensfragen und Begrüßungen läuft
   keiner der Aufrufe.
 - Der Schluss liest auch die bisherigen Nachrichten der Person, in denen meist das Schreiben des
@@ -25,7 +25,9 @@
   Sie hatte eine aus den Dateien gezogene Feststellung als überbewertet eingestuft und in „muss
   im nächsten Prüfschritt untersucht werden“ umgeschrieben.
 - Auch eine Frage zum eigenen Fall dieses Gesprächs („Was bedeutet das für die Anfrage?“) bekommt
-  den Schluss, nicht nur ein Arbeitsauftrag; eine allgemeine Wissensfrage weiterhin nicht.
+  den Schluss, nicht nur ein Arbeitsauftrag, auch wenn sie als nächster Schritt verstanden wird;
+  eine allgemeine Wissensfrage weiterhin nicht. Ob die Frage nach dem Ergebnis fragt, entscheidet
+  der Aufruf selbst.
 - Ein Absatz in Brief oder Chat, der eine in den Falldateien dieses Gesprächs belegte Handlung
   wiedergibt (etwa die versandte Ablehnung, die er begründet), gilt nicht mehr als Behauptung
   eigener Ausführung. Vorher fiel er weg, im Brief mit jeder Variante, die ihn teilte, im Chat

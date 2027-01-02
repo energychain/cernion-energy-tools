@@ -55,7 +55,8 @@ describe('case finding (letter substance)', () => {
         caseView,
       })
     ).toBe(false);
-    expect(finding.findingWanted({ situation, caseView, nextStepOnly: true })).toBe(false);
+    // A next step about the case gets it too (gate G1 T7); the finding call decides whether it applies.
+    expect(finding.findingWanted({ situation, caseView, nextStepOnly: true })).toBe(true);
     expect(
       finding.findingWanted({
         situation: { conversationShape: 'orientation' },
@@ -207,6 +208,32 @@ describe('case finding (letter substance)', () => {
     await expect(
       finding.checkDraft({ draft }, { caseFinding, attempt: 1 }, { generate })
     ).resolves.toBeUndefined();
+  });
+
+  test('a chat answer contradicting the finding is written once more too', async () => {
+    const generate = jest.fn().mockResolvedValue({
+      contradicts: true,
+      missing: false,
+      reason: 'hält die Anfrage für berechtigt',
+    });
+    const interpretation = [{ text: 'Die Abmeldung ist plausibel und kann bestätigt werden.' }];
+    await expect(
+      finding.checkDraft({ interpretation, draft: [] }, { caseFinding, attempt: 0 }, { generate })
+    ).rejects.toMatchObject({ fallbackReason: 'draft_off_finding' });
+    const prompt = JSON.parse(generate.mock.calls[0][1]);
+    expect(prompt.answer).toEqual([interpretation[0].text]);
+    expect(prompt.draft).toEqual([]);
+  });
+
+  test('an unusable agreement output keeps the answer and is logged', async () => {
+    const logger = { warn: jest.fn() };
+    const generate = jest.fn().mockResolvedValue({ contradicts: 'ja' });
+    await expect(
+      finding.checkDraft({ draft }, { caseFinding, attempt: 0, logger }, { generate })
+    ).resolves.toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledWith('Workbench draft agreement unavailable', {
+      error: 'invalid_output',
+    });
   });
 
   test('a letter that only leaves the finding out, or passes, stands', async () => {
