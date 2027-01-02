@@ -2341,6 +2341,7 @@ async function runContentTurn(
             })
           : await budget.budgetAnswer(reply, {
               situation,
+              message: envelope.userRequest,
               tenantId: p.tenantId,
               logger: service.logger,
             });

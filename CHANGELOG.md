@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
+
+- Bittet die Person ausdrücklich um eine ausführliche oder vollständige Darstellung, gilt für die
+  Antwort der dreifache Umfang (540 statt 180 Wörter) statt des Schnitts bei „Mehr dazu auf
+  Nachfrage.“. Das liest der Kürzungsdurchgang aus der Bedeutung der Nachricht, nur bei Antworten
+  über der normalen Grenze; die Länge der Frage entscheidet nicht. Das Turn-Protokoll hält die
+  erkannte Tiefe fest.
+
 ## Unreleased — Kein Fall ohne Fallinhalt
 
 - Ein Turn ohne Fallinhalt legt keinen Fall mehr an: ohne Kennung, Datei, genannte Beteiligte,

@@ -145,6 +145,7 @@ function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
       ? {
           words: metadata.answerBudget.words,
           budget: metadata.answerBudget.budget,
+          depth: metadata.answerBudget.depth || 'normal',
           action: metadata.answerBudget.action,
           finalWords: metadata.answerBudget.finalWords,
         }
