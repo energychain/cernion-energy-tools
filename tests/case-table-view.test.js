@@ -152,9 +152,11 @@ describe('case documents with a table', () => {
     const carried = files.find((item) => item.source === 'Plan.csv');
     expect(rowsOf({ text: carried.content }).size).toBe(260);
     expect(files.some((item) => item.source === 'Risiken.md')).toBe(true);
-    // The review itself keeps its smaller selection.
+    // The review sees the case files too (a finding drawn from them is backed), within its own
+    // smaller budget; the completion steps above keep every row.
     const review = JSON.parse(llm.generateStructured.mock.calls[0][1]);
-    expect(review.evidence.some((item) => item.source === 'Plan.csv')).toBe(false);
+    const reviewed = review.evidence.find((item) => item.source === 'Plan.csv');
+    expect(reviewed.content.length).toBeLessThanOrEqual(6000);
   });
 
   test('a table that does not fit comes as overview with its digest, both uncut', async () => {

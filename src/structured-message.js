@@ -364,7 +364,11 @@ async function structuredTurn(service, ctx, p) {
     );
     answerMs += presented.answerMs || 0;
     answers.push(presented.responseText);
-    readings.push({ name: document.name, text: result.responseText });
+    readings.push({
+      name: document.name,
+      text: result.responseText,
+      addresses: adapter.implementation.addresses?.(record.structured) || [],
+    });
   }
   if (askPurpose)
     answers.push(

@@ -260,6 +260,13 @@ function filterAnswer(
         )
       )
         rules.push('unresolved_code');
+      // A letter paragraph shows no citation; its evidence mark only records provenance. It keeps
+      // the evidence it names that exists and is model text without any: the mark alone dropped
+      // whole reply drafts (gate G3 T4 after #453: paragraphs marked as evidence without ids).
+      if (field === 'draft' && !artifact) {
+        claim.evidenceIds = (claim.evidenceIds || []).filter((id) => ids.has(id));
+        claim.supported = claim.evidenceIds.length ? 'evidence' : 'model';
+      }
       const salutation =
         /Sehr geehrte[rn]?\s+(?!Damen\s+und\s+Herren)[^,\n]+/iu.exec(claim.text)?.[0] ||
         /Guten Tag\s+(?:Frau|Herr)\s+[^,\n]+/iu.exec(claim.text)?.[0];
@@ -297,6 +304,16 @@ function filterAnswer(
       // An action the person reported in this conversation, quoted word for word from their own
       // messages, is their report and no claim of CET's own execution. A quote of a few letters
       // ("ich habe") proves no report.
+      // A paragraph restating what the case files of this conversation record as done (a
+      // rejection sent, a message received) reports the case and claims no execution of CET's
+      // own: it states the finding of those files (gate G1 T8, G2 T4: every variant of the letter
+      // was dropped for the recorded rejection it explained, and the chat lost the finding).
+      const citesCaseFile =
+        citesEvidence &&
+        claim.evidenceIds.some((id) => {
+          const hit = evidence.find((entry) => entry.evidenceId === id);
+          return hit?.retrievalSource === 'documents' && hit.metadata?.ownConversation === true;
+        });
       const personReport =
         typeof claim.inputQuote === 'string' &&
         claim.inputQuote.trim().length >= MIN_REPORT_QUOTE &&
@@ -306,6 +323,7 @@ function filterAnswer(
         !personReport &&
         !(field === 'draft' && claim.condition?.trim()) &&
         !(reportedOutput && citesEvidence) &&
+        !citesCaseFile &&
         !(
           claim.supported === 'evidence' &&
           claim.evidenceIds.some((id) =>

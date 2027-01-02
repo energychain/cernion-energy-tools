@@ -12,6 +12,9 @@ const DEFAULTS = Object.freeze({
     // closure request of "the invoice is out, so the case is done" in 3 of 8 runs of the v1 UAT
     // case (2026-12-25); flash found it in 8 of 8, at about 5 s more per update.
     case_update: { model: 'gemini-3.5-flash', thinking: 'low' },
+    // In-turn: the finding the case files support for the current question, before the answer.
+    // flash-lite took another party's contract for the requester's (gate G1 T8, 2027-01-02).
+    case_finding: { model: 'gemini-3.5-flash', thinking: 'low' },
     // In-turn: pre-output check of the drafted answer against the case state.
     case_review: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
     // Background, after the turn: hypothesis lifecycle, source comparison, closure.

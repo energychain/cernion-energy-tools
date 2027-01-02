@@ -245,6 +245,34 @@ function caseDocumentTexts(evidence = []) {
   return [...byFile].map(([source, parts]) => ({ source, content: parts.join('\n') }));
 }
 
+// The revisions after the answer see the case documents: one that names a restricted term of the
+// turn's outward text more often than the answer it revises would undo the disclosure review of
+// that text, so the answer stands unrevised (gate G3: a letter got a third party's name back).
+function keptDisclosure(answer, revised, situation, evidence, logger) {
+  if (!situation || revised === answer) return revised;
+  const disclosure = require('./workbench-disclosure-review');
+  const terms = disclosure.disclosureTerms(situation, { evidence });
+  const before = disclosure.mentionCount(answer, terms);
+  const after = disclosure.mentionCount(revised, terms);
+  if (after <= before) return revised;
+  logger?.info?.('Workbench answer revision kept out', { before, after });
+  return answer;
+}
+
+// The sentences the finding of the case files wrote (the lead of the answer, the paragraphs of the
+// letter) stand as written: a revision that drops one of them undid the finding (gate G1 T7: the
+// review rewrote the lead as "noch genauer zu bewerten"), so the answer stands unrevised.
+function keptFinding(answer, revised, finding, logger) {
+  if (!finding || revised === answer) return revised;
+  const own = [finding.answerLead, ...(Array.isArray(finding.letter) ? finding.letter : [])]
+    .map((text) => String(text || '').trim())
+    .filter((text) => text && answer.includes(text));
+  const dropped = own.filter((text) => !revised.includes(text)).length;
+  if (!dropped) return revised;
+  logger?.info?.('Workbench answer revision kept out', { finding: dropped });
+  return answer;
+}
+
 async function reviewTurnReply(
   reply,
   caseState,
@@ -262,6 +290,7 @@ async function reviewTurnReply(
     ordered = false,
     knowledge = false,
     deferred = null,
+    situation = null,
   } = {}
 ) {
   // A fallback is no answer to correct: a revision would turn it into an invented one (TWL).
@@ -290,6 +319,8 @@ async function reviewTurnReply(
       assignments,
       logger,
       orderedOutput: ordered,
+      // The finding the answer stated from the case files (letter substance, gate G1 T7).
+      caseFinding: reply[require('./workbench-case-finding').CASE_FINDING] || null,
       // The previous answer, so a correction turn does not blame the person's material for it.
       previousAnswer: typeof previousAnswer === 'string' ? previousAnswer : '',
       personMessages: [
@@ -307,6 +338,7 @@ async function reviewTurnReply(
     const gate = await authorityGate(review.reply, caseState, {
       tenantId,
       turnEvidence,
+      caseDocuments,
       outbound,
       message,
     }).catch((error) => {
@@ -318,12 +350,18 @@ async function reviewTurnReply(
         unbacked: gate.unbacked.map((row) => row.subject),
         revised: gate.revised,
       });
+    const revised = keptFinding(
+      reply.responseText,
+      keptDisclosure(reply.responseText, gate.reply, situation, evidence, logger),
+      reply[require('./workbench-case-finding').CASE_FINDING],
+      logger
+    );
     // The station's artefact and the value of clarification follow as their own sections; a
     // document draft stays as it is.
     // A file the turn does not know never stands as a source, whatever the review left.
     const checked = files.markUnknownFileNames(
-      gate.reply,
-      files.unknownFileNames(gate.reply, knownFiles)
+      revised,
+      files.unknownFileNames(revised, knownFiles)
     );
     require('./processing-record').recordStep({
       step: 'Herkunft zitierter Dateinamen',

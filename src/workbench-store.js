@@ -27,6 +27,9 @@ function identityId(client, externalOrgId, externalUserId) {
 function tenantMappingId(client, externalOrgId) {
   return key('tenant', client, externalOrgId);
 }
+function ownOrganisationId(tenantId) {
+  return key('own-organisation', tenantId);
+}
 function deliveryId(tenantId, clientId) {
   return key('delivery', tenantId, clientId);
 }
@@ -299,6 +302,41 @@ class WorkbenchStore {
     });
     const saved = await this.identityDb.put(doc);
     return { ...doc, _rev: saved.rev };
+  }
+
+  // The tenant's own organisation: its own identifiers and the names configured with them. The
+  // disclosure review never restricts these parties; without an entry only the recipient is exempt.
+  async saveOwnOrganisation({ tenantId, identifiers, names, changedBy }) {
+    const _id = ownOrganisationId(tenantId);
+    let existing = null;
+    try {
+      existing = await this.identityDb.get(_id);
+    } catch (e) {
+      if (e.status !== 404) throw e;
+    }
+    const doc = {
+      ...existing,
+      _id,
+      type: 'workbench_own_organisation',
+      tenantId,
+      identifiers,
+      names,
+      changedBy: changedBy || null,
+      createdAt: existing?.createdAt || now(),
+      updatedAt: now(),
+    };
+    const saved = await this.identityDb.put(doc);
+    return { ...doc, _rev: saved.rev };
+  }
+
+  async getOwnOrganisation(tenantId) {
+    try {
+      const doc = await this.identityDb.get(ownOrganisationId(tenantId));
+      return { identifiers: doc.identifiers || [], names: doc.names || [] };
+    } catch (e) {
+      if (e.status === 404) return null;
+      throw e;
+    }
   }
 
   async getTenantMapping(input, { optional = false } = {}) {

@@ -264,6 +264,8 @@ describe('structured messages in tenant dataset catalog', () => {
     expect(turn.readings[0].text).toContain('(BGM E02)');
     expect(turn.readings[0].text).toContain('(STS ZT5)');
     expect(turn.readings[0].text).toContain('10000000009 (LOC Z16)');
+    // Who the message is addressed from and to, for the case's own organisation (gate G3 T4).
+    expect(turn.readings[0].addresses).toEqual([{ from: '9900000000011', to: '9900000000012' }]);
     const [filed, other] = require('../src/structured-message').withReadings(
       [upload, { name: 'other.csv', text: 'a;b' }],
       turn.readings

@@ -406,6 +406,52 @@ describe('pre-output answer review', () => {
     });
     expect(unknown).toMatchObject({ reply: draft, issues: [], revised: false });
   });
+
+  // Gate G1 T7: a finding drawn from a case file and a rule became an open question, because the
+  // review saw neither the file nor the rule. The files reach the review as observed sources.
+  test('the case files reach the review as observed sources, once each and within a budget', async () => {
+    const llm = llmReturning({ issues: [], revisedReply: '' });
+    await reviewAnswer(draft, state, {
+      llm,
+      turnEvidence: [{ source: 'Method A', content: 'A step needs an assignment.' }],
+      caseDocuments: [
+        { source: 'Method A', content: 'repeated' },
+        { source: 'list.csv', content: 'item;owner\nX-1;B' },
+        { source: 'empty.txt', content: '   ' },
+        ...Array.from({ length: 10 }, (_, index) => ({
+          source: `file-${index}.txt`,
+          content: 'x'.repeat(5000),
+        })),
+      ],
+    });
+    const { evidence } = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+    const files = evidence.filter((item) => item.id.startsWith('d'));
+    expect(files[0]).toEqual({
+      id: 'd1',
+      kind: 'source_observed',
+      source: 'list.csv',
+      content: 'item;owner X-1;B',
+    });
+    expect(files.map((item) => item.source)).not.toContain('Method A');
+    expect(files.map((item) => item.source)).not.toContain('empty.txt');
+    expect(files.length).toBeLessThanOrEqual(6);
+    expect(files.reduce((sum, item) => sum + item.content.length, 0)).toBeLessThanOrEqual(24000);
+  });
+
+  test('the review keeps a backed finding, labels an unsourced rule and still corrects own actions', async () => {
+    const llm = llmReturning({ issues: [], revisedReply: '' });
+    await reviewAnswer(draft, state, { llm });
+    const { instruction } = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+    const rule = instruction.slice(instruction.indexOf('Befund aus belegten Tatsachen'));
+    // Backed facts plus a rule from a source: the finding stays a fact.
+    expect(rule).toContain('bleibt als Tatsache stehen');
+    // Backed facts, rule in no source: an assessment, never an open question.
+    expect(rule).toContain('als Einschätzung gekennzeichnet');
+    expect(rule).toContain('nie zu einer offenen Frage');
+    // A carrying fact in no source keeps the usual correction; own actions stay claimed_execution.
+    expect(rule).toContain('gilt die übliche Korrektur');
+    expect(rule).toContain('bleiben claimed_execution');
+  });
 });
 
 test('case-state calls send the provider schema grammar', async () => {
@@ -1242,6 +1288,31 @@ describe('authority gate (DEV-UAT-003)', () => {
       ],
       'Als Option könnte eine Steuerungsrunde freigeben.\n\nDu leitest die Netzwirtschaft.\n\nAls Option eine Koordination.'
     );
+    expect((await authorityGate(reply, state, { llm: without })).unbacked).toHaveLength(1);
+  });
+
+  // Gate G1 T7 on #458: a status read from a case file was taken for unbacked and rewritten into
+  // "Der Stand dazu ist noch offen"; the gate sees the case's files as the review does.
+  test('a case file backs a statement in the authority gate', async () => {
+    const file = {
+      source: 'Bestandsliste.xlsx',
+      content: 'Marktlokation DEMO-MALO-1: ab 01.10.2026 kein Vertrag von Lieferant A.',
+    };
+    const statement = {
+      excerpt: 'Du leitest die Netzwirtschaft.',
+      subject: 'status',
+      presentedAs: 'existing',
+      backing: 'd1',
+    };
+    const client = llm([statement], 'x');
+    const result = await authorityGate(reply, state, { llm: client, caseDocuments: [file] });
+    expect(result).toMatchObject({ unbacked: [], revised: false, reply });
+    const asked = JSON.parse(client.generateStructured.mock.calls[0][1]);
+    expect(asked.evidence).toContainEqual(
+      expect.objectContaining({ id: 'd1', source: file.source, content: file.content })
+    );
+    // Without the file the same id backs nothing.
+    const without = llm([statement], 'Als Option leitest du die Netzwirtschaft.');
     expect((await authorityGate(reply, state, { llm: without })).unbacked).toHaveLength(1);
   });
 
@@ -2433,5 +2504,172 @@ describe('material the person only mentions is not quoted as read (practice test
     expect(review.reply).not.toContain('Laut der abgelegten Akte');
     const prompt = JSON.parse(llm.generateStructured.mock.calls[0][1]);
     expect(String(prompt.instruction)).toContain('mentioned_as_read');
+  });
+});
+
+describe('case disclosure parties (gate G1 T6, G3 T4)', () => {
+  const { createCaseState, keepDisclosure, withCaseDisclosure } = require('../src/case-state');
+
+  test('a named external recipient is kept with its restricted parties, never itself restricted', () => {
+    let state = keepDisclosure(createCaseState(), {
+      disclosure: {
+        external: true,
+        recipient: 'Lieferant A',
+        restricted: ['Lieferant B', 'Lieferant A'],
+      },
+    });
+    expect(state.disclosure).toMatchObject({
+      recipient: 'Lieferant A',
+      restricted: ['Lieferant B'],
+    });
+    // A later turn without a reading of the recipient keeps the case's parties and adds new ones.
+    state = keepDisclosure(state, {
+      disclosure: { external: false, recipient: '', restricted: ['System X'] },
+    });
+    expect(state.disclosure.recipient).toBe('Lieferant A');
+    expect(state.disclosure.restricted).toEqual(['Lieferant B', 'System X']);
+    expect(withCaseDisclosure({ outputKind: 'analysis' }, state).caseDisclosure).toEqual({
+      recipient: 'Lieferant A',
+      restricted: ['Lieferant B', 'System X'],
+      named: ['Lieferant B', 'System X'],
+      parties: [],
+      own: { identifiers: [], names: [] },
+      periods: [],
+    });
+  });
+
+  // Gate G3 T4: a third party known only from a case document reached the reply, because no
+  // turn listed it as restricted.
+  test('a party read from a case document before any recipient is restricted in a later reply', () => {
+    let state = keepDisclosure(createCaseState(), {
+      participants: ['Lieferant A', 'Lieferant C', 'Eigene Organisation'],
+    });
+    expect(state.disclosure).toMatchObject({
+      recipient: '',
+      parties: ['Lieferant A', 'Lieferant C', 'Eigene Organisation'],
+    });
+    state = keepDisclosure(state, {
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: [] },
+    });
+    // Without own identifiers only the recipient is exempt.
+    expect(withCaseDisclosure({}, state).caseDisclosure.restricted).toEqual([
+      'Lieferant C',
+      'Eigene Organisation',
+    ]);
+  });
+
+  test("the tenant's own organisation is exempt by its identifier or configured name", () => {
+    const state = keepDisclosure(
+      keepDisclosure(createCaseState(), {
+        participants: ['Lieferant C', 'Eigene Organisation', 'Netzstelle 9900000000003'],
+      }),
+      { disclosure: { external: true, recipient: 'Lieferant A' } }
+    );
+    const own = { identifiers: ['9900000000003'], names: ['Eigene Organisation'] };
+    expect(withCaseDisclosure({}, state, own).caseDisclosure).toMatchObject({
+      restricted: ['Lieferant C'],
+      own: {
+        identifiers: ['9900000000003'],
+        names: ['Eigene Organisation', 'Netzstelle 9900000000003'],
+      },
+    });
+  });
+
+  // Gate G3 T4 without a configured own organisation: the common addressee of the case's
+  // structured messages is the tenant's own; its name without the identifier is own too.
+  test('without configuration the common addressee of the case messages is the own organisation', () => {
+    const { addressedOwn } = require('../src/case-state');
+    let state = keepDisclosure(
+      createCaseState(),
+      {
+        participants: [
+          'Lieferant C (9900000000010)',
+          'Eigene Organisation (9900000000003)',
+          'Eigene Organisation',
+        ],
+      },
+      {
+        addresses: [
+          { from: '9900000000010', to: '9900000000003' },
+          { from: '9900000000027', to: '9900000000003' },
+        ],
+      }
+    );
+    state = keepDisclosure(state, {
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: [] },
+    });
+    expect(state.disclosure.addresses).toHaveLength(2);
+    expect(withCaseDisclosure({}, state).caseDisclosure).toMatchObject({
+      restricted: ['Lieferant C (9900000000010)'],
+      own: {
+        identifiers: ['9900000000003'],
+        names: ['Eigene Organisation (9900000000003)', 'Eigene Organisation'],
+      },
+    });
+    // A configured entry wins over the addressee read from the messages.
+    const configured = { identifiers: ['9900000000010'], names: [] };
+    expect(withCaseDisclosure({}, state, configured).caseDisclosure.restricted).toEqual([
+      'Eigene Organisation (9900000000003)',
+      'Eigene Organisation',
+    ]);
+    // A single message received: its recipient; no common addressee or two: none.
+    expect(addressedOwn([{ from: 'A1', to: 'B1' }])).toEqual(['B1']);
+    expect(
+      addressedOwn([
+        { from: 'A1', to: 'B1' },
+        { from: 'C1', to: 'D1' },
+      ])
+    ).toEqual([]);
+    expect(
+      addressedOwn([
+        { from: 'A1', to: 'B1' },
+        { from: 'B1', to: 'A1' },
+      ])
+    ).toEqual([]);
+    expect(addressedOwn([])).toEqual([]);
+  });
+
+  test("the recipient's own names, its full legal name included, are never restricted", () => {
+    const { sameAddressee } = require('../src/case-state');
+    const state = keepDisclosure(
+      keepDisclosure(createCaseState(), {
+        participants: ['Lieferant A GmbH', 'Lieferant C'],
+      }),
+      {
+        disclosure: {
+          external: true,
+          recipient: 'Lieferant A',
+          restricted: ['Lieferant A GmbH', 'Lieferant C'],
+        },
+      }
+    );
+    expect(withCaseDisclosure({}, state).caseDisclosure.restricted).toEqual(['Lieferant C']);
+    expect(sameAddressee('Lieferant A GmbH', 'Lieferant A')).toBe(true);
+    expect(sameAddressee('lieferant a', 'Lieferant A')).toBe(true);
+    // A short recipient name is contained in no other name.
+    expect(sameAddressee('Nordnetz GmbH', 'Nord')).toBe(false);
+    expect(sameAddressee('Lieferant C', 'Lieferant A')).toBe(false);
+  });
+
+  // A reading that misses a party in a later turn: the parties of earlier turns stay restricted.
+  test('a party read in an earlier turn stays restricted when a later reading misses it', () => {
+    let state = keepDisclosure(createCaseState(), { participants: ['Lieferant C'] });
+    state = keepDisclosure(state, {
+      participants: [],
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: [] },
+    });
+    state = keepDisclosure(state, { participants: ['Lieferant A'] });
+    expect(withCaseDisclosure({ participants: [] }, state).caseDisclosure.restricted).toEqual([
+      'Lieferant C',
+    ]);
+  });
+
+  test('without any recipient the case and the situation stay unchanged', () => {
+    const state = createCaseState();
+    expect(keepDisclosure(state, { disclosure: { external: false, restricted: ['X'] } })).toBe(
+      state
+    );
+    const situation = { outputKind: 'analysis' };
+    expect(withCaseDisclosure(situation, state)).toBe(situation);
   });
 });
