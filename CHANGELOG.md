@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Beteiligte aus Falldokumenten werden aus ihrer Struktur gelesen
+
+- Nannte das Verständnis eine Stelle aus einem Falldokument nicht, etwa einen Lieferanten, der nur
+  in einem Vertragsregister stand, blieb sie auch für die Offenlegungsprüfung unbekannt. Die
+  Dokumente eines Turns werden jetzt zusätzlich aus ihrer Struktur gelesen: Eine Zelle mit einer
+  13-stelligen Kennung („Name (Kennung)“, oder Kennung und Name in derselben Zeile) nennt eine Stelle.
+  Eine Tabellenspalte, die mindestens eine schon bekannte Stelle enthält (aus den Kennungen, der
+  Empfänger oder die eigene Organisation), nennt in jedem Wert eine Stelle; bei „Nummer – Name“ zählt
+  der Name. Überschriften und Wortlisten spielen keine Rolle.
+- Diese Stellen gelten in einer späteren Antwort als nicht zu nennen, außer dem Empfänger und der
+  eigenen Organisation. Namen, die ein Dokument mit einer eigenen Kennung zeigt, gelten als eigene,
+  auch wenn keine eigene Organisation festgelegt ist.
+
 ## Unreleased — Antwort an einen Empfänger: Beteiligte aus Falldokumenten bleiben draußen
 
 - Eine dritte Stelle, die nur in einem Falldokument vorkam, konnte in einem Antwortbrief stehen

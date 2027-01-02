@@ -4287,7 +4287,11 @@ function correctEnvelope(
 // parties every turn's structured reading named (a case document's reading included) are kept
 // too, before any recipient is known: a reply later in the case must not name them either.
 const DISCLOSURE_PARTIES = 20;
-function keepDisclosure(state, situation, { addresses: seen = [] } = {}) {
+function keepDisclosure(
+  state,
+  situation,
+  { addresses: seen = [], names = [], ownNames = [] } = {}
+) {
   if (!state) return state;
   const previous = state.disclosure || null;
   const named = situation?.disclosure || {};
@@ -4304,7 +4308,7 @@ function keepDisclosure(state, situation, { addresses: seen = [] } = {}) {
       )
     : [];
   const parties = [
-    ...new Set([...clean(previous?.parties), ...clean(situation?.participants)]),
+    ...new Set([...clean(previous?.parties), ...clean(situation?.participants), ...clean(names)]),
   ].slice(-DISCLOSURE_PARTIES);
   const addresses = [...list(previous?.addresses), ...list(seen)]
     .map((address) => ({ from: text(address?.from), to: text(address?.to) }))
@@ -4314,17 +4318,22 @@ function keepDisclosure(state, situation, { addresses: seen = [] } = {}) {
         all.findIndex((other) => other.from === address.from && other.to === address.to) === index
     )
     .slice(-DISCLOSURE_PARTIES);
+  // The names the case documents show carrying an own identifier (see case-document-names.js).
+  const own = [...new Set([...clean(previous?.ownNames), ...clean(ownNames)])].slice(
+    -DISCLOSURE_PARTIES
+  );
   if (
     (previous?.recipient || '') === recipient &&
     restricted.length === list(previous?.restricted).length &&
     parties.length === list(previous?.parties).length &&
-    addresses.length === list(previous?.addresses).length
+    addresses.length === list(previous?.addresses).length &&
+    own.length === list(previous?.ownNames).length
   )
     return state;
   if (!recipient && !parties.length && !addresses.length) return state;
   return {
     ...state,
-    disclosure: { recipient, restricted, parties, addresses, turn: state.turn },
+    disclosure: { recipient, restricted, parties, addresses, ownNames: own, turn: state.turn },
   };
 }
 
@@ -4377,7 +4386,11 @@ function withCaseDisclosure(situation, state, own = null) {
   const recipient = kept.recipient;
   const configured = list(own?.identifiers).length > 0;
   const identifiers = configured ? list(own.identifiers) : addressedOwn(kept.addresses);
-  const byId = { identifiers, names: configured ? list(own?.names) : [] };
+  // Names the case documents showed with an own identifier are own as well.
+  const byId = {
+    identifiers,
+    names: [...(configured ? list(own?.names) : []), ...list(kept.ownNames)],
+  };
   const parties = list(kept.parties);
   const ownValues = parties.filter((value) => ownParticipant(value, byId));
   const names = [

@@ -578,6 +578,42 @@ async function startedSystemMap(systemMapJob, companionJob) {
   return require('./workbench-system-map').withStartedFlows(map, (await companionJob).started);
 }
 
+// The organisations the documents of this turn name (src/case-document-names.js), with the
+// recipient and the own organisation known so far; an unreadable own entry reads as none.
+async function readCaseDocumentNames(service, p, envelope, caseState, situation) {
+  const documents = [
+    ...(envelope.documents || []),
+    ...(envelope.caseTableFiles || envelope.attachedTables || []),
+  ].filter((doc, index, all) => all.findIndex((other) => other?.text === doc?.text) === index);
+  if (!documents.length) return { names: [], ownNames: [] };
+  const caseStateModule = require('./case-state');
+  const configured = await Promise.resolve(service.store.getOwnOrganisation?.(p.tenantId)).catch(
+    () => null
+  );
+  const addresses = [
+    ...(caseState?.disclosure?.addresses || []),
+    ...(envelope.messageAddresses || []),
+  ];
+  const own = configured?.identifiers?.length
+    ? configured
+    : { identifiers: caseStateModule.addressedOwn(addresses), names: [] };
+  const recipient =
+    (situation?.disclosure?.external && situation.disclosure.recipient) ||
+    caseState?.disclosure?.recipient ||
+    '';
+  try {
+    return require('./case-document-names').readDocumentNames(documents, {
+      recipient,
+      own,
+      identifiers: addresses.flatMap((address) => [address?.from, address?.to]).filter(Boolean),
+    });
+  } catch (error) {
+    // A document that cannot be read this way adds no names; the turn goes on as before.
+    service.logger.warn('Workbench case document names unreadable', { error: error.message });
+    return { names: [], ownNames: [] };
+  }
+}
+
 async function runContentTurn(
   service,
   ctx,
@@ -2147,8 +2183,13 @@ async function runContentTurn(
   caseState = gapReport.caseState;
   // The case keeps its external recipient and the parties a reply must not name; the disclosure
   // review of the answer reads them in every later turn of the case (gate G1 T6, G3 T4).
+  // The organisations the turn's documents name are read from their structure too: the review of a
+  // later reply restricts them even when the understanding missed one (gate G3 T4).
+  const documentNames = await readCaseDocumentNames(service, p, envelope, caseState, situation);
   caseState = require('./case-state').keepDisclosure(caseState, situation, {
     addresses: envelope.messageAddresses,
+    names: documentNames.names,
+    ownNames: documentNames.ownNames,
   });
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
   retrieval.evidence = [
