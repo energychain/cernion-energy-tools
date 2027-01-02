@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Die Antwortprüfung lässt einen belegten Befund als Tatsache stehen
+
+- Die Prüfung der Fallantwort machte aus einem Befund, der aus den Falldateien und einer Regel
+  folgt (etwa „die Ablehnung ist zu Recht erfolgt, weil die Zuordnung fehlt“), eine offene Frage
+  („ob die Ablehnung zu Recht erfolgt ist, ist noch zu prüfen“). Sie sah die Falldateien nicht,
+  und ihre Anweisung kannte keinen belegten Befund.
+- Die Falldateien gehen jetzt als beobachtete Quellen in die Prüfung (in einem eigenen Budget,
+  eine Datei nur einmal). Folgt ein Befund aus belegten Tatsachen und einer Regel aus einer Quelle
+  (etwa einer Arbeitsmethode oder einem Skill), bleibt er als Tatsache stehen. Steht die Regel in
+  keiner Quelle, wird er als Einschätzung gekennzeichnet, nie zur offenen Frage.
+- Unverändert korrigiert werden: eine tragende Tatsache, die in keiner Grundlage steht, und
+  eigene Handlungen (Versand, Termin, Systemänderung) ohne Werkzeugergebnis.
+
 ## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
 
 - Bittet die Person ausdrücklich um eine ausführliche oder vollständige Darstellung, gilt für die
