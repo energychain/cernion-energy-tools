@@ -7375,6 +7375,427 @@
         ]
       }
     },
+    "/api/companion/vault/status": {
+      "get": {
+        "operationId": "companion-vault_status",
+        "summary": "Whether the companion vault can store and release credentials",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "enabled=false with a reason (key_missing, key_too_short) when the vault key is not configured; profiles stay readable then, nothing secret is stored or released."
+      }
+    },
+    "/api/companion/vault/profiles": {
+      "get": {
+        "operationId": "companion-vault_listProfiles",
+        "summary": "The tenant's connection profiles, with whether the caller's own credentials are set",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every person sees id, name and \"set / not set\" for their own credentials; tenant administrators also see the connection details. Credentials are never shown."
+      },
+      "post": {
+        "operationId": "companion-vault_createProfile",
+        "summary": "Create a connection profile (tenant administrator)",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "hostname": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "integer"
+                  },
+                  "remoteApp": {
+                    "type": "string"
+                  },
+                  "remoteAppDir": {
+                    "type": "string"
+                  },
+                  "remoteAppArgs": {
+                    "type": "string"
+                  },
+                  "domain": {
+                    "type": "string"
+                  },
+                  "loadBalanceInfo": {
+                    "type": "string"
+                  },
+                  "connectionKey": {
+                    "type": "string"
+                  },
+                  "gateway": {
+                    "type": "object",
+                    "properties": {
+                      "hostname": {
+                        "type": "string"
+                      },
+                      "port": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/vault/profiles/:id": {
+      "patch": {
+        "operationId": "companion-vault_updateProfile",
+        "summary": "Change a connection profile (tenant administrator)",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "hostname": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "integer"
+                  },
+                  "remoteApp": {
+                    "type": "string"
+                  },
+                  "remoteAppDir": {
+                    "type": "string"
+                  },
+                  "remoteAppArgs": {
+                    "type": "string"
+                  },
+                  "domain": {
+                    "type": "string"
+                  },
+                  "loadBalanceInfo": {
+                    "type": "string"
+                  },
+                  "connectionKey": {
+                    "type": "string"
+                  },
+                  "gateway": {
+                    "type": "object",
+                    "properties": {
+                      "hostname": {
+                        "type": "string"
+                      },
+                      "port": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "companion-vault_deleteProfile",
+        "summary": "Delete a connection profile with every person's credentials for it (tenant administrator)",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/vault/profiles/:id/credentials": {
+      "put": {
+        "operationId": "companion-vault_setCredentials",
+        "summary": "Store the caller's own credentials for a profile, sealed",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Only the person themselves can store, change or delete their credentials; the response says \"set\", never the values. Needs the vault key (503 VAULT_DISABLED otherwise).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "username",
+                  "password"
+                ],
+                "properties": {
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "domain": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "companion-vault_deleteCredentials",
+        "summary": "Delete the caller's own credentials for a profile",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/companion/vault/sessions": {
+      "post": {
+        "operationId": "companion-vault_issueSession",
+        "summary": "A one-time code for a companion session on one of the caller's cases and a profile",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "The code is shown once and works once, within five minutes; only its hash is stored. The companion server redeems it (POST /sessions/redeem). At most five open codes per person.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "profileId",
+                  "caseId"
+                ],
+                "properties": {
+                  "profileId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "caseId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/vault/sessions/redeem": {
+      "post": {
+        "operationId": "companion-vault_redeemSession",
+        "summary": "Redeem a session code: the companion server gets the connection and the person's credentials",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Only for the companion server: a token with scope companion-vault and a service user id (svc:…) of the code's tenant. The code works once; a second redemption, an expired code, another tenant or another caller is refused (403/404/410) and audited. Server to server only: the response carries the credentials (null when the person has not stored any).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/companion/vault/audit": {
+      "get": {
+        "operationId": "companion-vault_listAudit",
+        "summary": "The vault's audit entries of the tenant (tenant administrator), newest first",
+        "tags": [
+          "Companion Vault"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "description": "Who stored, changed, deleted, issued, redeemed or was refused, when, for which profile and case. Never a secret."
+      }
+    },
     "/api/companion/screen/analyze": {
       "post": {
         "operationId": "companion_analyze",
