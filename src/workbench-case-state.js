@@ -137,6 +137,29 @@ function turnEvidence(envelope = {}, retrieval = {}) {
   return [...documents, ...sources];
 }
 
+// What the update did to the diagnosis status (checks) of the case: how many there are, how many
+// entered or changed in this turn, and how many ok/failed attempts stayed open for lack of
+// evidence. Counts only, for the log; null when the case has no checks and none was refused.
+function checkProgress(previous, next) {
+  const checks = Array.isArray(next?.checks) ? next.checks : [];
+  const known = new Set((previous?.checks || []).map((item) => item.id));
+  const turn = next?.turn;
+  const refused = (next?.violations || []).filter(
+    (row) => row.rule === 'check_without_evidence' && row.turn === turn
+  ).length;
+  if (!checks.length && !refused) return null;
+  return {
+    checks: checks.length,
+    added: checks.filter((item) => !known.has(item.id)).length,
+    changed: checks.filter(
+      (item) =>
+        known.has(item.id) &&
+        (item.history || []).some((row) => row.turn === turn && row.from !== null)
+    ).length,
+    refused,
+  };
+}
+
 async function updateTurnCaseState({
   previous,
   envelope,
@@ -155,7 +178,7 @@ async function updateTurnCaseState({
       documents: envelope?.documents,
     });
   try {
-    return withInputs(
+    const next = withInputs(
       await updateCaseState(
         previous || null,
         {
@@ -172,6 +195,9 @@ async function updateTurnCaseState({
         { tenantId, actorId }
       )
     );
+    const progress = checkProgress(previous, next);
+    if (progress) logger?.info?.('Workbench case checks', progress);
+    return next;
   } catch (error) {
     logger?.warn?.(`Workbench case state update failed: ${error.message}`);
     return previous || null;
@@ -399,5 +425,6 @@ module.exports = {
   scheduleCompletion,
   turnEvidence,
   updateTurnCaseState,
+  checkProgress,
   withAddendum,
 };
