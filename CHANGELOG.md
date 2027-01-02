@@ -41,7 +41,8 @@
 - Geprüft werden nur noch Titel, Entwurfsabsätze und Variantenbedingungen, dazu Sätze an die Person
   nur, wenn sie wörtlich eine nicht zu nennende Stelle oder Beginn oder Ende eines ihr zugeordneten
   Zeitraums nennen. Ein Ersatz darf nicht wesentlich länger als sein Absatz sein. Die Prüfung läuft
-  mit minimaler Denkstufe.
+  mit minimaler Denkstufe und liest jede Fallquelle gekürzt wie die Nachbesserung; das Protokoll
+  nennt die Größe ihrer Eingabe.
 - Eine Antwort, die der Fall dem Gegenüber schuldet (Schreiben als Arbeitsergebnis, niemand
   anwesend), bekommt ihren Entwurf unabhängig davon, als welche Gesprächsform der Turn gelesen
   wurde. Das Protokoll „Workbench draft decision“ nennt die Lesungen hinter der Entscheidung.

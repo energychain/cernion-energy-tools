@@ -515,17 +515,25 @@ async function reviewDisclosure(parsed, situation, options) {
       ? item.audience === 'external'
       : item.audience !== 'internal';
   const { llmOptions, toFacadeSchema, answerProviderSchema } = require('./workbench-understanding');
+  // The case material as the repair reads it: each source clipped, so a case with long documents
+  // does not make the review slow (gate parity run: reviews of 15-20 s over the full documents).
+  const reviewEvidence = (options.evidence || []).map((hit) => ({
+    ...hit,
+    value: String(hit.value || '').slice(0, 2000),
+  }));
   const safe = opaqueContext({
     recipient,
     restricted,
     context: situation,
-    evidence: options.evidence || [],
+    evidence: reviewEvidence,
     paragraphs: records.map(({ claim, ...record }, index) => ({
       index,
       text: claim.text,
       ...record,
     })),
   });
+  // The size of the review's input, for the log (review time grows with it).
+  const inputChars = JSON.stringify(safe.value).length;
   // ONE repair call per letter for every paragraph the literal boundary hits; a failed or invalid
   // repair leaves each to the neutral fallback.
   const repairHits = async (paragraphs, { repairInstruction } = {}) => {
@@ -536,10 +544,7 @@ async function reviewDisclosure(parsed, situation, options) {
         coreWords: [...core],
         periods,
         context: situation,
-        evidence: (options.evidence || []).map((hit) => ({
-          ...hit,
-          value: String(hit.value || '').slice(0, 2000),
-        })),
+        evidence: reviewEvidence,
         paragraphs,
       });
       const out = restoreContext(
@@ -669,6 +674,7 @@ async function reviewDisclosure(parsed, situation, options) {
       hits: boundary.hits,
       budgetMs: Math.max(0, budgetMs),
       reviewMs: Math.round(performance.now() - reviewStarted),
+      inputChars,
     });
   }
   // A further letter or variant the boundary replaced is dropped when kept text of the draft
@@ -695,6 +701,7 @@ async function reviewDisclosure(parsed, situation, options) {
     instructions: records.filter((record) => record.role === 'instruction').length,
     reviewMs: Math.round(performance.now() - reviewStarted),
     budgetMs: Math.max(0, budgetMs),
+    inputChars,
     reviewTimeout,
   });
   for (const item of review.paragraphs)

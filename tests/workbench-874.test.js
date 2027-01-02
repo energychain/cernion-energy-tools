@@ -3285,4 +3285,27 @@ describe('the disclosure review within the answer budget', () => {
     );
     expect(parsed.draft[1].text).toBe('Ihre Abmeldung konnte nicht bestätigt werden.');
   });
+
+  test('the review reads each case source clipped', async () => {
+    const parsed = letter();
+    llm.generateStructured.mockResolvedValueOnce(safeReview(3)).mockResolvedValueOnce({
+      paragraphs: [
+        { index: 1, text: 'Ihre Abmeldung konnte nicht bestätigt werden.', drop: false },
+      ],
+    });
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), {
+      tenantId: fixture.tenantId,
+      logger,
+      evidence: [
+        { evidenceId: 'e1', source: 'case-document', value: 'Zeile ohne Belang. '.repeat(600) },
+      ],
+    });
+    const asked = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+    expect(asked.evidence[0].value.length).toBeLessThanOrEqual(2000);
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({ inputChars: expect.any(Number) })
+    );
+  });
 });
