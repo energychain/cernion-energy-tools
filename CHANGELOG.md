@@ -6,6 +6,10 @@
   den Turn teils als Live-Gesprächshilfe: Es kam kein Entwurf, sondern ein kurzer Satz („Teile … mit,
   dass …“) oder eine Rückfrage. Live-Gesprächshilfe setzt jetzt ein anwesendes Gegenüber voraus; liest
   dasselbe Verständnis die Arbeit als Schriftverkehr, ist der Turn die fällige Antwort mit Entwurf.
+- Schuldet der Fall einem Gegenüber eine Antwort (der Fall kennt die Empfängerin), bekommt das
+  Verständnis das als gegebenen Fakt des Falls. Fragt der Turn dem Sinn nach, was die Person antworten
+  oder zurückschreiben soll, ist er die geschuldete Antwort mit Entwurf, auch wenn das Verständnis ihn
+  sonst als Analyse lesen würde; ob der Turn danach fragt, liest weiter das Verständnis.
 - Die Offenlegungsprüfung lief nur, wenn der Turn selbst als Schriftverkehr gelesen wurde, und kannte
   die Empfängerin oft nicht. Der Fall behält jetzt die Empfängerin und die nicht zu nennenden
   Beteiligten, sobald ein Turn sie nennt. In jedem späteren Turn des Falls läuft die Prüfung damit,

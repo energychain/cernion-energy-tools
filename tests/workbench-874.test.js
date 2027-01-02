@@ -2563,3 +2563,22 @@ test('without a case recipient an analysis turn is not reviewed', async () => {
   });
   expect(llm.generateStructured).not.toHaveBeenCalled();
 });
+
+test('the reply a case owes reaches the understanding as a given fact (gate G1 T8)', async () => {
+  const { owedReply } = require('../src/case-state');
+  const message = fixture.scenarios[2].turns[0].message;
+  llm.generateStructured.mockReset();
+  llm.generateStructured.mockResolvedValue(fixture.situation(message));
+  const to = 'Synthetischer Lieferant';
+  const state = { disclosure: { recipient: to, restricted: ['Synthetischer Altlieferant'] } };
+  await understand({ message, tenantId: fixture.tenantId, owedReply: owedReply(state) });
+  const prompt = JSON.parse(llm.generateStructured.mock.calls.at(-1)[1]);
+  expect(prompt.owedReply.to).toBe(to);
+  expect(prompt.owedReply.instruction).toContain('draftRequested=true');
+  // The restricted parties stay out: only the recipient is the given fact.
+  expect(JSON.stringify(prompt.owedReply)).not.toContain('Altlieferant');
+  // Without a recipient the prompt carries no such fact.
+  await understand({ message, tenantId: fixture.tenantId, owedReply: owedReply({}) });
+  expect(JSON.parse(llm.generateStructured.mock.calls.at(-1)[1]).owedReply).toBeUndefined();
+  expect(owedReply(null)).toBe('');
+});
