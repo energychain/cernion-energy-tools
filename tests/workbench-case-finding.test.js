@@ -16,6 +16,11 @@ const files = [
 const situation = { conversationShape: 'task', concern: 'Abmeldung', situation: 'abgelehnt' };
 const caseView = { core: { concern: 'Abmeldung' } };
 const result = {
+  requester: 'Partei A',
+  requesterRecords: [
+    'Meldungen.xlsx: Abmeldung Partei A am 05.10.2026 abgelehnt.',
+    'Vertragsliste.xlsx führt für den Gegenstand nur andere Beteiligte.',
+  ],
   applies: true,
   finding:
     'Partei A ist DEMO-OBJ-1 laut Vertragsliste nicht zugeordnet; die Ablehnung war richtig.',
@@ -95,6 +100,11 @@ describe('case finding (letter substance)', () => {
     const prompt = JSON.parse(generate.mock.calls[0][1]);
     expect(prompt.files.map((file) => file.name)).toEqual(['Vertragsliste.xlsx', 'Meldungen.xlsx']);
     expect(prompt.instruction).toContain('formal richtige Nachricht');
+    expect(prompt.instruction).toContain('requesterRecords');
+    // The finding reasons with the phase model where the provider has one.
+    expect(generate.mock.calls[0][2].model).toBe(
+      require('../src/llm-phases').phaseSettings('case_finding').model
+    );
   });
 
   test("the finding reads the person's earlier messages, where the counterpart's letter is", async () => {
@@ -116,7 +126,7 @@ describe('case finding (letter substance)', () => {
     );
     const prompt = JSON.parse(generate.mock.calls[0][1]);
     expect(prompt.personMessages).toEqual([letter]);
-    expect(prompt.instruction).toContain('wer das Anliegen stellt');
+    expect(prompt.instruction).toContain('wer das hier zu beantwortende Anliegen stellt');
   });
 
   test("the person's messages stay within their budget, the latest kept", () => {

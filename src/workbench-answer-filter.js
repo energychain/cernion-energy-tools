@@ -304,12 +304,11 @@ function filterAnswer(
       // An action the person reported in this conversation, quoted word for word from their own
       // messages, is their report and no claim of CET's own execution. A quote of a few letters
       // ("ich habe") proves no report.
-      // A letter restating what the case files of this conversation record as done (a rejection
-      // sent, a message received) reports the case and claims no execution of CET's own: the
-      // letter states the finding of those files (gate G1 T8, G2 T4: every variant of the letter
-      // was dropped for the recorded rejection it explained).
+      // A paragraph restating what the case files of this conversation record as done (a
+      // rejection sent, a message received) reports the case and claims no execution of CET's
+      // own: it states the finding of those files (gate G1 T8, G2 T4: every variant of the letter
+      // was dropped for the recorded rejection it explained, and the chat lost the finding).
       const citesCaseFile =
-        field === 'draft' &&
         citesEvidence &&
         claim.evidenceIds.some((id) => {
           const hit = evidence.find((entry) => entry.evidenceId === id);

@@ -105,6 +105,29 @@ describe('a letter restating what the case files record', () => {
     expect(parsed.draft).toHaveLength(1);
   });
 
+  test('a chat claim stating the recorded rejection as the finding stays too', () => {
+    const parsed = {
+      interpretation: [
+        {
+          ...letter(['E1']),
+          text: 'Die Abmeldung wurde am 05.10.2026 zu Recht abgelehnt, weil keine Zuordnung besteht.',
+        },
+      ],
+    };
+    const counts = new Map();
+    filterAnswer(parsed, {
+      evidence: [caseFile],
+      answerEvidence: [caseFile],
+      unresolved: [],
+      message: 'Was bedeutet das für die Anfrage?',
+      normalizeCondition: (value) => value,
+      counts,
+    });
+    expect(counts.has('interpretation:completed_action')).toBe(false);
+    expect([...counts.keys()]).toEqual([]);
+    expect(parsed.interpretation).toHaveLength(1);
+  });
+
   test('a paragraph citing general knowledge or nothing is still a claim of execution', () => {
     expect(filter(letter(['E2']), [knowledge]).counts.get('draft:completed_action')).toBe(1);
     expect(
