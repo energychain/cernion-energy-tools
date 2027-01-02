@@ -1403,7 +1403,7 @@ async function runContentTurn(
           pending,
           meta
         );
-        if (assignment.deferred) return;
+        if (assignment.deferred || assignment.withoutCase) return;
         if (assignment.response) {
           assignmentResponse = assignment.response;
           return;

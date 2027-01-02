@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Kein Fall ohne Fallinhalt
+
+- Ein Turn ohne Fallinhalt legt keinen Fall mehr an: ohne Kennung, Datei, genannte Beteiligte,
+  Frist, beschriebenes Risiko oder Ablauf, Wert, Fallbezug und ohne bestellte Ausarbeitung oder
+  Entwurf bleibt etwa eine Begrüßung, die nur einen Fall ankündigt, ohne Fall, Wiedervorlage und
+  Zuständigkeitshinweis. Der nächste Turn mit Inhalt legt den Fall wie bisher an. Entschieden wird
+  zuerst über die strukturierten Felder des Verständnisses, nicht über Wörter. Sind sie leer, prüft
+  ein kurzer Modellaufruf nach Bedeutung, ob die Nachricht einen bestimmten Gegenstand nennt, an dem
+  gearbeitet oder zu dem gefragt wird, oder ausdrücklich einen neuen Fall verlangt; dann wird der
+  Fall wie bisher angelegt. Eine genannte Fallnummer öffnet ihn ebenfalls.
 ## Unreleased — Was ein gelieferter Export nicht zeigt, ist ein Befund
 
 - Zeigte ein im Fall gelieferter Export für einen Gegenstand keinen Eintrag der gefragten Art,
