@@ -15,23 +15,27 @@
 const { parseDatasetText } = require('./dataset-input');
 
 const IDENTIFIER = /^\d{13}$/u;
-// "<name> (<13 digits>)" and "<number> - <name>": formats of a cell, not meanings.
-const NAMED_IDENTIFIER = /^(.+?)\s*\((\d{13})\)$/u;
-const NUMBERED_NAME = /^\d+\s+[-–]\s+(.+)$/u;
+const DIGITS = /^\d+$/u;
 
 const folded = (value) =>
   String(value ?? '')
     .trim()
     .toLocaleLowerCase('de');
 
-// A cell's name and identifier, as far as its format shows them.
+// A cell's name and identifier, as far as its format shows them: "<name> (<13 digits>)", a bare
+// identifier, or "<number> - <name>" (the name after the separator).
 function cellName(value) {
   const text = String(value ?? '').trim();
-  const named = NAMED_IDENTIFIER.exec(text);
-  if (named) return { name: named[1].trim(), identifier: named[2] };
+  const open = text.lastIndexOf('(');
+  if (text.endsWith(')') && open > 0 && IDENTIFIER.test(text.slice(open + 1, -1)))
+    return { name: text.slice(0, open).trim(), identifier: text.slice(open + 1, -1) };
   if (IDENTIFIER.test(text)) return { name: '', identifier: text };
-  const numbered = NUMBERED_NAME.exec(text);
-  return { name: (numbered ? numbered[1] : text).trim(), identifier: '' };
+  for (const separator of [' - ', ' – ']) {
+    const at = text.indexOf(separator);
+    if (at > 0 && DIGITS.test(text.slice(0, at).trim()))
+      return { name: text.slice(at + separator.length).trim(), identifier: '' };
+  }
+  return { name: text, identifier: '' };
 }
 
 // The same organisation: equal names, or one name contained in the other where the shorter has
@@ -59,6 +63,67 @@ function tablesOf(documents) {
   });
 }
 
+const columnsOf = (table) => (table.profile?.columns || []).map((column) => column.name);
+
+// 1a. Cells carrying a name with its identifier.
+function namedIdentifiers(table, add) {
+  for (const row of table.rows || [])
+    for (const column of columnsOf(table)) {
+      const cell = cellName(row[column]);
+      if (cell.identifier && cell.name) add(cell.name, cell.identifier);
+    }
+}
+
+// The one column whose values go with the identifiers one to one (a status or date column repeats
+// across identifiers), or none.
+function nameColumn(table, idColumn, pairs) {
+  const ids = new Set(pairs.map(([id]) => id));
+  const matches = columnsOf(table).filter((column) => {
+    if (column === idColumn) return false;
+    const values = pairs.map(([, row]) => cellName(row[column]).name);
+    if (!values.every(lettered)) return false;
+    const byId = new Map();
+    const consistent = pairs.every(([id], index) => {
+      const seen = byId.get(id);
+      byId.set(id, values[index]);
+      return seen === undefined || folded(seen) === folded(values[index]);
+    });
+    return consistent && new Set(values.map(folded)).size === ids.size;
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
+// 1b. An identifier column names, in each row, the organisation of the column that goes with it.
+function pairedIdentifiers(table, add) {
+  for (const idColumn of columnsOf(table)) {
+    const pairs = (table.rows || [])
+      .map((row) => [String(row[idColumn] ?? '').trim(), row])
+      .filter(([id]) => IDENTIFIER.test(id));
+    if (!pairs.length) continue;
+    const column = nameColumn(table, idColumn, pairs);
+    if (column) for (const [id, row] of pairs) add(cellName(row[column]).name, id);
+  }
+}
+
+// 2. A column with one value naming a known organisation names one in every value.
+function overlappingColumns(table, add, { knownNames, knownIds, ownIds, ownNames }) {
+  for (const column of columnsOf(table)) {
+    const cells = (table.rows || []).map((row) => cellName(row[column]));
+    const known = cells.some(
+      (cell) =>
+        (cell.identifier && knownIds.has(cell.identifier)) ||
+        (lettered(cell.name) && knownNames().some((name) => sameName(cell.name, name)))
+    );
+    if (!known) continue;
+    for (const cell of cells) {
+      const own =
+        (cell.identifier && ownIds.has(cell.identifier)) ||
+        ownNames.some((name) => sameName(cell.name, name));
+      add(cell.name, own ? [...ownIds][0] || '' : cell.identifier);
+    }
+  }
+}
+
 /**
  * Reads the organisations the documents name.
  * @param {Array<{name?: string, text: string}>} documents
@@ -75,67 +140,25 @@ function readDocumentNames(documents, known = {}) {
   const add = (name, identifier = '') => {
     if (!lettered(name)) return;
     const target = identifier && ownIds.has(identifier) ? ownNames : names;
-    if (![...target.values()].some((kept) => folded(kept) === folded(name)))
-      target.set(folded(name), name);
+    if (!target.has(folded(name))) target.set(folded(name), name);
   };
   const tables = tablesOf(documents);
-  // 1. Identifier shape.
   for (const table of tables) {
-    const columns = (table.profile?.columns || []).map((column) => column.name);
-    const idColumns = columns.filter((column) =>
-      (table.rows || []).some((row) => IDENTIFIER.test(String(row[column] ?? '').trim()))
-    );
-    for (const row of table.rows || [])
-      for (const column of columns) {
-        const cell = cellName(row[column]);
-        if (cell.identifier && cell.name) add(cell.name, cell.identifier);
-      }
-    // An identifier column names, in each row, the organisation of the one column whose values go
-    // with the identifiers one to one (a status or date column repeats across identifiers).
-    for (const idColumn of idColumns) {
-      const pairs = (table.rows || [])
-        .map((row) => [String(row[idColumn] ?? '').trim(), row])
-        .filter(([id]) => IDENTIFIER.test(id));
-      const ids = new Set(pairs.map(([id]) => id));
-      const nameColumns = columns.filter((column) => {
-        if (column === idColumn) return false;
-        const values = pairs.map(([, row]) => cellName(row[column]).name);
-        if (!values.every(lettered)) return false;
-        const byId = new Map();
-        for (const [index, [id]] of pairs.entries()) {
-          if (byId.has(id) && folded(byId.get(id)) !== folded(values[index])) return false;
-          byId.set(id, values[index]);
-        }
-        return new Set(values.map(folded)).size === ids.size;
-      });
-      if (nameColumns.length === 1)
-        for (const [id, row] of pairs) add(cellName(row[nameColumns[0]]).name, id);
-    }
+    namedIdentifiers(table, add);
+    pairedIdentifiers(table, add);
   }
-  // 2. Column by overlap with an organisation already known.
-  const knownNames = () => [
-    ...names.values(),
-    ...ownNames.values(),
-    ...(known.own?.names || []),
-    ...(known.recipient ? [known.recipient] : []),
-  ];
-  const knownIds = new Set([...ownIds, ...(known.identifiers || []).map(String)]);
-  for (const table of tables)
-    for (const column of (table.profile?.columns || []).map((entry) => entry.name)) {
-      const cells = (table.rows || []).map((row) => cellName(row[column]));
-      const overlaps = cells.some(
-        (cell) =>
-          (cell.identifier && knownIds.has(cell.identifier)) ||
-          (lettered(cell.name) && knownNames().some((name) => sameName(cell.name, name)))
-      );
-      if (!overlaps) continue;
-      for (const cell of cells) {
-        const own =
-          (cell.identifier && ownIds.has(cell.identifier)) ||
-          (known.own?.names || []).some((name) => sameName(cell.name, name));
-        add(cell.name, own ? [...ownIds][0] || '' : cell.identifier);
-      }
-    }
+  const context = {
+    knownNames: () => [
+      ...names.values(),
+      ...ownNames.values(),
+      ...(known.own?.names || []),
+      ...(known.recipient ? [known.recipient] : []),
+    ],
+    knownIds: new Set([...ownIds, ...(known.identifiers || []).map(String)]),
+    ownIds,
+    ownNames: known.own?.names || [],
+  };
+  for (const table of tables) overlappingColumns(table, add, context);
   return { names: [...names.values()], ownNames: [...ownNames.values()] };
 }
 
