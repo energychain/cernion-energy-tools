@@ -2840,9 +2840,18 @@ async function answer({
       result.artifact,
       situation.requestedOutput
     );
+    // An internal ordered output (e.g. the analysis layout after a failed source) still opens with
+    // the finding of the case files; a letter the person ordered keeps its own form (gate G1 T7).
+    const lead =
+      caseFinding?.answerLead &&
+      situation.requestedOutput.kind !== 'correspondence' &&
+      !rendered.includes(caseFinding.answerLead)
+        ? caseFinding.answerLead
+        : '';
     return {
       responseText: [
         boundaryLine(situation, true),
+        lead,
         ...questions
           .filter(
             (item) =>

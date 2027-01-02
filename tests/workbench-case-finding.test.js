@@ -437,6 +437,121 @@ describe('the answer states the finding of the case files', () => {
     expect(body.caseFindingRule).toContain('keine offene Frage');
   });
 
+  test('an internal analysis layout opens with the finding; a letter ordered keeps its form', async () => {
+    const layout = {
+      requested: true,
+      basis: 'Einordnung',
+      kind: 'internal',
+      parts: [
+        {
+          title: '',
+          sections: ['Einordnung', 'Sicherer Schritt'],
+          columns: [],
+          layout: 'sections',
+        },
+      ],
+      constraints: [],
+      forbiddenTerms: [],
+      subjects: [],
+    };
+    const artifact = JSON.stringify({
+      artifact: [
+        {
+          title: '',
+          content: [
+            claim('## Einordnung\n\nDie Abmeldung wurde abgelehnt.'),
+            claim('## Sicherer Schritt\n\nDie Antwort vorbereiten.'),
+          ],
+        },
+      ],
+      nextSteps: [],
+      expectation: [],
+    });
+    const ask = (requestedOutput) =>
+      answer({
+        situation: { ...taskSituation, requestedOutput },
+        message: 'Was bedeutet das für die Anfrage?',
+        tenantId: 'tenant-a',
+        retrieval: { evidence: files },
+        caseView,
+      });
+    llm.generateStructured.mockResolvedValue(result);
+    llm.generateText.mockResolvedValue(artifact);
+    const internal = await ask(layout);
+    expect(internal.responseText.indexOf(result.answerLead)).toBeGreaterThanOrEqual(0);
+    expect(internal.responseText.indexOf(result.answerLead)).toBeLessThan(
+      internal.responseText.indexOf('Die Abmeldung wurde abgelehnt.')
+    );
+    // Once only, when the rendered output already carries the lead.
+    llm.generateText.mockResolvedValue(
+      JSON.stringify({
+        artifact: [
+          {
+            title: '',
+            content: [
+              claim(`## Einordnung\n\n${result.answerLead}`),
+              claim('## Sicherer Schritt\n\nDie Antwort vorbereiten.'),
+            ],
+          },
+        ],
+        nextSteps: [],
+        expectation: [],
+      })
+    );
+    const carried = await ask(layout);
+    expect(carried.responseText.split(result.answerLead)).toHaveLength(2);
+    llm.generateText.mockResolvedValue(
+      JSON.stringify({
+        artifact: [
+          {
+            title: '',
+            content: [
+              claim('Guten Tag,'),
+              claim('die Abmeldung wurde abgelehnt.'),
+              claim('Mit freundlichen Grüßen'),
+            ],
+          },
+        ],
+        nextSteps: [],
+        expectation: [],
+      })
+    );
+    // The disclosure review finds every paragraph of the letter safe.
+    llm.generateStructured.mockImplementation(async (_schema, body) => {
+      const { paragraphs } = JSON.parse(body);
+      return paragraphs
+        ? {
+            paragraphs: paragraphs.map((_p, index) => ({
+              index,
+              safe: true,
+              replacement: '',
+              reason: '',
+            })),
+          }
+        : result;
+    });
+    const letter = await ask({
+      ...layout,
+      kind: 'correspondence',
+      parts: [{ ...layout.parts[0], sections: [] }],
+    });
+    expect(letter.answerStatus).not.toBe('fallback');
+    expect(letter.responseText).toContain('die Abmeldung wurde abgelehnt.');
+    expect(letter.responseText).not.toContain(result.answerLead);
+  });
+
+  test('the finding instruction asks for a statement of the conclusion, never a check request', async () => {
+    const generate = jest.fn().mockResolvedValue(result);
+    await finding.caseFinding(
+      { message: 'Was bedeutet das für die Anfrage?', situation, evidence: files, caseView },
+      { generate }
+    );
+    const { instruction } = JSON.parse(generate.mock.calls[0][1]);
+    expect(instruction).toContain('ist der Schluss eine Feststellung, kein Prüfauftrag');
+    expect(instruction).toContain('bleibt applies=true und finding nennt, was fehlt');
+    expect(instruction).toContain('als Feststellung und nie als Prüfauftrag');
+  });
+
   test('a knowledge question gets no finding', async () => {
     llm.generateText.mockResolvedValue(
       JSON.stringify({ interpretation: [claim('Eine Erklärung.')], nextSteps: [], expectation: [] })

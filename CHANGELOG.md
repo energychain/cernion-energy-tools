@@ -32,6 +32,15 @@
   wiedergibt (etwa die versandte Ablehnung, die er begründet), gilt nicht mehr als Behauptung
   eigener Ausführung. Vorher fiel er weg, im Brief mit jeder Variante, die ihn teilte, im Chat
   mit dem Schluss selbst.
+- Der Schluss ist, was für das Anliegen des Gegenübers folgt, nicht nur, was ein System tat: Tragen
+  die Einträge des Gegenübers und die Regel den Fall, ist er eine Feststellung, kein Prüfauftrag
+  und kein „noch offen“; tragen sie ihn nicht, nennt er in einem Satz, welche Angabe fehlt. Berühren
+  die Dateien das Anliegen, entfällt der Schluss nicht mehr, nur weil sie ihn nicht ganz tragen.
+  Vorher gab die Antwort auf „Was bedeutet das für die Anfrage?“ nur wieder, was verworfen wurde,
+  und hängte „Prüfe im System, weshalb …“ an.
+- Die Analyseform nach einer gescheiterten Systemabfrage (Einordnung, Alternativen, sicherer
+  Schritt) beginnt jetzt mit dem ersten Satz des Schlusses; vorher fehlte er dort ganz. Ein
+  bestellter Brief behält seine eigene Form.
 
 ## Unreleased — Die Antwortprüfung lässt einen belegten Befund als Tatsache stehen
 
