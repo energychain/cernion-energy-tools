@@ -558,6 +558,7 @@ function completionPath(service, p, envelope, ctx, turn) {
       llmTimeoutMs: timeoutMs,
     });
     return workbenchCaseState.reviewTurnReply(completed, caseState, {
+      situation: { ...turn.situation, requestedOutput },
       tenantId: p.tenantId,
       logger: service.logger,
       evidence: turn.retrieval.evidence,
@@ -633,6 +634,23 @@ async function runContentTurn(
     previousShape: pending?.lastConversationShape,
   });
   if (documentFollowup) return documentFollowup;
+  // The stored case state of the conversation's case, read once per case id and turn: the
+  // understanding reads the reply the case owes from it, the case update below builds on it.
+  const storedCaseStates = new Map();
+  const readStoredCaseState = (id) => {
+    if (!id || !service.store?.getCaseState) return Promise.resolve(null);
+    if (!storedCaseStates.has(id))
+      storedCaseStates.set(
+        id,
+        service.store.getCaseState({ tenantId: p.tenantId, caseId: id }).catch(() => null)
+      );
+    return storedCaseStates.get(id);
+  };
+  // The counterpart this case owes a reply to, as a given fact for the understanding: a turn that
+  // asks what to answer reads as the reply, not as analysis (gate G1 T8).
+  const owedReply = require('./case-state').owedReply(
+    pending?.caseState || (await readStoredCaseState(conversation?.cetCaseId))
+  );
   const glossary = await require('./workbench-tenant-glossary').loadTenantGlossary(
     ctx,
     p,
@@ -733,6 +751,7 @@ async function runContentTurn(
       model: service.settings.systemActivityModel,
       logger: service.logger,
       packageTriggers: await triggerCandidates(),
+      owedReply,
     });
   };
   try {
@@ -771,6 +790,7 @@ async function runContentTurn(
                 codeCatalog: service.settings.workbenchCodeCatalog,
                 logger: service.logger,
                 packageTriggers: await triggerCandidates(),
+                owedReply,
                 onRecovery: ({ reason }) => {
                   understandingRecoveryReason = reason;
                 },
@@ -2056,12 +2076,7 @@ async function runContentTurn(
   const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
   const durableCaseId = caseId || conversation?.cetCaseId;
-  const storedCaseState =
-    durableCaseId && service.store?.getCaseState
-      ? await service.store
-          .getCaseState({ tenantId: p.tenantId, caseId: durableCaseId })
-          .catch(() => null)
-      : null;
+  const storedCaseState = await readStoredCaseState(durableCaseId);
   // Corrections made through the case API while the turn was pending are kept (FR-UI-004).
   const previousCaseState = pending?.caseState
     ? require('./case-state').withStoredCorrections(pending.caseState, storedCaseState)
@@ -2145,6 +2160,11 @@ async function runContentTurn(
     { caseId: caseId || conversation?.cetCaseId, caseState, logger: service.logger }
   );
   caseState = gapReport.caseState;
+  // The case keeps its external recipient and the parties a reply must not name; the disclosure
+  // review of the answer reads them in every later turn of the case (gate G1 T6, G3 T4).
+  caseState = require('./case-state').keepDisclosure(caseState, situation, {
+    addresses: envelope.messageAddresses,
+  });
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
   retrieval.evidence = [
     ...turnSkills.evidence,
@@ -2282,6 +2302,16 @@ async function runContentTurn(
       retrieval.evidence = require('./workbench-communication').restrictedEvidence(
         retrieval.evidence
       );
+    // The tenant's own organisation is never restricted in a reply (an unreadable entry
+    // exempts no one but the recipient, the safe direction).
+    const ownOrganisation = caseState?.disclosure?.recipient
+      ? await Promise.resolve(service.store.getOwnOrganisation?.(p.tenantId)).catch(() => null)
+      : null;
+    const answerSituation = require('./case-state').withCaseDisclosure(
+      situation,
+      caseState,
+      ownOrganisation
+    );
     // The fixed short form when this turn shows a screen (companion or pasted image).
     const shownScreen =
       !documentResult &&
@@ -2292,7 +2322,7 @@ async function runContentTurn(
     reply = documentResult
       ? documentResult.conversationReply || documentFlow.documentAnswer(documentResult)
       : await understanding.answer({
-          situation,
+          situation: answerSituation,
           retrieval,
           tenantId: p.tenantId,
           displayName: require('./workbench-chat-presentation').mappedDisplayName(
@@ -2349,7 +2379,7 @@ async function runContentTurn(
     }
     if (!documentResult)
       completeLater = completionPath(service, p, envelope, ctx, {
-        situation,
+        situation: answerSituation,
         retrieval,
         mapping,
         restricted,
@@ -2391,6 +2421,8 @@ async function runContentTurn(
     }
     const reviewStarted = performance.now();
     reply = await workbenchCaseState.reviewTurnReply(reply, caseState, {
+      // The turn's disclosure terms: a revision never names what the review kept out.
+      situation: answerSituation,
       deferred: caseNotes || laterNotes,
       tenantId: p.tenantId,
       logger: service.logger,

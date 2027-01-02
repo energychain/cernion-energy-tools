@@ -157,3 +157,24 @@ test('without a running case a knowledge reading stays without draft', () => {
     false
   );
 });
+
+// Gate G1 T8 after #453: the checks removed the one-line classification (a completed action) and
+// the whole reply, draft included, fell back.
+test('a due reply whose classification the checks removed keeps its draft', async () => {
+  llm.generateText.mockResolvedValue(
+    JSON.stringify({
+      ...reply,
+      interpretation: [claim('Die Abmeldung wurde verworfen.', { completedAction: true })],
+    })
+  );
+  const result = await answer({
+    situation: dueSituation(),
+    message: 'Was soll ich nun antworten?',
+    followup: true,
+    nextStepOnly: true,
+    retrieval: { evidence: [] },
+    tenantId: 'synthetic',
+  });
+  expect(result.answerStatus).not.toBe('fallback');
+  expect(result.draft).toContain('keine Zuordnung bestand');
+});

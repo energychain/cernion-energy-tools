@@ -71,3 +71,38 @@ test('without a reason the fallback stays as before', () => {
     'Eine verlässliche neue Bewertung ist gerade nicht zustande gekommen.'
   );
 });
+
+// Gate G3 T4 after #453: the failed reply draft listed raw excerpts, one of them a register line
+// with a party the reply must not name. An outward turn lists none.
+describe('the fallback of an outward turn lists no raw excerpts', () => {
+  const hit = {
+    source: 'workbench.documents',
+    title: 'Register.xlsx',
+    value: 'Zeile 4: Lieferant B, Vertrag bis 30.09.2026',
+    evidenceId: 'E1',
+  };
+  test.each([
+    ['a failed draft', {}, true],
+    ['a reply read as correspondence', { outputKind: 'correspondence' }, false],
+    [
+      'a case with an external recipient',
+      { caseDisclosure: { recipient: 'Lieferant A', restricted: [] } },
+      false,
+    ],
+  ])('%s', (_name, extra, draft) => {
+    const text = fallbackAnswer({ ...situation(), ...extra }, [hit], [], draft, false, '', {
+      reason: 'schema_validation',
+      attempts: 2,
+    });
+    expect(text).not.toContain('Gefundene Fundstellen');
+    expect(text).not.toContain('Lieferant B');
+  });
+
+  test('an internal analysis keeps its excerpts', () => {
+    const text = fallbackAnswer(situation(), [hit], [], false, false, '', {
+      reason: 'schema_validation',
+      attempts: 2,
+    });
+    expect(text).toContain('Gefundene Fundstellen');
+  });
+});
