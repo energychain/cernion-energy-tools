@@ -1730,6 +1730,17 @@ function answerPrompt(
   });
 }
 
+// The person's own messages of the conversation (a recipient's mail they pasted included): a date
+// they write is theirs to read back, never a restricted period in the disclosure review.
+function personTexts(message, conversation = []) {
+  return [
+    message,
+    ...(Array.isArray(conversation) ? conversation : [])
+      .filter((turn) => turn?.role === 'user' && typeof turn.content === 'string')
+      .map((turn) => turn.content),
+  ].filter((text) => typeof text === 'string' && text);
+}
+
 async function generateAnswerResult({
   caseFinding = null,
   situation,
@@ -1945,7 +1956,7 @@ async function generateAnswerResult({
             const reviewed = await require('./workbench-disclosure-review').reviewDisclosure(
               candidate,
               situation,
-              { tenantId, logger, evidence }
+              { tenantId, logger, evidence, ownText: personTexts(message, conversation) }
             );
             require('./workbench-communication').validateCommunication(
               reviewed,
@@ -2054,6 +2065,13 @@ async function generateAnswerResult({
         };
         filterAnswer(parsed, filterOptions);
         require('./workbench-communication').validateCommunication(parsed, situation, evidence);
+        // The answer follows the finding of the case files: its lead opens the chat answer, its
+        // letter is the letter (gate G1 T7/T8, G3 T4).
+        require('./workbench-case-finding').anchorFinding(parsed, {
+          caseFinding,
+          evidence,
+          draftRequested,
+        });
         if (
           Object.hasOwn(situation, 'codeReferences') &&
           !situation.codeMeaningQuestion &&
@@ -2175,6 +2193,7 @@ async function generateAnswerResult({
           tenantId,
           logger,
           evidence,
+          ownText: personTexts(message, conversation),
         });
       } catch (error) {
         error.outputLength = typeof raw === 'string' ? raw.length : (metadata.outputLength ?? null);
@@ -2778,6 +2797,7 @@ async function answer({
               tenantId,
               logger,
               evidence,
+              ownText: personTexts(message, conversation),
             })
             .catch(() => null)
         : null;

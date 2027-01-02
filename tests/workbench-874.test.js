@@ -2995,21 +2995,16 @@ describe('the period of a restricted organisation (gate G3 replay)', () => {
         { disclosure: { external: true, recipient: 'Lieferant A' } }
       )
     );
+  const noPeriod = 'Ihnen war an dieser Marktlokation zu keinem Zeitpunkt ein Zeitraum zugeordnet.';
   const range =
     'Der Marktlokation war der zugeteilte Anmeldezeitraum vom 1. Januar 2026 bis 30. September 2026 zugeordnet; er endete am 30. September 2026.';
 
-  test('a paragraph with the range goes to the repair: the range goes, the end finding stays', async () => {
+  test('a paragraph with the range goes to the repair: the range goes, the finding stays', async () => {
     const parsed = {
       draft: [fixture.claim('Guten Tag Lieferant A,'), fixture.claim(range)],
     };
     llm.generateStructured.mockResolvedValueOnce(safeReview(2)).mockResolvedValueOnce({
-      paragraphs: [
-        {
-          index: 1,
-          text: 'Der bisherige Anmeldezeitraum der Marktlokation endete am 30. September 2026.',
-          drop: false,
-        },
-      ],
+      paragraphs: [{ index: 1, text: noPeriod, drop: false }],
     });
     const logger = { info: jest.fn(), warn: jest.fn() };
     await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
@@ -3019,11 +3014,12 @@ describe('the period of a restricted organisation (gate G3 replay)', () => {
     expect(asked.periods).toEqual([{ from: '2026-01-01', to: '2026-09-30' }]);
     expect(asked.instruction).toMatch(/periods/u);
     const letter = parsed.draft.map((claim) => claim.text).join('\n');
-    expect(letter).not.toMatch(/1\. Januar 2026|01\.01\.2026/u);
-    expect(letter).toMatch(/endete am 30\. September 2026/u);
+    expect(letter).not.toMatch(/1\. Januar 2026|01\.01\.2026|30\. September|30\.09\./u);
+    expect(letter).toContain(noPeriod);
+    expect(asked.instruction).toMatch(/weder ihren Beginn noch ihr Ende/u);
     expect(logger.info).toHaveBeenCalledWith(
       'Workbench disclosure review',
-      expect.objectContaining({ hits: 1, repaired: 1, neutral: 0 })
+      expect.objectContaining({ hits: 1, repaired: 1, neutral: 0, restricted: 1, periods: 1 })
     );
   });
 
@@ -3041,16 +3037,14 @@ describe('the period of a restricted organisation (gate G3 replay)', () => {
   test('the repair rewrites the sentence and never splices a fragment in', async () => {
     const parsed = { draft: [fixture.claim(range)] };
     llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
-      paragraphs: [
-        { index: 0, text: 'Der bisherige Vertrag endete am 30. September 2026.', drop: false },
-      ],
+      paragraphs: [{ index: 0, text: noPeriod, drop: false }],
     });
     await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
     const { instruction } = JSON.parse(llm.generateStructured.mock.calls[1][1]);
     expect(instruction).toMatch(/vollständiger, grammatisch korrekter deutscher Satz/u);
     expect(instruction).toMatch(/keine Platzhalter, eckigen Klammern oder Auslassungspunkte/u);
     expect(instruction).not.toMatch(/endete am <to>/u);
-    expect(parsed.draft[0].text).toBe('Der bisherige Vertrag endete am 30. September 2026.');
+    expect(parsed.draft[0].text).toBe(noPeriod);
   });
 
   test('a repair that leaves a placeholder gets one more attempt', async () => {
@@ -3061,13 +3055,7 @@ describe('the period of a restricted organisation (gate G3 replay)', () => {
         paragraphs: [{ index: 0, text: 'Der Zeitraum war [...] zugeordnet.', drop: false }],
       })
       .mockResolvedValueOnce({
-        paragraphs: [
-          {
-            index: 0,
-            text: 'Der bisherige Anmeldezeitraum endete am 30. September 2026.',
-            drop: false,
-          },
-        ],
+        paragraphs: [{ index: 0, text: noPeriod, drop: false }],
       });
     const logger = { info: jest.fn(), warn: jest.fn() };
     await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
@@ -3075,9 +3063,7 @@ describe('the period of a restricted organisation (gate G3 replay)', () => {
     const again = JSON.parse(llm.generateStructured.mock.calls[2][1]);
     expect(again.repairInstruction).toMatch(/Platzhalter/u);
     expect(again.paragraphs.map((paragraph) => paragraph.index)).toEqual([0]);
-    expect(parsed.draft[0].text).toBe(
-      'Der bisherige Anmeldezeitraum endete am 30. September 2026.'
-    );
+    expect(parsed.draft[0].text).toBe(noPeriod);
     expect(logger.info).toHaveBeenCalledWith(
       'Workbench disclosure review',
       expect.objectContaining({ hits: 1, repaired: 1, neutral: 0 })
@@ -3091,20 +3077,20 @@ describe('the period of a restricted organisation (gate G3 replay)', () => {
       paragraphs: [
         {
           index: 0,
-          text: 'Der bisherige Vertrag endete am 30. September 2026. Ihr Zeichen: [… Referenz]',
+          text: 'Ihnen war an dieser Marktlokation zu keinem Zeitpunkt ein Zeitraum zugeordnet. Ihr Zeichen: [… Referenz]',
           drop: false,
         },
       ],
     });
     await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
     expect(llm.generateStructured).toHaveBeenCalledTimes(2);
-    expect(parsed.draft[0].text).toMatch(/^Der bisherige Vertrag endete/u);
+    expect(parsed.draft[0].text).toMatch(/^Ihnen war an dieser Marktlokation/u);
   });
 
   test('an instruction to pass on the other party, even by its role, is not allowed', async () => {
     const parsed = { draft: [fixture.claim(range)] };
     llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
-      paragraphs: [{ index: 0, text: 'Der bisherige Vertrag endete am 30.09.2026.', drop: false }],
+      paragraphs: [{ index: 0, text: noPeriod, drop: false }],
     });
     await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
     const review = JSON.parse(llm.generateStructured.mock.calls[0][1]).instruction;
@@ -3115,14 +3101,41 @@ describe('the period of a restricted organisation (gate G3 replay)', () => {
     expect(repair).toMatch(/role=instruction ist eine Anweisung an die Person und bleibt eine/u);
   });
 
-  test('the end date alone is the finding and no hit', async () => {
-    const finding =
-      'Der bisherige Vertrag endete am 30.09.2026; ein Zeitraum ist Ihnen nicht zugeordnet.';
-    const parsed = { draft: [fixture.claim(finding)] };
-    llm.generateStructured.mockResolvedValueOnce(safeReview(1));
+  // Connect replay of #460 (G3 T4): "… für eine andere Stelle im System verzeichnet war" with the
+  // end of that party's contract passed as no hit. Its end date is its data too.
+  test("the other party's end date is a hit, also with the party paraphrased", async () => {
+    const paraphrased =
+      'Die Marktlokation war bis zum 30.09.2026 für eine andere Stelle im System verzeichnet.';
+    const parsed = { draft: [fixture.claim(paraphrased)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [{ index: 0, text: noPeriod, drop: false }],
+    });
     await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(2);
+    expect(parsed.draft[0].text).toBe(noPeriod);
+  });
+
+  test("a date the person's own messages write (the recipient's mail) is no hit", async () => {
+    const own =
+      'Ihre Abmeldung zum 30.09.2026 haben wir abgelehnt; Ihnen war an dieser Marktlokation zu keinem Zeitpunkt ein Zeitraum zugeordnet.';
+    const parsed = { draft: [fixture.claim(own)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1));
+    await reviewDisclosure(parsed, situation(), {
+      tenantId: fixture.tenantId,
+      ownText: ['Von Lieferant A: wir melden zum 30. September 2026 ab.'],
+    });
     expect(llm.generateStructured).toHaveBeenCalledTimes(1);
-    expect(parsed.draft[0].text).toBe(finding);
+    expect(parsed.draft[0].text).toBe(own);
+    // The start of the period stays a hit, also when the person's messages write it.
+    const start = { draft: [fixture.claim('Zugeordnet war ab 01.01.2026 ein anderer Zeitraum.')] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [{ index: 0, text: noPeriod, drop: false }],
+    });
+    await reviewDisclosure(start, situation(), {
+      tenantId: fixture.tenantId,
+      ownText: ['Seit dem 01.01.2026 ...'],
+    });
+    expect(start.draft[0].text).toBe(noPeriod);
   });
 });
 

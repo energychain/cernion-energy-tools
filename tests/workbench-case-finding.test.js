@@ -27,6 +27,13 @@ const result = {
   basis: ['Vertragsliste.xlsx'],
   open: '',
   lateReply: true,
+  answerLead:
+    'Die Ablehnung war richtig: Partei A ist DEMO-OBJ-1 laut Vertragsliste nicht zugeordnet.',
+  letter: [
+    'Guten Tag,',
+    'Ihnen war DEMO-OBJ-1 zu keinem Zeitpunkt zugeordnet; die Ablehnung war deshalb richtig.',
+    'Mit freundlichen Grüßen',
+  ],
 };
 
 describe('case finding (letter substance)', () => {
@@ -122,17 +129,21 @@ describe('case finding (letter substance)', () => {
       { message: 'Was folgt daraus?', situation, evidence: files, caseView },
       { generate }
     );
+    // Without a reply asked for, the finding carries no letter.
     expect(out).toEqual({
       finding: result.finding,
       basis: result.basis,
       open: '',
       lateReply: true,
+      answerLead: result.answerLead,
+      letter: [],
     });
     const prompt = JSON.parse(generate.mock.calls[0][1]);
     expect(prompt.files.map((file) => file.name)).toEqual(['Vertragsliste.xlsx', 'Meldungen.xlsx']);
     expect(prompt.instruction).toContain('formal richtige Nachricht');
     expect(prompt.instruction).toContain('requesterRecords');
     expect(prompt.instruction).toContain('nie der des Gegenübers');
+    expect(prompt.draftRequested).toBe(false);
     // The finding reasons with the phase model where the provider has one.
     expect(generate.mock.calls[0][2].model).toBe(
       require('../src/llm-phases').phaseSettings('case_finding').model
@@ -192,16 +203,61 @@ describe('case finding (letter substance)', () => {
   const draft = [{ text: 'Wir bestätigen Ihre Abmeldung.', condition: '' }];
   const caseFinding = { finding: result.finding, open: '', lateReply: true };
 
+  test('a reply asked for gets the letter built from the finding', async () => {
+    const generate = jest.fn().mockResolvedValue({ ...result, letter: [' Guten Tag, ', '', 'x'] });
+    const out = await finding.caseFinding(
+      {
+        message: 'Schreib die Antwort.',
+        situation,
+        evidence: files,
+        caseView,
+        draftRequested: true,
+      },
+      { generate }
+    );
+    expect(out.letter).toEqual(['Guten Tag,', 'x']);
+    expect(JSON.parse(generate.mock.calls[0][1]).draftRequested).toBe(true);
+  });
+
+  test('the answer follows the finding: its lead opens the answer, its letter is the letter', () => {
+    const evidence = files.map((hit, index) => ({ ...hit, evidenceId: `E${index + 1}` }));
+    const parsed = {
+      interpretation: [{ text: 'Der nächste Schritt ist die Antwort.' }],
+      draft: [{ text: 'Wir prüfen Ihre Anfrage noch.' }],
+    };
+    finding.anchorFinding(parsed, {
+      caseFinding: { ...caseFinding, ...result },
+      evidence,
+      draftRequested: true,
+    });
+    expect(parsed.interpretation.map((claim) => claim.text)).toEqual([
+      result.answerLead,
+      'Der nächste Schritt ist die Antwort.',
+    ]);
+    expect(parsed.draft.map((claim) => claim.text)).toEqual(result.letter);
+    // Backed by the files the finding names.
+    expect(parsed.draft[1]).toMatchObject({ supported: 'evidence', evidenceIds: ['E1'] });
+    // Once more (a repair attempt) the lead stands once; without a reply asked for, no letter.
+    finding.anchorFinding(parsed, { caseFinding: result, evidence, draftRequested: false });
+    expect(parsed.interpretation.filter((claim) => claim.text === result.answerLead)).toHaveLength(
+      1
+    );
+    const chat = { interpretation: [], draft: [] };
+    finding.anchorFinding(chat, { caseFinding: result, evidence, draftRequested: false });
+    expect(chat.draft).toEqual([]);
+    expect(finding.anchorFinding(chat, { caseFinding: null })).toBe(chat);
+  });
+
   test('a letter contradicting the finding is written once more with the reason', async () => {
     const generate = jest.fn().mockResolvedValue({
       contradicts: true,
-      missing: false,
+      hedges: false,
       reason: 'bestätigt statt abgelehnt',
     });
     await expect(
       finding.checkDraft({ draft }, { caseFinding, attempt: 0 }, { generate })
     ).rejects.toMatchObject({
-      fallbackReason: 'draft_off_finding',
+      fallbackReason: 'answer_off_finding',
       repairInstruction: expect.stringContaining('bestätigt statt abgelehnt'),
     });
     // A second attempt stands as written.
@@ -213,15 +269,49 @@ describe('case finding (letter substance)', () => {
   test('a chat answer contradicting the finding is written once more too', async () => {
     const generate = jest.fn().mockResolvedValue({
       contradicts: true,
-      missing: false,
+      hedges: false,
       reason: 'hält die Anfrage für berechtigt',
     });
     const interpretation = [{ text: 'Die Abmeldung ist plausibel und kann bestätigt werden.' }];
     await expect(
       finding.checkDraft({ interpretation, draft: [] }, { caseFinding, attempt: 0 }, { generate })
-    ).rejects.toMatchObject({ fallbackReason: 'draft_off_finding' });
+    ).rejects.toMatchObject({ fallbackReason: 'answer_off_finding' });
     const prompt = JSON.parse(generate.mock.calls[0][1]);
     expect(prompt.answer).toEqual([interpretation[0].text]);
+    expect(prompt.draft).toEqual([]);
+  });
+
+  test('a hedging answer counts as disagreement: one repair', async () => {
+    const generate = jest.fn().mockResolvedValue({
+      contradicts: false,
+      hedges: true,
+      reason: 'kündigt eine Prüfung an',
+    });
+    const interpretation = [{ text: 'Ob die Ablehnung richtig war, ist noch zu prüfen.' }];
+    await expect(
+      finding.checkDraft({ interpretation, draft: [] }, { caseFinding, attempt: 0 }, { generate })
+    ).rejects.toMatchObject({
+      fallbackReason: 'answer_off_finding',
+      repairInstruction: expect.stringContaining('kündigt eine Prüfung an'),
+    });
+  });
+
+  test('the lead and the letter of the finding are not checked against it', async () => {
+    const generate = jest.fn().mockResolvedValue({ contradicts: false, hedges: false, reason: '' });
+    const anchored = { ...caseFinding, ...result };
+    await finding.checkDraft(
+      { interpretation: [{ text: result.answerLead }], draft },
+      { caseFinding: anchored, attempt: 0 },
+      { generate }
+    );
+    expect(generate).not.toHaveBeenCalled();
+    await finding.checkDraft(
+      { interpretation: [{ text: result.answerLead }, { text: 'Weiter so.' }], draft },
+      { caseFinding: anchored, attempt: 0 },
+      { generate }
+    );
+    const prompt = JSON.parse(generate.mock.calls[0][1]);
+    expect(prompt.answer).toEqual(['Weiter so.']);
     expect(prompt.draft).toEqual([]);
   });
 
@@ -236,11 +326,8 @@ describe('case finding (letter substance)', () => {
     });
   });
 
-  test('a letter that only leaves the finding out, or passes, stands', async () => {
-    for (const value of [
-      { contradicts: false, missing: true, reason: 'nur Sachstand' },
-      { contradicts: false, missing: false, reason: '' },
-    ]) {
+  test('a letter that agrees with the finding stands', async () => {
+    for (const value of [{ contradicts: false, hedges: false, reason: '' }]) {
       const generate = jest.fn().mockResolvedValue(value);
       await expect(
         finding.checkDraft({ draft }, { caseFinding, attempt: 0 }, { generate })
