@@ -2139,6 +2139,9 @@ async function runContentTurn(
     { caseId: caseId || conversation?.cetCaseId, caseState, logger: service.logger }
   );
   caseState = gapReport.caseState;
+  // The case keeps its external recipient and the parties a reply must not name; the disclosure
+  // review of the answer reads them in every later turn of the case (gate G1 T6, G3 T4).
+  caseState = require('./case-state').keepDisclosure(caseState, situation);
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
   retrieval.evidence = [
     ...turnSkills.evidence,
@@ -2276,10 +2279,11 @@ async function runContentTurn(
       retrieval.evidence = require('./workbench-communication').restrictedEvidence(
         retrieval.evidence
       );
+    const answerSituation = require('./case-state').withCaseDisclosure(situation, caseState);
     reply = documentResult
       ? documentResult.conversationReply || documentFlow.documentAnswer(documentResult)
       : await understanding.answer({
-          situation,
+          situation: answerSituation,
           retrieval,
           tenantId: p.tenantId,
           displayName: require('./workbench-chat-presentation').mappedDisplayName(
@@ -2319,7 +2323,7 @@ async function runContentTurn(
         });
     if (!documentResult)
       completeLater = completionPath(service, p, envelope, ctx, {
-        situation,
+        situation: answerSituation,
         retrieval,
         mapping,
         restricted,

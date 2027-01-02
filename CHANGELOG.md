@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — „Was soll ich antworten?“ bekommt einen Entwurf, die Offenlegungsprüfung gilt für den ganzen Fall
+
+- Fragte die Person in einem laufenden Fall, was sie dem Gegenüber antworten soll, las das Verständnis
+  den Turn teils als Live-Gesprächshilfe: Es kam kein Entwurf, sondern ein kurzer Satz („Teile … mit,
+  dass …“) oder eine Rückfrage. Live-Gesprächshilfe setzt jetzt ein anwesendes Gegenüber voraus; liest
+  dasselbe Verständnis die Arbeit als Schriftverkehr, ist der Turn die fällige Antwort mit Entwurf.
+- Die Offenlegungsprüfung lief nur, wenn der Turn selbst als Schriftverkehr gelesen wurde, und kannte
+  die Empfängerin oft nicht. Der Fall behält jetzt die Empfängerin und die nicht zu nennenden
+  Beteiligten, sobald ein Turn sie nennt. In jedem späteren Turn des Falls läuft die Prüfung damit,
+  auch wenn der Turn als Analyse gelesen wird.
+- Die Prüfung liest auch einen Satz an die Person, der den Inhalt für die Empfängerin nur umschreibt
+  („weise darauf hin, dass …“), als Vorgabe nach außen. Ein Satz, der der Person den Sachstand erklärt,
+  bleibt unverändert.
+
 ## Unreleased — Entwurf: eine ersetzte zweite Variante fällt weg
 
 - Ersetzte die Offenlegungsprüfung in einem Entwurf mit zwei Varianten die zweite, blieb ihr

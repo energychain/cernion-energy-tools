@@ -216,6 +216,10 @@ function createCaseState() {
     sourceOutages: [],
     // Follow-up dates of open tasks already noticed (Mitdenken 2.2): action, day and stage.
     followUpNoticesFor: [],
+    // The external recipient of the case's reply and the parties the reply must not name, kept
+    // once the understanding named them: the disclosure review runs in every later turn of the
+    // case, also when that turn is not read as correspondence (gate G1 T6, G3 T4).
+    disclosure: null,
   };
 }
 
@@ -4270,7 +4274,41 @@ function correctEnvelope(
   };
 }
 
+// The recipient and restricted parties of the case (see createCaseState.disclosure). A turn that
+// names an external recipient sets it; restricted parties add up, never the recipient itself. The
+// turn's other participants join at answer time, as for a recipient the turn names itself.
+const DISCLOSURE_PARTIES = 20;
+function keepDisclosure(state, situation) {
+  if (!state) return state;
+  const previous = state.disclosure || null;
+  const named = situation?.disclosure || {};
+  const recipient = (named.external && text(named.recipient)) || previous?.recipient || '';
+  if (!recipient) return state;
+  const others = (values) =>
+    list(values)
+      .map((value) => text(value))
+      .filter((value) => value && value !== recipient && !recipient.includes(value));
+  const restricted = [
+    ...new Set([...others(previous?.restricted), ...others(named.restricted)]),
+  ].slice(-DISCLOSURE_PARTIES);
+  if (previous?.recipient === recipient && restricted.length === list(previous.restricted).length)
+    return state;
+  return { ...state, disclosure: { recipient, restricted, turn: state.turn } };
+}
+
+// The situation the answer is written for, with the case's recipient and restricted parties.
+function withCaseDisclosure(situation, state) {
+  const kept = state?.disclosure;
+  if (!situation || !kept?.recipient) return situation;
+  return {
+    ...situation,
+    caseDisclosure: { recipient: kept.recipient, restricted: list(kept.restricted) },
+  };
+}
+
 module.exports = {
+  keepDisclosure,
+  withCaseDisclosure,
   usableRevision,
   readinessOf,
   readinessNote,
