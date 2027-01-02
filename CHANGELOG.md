@@ -104,6 +104,51 @@
 - Das Protokoll einer verworfenen Antwort nennt den Ausweichgrund und die Schemafehler; die
   Offenlegungsprüfung protokolliert nur Zahlen (Absätze, nach außen, ersetzt).
 
+## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
+
+- Bittet die Person ausdrücklich um eine ausführliche oder vollständige Darstellung, gilt für die
+  Antwort der dreifache Umfang (540 statt 180 Wörter) statt des Schnitts bei „Mehr dazu auf
+  Nachfrage.“. Das liest der Kürzungsdurchgang aus der Bedeutung der Nachricht, nur bei Antworten
+  über der normalen Grenze; die Länge der Frage entscheidet nicht. Das Turn-Protokoll hält die
+  erkannte Tiefe fest.
+
+## Unreleased — Kein Fall ohne Fallinhalt
+
+- Ein Turn ohne Fallinhalt legt keinen Fall mehr an: ohne Kennung, Datei, genannte Beteiligte,
+  Frist, beschriebenes Risiko oder Ablauf, Wert, Fallbezug und ohne bestellte Ausarbeitung oder
+  Entwurf bleibt etwa eine Begrüßung, die nur einen Fall ankündigt, ohne Fall, Wiedervorlage und
+  Zuständigkeitshinweis. Der nächste Turn mit Inhalt legt den Fall wie bisher an. Entschieden wird
+  zuerst über die strukturierten Felder des Verständnisses, nicht über Wörter. Sind sie leer, prüft
+  ein kurzer Modellaufruf nach Bedeutung, ob die Nachricht einen bestimmten Gegenstand nennt, an dem
+  gearbeitet oder zu dem gefragt wird, oder ausdrücklich einen neuen Fall verlangt; dann wird der
+  Fall wie bisher angelegt. Eine genannte Fallnummer öffnet ihn ebenfalls.
+## Unreleased — Was ein gelieferter Export nicht zeigt, ist ein Befund
+
+- Zeigte ein im Fall gelieferter Export für einen Gegenstand keinen Eintrag der gefragten Art,
+  kam das im nächsten Turn als Annahme mit Prüfauftrag zurück („Ich nehme an …“). Es ist jetzt ein
+  Befund mit der Reichweite dieses Exports (im Export, zum Gegenstand mit seiner Kennung, kein
+  solcher Eintrag). Einen Prüfschritt gibt es nur, wenn Filter, Zeitraum oder Ausschnitt des
+  Exports den Eintrag verbergen könnten, mit genau diesem Grund.
+
+## Unreleased — Nachprüfung der Antwortform für einen gezeigten Bildschirm
+
+- Die Antwort auf einen gezeigten Bildschirm wird jetzt nach dem Modell fest gegen die Antwortform
+  geprüft: die Teile mit ihren Bezeichnungen in der Reihenfolge Befund, Einordnung, Nächster Schritt,
+  Nicht anfassen, der Befund zuerst, genau ein nächster Schritt und höchstens 120 Wörter ohne die
+  Go-Liste. Weicht sie ab, gibt es eine Korrektur mit den konkreten Abweichungen; Werte darf sie nur
+  aus der Antwort und der Bildabschrift nehmen. Weicht auch die Korrektur ab, wird die Antwort aus
+  ihren eigenen Teilen in der Form gekürzt; was ihr dann noch fehlt, hält das Turn-Protokoll fest.
+- Im selben Durchgang wird nach Bedeutung geprüft, ob der nächste Schritt auf etwas aufbaut, das
+  Befund oder Einordnung gerade als nicht belegt bezeichnen. Ein solcher Schritt wird korrigiert;
+  gelingt die Korrektur nicht, wird der nächste Schritt in der gekürzten Antwort zur Prüfung genau
+  des Punkts, den die Antwort als nicht belegt nennt („Prüfe, ob …“), und nur ohne diesen Punkt zur
+  Frage „Was möchtest Du als Nächstes prüfen?“, nie der widersprüchliche Schritt. Dafür läuft bei
+  jeder Bildschirmantwort ein kurzer strukturierter Modellaufruf.
+- Das Fall-Update schreibt eine Logzeile mit der Zahl der Prüfpunkte des Diagnosestands und wie viele
+  in diesem Turn neu dazukamen, sich änderten oder mangels Beleg offen blieben (nur Zahlen).
+- An die Antwort auf einen gezeigten Bildschirm hängt das System keine Fallblöcke (Wiedervorlage,
+  Zuständigkeitshinweis, Arbeitsartefakt) und keinen Ablagehinweis mehr an; Hinweise zu nicht
+  lesbaren Dateien, Fallabschluss und gesperrten Aktionen bleiben.
 ## Unreleased — Nächster Schritt: welche Ansicht in den Fall gehört, wenn kein Companion-Ablauf sie holt
 
 - Fehlte für den nächsten Schritt eine Angabe aus einer Anwendung der Person, endete die Antwort

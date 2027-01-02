@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "9a8c8ee025e17c0686eb6c413ffa5f0cfdbc4a6dd8bf59ea9a9d635087da5b3e",
+  "sourceHash": "7077de8aaac3702ec3159e4f8ee73a19aec9a54b54d0e0467e83545d51a79148",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -169389,6 +169389,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-screen-answer.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-screen-check.js"
         },
         {
           "kind": "service",
