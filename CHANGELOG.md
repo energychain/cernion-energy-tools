@@ -9,6 +9,19 @@
   sie sucht, und dem, was darauf zu sehen sein muss. Mit gelerntem Ablauf bietet die Antwort wie
   bisher den Ablauf an.
 
+## Unreleased — Harte Längengrenze für die Antwort
+
+- Die Antwort des Modells hat jetzt eine feste Obergrenze von 180 Wörtern (pro Installation über
+  `WORKBENCH_ANSWER_WORDS` einstellbar, nicht unter 60). Ist sie länger, kürzt ein Durchgang sie nur
+  durch Weglassen; bleibt sie zu lang oder bringt die Kürzung einen Wert, den die Antwort nicht
+  hatte, wird sie an einer Absatzgrenze abgeschnitten und endet mit „Mehr dazu auf Nachfrage.“.
+  Hinweise, die das System danach anhängt (Ablagehinweis, Wiedervorlage, Fallbezug), zählen nicht
+  mit. Ein Entwurf, eine bestellte Ausarbeitung und Schreiben an ein Gegenüber behalten ihre Länge.
+  Das Turn-Protokoll hält Wortzahl vorher und nachher, Grenze und Maßnahme fest.
+- Eine einzelne Frage, die als Analyseauftrag verstanden wurde, bekommt nicht mehr den
+  zehnteiligen Analyserahmen, sondern die normale kurze Antwort (vorher wurden aus einer Frage in
+  einem laufenden Fall zehn Abschnitte mit über 1000 Wörtern). Mehrere Teilfragen und ein Auftrag
+  ohne einzelne Fragen behalten ihren Rahmen.
 ## Unreleased — Entwurf: eine ersetzte zweite Variante fällt weg
 
 - Ersetzte die Offenlegungsprüfung in einem Entwurf mit zwei Varianten die zweite, blieb ihr
