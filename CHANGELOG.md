@@ -25,6 +25,14 @@
   diesem Namen steht (in keinem anderen Namen, nicht im Namen des Empfängers oder der eigenen
   Organisation und nicht im übrigen Text), reicht. Allgemeine Wörter, die auch außerhalb des Namens
   stehen, und die Kurzform des Empfängers bleiben.
+- Traf die wörtliche Grenze einen Absatz, ersetzte sie ihn ganz durch „Der Sachstand ist in Klärung mit
+  beteiligten Stellen.“; der Befund des Absatzes ging verloren, und Briefe blieben leer. Jetzt gehen
+  alle getroffenen Absätze eines Briefs gemeinsam in eine einzige Nachbesserung: Sie ersetzt nur die
+  Namen durch die Rolle der Stelle im Fall und behält Aussage und Befund. Ein Absatz, dessen einzige
+  Aussage die Angabe über die Stelle selbst ist, entfällt. Nennt das Ergebnis die Stelle noch oder
+  schlägt die Nachbesserung fehl, bleibt der neutrale Satz. Auch die Prüfung selbst ersetzt nur noch
+  die Drittstelle statt des ganzen Absatzes. Das Protokoll nennt nur Zahlen (Treffer, nachgebessert,
+  neutral).
 - Die Voraussetzung einer Entwurfsvariante („Variante A – wenn …“, „Gilt, wenn …:“) liest der
   Empfänger als Überschrift; sie durchläuft jetzt dieselbe Offenlegungsprüfung und dieselbe wörtliche
   Grenze wie die Absätze. Eine ersetzte Voraussetzung bleibt je Variante eigen, damit zwei Varianten

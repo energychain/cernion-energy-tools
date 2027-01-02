@@ -2532,7 +2532,8 @@ test('the case recipient and restricted parties review a later analysis turn', a
     ],
   });
   await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
-  expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  // The review, then one repair for the literal hit (its answer here is no repair: neutral).
+  expect(llm.generateStructured).toHaveBeenCalledTimes(2);
   expect(parsed.interpretation[0].text).toBe(diagnosis);
   expect(parsed.nextSteps[0].text).not.toMatch(/Lieferant B/u);
   expect(parsed.nextSteps[0].text).toMatch(/^Antworte Lieferant A nur mit Angaben/u);
@@ -2857,6 +2858,115 @@ describe('short forms of a restricted party (gate G3 T4)', () => {
       'Nordhafen Netz GmbH',
     ]);
     expect(other.join('\n')).not.toMatch(/Netz-Sparte/u);
+  });
+});
+
+// Connect review of #454 (replay r1..r5): a literal hit emptied the letter. One repair call per
+// letter replaces only the names by their role; a paragraph whose only statement is the
+// restricted content goes; a failed repair leaves the neutral fallback.
+describe('one repair of the literal hits per letter', () => {
+  const caseState = require('../src/case-state');
+  const safeReview = (count) => ({
+    paragraphs: Array.from({ length: count }, (_value, index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  const situation = () =>
+    caseState.withCaseDisclosure(
+      fixture.situation('', { outputKind: 'correspondence' }),
+      caseState.keepDisclosure(
+        caseState.keepDisclosure(caseState.createCaseState(), { participants: ['Lieferant C'] }),
+        { disclosure: { external: true, recipient: 'Lieferant A' } }
+      )
+    );
+  const finding =
+    'Der Vertrag mit Lieferant C endete am 30.09., daher kann Ihnen kein Zeitraum zugeordnet werden.';
+  const onlyParty = 'Lieferant C war vom 01.01. bis 30.09. beliefert.';
+
+  test('the finding stays, the name becomes its role, the statement about the party goes', async () => {
+    const parsed = {
+      draft: [
+        fixture.claim('Guten Tag Lieferant A,'),
+        fixture.claim(finding),
+        fixture.claim(onlyParty),
+        fixture.claim('Mit freundlichen Grüßen'),
+      ],
+    };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(4)).mockResolvedValueOnce({
+      paragraphs: [
+        {
+          index: 1,
+          text: 'Der Vertrag mit dem bisherigen Vertragspartner endete am 30.09., daher kann Ihnen kein Zeitraum zugeordnet werden.',
+          drop: false,
+        },
+        { index: 2, text: '', drop: true },
+      ],
+    });
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
+    // One repair call for both hits of the letter.
+    expect(llm.generateStructured).toHaveBeenCalledTimes(2);
+    const asked = JSON.parse(llm.generateStructured.mock.calls[1][1]);
+    expect(asked.paragraphs.map((paragraph) => paragraph.index)).toEqual([1, 2]);
+    expect(parsed.draft.map((claim) => claim.text)).toEqual([
+      'Guten Tag Lieferant A,',
+      'Der Vertrag mit dem bisherigen Vertragspartner endete am 30.09., daher kann Ihnen kein Zeitraum zugeordnet werden.',
+      'Mit freundlichen Grüßen',
+    ]);
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({ hits: 2, repaired: 1, neutral: 1 })
+    );
+  });
+
+  test('a repair that keeps the name, or rewords the statement about the party, does not stand', async () => {
+    const parsed = { draft: [fixture.claim(onlyParty), fixture.claim(finding)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(2)).mockResolvedValueOnce({
+      paragraphs: [
+        // The statement about the party reworded with its role is still the restricted content:
+        // the model must drop it. Here it keeps a core word, so the boundary still holds.
+        {
+          index: 0,
+          text: 'Der bisherige Lieferant C war vom 01.01. bis 30.09. beliefert.',
+          drop: false,
+        },
+        { index: 1, text: finding, drop: false },
+      ],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    const letter = parsed.draft.map((claim) => claim.text).join('\n');
+    expect(letter).not.toMatch(/Lieferant C/u);
+    expect(letter).toMatch(/Der Sachstand ist in Klärung mit beteiligten Stellen\./u);
+  });
+
+  test('the repair instruction keeps a finding with the role and drops a bare statement about the party', async () => {
+    const parsed = { draft: [fixture.claim(finding)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [{ index: 0, text: 'x', drop: false }],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    const { instruction } = JSON.parse(llm.generateStructured.mock.calls[1][1]);
+    expect(instruction).toMatch(/drop=true und text leer, keine Umschreibung derselben Angabe/u);
+    expect(instruction).toMatch(/Befund für die Empfängerin .* bleibt er mit der Rolle/u);
+    const review = JSON.parse(llm.generateStructured.mock.calls[0][1]).instruction;
+    expect(review).toMatch(/ersetze nur die nicht offenzulegende Angabe/u);
+    expect(review).not.toMatch(/vollständiger neutraler Ersatz/u);
+  });
+
+  test('a failed repair leaves the neutral fallback', async () => {
+    const parsed = { draft: [fixture.claim('Guten Tag Lieferant A,'), fixture.claim(finding)] };
+    llm.generateStructured
+      .mockResolvedValueOnce(safeReview(2))
+      .mockRejectedValueOnce(new Error('provider down'));
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(parsed.draft.map((claim) => claim.text)).toEqual([
+      'Guten Tag Lieferant A,',
+      'Der Sachstand ist in Klärung mit beteiligten Stellen.',
+    ]);
   });
 });
 
