@@ -2,16 +2,16 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "e16215a77204cd8ad8b6657da6cb7e1f452ad49a4eb5986be389de59bd39573b",
+  "sourceOpenApiHash": "04fe1fb8d76a9e5cf7faae6f0572ec29d2f7030ccee1e54a9c1a9c2d1d62ed43",
   "coverage": {
-    "rawOperationCount": 1435,
-    "operationCount": 1170,
-    "agentableCount": 1168,
+    "rawOperationCount": 1445,
+    "operationCount": 1180,
+    "agentableCount": 1178,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 517,
+      "data_read": 520,
       "admin": 30,
-      "object_store_write": 315,
+      "object_store_write": 322,
       "process_step": 29,
       "process_start": 70,
       "advisory_plan": 53,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1150,
+    "resolvedActionCount": 1160,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -14776,6 +14776,888 @@
         "negativeCues": [],
         "examples": [
           "Please forget a learned variant of a screen state, or all of them"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_listAudit",
+      "method": "GET",
+      "path": "/api/companion/vault/audit",
+      "service": "companion",
+      "action": "companion-vault.listAudit",
+      "summary": "The vault's audit entries of the tenant (tenant administrator), newest first",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_list_audit"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "list",
+          "audit",
+          "vault's",
+          "entries",
+          "tenant",
+          "(tenant",
+          "administrator),",
+          "newest",
+          "first"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me the vault's audit entries of the tenant (tenant administrator), newest first"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_listProfiles",
+      "method": "GET",
+      "path": "/api/companion/vault/profiles",
+      "service": "companion",
+      "action": "companion-vault.listProfiles",
+      "summary": "The tenant's connection profiles, with whether the caller's own credentials are set",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_list_profiles"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "list",
+          "profiles",
+          "tenant's",
+          "connection",
+          "profiles,",
+          "with",
+          "whether",
+          "caller's",
+          "own",
+          "credentials",
+          "are",
+          "set"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me the tenant's connection profiles, with whether the caller's own credentials are set"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_createProfile",
+      "method": "POST",
+      "path": "/api/companion/vault/profiles",
+      "service": "companion",
+      "action": "companion-vault.createProfile",
+      "summary": "Create a connection profile (tenant administrator)",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_create_profile"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "hostname",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "port",
+            "in": "body",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "remoteApp",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "remoteAppDir",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "remoteAppArgs",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "domain",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "loadBalanceInfo",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "gateway",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "create",
+          "profile",
+          "connection",
+          "(tenant",
+          "administrator)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please create a connection profile (tenant administrator)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_deleteProfile",
+      "method": "DELETE",
+      "path": "/api/companion/vault/profiles/:id",
+      "service": "companion",
+      "action": "companion-vault.deleteProfile",
+      "summary": "Delete a connection profile with every person's credentials for it (tenant administrator)",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_delete_profile"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "delete",
+          "profile",
+          "connection",
+          "with",
+          "every",
+          "person's",
+          "credentials",
+          "it",
+          "(tenant",
+          "administrator)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please delete a connection profile with every person's credentials for it (tenant administrator)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_updateProfile",
+      "method": "PATCH",
+      "path": "/api/companion/vault/profiles/:id",
+      "service": "companion",
+      "action": "companion-vault.updateProfile",
+      "summary": "Change a connection profile (tenant administrator)",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_update_profile"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": [
+          {
+            "name": "name",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "hostname",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "port",
+            "in": "body",
+            "type": "integer",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "remoteApp",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "remoteAppDir",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "remoteAppArgs",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "domain",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "loadBalanceInfo",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "connectionKey",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "gateway",
+            "in": "body",
+            "type": "object",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "update",
+          "profile",
+          "change",
+          "connection",
+          "(tenant",
+          "administrator)"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please change a connection profile (tenant administrator)"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_deleteCredentials",
+      "method": "DELETE",
+      "path": "/api/companion/vault/profiles/:id/credentials",
+      "service": "companion",
+      "action": "companion-vault.deleteCredentials",
+      "summary": "Delete the caller's own credentials for a profile",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_delete_credentials"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "deletes_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Deletion is generally not reversible via API - restore from backup/audit trail if available.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "delete",
+          "credentials",
+          "caller's",
+          "own",
+          "profile"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please delete the caller's own credentials for a profile"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_setCredentials",
+      "method": "PUT",
+      "path": "/api/companion/vault/profiles/:id/credentials",
+      "service": "companion",
+      "action": "companion-vault.setCredentials",
+      "summary": "Store the caller's own credentials for a profile, sealed",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_set_credentials"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [
+        "CompanionResource"
+      ],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "description": null,
+            "extractionHint": "entity_id"
+          },
+          {
+            "name": "username",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "password",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": [
+          {
+            "name": "domain",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "set",
+          "credentials",
+          "store",
+          "caller's",
+          "own",
+          "profile,",
+          "sealed"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please store the caller's own credentials for a profile, sealed"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_issueSession",
+      "method": "POST",
+      "path": "/api/companion/vault/sessions",
+      "service": "companion",
+      "action": "companion-vault.issueSession",
+      "summary": "A one-time code for a companion session on one of the caller's cases and a profile",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_issue_session"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "profileId",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          },
+          {
+            "name": "caseId",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "issue",
+          "session",
+          "one",
+          "time",
+          "code",
+          "on",
+          "caller's",
+          "cases",
+          "profile"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please a one-time code for a companion session on one of the caller's cases and a profile"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_redeemSession",
+      "method": "POST",
+      "path": "/api/companion/vault/sessions/redeem",
+      "service": "companion",
+      "action": "companion-vault.redeemSession",
+      "summary": "Redeem a session code: the companion server gets the connection and the person's credentials",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "object_store_write",
+      "consequenceLevel": "medium",
+      "recommendedExecutionMode": "prepare",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_redeem_session"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:write"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "companion"
+      ],
+      "sideEffects": [
+        "creates_or_modifies_stored_object"
+      ],
+      "idempotency": "not_idempotent",
+      "rollbackHint": "Use the corresponding update/delete operation on the same resource to revert.",
+      "parameters": {
+        "required": [
+          {
+            "name": "code",
+            "in": "body",
+            "type": "string",
+            "description": null,
+            "extractionHint": null
+          }
+        ],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "redeem",
+          "session",
+          "code",
+          "server",
+          "gets",
+          "connection",
+          "person's",
+          "credentials"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please redeem a session code: the companion server gets the connection and the person's credentials"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "companion-vault_status",
+      "method": "GET",
+      "path": "/api/companion/vault/status",
+      "service": "companion",
+      "action": "companion-vault.status",
+      "summary": "Whether the companion vault can store and release credentials",
+      "tags": [
+        "Companion Vault"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "companion.companion-vault_status"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "companion:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "companion",
+          "vault",
+          "status",
+          "whether",
+          "can",
+          "store",
+          "release",
+          "credentials"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me whether the companion vault can store and release credentials"
         ],
         "synonyms": [
           "agent infrastructure",

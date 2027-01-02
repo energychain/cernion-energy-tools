@@ -58,6 +58,25 @@
   ihr kein Zeitraum zugeordnet ist) statt eines Satzes „in Klärung mit beteiligten Stellen“.
 - Ein Tabellenblatt mit nur einer Zeile unter der Überschrift (ein Vertragsregister mit einem
   Vertrag) wird für diese Lesung ebenfalls gelesen; als Datensatz gilt es weiterhin nicht.
+- Die Offenlegungsprüfung läuft innerhalb der Zeit der Antwort: Sie bekommt nur die dort noch
+  verbleibende Zeit statt einer eigenen vollen Frist, die den ganzen Entwurf verwerfen konnte. Reicht
+  die Zeit nicht oder kommt die Prüfung nicht rechtzeitig zurück, bleibt der Entwurf stehen; nur
+  Absätze mit einem wörtlichen Treffer ändern sich: Der betroffene Satz entfällt, Anrede, Gruß und
+  die übrigen Sätze bleiben, kein ganzer Ersatzbrief. Das Protokoll „Workbench disclosure review“
+  zählt Prüfdauer, verfügbare Zeit, geprüfte Anweisungssätze und `reviewTimeout`.
+- Geprüft werden nur noch Titel, Entwurfsabsätze und Variantenbedingungen, dazu Sätze an die Person
+  nur, wenn sie wörtlich eine nicht zu nennende Stelle oder Beginn oder Ende eines ihr zugeordneten
+  Zeitraums nennen. Ein Ersatz darf nicht wesentlich länger als sein Absatz sein. Die Prüfung läuft
+  mit niedriger Denkstufe und liest jede Fallquelle gekürzt wie die Nachbesserung; das Protokoll
+  nennt die Größe ihrer Eingabe.
+- Eine Antwort, die der Fall dem Gegenüber schuldet (Schreiben als Arbeitsergebnis, niemand
+  anwesend), bekommt ihren Entwurf unabhängig davon, als welche Gesprächsform der Turn gelesen
+  wurde. Das Protokoll „Workbench draft decision“ nennt die Lesungen hinter der Entscheidung.
+- Ein Briefentwurf enthält keine Lücke mehr: Ein Satz mit einer eckigen Klammer ohne Bezeichnung,
+  mit Auslassungspunkten nach der Bezeichnung oder mit Auslassungspunkten im Text entfällt, auch
+  wenn die Offenlegungsprüfung nicht rechtzeitig zurückkam. Ein benannter Platzhalter für einen
+  Einzelwert („[… Datum]“) bleibt. Bleibt vom Brief nur Anrede und Gruß, bekommt die Antwort einen
+  weiteren Anlauf. Das Protokoll „Workbench letter gaps“ zählt entfallene Sätze und Absätze.
 
 ## Unreleased — Antwort an einen Empfänger: Beteiligte aus Falldokumenten bleiben draußen
 
@@ -110,6 +129,10 @@
   den Turn teils als Live-Gesprächshilfe: Es kam kein Entwurf, sondern ein kurzer Satz („Teile … mit,
   dass …“) oder eine Rückfrage. Live-Gesprächshilfe setzt jetzt ein anwesendes Gegenüber voraus; liest
   dasselbe Verständnis die Arbeit als Schriftverkehr, ist der Turn die fällige Antwort mit Entwurf.
+- Schuldet der Fall einem Gegenüber eine Antwort (der Fall kennt die Empfängerin), bekommt das
+  Verständnis das als gegebenen Fakt des Falls. Fragt der Turn dem Sinn nach, was die Person antworten
+  oder zurückschreiben soll, ist er die geschuldete Antwort mit Entwurf, auch wenn das Verständnis ihn
+  sonst als Analyse lesen würde; ob der Turn danach fragt, liest weiter das Verständnis.
 - Die Offenlegungsprüfung lief nur, wenn der Turn selbst als Schriftverkehr gelesen wurde, und kannte
   die Empfängerin oft nicht. Der Fall behält jetzt die Empfängerin und die nicht zu nennenden
   Beteiligten, sobald ein Turn sie nennt. In jedem späteren Turn des Falls läuft die Prüfung damit,
@@ -139,6 +162,29 @@
 - Hinweise zu einem Fall („Zum Fall:“, etwa eine vorgeschlagene Wiedervorlage) erscheinen nur in
   einem Turn, der einen Fall hat. Eine Begrüßung ohne Fall bekam sonst eine Wiedervorlage
   darunter.
+
+## Unreleased — Companion: Verbindungsprofile und Tresor für Zugangsdaten
+
+- Neuer Dienst `companion-vault` (REST unter `/api/companion/vault`): Verbindungsprofile eines
+  Mandanten (Host, Port, RemoteApp, Gateway, Domäne) pflegen Mandanten-Administratoren. Jede Person
+  hinterlegt ihre eigenen Zugangsdaten je Profil; sie werden mit AES-256-GCM verschlüsselt
+  gespeichert und erscheinen in keiner Antwort, keinem Log und keiner Fehlermeldung.
+- Herausgegeben werden Zugangsdaten nur über einen Sitzungscode: Die Person fordert ihn für einen
+  eigenen Fall und ein Profil an; er gilt einmal und fünf Minuten. Einlösen darf nur der
+  Companion-Server mit einem eigenen Lese-Token (Scope `companion-vault`, Service-Nutzer `svc:…`,
+  gleicher Mandant). Als Companion-Server zählt nur ein von CET ausgestelltes API-Token; Rollen
+  oder Gruppen aus einer Anmeldesitzung (IdP) zählen nie. Ein zweites Einlösen, ein abgelaufener
+  Code, ein fremder Mandant oder ein anderer Aufrufer wird abgelehnt.
+- Ziel-Hosts nur aus der Betreiberliste `CET_COMPANION_VAULT_ALLOWED_HOSTS` (Namen, IP-Adressen
+  oder `*.domain`): Profile mit anderem Host oder Gateway werden abgelehnt, ohne Liste lässt sich
+  kein Profil anlegen oder ändern, und ein Code für einen inzwischen nicht mehr erlaubten Host wird
+  nicht eingelöst.
+- Jede Ablage, Änderung, Löschung, Ausgabe, Einlösung und abgelehnte Einlösung steht im Audit des
+  Tresors (wer, wann, Profil, Fall – nie ein Geheimnis); Mandanten-Administratoren lesen es.
+- Der Schlüssel kommt aus `CET_COMPANION_VAULT_KEY` (mindestens 32 Zeichen). Ohne ihn ist der
+  Tresor aus: Profile bleiben lesbar, nichts Geheimes wird gespeichert oder herausgegeben.
+- Die AES-256-GCM-Hilfen des Mail-Secret-Stores liegen jetzt gemeinsam in `src/secret-box.js`;
+  das Format gespeicherter Mail-Zugangsdaten bleibt unverändert.
 
 ## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
 
