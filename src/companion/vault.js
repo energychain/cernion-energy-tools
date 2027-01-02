@@ -187,8 +187,10 @@ function newCode() {
   return { code, hash: hashCode(code) };
 }
 
+// The person's part of a document id. The document stores the user id in plain, so the key is the
+// id itself, only encoded for the id (a hash would protect nothing here).
 function personKey(userId) {
-  return crypto.createHash('sha256').update(String(userId)).digest('hex').slice(0, 32);
+  return encodeURIComponent(String(userId));
 }
 
 const isServiceUser = (userId) => String(userId || '').startsWith(SERVICE_USER_PREFIX);
