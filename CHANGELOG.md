@@ -22,6 +22,137 @@
   Tresor aus: Profile bleiben lesbar, nichts Geheimes wird gespeichert oder herausgegeben.
 - Die AES-256-GCM-Hilfen des Mail-Secret-Stores liegen jetzt gemeinsam in `src/secret-box.js`;
   das Format gespeicherter Mail-Zugangsdaten bleibt unverändert.
+## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
+
+- Bittet die Person ausdrücklich um eine ausführliche oder vollständige Darstellung, gilt für die
+  Antwort der dreifache Umfang (540 statt 180 Wörter) statt des Schnitts bei „Mehr dazu auf
+  Nachfrage.“. Das liest der Kürzungsdurchgang aus der Bedeutung der Nachricht, nur bei Antworten
+  über der normalen Grenze; die Länge der Frage entscheidet nicht. Das Turn-Protokoll hält die
+  erkannte Tiefe fest.
+
+## Unreleased — Kein Fall ohne Fallinhalt
+
+- Ein Turn ohne Fallinhalt legt keinen Fall mehr an: ohne Kennung, Datei, genannte Beteiligte,
+  Frist, beschriebenes Risiko oder Ablauf, Wert, Fallbezug und ohne bestellte Ausarbeitung oder
+  Entwurf bleibt etwa eine Begrüßung, die nur einen Fall ankündigt, ohne Fall, Wiedervorlage und
+  Zuständigkeitshinweis. Der nächste Turn mit Inhalt legt den Fall wie bisher an. Entschieden wird
+  zuerst über die strukturierten Felder des Verständnisses, nicht über Wörter. Sind sie leer, prüft
+  ein kurzer Modellaufruf nach Bedeutung, ob die Nachricht einen bestimmten Gegenstand nennt, an dem
+  gearbeitet oder zu dem gefragt wird, oder ausdrücklich einen neuen Fall verlangt; dann wird der
+  Fall wie bisher angelegt. Eine genannte Fallnummer öffnet ihn ebenfalls.
+## Unreleased — Was ein gelieferter Export nicht zeigt, ist ein Befund
+
+- Zeigte ein im Fall gelieferter Export für einen Gegenstand keinen Eintrag der gefragten Art,
+  kam das im nächsten Turn als Annahme mit Prüfauftrag zurück („Ich nehme an …“). Es ist jetzt ein
+  Befund mit der Reichweite dieses Exports (im Export, zum Gegenstand mit seiner Kennung, kein
+  solcher Eintrag). Einen Prüfschritt gibt es nur, wenn Filter, Zeitraum oder Ausschnitt des
+  Exports den Eintrag verbergen könnten, mit genau diesem Grund.
+
+## Unreleased — Nachprüfung der Antwortform für einen gezeigten Bildschirm
+
+- Die Antwort auf einen gezeigten Bildschirm wird jetzt nach dem Modell fest gegen die Antwortform
+  geprüft: die Teile mit ihren Bezeichnungen in der Reihenfolge Befund, Einordnung, Nächster Schritt,
+  Nicht anfassen, der Befund zuerst, genau ein nächster Schritt und höchstens 120 Wörter ohne die
+  Go-Liste. Weicht sie ab, gibt es eine Korrektur mit den konkreten Abweichungen; Werte darf sie nur
+  aus der Antwort und der Bildabschrift nehmen. Weicht auch die Korrektur ab, wird die Antwort aus
+  ihren eigenen Teilen in der Form gekürzt; was ihr dann noch fehlt, hält das Turn-Protokoll fest.
+- Im selben Durchgang wird nach Bedeutung geprüft, ob der nächste Schritt auf etwas aufbaut, das
+  Befund oder Einordnung gerade als nicht belegt bezeichnen. Ein solcher Schritt wird korrigiert;
+  gelingt die Korrektur nicht, wird der nächste Schritt in der gekürzten Antwort zur Prüfung genau
+  des Punkts, den die Antwort als nicht belegt nennt („Prüfe, ob …“), und nur ohne diesen Punkt zur
+  Frage „Was möchtest Du als Nächstes prüfen?“, nie der widersprüchliche Schritt. Dafür läuft bei
+  jeder Bildschirmantwort ein kurzer strukturierter Modellaufruf.
+- Das Fall-Update schreibt eine Logzeile mit der Zahl der Prüfpunkte des Diagnosestands und wie viele
+  in diesem Turn neu dazukamen, sich änderten oder mangels Beleg offen blieben (nur Zahlen).
+- An die Antwort auf einen gezeigten Bildschirm hängt das System keine Fallblöcke (Wiedervorlage,
+  Zuständigkeitshinweis, Arbeitsartefakt) und keinen Ablagehinweis mehr an; Hinweise zu nicht
+  lesbaren Dateien, Fallabschluss und gesperrten Aktionen bleiben.
+## Unreleased — Nächster Schritt: welche Ansicht in den Fall gehört, wenn kein Companion-Ablauf sie holt
+
+- Fehlte für den nächsten Schritt eine Angabe aus einer Anwendung der Person, endete die Antwort
+  ohne gelernte Systemkarte mit „schau im System nach“. Nennt die Systemkarte keinen Ablauf, der die
+  Angabe in den Fall holt, ist der nächste Schritt jetzt: die Person gibt genau diese Ansicht als
+  Bildschirmfoto oder die Liste als Export in das Gespräch, mit der Kennung aus dem Fall, nach der
+  sie sucht, und dem, was darauf zu sehen sein muss. Mit gelerntem Ablauf bietet die Antwort wie
+  bisher den Ablauf an.
+
+## Unreleased — Harte Längengrenze für die Antwort
+
+- Die Antwort des Modells hat jetzt eine feste Obergrenze von 180 Wörtern (pro Installation über
+  `WORKBENCH_ANSWER_WORDS` einstellbar, nicht unter 60). Ist sie länger, kürzt ein Durchgang sie nur
+  durch Weglassen; bleibt sie zu lang oder bringt die Kürzung einen Wert, den die Antwort nicht
+  hatte, wird sie an einer Absatzgrenze abgeschnitten und endet mit „Mehr dazu auf Nachfrage.“.
+  Hinweise, die das System danach anhängt (Ablagehinweis, Wiedervorlage, Fallbezug), zählen nicht
+  mit. Ein Entwurf, eine bestellte Ausarbeitung und Schreiben an ein Gegenüber behalten ihre Länge.
+  Das Turn-Protokoll hält Wortzahl vorher und nachher, Grenze und Maßnahme fest.
+- Eine einzelne Frage, die als Analyseauftrag verstanden wurde, bekommt nicht mehr den
+  zehnteiligen Analyserahmen, sondern die normale kurze Antwort (vorher wurden aus einer Frage in
+  einem laufenden Fall zehn Abschnitte mit über 1000 Wörtern). Mehrere Teilfragen und ein Auftrag
+  ohne einzelne Fragen behalten ihren Rahmen.
+## Unreleased — Entwurf: eine ersetzte zweite Variante fällt weg
+
+- Ersetzte die Offenlegungsprüfung in einem Entwurf mit zwei Varianten die zweite, blieb ihr
+  neutraler Platzhalter („Guten Tag …, Der Sachstand ist in Klärung mit beteiligten Stellen.“)
+  als zweiter Brief hinter der ersten Variante stehen. Steht davor schon erhaltener Text des
+  Entwurfs, fällt der ersetzte weitere Brief jetzt weg. Ist der ersetzte Absatz die Eröffnung des
+  Entwurfs, bleibt der neutrale Brief wie bisher; ein ersetzter einzelner Satz bleibt ebenso.
+- Bleibt nur eine Variante übrig, steht ihre Bedingung als Satz vor dem Entwurf („Gilt, wenn …:“)
+  statt unter der Überschrift „Variante A – wenn …“, die wie ein unfertiger Entwurf wirkte.
+
+
+## Unreleased — Bildschirm-Antwort: wer an wen übermittelt hat, ist ein eigener Befund
+
+- Zeigte ein Bildschirm ein Übertragungsprotokoll mit der Richtung „Eingang“, las die Antwort die
+  Zeile als Nachweis, dass die eigene Nachricht zugestellt wurde. Die feste Antwortform für einen
+  gezeigten Bildschirm nennt Richtung, Absender oder Empfänger jetzt als eigenen Befund mit dem Wert
+  aus dem Bild, und die Einordnung folgt ihm: Eine eingegangene Übertragung ist eine Nachricht des
+  Gegenübers und belegt keinen eigenen Versand.
+- Ein Bild, das im Chat eines laufenden Falls hochgeladen wird, zählt weiter als gezeigter
+  Bildschirm; die Antwortform geht jetzt ausdrücklich den allgemeinen Regeln zu Aufbau, Länge und
+  Gliederung vor, jeder Teil beginnt mit seiner Bezeichnung und der Befund steht immer zuerst (vorher
+  fehlte der Befund, und die Antwort begann mit der Einordnung).
+## Unreleased — Offenlegungsprüfung auch für den Satz, der die Antwort vorgibt
+
+- Die Offenlegungsprüfung einer Antwort an Dritte sah nur den Entwurf. Ein Satz an die Person,
+  der vorgibt, was sie der Empfängerin mitteilen soll („Antworte … mit den belegten Fakten: …“),
+  konnte so einen anderen Beteiligten nennen. Deutung und nächste Schritte gehen jetzt mit in die
+  Prüfung: Liest sie einen Satz als vorgegebenen Inhalt für die Empfängerin, gilt für ihn dieselbe
+  Grenze wie für den Entwurf; der Ersatz bleibt eine Anweisung an die Person. Die eigene Analyse
+  für die Person bleibt unverändert.
+## Unreleased — Gesprächskern: eine EDIFACT-Nachricht im Fall bringt ihre Auslesung mit
+
+- Seit die EDIFACT-Nachricht im laufenden Fall Material des Falls ist, lag sie dort nur als
+  Rohtext vor; die Auslesung mit Nachrichtentyp, Segmenten (BGM, DTM, STS, LOC) und den
+  Codebedeutungen aus dem Codeverzeichnis blieb in der Datensatzantwort. Das Dokument des Falls
+  beginnt jetzt mit dieser Auslesung, die Originalnachricht folgt darunter; Fallantwort und spätere
+  Turns lesen beides.
+## Unreleased — Berichtete Unterlage ohne Übergabe wird als fehlend genannt
+
+- Berichtete die Person, dass sie in einer anderen Anwendung eine Akte oder Unterlage erstellt
+  hat, die im Fall nicht liegt, nahm die Antwort sie als bekannt hin. Die Pflicht, das zu sagen
+  und den Weg in den Fall zu nennen, galt bisher nur mit gelernter Systemkarte. Jetzt gilt sie in
+  jedem Arbeitsturn: CET sagt, dass die Unterlage dem Fall noch nicht vorliegt und deshalb nicht
+  geprüft ist, und wie sie in den Fall kommt. Mit Systemkarte ist das deren Übergabeweg, sonst
+  eine Datei in diesem Gespräch.
+## Unreleased — Entwurf bleibt bei geratener Anrede und berichteter Handlung erhalten
+
+- Schrieb ein Entwurf eine Anrede mit Geschlecht, die die Person selbst nicht so geschrieben
+  hatte („Sehr geehrte Frau …“), verwarf CET den ganzen Absatz. Damit fielen auch alle
+  Varianten, die ihn teilten, und die Bitte um eine Formulierung endete ohne Entwurf. Jetzt
+  ersetzt CET nur die geratene Anrede durch „Guten Tag“. Der Brief bleibt erhalten.
+- Gibt ein Entwurfsabsatz eine Handlung wieder, die die Person im Gespräch selbst berichtet hat
+  (wörtlich belegt aus ihren Nachrichten), gilt das nicht mehr als eigene Erledigungsbehauptung
+  von CET. Ein Beleg von wenigen Zeichen reicht dafür nicht.
+- Endet ein Turn wegen der Prüfungen ohne Antwort, hält das Turn-Protokoll des Mandanten jetzt
+  neben der Regel auch einen kurzen Auszug (höchstens 120 Zeichen) jedes verworfenen Absatzes
+  fest. Die Chat-Antwort enthält diese Auszüge nicht.
+## Unreleased — Fallhinweise nach der Antwort, natürliche Sätze statt Formeln
+
+- In späteren Turns eines Falls stehen Wiedervorlage und „Wert der Klärung“ jetzt wie im
+  Eröffnungsturn als kurze Zeilen unter „Zum Fall:“ nach der Antwort, nicht mehr als eigener
+  Abschnitt mit Überschrift in ihr. Bestellte Ausgaben behalten ihre Form.
+- Das Umformulieren nicht belegter Aussagen schreibt einen natürlichen Satz und nennt, wo bekannt,
+  wer etwas klärt oder prüft, statt Formeln wie „… ist noch offen, mit der Funktion, die …“.
 
 ## Unreleased — Fall: Diagnosestand mit Prüfpunkten bei gezeigtem Bildschirm
 

@@ -96,9 +96,20 @@ function filterRulesView(rules) {
   return entries.length ? Object.fromEntries(entries) : null;
 }
 
+// The rejected paragraphs behind those counts: rule name and an excerpt of at most 120
+// characters, tenant-local in this record only (R4: the cause without guessing).
+function filterSamplesView(samples) {
+  const entries = list(samples)
+    .filter((entry) => /^[a-z]+:[a-z_]+$/u.test(entry?.rule) && typeof entry.excerpt === 'string')
+    .slice(0, 12)
+    .map((entry) => ({ rule: entry.rule, excerpt: entry.excerpt.slice(0, 120) }));
+  return entries.length ? entries : null;
+}
+
 function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
   const metadata = response?.metadata || {};
   const filters = filterRulesView(metadata.filterRules);
+  const samples = filterSamplesView(response?.filterSamples);
   return {
     _id: id,
     type: 'turn_transcript',
@@ -126,6 +137,25 @@ function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
           reason: metadata.degradedReason || '',
           phase: metadata.degradedPhase || '',
           ...(filters ? { filters } : {}),
+          ...(samples ? { samples } : {}),
+        }
+      : null,
+    // The answer's length budget (P4): words before, budget, none|shortened|cut, words after.
+    budget: metadata.answerBudget
+      ? {
+          words: metadata.answerBudget.words,
+          budget: metadata.answerBudget.budget,
+          depth: metadata.answerBudget.depth || 'normal',
+          action: metadata.answerBudget.action,
+          finalWords: metadata.answerBudget.finalWords,
+        }
+      : null,
+    // The screen form post-check (PR-A): deviation codes before and after, none|repaired|shortened.
+    screenForm: metadata.screenForm
+      ? {
+          deviations: list(metadata.screenForm.deviations).slice(0, 10),
+          action: metadata.screenForm.action,
+          remaining: list(metadata.screenForm.remaining).slice(0, 10),
         }
       : null,
     partial: metadata.partial

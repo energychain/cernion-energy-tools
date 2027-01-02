@@ -9,6 +9,9 @@ function model(schema, raw, classification, internalAnswerField, realistic) {
   // The scenarios ask what exists about a named subject: an explicit stored-knowledge request.
   if (input.task === 'evidence_request_kind')
     value = { contentRequested: true, storedKnowledge: true };
+  // Every scenario message names its subject (a site or a depot): a turn about it may open a case.
+  else if (input.task === 'case_subject')
+    value = { newCase: false, subject: true, basis: input.message };
   else if (input.task === 'evidence_reference_resolution')
     value = {
       sources: (input.question.includes('Standort Nord') && !input.question.includes('Temperatur')
