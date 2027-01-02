@@ -341,7 +341,9 @@ describe('850 scenarios 4–5: real dataset paths', () => {
           }
         : response;
     };
-    structuredMock.mockResolvedValue(situation);
+    // A content chat: the turn names a party, so it opens a case (a turn without case content
+    // opens none).
+    structuredMock.mockResolvedValue({ ...situation, participants: ['Netzbetreiber'] });
     textMock.mockResolvedValue(JSON.stringify(resultWith('Die fachliche Freigabe steht aus.')));
     try {
       const summary = await chat(fixtures.summaryQuestion, null, 'synthetic-summary');

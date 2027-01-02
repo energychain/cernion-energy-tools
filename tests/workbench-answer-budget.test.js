@@ -1,6 +1,6 @@
 'use strict';
 // P4: hard length budget for the model's answer. Synthetic texts only.
-jest.mock('../src/llm-client', () => ({ generateText: jest.fn() }));
+jest.mock('../src/llm-client', () => ({ generateStructured: jest.fn() }));
 const llm = require('../src/llm-client');
 const { budgetAnswer, cutAtParagraph, MORE, words } = require('../src/workbench-answer-budget');
 
@@ -19,7 +19,7 @@ test('an answer within the budget stays as it is and is recorded', async () => {
   const reply = await budgetAnswer({ responseText: paragraph(1, 5) }, { situation });
   expect(reply.responseText).toBe(paragraph(1, 5));
   expect(reply.metadata.answerBudget).toMatchObject({ action: 'none', budget: 180 });
-  expect(llm.generateText).not.toHaveBeenCalled();
+  expect(llm.generateStructured).not.toHaveBeenCalled();
 });
 
 test('a draft, an ordered output or correspondence keeps its length', async () => {
@@ -36,21 +36,24 @@ test('a draft, an ordered output or correspondence keeps its length', async () =
     expect(reply.responseText).toBe(LONG);
     expect(reply.metadata?.answerBudget).toBeUndefined();
   }
-  expect(llm.generateText).not.toHaveBeenCalled();
+  expect(llm.generateStructured).not.toHaveBeenCalled();
 });
 
 test('an answer over the budget gets one shortening pass', async () => {
-  llm.generateText.mockResolvedValue(`${sentence(1)} ${sentence(2)}`);
+  llm.generateStructured.mockResolvedValue({
+    detailed: false,
+    text: `${sentence(1)} ${sentence(2)}`,
+  });
   const reply = await budgetAnswer({ responseText: LONG }, { situation, tenantId: 't' });
-  expect(llm.generateText).toHaveBeenCalledTimes(1);
-  expect(String(llm.generateText.mock.calls[0][0])).toContain('höchstens 180 Wörter');
+  expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  expect(String(llm.generateStructured.mock.calls[0][1])).toContain('höchstens 180 Wörter');
   expect(reply.responseText).toBe(`${sentence(1)} ${sentence(2)}`);
   expect(reply.metadata.answerBudget).toMatchObject({ words: 400, action: 'shortened' });
 });
 
 test('a shortened text with a new value or still too long is replaced by the cut answer', async () => {
   for (const shortened of [`${sentence(1)} Frist bis 31.12.2026.`, LONG]) {
-    llm.generateText.mockResolvedValue(shortened);
+    llm.generateStructured.mockResolvedValue({ detailed: false, text: shortened });
     const reply = await budgetAnswer({ responseText: LONG }, { situation });
     expect(reply.metadata.answerBudget.action).toBe('cut');
     expect(reply.responseText).toBe(`${paragraph(1, 10)}\n\n${MORE}`);
@@ -59,7 +62,7 @@ test('a shortened text with a new value or still too long is replaced by the cut
 });
 
 test('a failed shortening pass cuts at the paragraph boundary', async () => {
-  llm.generateText.mockRejectedValue(new Error('timeout'));
+  llm.generateStructured.mockRejectedValue(new Error('timeout'));
   const reply = await budgetAnswer({ responseText: LONG }, { situation });
   expect(reply.responseText).toBe(`${paragraph(1, 10)}\n\n${MORE}`);
   expect(reply.metadata.answerBudget).toMatchObject({ action: 'cut', finalWords: 104 });
@@ -93,5 +96,47 @@ test('the transcript records the budget without any answer text', () => {
     id: 'tt:t:1',
     retentionDays: 14,
   });
-  expect(doc.budget).toEqual({ words: 400, budget: 180, action: 'cut', finalWords: 104 });
+  expect(doc.budget).toEqual({
+    words: 400,
+    budget: 180,
+    depth: 'normal',
+    action: 'cut',
+    finalWords: 104,
+  });
+});
+
+// Follow-up of the budget: whoever explicitly asks for detail is not cut at the normal budget. The
+// shortening pass reads that from the message by meaning; the understanding schema stays as it is.
+test('an explicit request for detail gets three times the budget', async () => {
+  llm.generateStructured.mockResolvedValue({ detailed: true, text: '' });
+  const kept = await budgetAnswer(
+    { responseText: LONG },
+    { situation, message: 'Synthetisch: Erklär mir das bitte ganz ausführlich.' }
+  );
+  expect(String(llm.generateStructured.mock.calls[0][1])).toContain('ganz ausführlich');
+  expect(kept.responseText).toBe(LONG);
+  expect(kept.metadata.answerBudget).toMatchObject({
+    budget: 540,
+    depth: 'detailed',
+    action: 'none',
+  });
+  // Over the larger budget the same rules apply: shortened, otherwise cut at 540 words.
+  const longer = [LONG, LONG].join('\n\n');
+  const cut = await budgetAnswer({ responseText: longer }, { situation, message: 'ausführlich' });
+  expect(cut.metadata.answerBudget).toMatchObject({
+    budget: 540,
+    depth: 'detailed',
+    action: 'cut',
+  });
+  expect(words(cut.responseText)).toBeLessThanOrEqual(544);
+});
+
+test('without an explicit request the normal budget applies', async () => {
+  llm.generateStructured.mockResolvedValue({ detailed: false, text: '' });
+  const reply = await budgetAnswer({ responseText: LONG }, { situation, message: 'Kurze Frage.' });
+  expect(reply.metadata.answerBudget).toMatchObject({
+    budget: 180,
+    depth: 'normal',
+    action: 'cut',
+  });
 });
