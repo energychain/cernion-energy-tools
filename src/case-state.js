@@ -220,7 +220,8 @@ function createCaseState() {
     // once the understanding named them: the disclosure review runs in every later turn of the
     // case, also when that turn is not read as correspondence (gate G1 T6, G3 T4). It also keeps
     // the parties each turn's structured reading named (parties), so a party known only from a
-    // case document is restricted when a later turn answers the recipient.
+    // case document is restricted when a later turn answers the recipient, and who the case's
+    // structured messages are addressed from and to (addresses: { from, to }).
     disclosure: null,
   };
 }
@@ -4286,7 +4287,7 @@ function correctEnvelope(
 // parties every turn's structured reading named (a case document's reading included) are kept
 // too, before any recipient is known: a reply later in the case must not name them either.
 const DISCLOSURE_PARTIES = 20;
-function keepDisclosure(state, situation) {
+function keepDisclosure(state, situation, { addresses: seen = [] } = {}) {
   if (!state) return state;
   const previous = state.disclosure || null;
   const named = situation?.disclosure || {};
@@ -4296,9 +4297,7 @@ function keepDisclosure(state, situation) {
       .map((value) => text(value))
       .filter(Boolean);
   const others = (values) =>
-    clean(values).filter(
-      (value) => !recipient || (value !== recipient && !recipient.includes(value))
-    );
+    clean(values).filter((value) => !recipient || !sameAddressee(value, recipient));
   const restricted = recipient
     ? [...new Set([...others(previous?.restricted), ...others(named.restricted)])].slice(
         -DISCLOSURE_PARTIES
@@ -4307,14 +4306,53 @@ function keepDisclosure(state, situation) {
   const parties = [
     ...new Set([...clean(previous?.parties), ...clean(situation?.participants)]),
   ].slice(-DISCLOSURE_PARTIES);
+  const addresses = [...list(previous?.addresses), ...list(seen)]
+    .map((address) => ({ from: text(address?.from), to: text(address?.to) }))
+    .filter(
+      (address, index, all) =>
+        (address.from || address.to) &&
+        all.findIndex((other) => other.from === address.from && other.to === address.to) === index
+    )
+    .slice(-DISCLOSURE_PARTIES);
   if (
     (previous?.recipient || '') === recipient &&
     restricted.length === list(previous?.restricted).length &&
-    parties.length === list(previous?.parties).length
+    parties.length === list(previous?.parties).length &&
+    addresses.length === list(previous?.addresses).length
   )
     return state;
-  if (!recipient && !parties.length) return state;
-  return { ...state, disclosure: { recipient, restricted, parties, turn: state.turn } };
+  if (!recipient && !parties.length && !addresses.length) return state;
+  return {
+    ...state,
+    disclosure: { recipient, restricted, parties, addresses, turn: state.turn },
+  };
+}
+
+// A name is the recipient's own when it is the recipient, a part of the recipient's name, or
+// contains the recipient's name (its full legal name); a recipient shorter than five characters
+// is contained in no other name.
+function sameAddressee(value, recipient) {
+  const name = String(value || '')
+    .toLocaleLowerCase('de')
+    .trim();
+  const to = String(recipient || '')
+    .toLocaleLowerCase('de')
+    .trim();
+  if (!name || !to) return false;
+  return to.includes(name) || (to.length >= 5 && name.includes(to));
+}
+
+// The tenant's own identifier read from the case's structured messages when none is configured:
+// the one addressee every message shares, the recipient where the messages leave two (a single
+// message received). No common addressee, or still two, reads as none.
+function addressedOwn(addresses) {
+  const all = list(addresses).filter((address) => address?.from || address?.to);
+  if (!all.length) return [];
+  let common = [all[0].from, all[0].to].filter(Boolean);
+  for (const address of all.slice(1))
+    common = common.filter((id) => id === address.from || id === address.to);
+  if (common.length > 1) common = common.filter((id) => all.every((address) => address.to === id));
+  return common.length === 1 ? common : [];
 }
 
 // A party is the tenant's own organisation when it carries one of the tenant's own identifiers or
@@ -4330,34 +4368,51 @@ function ownParticipant(value, own) {
 
 // The situation the answer is written for, with the case's recipient and restricted parties. The
 // parties the case has seen join the restricted ones, except the recipient and the tenant's own
-// organisation (own: { identifiers, names }); without own identifiers only the recipient is exempt.
+// organisation (own: { identifiers, names }). Without configured identifiers the common addressee
+// of the case's structured messages stands for them; without either only the recipient is exempt.
+// A party named by a part of an own party's name (the name without its identifier) is own too.
 function withCaseDisclosure(situation, state, own = null) {
   const kept = state?.disclosure;
   if (!situation || !kept?.recipient) return situation;
   const recipient = kept.recipient;
+  const configured = list(own?.identifiers).length > 0;
+  const identifiers = configured ? list(own.identifiers) : addressedOwn(kept.addresses);
+  const byId = { identifiers, names: configured ? list(own?.names) : [] };
+  const parties = list(kept.parties);
+  const ownValues = parties.filter((value) => ownParticipant(value, byId));
+  const names = [
+    ...new Set([
+      ...byId.names,
+      ...ownValues,
+      ...parties.filter(
+        (value) =>
+          value.trim().length >= 5 &&
+          ownValues.some((name) =>
+            name.toLocaleLowerCase('de').includes(value.toLocaleLowerCase('de'))
+          )
+      ),
+    ]),
+  ];
+  const ownOrganisation = { identifiers, names };
   const exempt = (value) =>
-    value === recipient ||
-    recipient.includes(value) ||
-    value.includes(recipient) ||
-    ownParticipant(value, own);
+    sameAddressee(value, recipient) || ownParticipant(value, ownOrganisation);
   return {
     ...situation,
     caseDisclosure: {
       recipient,
       restricted: [
-        ...new Set([
-          ...list(kept.restricted),
-          ...list(kept.parties).filter((value) => !exempt(value)),
-        ]),
+        ...new Set([...list(kept.restricted), ...parties.filter((value) => !exempt(value))]),
       ],
-      own: { identifiers: list(own?.identifiers), names: list(own?.names) },
+      own: ownOrganisation,
     },
   };
 }
 
 module.exports = {
   keepDisclosure,
+  addressedOwn,
   ownParticipant,
+  sameAddressee,
   withCaseDisclosure,
   usableRevision,
   readinessOf,

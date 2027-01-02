@@ -2147,7 +2147,9 @@ async function runContentTurn(
   caseState = gapReport.caseState;
   // The case keeps its external recipient and the parties a reply must not name; the disclosure
   // review of the answer reads them in every later turn of the case (gate G1 T6, G3 T4).
-  caseState = require('./case-state').keepDisclosure(caseState, situation);
+  caseState = require('./case-state').keepDisclosure(caseState, situation, {
+    addresses: envelope.messageAddresses,
+  });
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
   retrieval.evidence = [
     ...turnSkills.evidence,

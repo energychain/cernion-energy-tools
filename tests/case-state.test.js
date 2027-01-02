@@ -2494,8 +2494,100 @@ describe('case disclosure parties (gate G1 T6, G3 T4)', () => {
     const own = { identifiers: ['9900000000003'], names: ['Eigene Organisation'] };
     expect(withCaseDisclosure({}, state, own).caseDisclosure).toMatchObject({
       restricted: ['Lieferant C'],
-      own,
+      own: {
+        identifiers: ['9900000000003'],
+        names: ['Eigene Organisation', 'Netzstelle 9900000000003'],
+      },
     });
+  });
+
+  // Gate G3 T4 without a configured own organisation: the common addressee of the case's
+  // structured messages is the tenant's own; its name without the identifier is own too.
+  test('without configuration the common addressee of the case messages is the own organisation', () => {
+    const { addressedOwn } = require('../src/case-state');
+    let state = keepDisclosure(
+      createCaseState(),
+      {
+        participants: [
+          'Lieferant C (9900000000010)',
+          'Eigene Organisation (9900000000003)',
+          'Eigene Organisation',
+        ],
+      },
+      {
+        addresses: [
+          { from: '9900000000010', to: '9900000000003' },
+          { from: '9900000000027', to: '9900000000003' },
+        ],
+      }
+    );
+    state = keepDisclosure(state, {
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: [] },
+    });
+    expect(state.disclosure.addresses).toHaveLength(2);
+    expect(withCaseDisclosure({}, state).caseDisclosure).toMatchObject({
+      restricted: ['Lieferant C (9900000000010)'],
+      own: {
+        identifiers: ['9900000000003'],
+        names: ['Eigene Organisation (9900000000003)', 'Eigene Organisation'],
+      },
+    });
+    // A configured entry wins over the addressee read from the messages.
+    const configured = { identifiers: ['9900000000010'], names: [] };
+    expect(withCaseDisclosure({}, state, configured).caseDisclosure.restricted).toEqual([
+      'Eigene Organisation (9900000000003)',
+      'Eigene Organisation',
+    ]);
+    // A single message received: its recipient; no common addressee or two: none.
+    expect(addressedOwn([{ from: 'A1', to: 'B1' }])).toEqual(['B1']);
+    expect(
+      addressedOwn([
+        { from: 'A1', to: 'B1' },
+        { from: 'C1', to: 'D1' },
+      ])
+    ).toEqual([]);
+    expect(
+      addressedOwn([
+        { from: 'A1', to: 'B1' },
+        { from: 'B1', to: 'A1' },
+      ])
+    ).toEqual([]);
+    expect(addressedOwn([])).toEqual([]);
+  });
+
+  test("the recipient's own names, its full legal name included, are never restricted", () => {
+    const { sameAddressee } = require('../src/case-state');
+    const state = keepDisclosure(
+      keepDisclosure(createCaseState(), {
+        participants: ['Lieferant A GmbH', 'Lieferant C'],
+      }),
+      {
+        disclosure: {
+          external: true,
+          recipient: 'Lieferant A',
+          restricted: ['Lieferant A GmbH', 'Lieferant C'],
+        },
+      }
+    );
+    expect(withCaseDisclosure({}, state).caseDisclosure.restricted).toEqual(['Lieferant C']);
+    expect(sameAddressee('Lieferant A GmbH', 'Lieferant A')).toBe(true);
+    expect(sameAddressee('lieferant a', 'Lieferant A')).toBe(true);
+    // A short recipient name is contained in no other name.
+    expect(sameAddressee('Nordnetz GmbH', 'Nord')).toBe(false);
+    expect(sameAddressee('Lieferant C', 'Lieferant A')).toBe(false);
+  });
+
+  // A reading that misses a party in a later turn: the parties of earlier turns stay restricted.
+  test('a party read in an earlier turn stays restricted when a later reading misses it', () => {
+    let state = keepDisclosure(createCaseState(), { participants: ['Lieferant C'] });
+    state = keepDisclosure(state, {
+      participants: [],
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: [] },
+    });
+    state = keepDisclosure(state, { participants: ['Lieferant A'] });
+    expect(withCaseDisclosure({ participants: [] }, state).caseDisclosure.restricted).toEqual([
+      'Lieferant C',
+    ]);
   });
 
   test('without any recipient the case and the situation stay unchanged', () => {

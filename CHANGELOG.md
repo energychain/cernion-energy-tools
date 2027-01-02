@@ -9,8 +9,20 @@
   nennen, außer dem Empfänger selbst und der eigenen Organisation.
 - Die eigene Organisation legt eine Mandantenadministration fest: eigene Kennungen und die Namen, unter
   denen sie auftritt (`PUT /api/workbench/admin/own-organisation`, lesen mit `GET`). Ist nichts
-  festgelegt, ist nur der Empfänger ausgenommen; im Zweifel wird also mehr neutralisiert, nichts
-  zusätzlich genannt.
+  festgelegt, gilt als eigene Kennung der gemeinsame Adressat der strukturierten Nachrichten des Falls
+  (bei einer einzelnen empfangenen Nachricht ihr Empfänger); Beteiligte mit dieser Kennung und ihr
+  Name ohne Kennung sind dann eigene. Lässt sich kein eindeutiger Adressat lesen, ist nur der
+  Empfänger ausgenommen; im Zweifel wird also mehr neutralisiert, nichts zusätzlich genannt.
+- Der Name des Empfängers, auch in seiner vollständigen Form mit Rechtsform, gilt in einem Brief an
+  ihn nie als nicht zu nennen. Ein Empfängername unter fünf Zeichen macht keinen anderen Namen zu
+  seinem.
+- Die Voraussetzung einer Entwurfsvariante („Variante A – wenn …“, „Gilt, wenn …:“) liest der
+  Empfänger als Überschrift; sie durchläuft jetzt dieselbe Offenlegungsprüfung und dieselbe wörtliche
+  Grenze wie die Absätze. Eine ersetzte Voraussetzung bleibt je Variante eigen, damit zwei Varianten
+  nicht zu einer verschmelzen.
+- Übersieht die Lesung eines späteren Turns eine Stelle, bleibt sie nicht zu nennen, solange ein
+  früherer Turn des Falls sie gelesen hat. Übersieht schon die einzige Lesung des Dokuments sie, greift
+  nur noch die inhaltliche Prüfung des Briefs.
 
 ## Unreleased — „Was soll ich antworten?“ bekommt einen Entwurf, die Offenlegungsprüfung gilt für den ganzen Fall
 

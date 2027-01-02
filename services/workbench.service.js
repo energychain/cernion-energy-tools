@@ -2450,6 +2450,11 @@ module.exports = {
               datasetTurn.readings
             );
             envelope.attachedTables = tables.slice(0, 3);
+            // Who the filed messages are addressed from and to: the case keeps it to tell the
+            // tenant's own organisation from the other parties of a reply (gate G3 T4).
+            envelope.messageAddresses = (datasetTurn.readings || []).flatMap(
+              (reading) => reading.addresses || []
+            );
             // Tables attached together with documents are files of the case as well: the case's
             // list of attachments names them and later turns read them (T5 validation 18.12.:
             // "only the attached files" saw the documents, not the tables). A table on its own

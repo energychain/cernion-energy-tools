@@ -2584,6 +2584,146 @@ test('a party known only from a case document is removed from the letter, the ow
   expect(parsed.draft.map((claim) => claim.text).join('\n')).not.toMatch(/Lieferant C/u);
 });
 
+// Gate G3 T4: the condition of a draft variant named a party from a case document; the
+// variant heading is shown to the recipient and goes through the same review and boundary.
+test('the condition of a draft variant is reviewed and bounded like the paragraphs', async () => {
+  const caseState = require('../src/case-state');
+  const { renderDraft } = require('../src/workbench-understanding');
+  const state = caseState.keepDisclosure(
+    caseState.keepDisclosure(caseState.createCaseState(), { participants: ['Lieferant C'] }),
+    { disclosure: { external: true, recipient: 'Lieferant A' } }
+  );
+  const contract = 'der Vertrag der Lieferant C gilt';
+  const parsed = {
+    draft: [
+      {
+        ...fixture.claim('Guten Tag Lieferant A,\nder Zeitraum ist zugeordnet.'),
+        condition: contract,
+      },
+      { ...fixture.claim('Die Zuordnung bleibt bestehen.'), condition: contract },
+      {
+        ...fixture.claim('Guten Tag Lieferant A,\nder Zeitraum ist frei.'),
+        condition: 'kein Vertrag besteht',
+      },
+    ],
+  };
+  const situation = caseState.withCaseDisclosure(
+    fixture.situation('', { outputKind: 'correspondence' }),
+    state
+  );
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [0, 1, 2, 3, 4].map((index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  const sent = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+  expect(sent.paragraphs.filter((item) => item.role === 'condition')).toHaveLength(2);
+  expect(parsed.draft.map((claim) => claim.condition)).toEqual([
+    'das Prüfergebnis A vorliegt',
+    'das Prüfergebnis A vorliegt',
+    'kein Vertrag besteht',
+  ]);
+  const rendered = renderDraft(parsed.draft);
+  expect(rendered).not.toMatch(/Lieferant C/u);
+  expect(rendered).toMatch(/Variante A – wenn das Prüfergebnis A vorliegt:/u);
+  expect(rendered).toMatch(/Variante B – wenn kein Vertrag besteht:/u);
+});
+
+test('two conditions the review words alike keep two variants', async () => {
+  const parsed = {
+    draft: [
+      { ...fixture.claim('Guten Tag Lieferant A,\nerstens.'), condition: 'Prüfung eins passt' },
+      { ...fixture.claim('Guten Tag Lieferant A,\nzweitens.'), condition: 'Prüfung zwei passt' },
+    ],
+  };
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [
+      { index: 0, safe: true, replacement: '', reason: '', audience: 'external' },
+      { index: 1, safe: true, replacement: '', reason: '', audience: 'external' },
+      {
+        index: 2,
+        safe: false,
+        replacement: 'die Prüfung passt',
+        reason: 'x',
+        audience: 'external',
+      },
+      {
+        index: 3,
+        safe: false,
+        replacement: 'die Prüfung passt',
+        reason: 'x',
+        audience: 'external',
+      },
+    ],
+  });
+  await reviewDisclosure(parsed, fixture.situation('', { outputKind: 'correspondence' }), {
+    tenantId: fixture.tenantId,
+  });
+  expect(parsed.draft.map((claim) => claim.condition)).toEqual([
+    'die Prüfung passt',
+    'das Prüfergebnis B vorliegt',
+  ]);
+});
+
+// Connect review of #454: without a configured own organisation the letter keeps the recipient's
+// full name and the own signature (common addressee of the case messages), the third party goes.
+test('without configuration the letter keeps the recipient and own names, not the third party', async () => {
+  const caseState = require('../src/case-state');
+  const state = caseState.keepDisclosure(
+    caseState.keepDisclosure(
+      caseState.createCaseState(),
+      {
+        participants: [
+          'Lieferant A GmbH',
+          'Lieferant C (9900000000010)',
+          'Eigene Organisation (9900000000003)',
+          'Eigene Organisation',
+        ],
+      },
+      { addresses: [{ from: '9900000000010', to: '9900000000003' }] }
+    ),
+    { disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant A GmbH'] } }
+  );
+  const parsed = {
+    draft: [
+      fixture.claim('Guten Tag Lieferant A GmbH,\nder Zeitraum ist zugeordnet.'),
+      fixture.claim('Der Zeitraum war Lieferant C (9900000000010) zugeordnet.'),
+      fixture.claim('Mit freundlichen Grüßen\nEigene Organisation'),
+    ],
+  };
+  const situation = caseState.withCaseDisclosure(
+    fixture.situation('', {
+      outputKind: 'correspondence',
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant A GmbH'] },
+      participants: ['Lieferant A GmbH', 'Eigene Organisation'],
+    }),
+    state
+  );
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [0, 1, 2].map((index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  const sent = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+  // Identifiers go to the model masked.
+  expect(sent.restricted).toHaveLength(1);
+  expect(sent.restricted[0]).toMatch(/^Lieferant C \(/u);
+  const letter = parsed.draft.map((claim) => claim.text).join('\n');
+  expect(letter).toMatch(/Guten Tag Lieferant A GmbH/u);
+  expect(letter).toMatch(/Mit freundlichen Grüßen\nEigene Organisation/u);
+  expect(letter).not.toMatch(/Lieferant C/u);
+});
+
 test('without a case recipient an analysis turn is not reviewed', async () => {
   const parsed = { interpretation: [fixture.claim('Lieferant B war zugeordnet.')] };
   await reviewDisclosure(parsed, fixture.situation('', { outputKind: 'analysis' }), {
