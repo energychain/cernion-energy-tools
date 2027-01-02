@@ -16,6 +16,110 @@
   einer Falldatei belegte Aussage galt dort als unbelegt und wurde zu „Der Stand dazu ist noch
   offen“ umgeschrieben.
 
+## Unreleased — Beteiligte aus Falldokumenten werden aus ihrer Struktur gelesen
+
+- Nannte das Verständnis eine Stelle aus einem Falldokument nicht, etwa einen Lieferanten, der nur
+  in einem Vertragsregister stand, blieb sie auch für die Offenlegungsprüfung unbekannt. Die
+  Dokumente eines Turns werden jetzt zusätzlich aus ihrer Struktur gelesen: Eine Zelle mit einer
+  13-stelligen Kennung („Name (Kennung)“, oder Kennung und Name in derselben Zeile) nennt eine Stelle.
+  Eine Tabellenspalte, die mindestens eine schon bekannte Stelle enthält (aus den Kennungen, der
+  Empfänger oder die eigene Organisation), nennt in jedem Wert eine Stelle; bei „Nummer – Name“ zählt
+  der Name. Überschriften und Wortlisten spielen keine Rolle.
+- Diese Stellen gelten in einer späteren Antwort als nicht zu nennen, außer dem Empfänger und der
+  eigenen Organisation. Namen, die ein Dokument mit einer eigenen Kennung zeigt, gelten als eigene,
+  auch wenn keine eigene Organisation festgelegt ist.
+- Ein Zeitraum („01.01.2026 - 30.09.2026“) in einer Tabellenzeile, die eine Stelle nennt, gehört zu
+  dieser Stelle. Ist sie in einer Antwort nicht zu nennen, nennt ein Absatz sie auch über den Beginn
+  dieses Zeitraums, in jeder Schreibweise („1. Januar 2026“, „01.01.2026“). Der Absatz geht in dieselbe
+  eine Nachbesserung je Brief: Sie entfernt den Beginn oder den ganzen Zeitraum und behält ein Ende,
+  das einen Befund trägt. Das Ende allein ist kein Treffer. Ordnen die
+  Dokumente denselben Zeitraum auch dem Empfänger zu, bleibt er. Das Protokoll „Case document
+  parties“ zählt auch die gelesenen Zeiträume.
+- Die Nachbesserung formuliert den betroffenen Satz vollständig und grammatisch neu, statt ein
+  Wortstück wie „endete am …“ in den Satz zu setzen, und schreibt keine Platzhalter, eckigen Klammern
+  oder Auslassungspunkte. Nennt ihr Ergebnis noch eine Stelle oder den Beginn oder hinterlässt es
+  einen Platzhalter, den der Absatz vorher nicht hatte, gibt es genau einen weiteren Versuch mit dem
+  Grund; erst danach steht der neutrale Ersatz.
+- Ein Satz an die Person, der vorgibt, was sie der Empfängerin übermitteln oder senden soll, wird
+  wie ein Entwurfsabsatz geprüft. Er darf nicht auffordern, eine andere Stelle, ihre Beteiligung
+  (auch nur als Rolle, „unter Angabe des beteiligten …“) oder ihren Zeitraum weiterzugeben; der
+  Ersatz gibt nur den Befund für die Empfängerin weiter. Ist die einzige Aussage eines Absatzes die
+  Angabe über eine andere Stelle, steht an ihrer Stelle der Befund für die Empfängerin (etwa dass
+  ihr kein Zeitraum zugeordnet ist) statt eines Satzes „in Klärung mit beteiligten Stellen“.
+- Ein Tabellenblatt mit nur einer Zeile unter der Überschrift (ein Vertragsregister mit einem
+  Vertrag) wird für diese Lesung ebenfalls gelesen; als Datensatz gilt es weiterhin nicht.
+
+## Unreleased — Antwort an einen Empfänger: Beteiligte aus Falldokumenten bleiben draußen
+
+- Eine dritte Stelle, die nur in einem Falldokument vorkam, konnte in einem Antwortbrief stehen
+  bleiben, wenn kein Turn sie als nicht zu nennen markiert hatte. Der Fall merkt sich jetzt die
+  Beteiligten, die jede strukturierte Lesung eines Turns nennt (auch die eines Falldokuments), schon
+  bevor ein Empfänger feststeht. Antwortet ein späterer Turn dem Empfänger, gelten sie als nicht zu
+  nennen, außer dem Empfänger selbst und der eigenen Organisation.
+- Die eigene Organisation legt eine Mandantenadministration fest: eigene Kennungen und die Namen, unter
+  denen sie auftritt (`PUT /api/workbench/admin/own-organisation`, lesen mit `GET`). Ist nichts
+  festgelegt, gilt als eigene Kennung der gemeinsame Adressat der strukturierten Nachrichten des Falls
+  (bei einer einzelnen empfangenen Nachricht ihr Empfänger); Beteiligte mit dieser Kennung und ihr
+  Name ohne Kennung sind dann eigene. Lässt sich kein eindeutiger Adressat lesen, ist nur der
+  Empfänger ausgenommen; im Zweifel wird also mehr neutralisiert, nichts zusätzlich genannt.
+- Der Name des Empfängers, auch in seiner vollständigen Form mit Rechtsform, gilt in einem Brief an
+  ihn nie als nicht zu nennen. Ein Empfängername unter fünf Zeichen macht keinen anderen Namen zu
+  seinem.
+- Die Unterschrift eines Briefs (bis zu drei kurze Zeilen nach der Grußformel, ohne Satzzeichen am
+  Ende) bleibt unverändert, auch wenn die eigene Organisation nicht festgelegt ist und das Verständnis
+  sie ohne Kennung nennt. Nennt eine solche Zeile einen Begriff, den ein Turn ausdrücklich als nicht zu
+  nennen markiert hat, gilt sie nicht als Unterschrift und wird geprüft wie jeder Absatz.
+- Eine nicht zu nennende Stelle, die der Brief in Kurzform nennt („Musterfeld“ für „Musterfeld
+  Energie GmbH“), gilt als genannt: Ein Wort ihres Namens, das im bisher gelesenen Fallmaterial nur in
+  diesem Namen steht (in keinem anderen Namen, nicht im Namen des Empfängers oder der eigenen
+  Organisation und nicht im übrigen Text), reicht. Allgemeine Wörter, die auch außerhalb des Namens
+  stehen, und die Kurzform des Empfängers bleiben.
+- Traf die wörtliche Grenze einen Absatz, ersetzte sie ihn ganz durch „Der Sachstand ist in Klärung mit
+  beteiligten Stellen.“; der Befund des Absatzes ging verloren, und Briefe blieben leer. Jetzt gehen
+  alle getroffenen Absätze eines Briefs gemeinsam in eine einzige Nachbesserung: Sie ersetzt nur die
+  Namen durch die Rolle der Stelle im Fall und behält Aussage und Befund. Ein Absatz, dessen einzige
+  Aussage die Angabe über die Stelle selbst ist, entfällt. Nennt das Ergebnis die Stelle noch oder
+  schlägt die Nachbesserung fehl, bleibt der neutrale Satz. Auch die Prüfung selbst ersetzt nur noch
+  die Drittstelle statt des ganzen Absatzes. Das Protokoll nennt nur Zahlen (Treffer, nachgebessert,
+  neutral).
+- Die Voraussetzung einer Entwurfsvariante („Variante A – wenn …“, „Gilt, wenn …:“) liest der
+  Empfänger als Überschrift; sie durchläuft jetzt dieselbe Offenlegungsprüfung und dieselbe wörtliche
+  Grenze wie die Absätze. Eine ersetzte Voraussetzung bleibt je Variante eigen, damit zwei Varianten
+  nicht zu einer verschmelzen.
+- Übersieht die Lesung eines späteren Turns eine Stelle, bleibt sie nicht zu nennen, solange ein
+  früherer Turn des Falls sie gelesen hat. Übersieht schon die einzige Lesung des Dokuments sie, greift
+  nur noch die inhaltliche Prüfung des Briefs.
+- Die Prüfung der Antwort nach der Offenlegungsprüfung (Belege, Befugnisse) sieht die Falldokumente und
+  konnte beim Überarbeiten den vollen Namen einer nicht zu nennenden Stelle in den Brief zurückholen.
+  Nennt die Überarbeitung eine solche Stelle öfter als die Antwort vor ihr, bleibt die Antwort
+  unverändert; das Protokoll nennt nur die beiden Zahlen.
+
+## Unreleased — „Was soll ich antworten?“ bekommt einen Entwurf, die Offenlegungsprüfung gilt für den ganzen Fall
+
+- Fragte die Person in einem laufenden Fall, was sie dem Gegenüber antworten soll, las das Verständnis
+  den Turn teils als Live-Gesprächshilfe: Es kam kein Entwurf, sondern ein kurzer Satz („Teile … mit,
+  dass …“) oder eine Rückfrage. Live-Gesprächshilfe setzt jetzt ein anwesendes Gegenüber voraus; liest
+  dasselbe Verständnis die Arbeit als Schriftverkehr, ist der Turn die fällige Antwort mit Entwurf.
+- Die Offenlegungsprüfung lief nur, wenn der Turn selbst als Schriftverkehr gelesen wurde, und kannte
+  die Empfängerin oft nicht. Der Fall behält jetzt die Empfängerin und die nicht zu nennenden
+  Beteiligten, sobald ein Turn sie nennt. In jedem späteren Turn des Falls läuft die Prüfung damit,
+  auch wenn der Turn als Analyse gelesen wird.
+- Die Prüfung liest auch einen Satz an die Person, der den Inhalt für die Empfängerin nur umschreibt
+  („weise darauf hin, dass …“), als Vorgabe nach außen. Ein Satz, der der Person den Sachstand erklärt,
+  bleibt unverändert.
+- Absätze eines Briefentwurfs, die das Modell als belegt markierte, ohne einen Beleg zu nennen, ließen
+  den ganzen Entwurf durchfallen. Ein Briefabsatz zeigt keine Quellenangabe; er behält jetzt die
+  vorhandenen Belege, die er nennt, und gilt sonst als Modelltext.
+- Stand ein Entwurf für die fällige Antwort, die Prüfungen entfernten aber die kurze Einordnung davor,
+  fiel der Turn auf die Ausweichantwort zurück. Der Entwurf steht jetzt.
+- Die Ausweichantwort eines Turns, dessen Ergebnis nach außen geht (Entwurf, Antwort, Fall mit
+  externer Empfängerin), listet keine rohen Fundstellen mehr: Sie wird vor jeder Offenlegungsprüfung
+  gelesen.
+- Die Antwort, die anstelle eines zurückgehaltenen Entwurfs gezeigt wird, durchläuft jetzt dieselbe
+  Offenlegungsprüfung wie jede Antwort; schlägt die Prüfung fehl, kommt die Ausweichantwort.
+- Das Protokoll einer verworfenen Antwort nennt den Ausweichgrund und die Schemafehler; die
+  Offenlegungsprüfung protokolliert nur Zahlen (Absätze, nach außen, ersetzt).
+
 ## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
 
 - Bittet die Person ausdrücklich um eine ausführliche oder vollständige Darstellung, gilt für die

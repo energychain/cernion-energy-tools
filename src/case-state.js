@@ -216,6 +216,13 @@ function createCaseState() {
     sourceOutages: [],
     // Follow-up dates of open tasks already noticed (Mitdenken 2.2): action, day and stage.
     followUpNoticesFor: [],
+    // The external recipient of the case's reply and the parties the reply must not name, kept
+    // once the understanding named them: the disclosure review runs in every later turn of the
+    // case, also when that turn is not read as correspondence (gate G1 T6, G3 T4). It also keeps
+    // the parties each turn's structured reading named (parties), so a party known only from a
+    // case document is restricted when a later turn answers the recipient, and who the case's
+    // structured messages are addressed from and to (addresses: { from, to }).
+    disclosure: null,
   };
 }
 
@@ -4313,7 +4320,194 @@ function correctEnvelope(
   };
 }
 
+// The recipient and restricted parties of the case (see createCaseState.disclosure). A turn that
+// names an external recipient sets it; restricted parties add up, never the recipient itself. The
+// parties every turn's structured reading named (a case document's reading included) are kept
+// too, before any recipient is known: a reply later in the case must not name them either.
+const DISCLOSURE_PARTIES = 20;
+function keepDisclosure(
+  state,
+  situation,
+  { addresses: seen = [], names = [], ownNames = [], periods: ranges = [] } = {}
+) {
+  if (!state) return state;
+  const previous = state.disclosure || null;
+  const named = situation?.disclosure || {};
+  const recipient = (named.external && text(named.recipient)) || previous?.recipient || '';
+  const clean = (values) =>
+    list(values)
+      .map((value) => text(value))
+      .filter(Boolean);
+  const others = (values) =>
+    clean(values).filter((value) => !recipient || !sameAddressee(value, recipient));
+  const restricted = recipient
+    ? [...new Set([...others(previous?.restricted), ...others(named.restricted)])].slice(
+        -DISCLOSURE_PARTIES
+      )
+    : [];
+  const parties = [
+    ...new Set([...clean(previous?.parties), ...clean(situation?.participants), ...clean(names)]),
+  ].slice(-DISCLOSURE_PARTIES);
+  const addresses = [...list(previous?.addresses), ...list(seen)]
+    .map((address) => ({ from: text(address?.from), to: text(address?.to) }))
+    .filter(
+      (address, index, all) =>
+        (address.from || address.to) &&
+        all.findIndex((other) => other.from === address.from && other.to === address.to) === index
+    )
+    .slice(-DISCLOSURE_PARTIES);
+  // The names the case documents show carrying an own identifier (see case-document-names.js).
+  const own = [...new Set([...clean(previous?.ownNames), ...clean(ownNames)])].slice(
+    -DISCLOSURE_PARTIES
+  );
+  // The date ranges the case documents tie to a named organisation (a contract register row).
+  const periods = keptPeriods([...list(previous?.periods), ...list(ranges)]);
+  if (
+    (previous?.recipient || '') === recipient &&
+    restricted.length === list(previous?.restricted).length &&
+    parties.length === list(previous?.parties).length &&
+    addresses.length === list(previous?.addresses).length &&
+    own.length === list(previous?.ownNames).length &&
+    periods.length === list(previous?.periods).length
+  )
+    return state;
+  if (!recipient && !parties.length && !addresses.length) return state;
+  return {
+    ...state,
+    disclosure: {
+      recipient,
+      restricted,
+      parties,
+      addresses,
+      ownNames: own,
+      periods,
+      turn: state.turn,
+    },
+  };
+}
+
+// A name is the recipient's own when it is the recipient, a part of the recipient's name, or
+// contains the recipient's name (its full legal name); a recipient shorter than five characters
+// is contained in no other name.
+function sameAddressee(value, recipient) {
+  const name = String(value || '')
+    .toLocaleLowerCase('de')
+    .trim();
+  const to = String(recipient || '')
+    .toLocaleLowerCase('de')
+    .trim();
+  if (!name || !to) return false;
+  return to.includes(name) || (to.length >= 5 && name.includes(to));
+}
+
+// The tenant's own identifier read from the case's structured messages when none is configured:
+// the one addressee every message shares, the recipient where the messages leave two (a single
+// message received). No common addressee, or still two, reads as none.
+function addressedOwn(addresses) {
+  const all = list(addresses).filter((address) => address?.from || address?.to);
+  if (!all.length) return [];
+  let common = [all[0].from, all[0].to].filter(Boolean);
+  for (const address of all.slice(1))
+    common = common.filter((id) => id === address.from || id === address.to);
+  if (common.length > 1) common = common.filter((id) => all.every((address) => address.to === id));
+  return common.length === 1 ? common : [];
+}
+
+// A party is the tenant's own organisation when it carries one of the tenant's own identifiers or
+// is one of the names configured with them (never guessed from a name alone).
+function ownParticipant(value, own) {
+  const folded = String(value).toLocaleLowerCase('de');
+  return (
+    list(own?.identifiers).some(
+      (id) => id && folded.includes(String(id).toLocaleLowerCase('de'))
+    ) || list(own?.names).some((name) => name && folded === String(name).toLocaleLowerCase('de'))
+  );
+}
+
+// The situation the answer is written for, with the case's recipient and restricted parties. The
+// parties the case has seen join the restricted ones, except the recipient and the tenant's own
+// organisation (own: { identifiers, names }). Without configured identifiers the common addressee
+// of the case's structured messages stands for them; without either only the recipient is exempt.
+// A party named by a part of an own party's name (the name without its identifier) is own too.
+// The periods a case keeps: named, with a start, each once, the latest DISCLOSURE_PARTIES.
+function keptPeriods(values) {
+  const periods = new Map();
+  for (const period of values) {
+    const kept = { name: text(period?.name), from: text(period?.from), to: text(period?.to) };
+    if (kept.name && kept.from) periods.set(`${kept.name}|${kept.from}|${kept.to}`, kept);
+  }
+  return [...periods.values()].slice(-DISCLOSURE_PARTIES);
+}
+
+// The ranges of the restricted organisations' periods, without those the recipient shares.
+function periodsOf(periods, restricted, recipient) {
+  const range = (period) => `${period.from}|${period.to}`;
+  const recipients = new Set(
+    periods.filter((period) => sameAddressee(period.name, recipient)).map(range)
+  );
+  const ranges = new Map();
+  for (const period of periods)
+    if (restricted.includes(period.name) && !recipients.has(range(period)))
+      ranges.set(range(period), { from: period.from, to: period.to });
+  return [...ranges.values()];
+}
+
+function withCaseDisclosure(situation, state, own = null) {
+  const kept = state?.disclosure;
+  if (!situation || !kept?.recipient) return situation;
+  const recipient = kept.recipient;
+  const configured = list(own?.identifiers).length > 0;
+  const identifiers = configured ? list(own.identifiers) : addressedOwn(kept.addresses);
+  // Names the case documents showed with an own identifier are own as well.
+  const byId = {
+    identifiers,
+    names: [...(configured ? list(own?.names) : []), ...list(kept.ownNames)],
+  };
+  const parties = list(kept.parties);
+  const ownValues = parties.filter((value) => ownParticipant(value, byId));
+  const names = [
+    ...new Set([
+      ...byId.names,
+      ...ownValues,
+      ...parties.filter(
+        (value) =>
+          value.trim().length >= 5 &&
+          ownValues.some((name) =>
+            name.toLocaleLowerCase('de').includes(value.toLocaleLowerCase('de'))
+          )
+      ),
+    ]),
+  ];
+  const ownOrganisation = { identifiers, names };
+  const exempt = (value) =>
+    sameAddressee(value, recipient) || ownParticipant(value, ownOrganisation);
+  const restricted = [
+    ...new Set([...list(kept.restricted), ...parties.filter((value) => !exempt(value))]),
+  ];
+  // A restricted organisation's period is part of it, unless the documents tie the same range to
+  // the recipient too.
+  const restrictedPeriods = periodsOf(list(kept.periods), restricted, recipient);
+  return {
+    ...situation,
+    caseDisclosure: {
+      recipient,
+      restricted,
+      // The parties a turn named as restricted, apart from those the case only read.
+      named: list(kept.restricted),
+      // Every party the case has read, exempt ones included (to tell their names apart).
+      parties,
+      own: ownOrganisation,
+      periods: restrictedPeriods,
+    },
+  };
+}
+
 module.exports = {
+  keepDisclosure,
+  addressedOwn,
+  ownParticipant,
+  sameAddressee,
+  withCaseDisclosure,
   usableRevision,
   readinessOf,
   readinessNote,

@@ -72,6 +72,10 @@ function llmErrorDetails(error) {
     ...(reason ? { providerMessage: reason } : {}),
     ...(error.outputLength !== undefined ? { outputLength: error.outputLength } : {}),
     ...(error.truncated !== undefined ? { truncated: error.truncated } : {}),
+    // The check that rejected the output (a fixed reason code and masked schema paths), so a
+    // rejected answer says which rule rejected it.
+    ...(error.fallbackReason ? { fallbackReason: error.fallbackReason } : {}),
+    ...(error.schemaErrors?.length ? { schemaErrors: error.schemaErrors.slice(0, 5) } : {}),
   };
 }
 function logLlmError(logger, phase, error) {

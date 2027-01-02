@@ -2480,3 +2480,657 @@ test('a rule backed by the company knowledge is not labelled as an unsourced ass
   expect(parsed.interpretation[0].text).toBe('Vor der Freigabe ist der Nachweis zu prüfen.');
   expect(parsed.interpretation[1].text).toMatch(/^Zu prüfende Annahme, ohne belegte Fundstelle: /u);
 });
+
+// Gate G1 T8 / G3 T4: "Was soll ich … antworten?" was read as live help while the same reading took
+// the work as written correspondence, so no draft came.
+test('a reply wish read as live help but as written correspondence becomes work with a draft', async () => {
+  const message = 'Was soll ich dem Lieferanten antworten?';
+  llm.generateStructured.mockResolvedValue(
+    fixture.situation(message, {
+      conversationShape: 'assistance',
+      responseMode: 'correspondence',
+      outputKind: 'correspondence',
+    })
+  );
+  const understood = await understand({ message, tenantId: fixture.tenantId });
+  expect(understood.conversationShape).toBe('task');
+  expect(understood.turnKind).toBe('work');
+  expect(understood.requestedAction.draftRequested).toBe(true);
+});
+
+test('live help with someone present keeps its short form', async () => {
+  const message = 'Er ist gerade am Telefon, was sage ich ihm?';
+  llm.generateStructured.mockResolvedValue(
+    fixture.situation(message, {
+      conversationShape: 'assistance',
+      responseMode: 'conversation',
+      outputKind: 'correspondence',
+    })
+  );
+  const understood = await understand({ message, tenantId: fixture.tenantId });
+  expect(understood.conversationShape).toBe('assistance');
+});
+
+// Gate G1 T6: a turn read as analysis told the person what to pass on to the recipient and named the
+// other party; the case already knew both, so the review runs from the case state.
+test('the case recipient and restricted parties review a later analysis turn', async () => {
+  const dictated =
+    'Verfasse die Rückmeldung an Lieferant A und weise darauf hin, dass Lieferant B zugeordnet war.';
+  const diagnosis = 'Lieferant A war nie zugeordnet, laut Register war es Lieferant B.';
+  const parsed = {
+    interpretation: [fixture.claim(diagnosis)],
+    nextSteps: [fixture.claim(dictated)],
+  };
+  const situation = {
+    ...fixture.situation('', { outputKind: 'analysis' }),
+    caseDisclosure: { recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+  };
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [
+      { index: 0, safe: true, replacement: '', reason: '', audience: 'internal' },
+      { index: 1, safe: true, replacement: '', reason: '', audience: 'external' },
+    ],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  // The review, one repair for the literal hit and one more attempt (both answer no repair: neutral).
+  expect(llm.generateStructured).toHaveBeenCalledTimes(3);
+  expect(parsed.interpretation[0].text).toBe(diagnosis);
+  expect(parsed.nextSteps[0].text).not.toMatch(/Lieferant B/u);
+  expect(parsed.nextSteps[0].text).toMatch(/^Antworte Lieferant A nur mit Angaben/u);
+});
+
+// Gate G1 T8: the answer only paraphrased what to tell the recipient ("Teile … mit, dass …").
+test('a paraphrase of what to tell the recipient is reviewed like the draft', async () => {
+  const paraphrase = 'Teile Lieferant A mit, dass der Zeitraum Lieferant B zugeordnet war.';
+  const parsed = { interpretation: [fixture.claim(paraphrase)] };
+  const situation = {
+    ...fixture.situation('', { outputKind: 'correspondence' }),
+    caseDisclosure: { recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+  };
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [{ index: 0, safe: true, replacement: '', reason: '', audience: 'external' }],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  expect(JSON.parse(llm.generateStructured.mock.calls[0][1]).instruction).toMatch(
+    /auch als Umschreibung des Inhalts/u
+  );
+  expect(parsed.interpretation[0].text).not.toMatch(/Lieferant B/u);
+});
+
+// Gate G3 T4: the letter named a party known only from a case document, which no turn had listed
+// as restricted; the case's parties restrict it, the own organisation stays.
+test('a party known only from a case document is removed from the letter, the own one stays', async () => {
+  const caseState = require('../src/case-state');
+  const state = caseState.keepDisclosure(
+    caseState.keepDisclosure(caseState.createCaseState(), {
+      participants: ['Lieferant C', 'Eigene Organisation'],
+    }),
+    { disclosure: { external: true, recipient: 'Lieferant A' } }
+  );
+  const letter =
+    'Guten Tag Lieferant A,\nder Zeitraum war Lieferant C zugeordnet.\nEigene Organisation';
+  const parsed = { draft: [fixture.claim(letter)] };
+  const situation = caseState.withCaseDisclosure(
+    fixture.situation('', { outputKind: 'correspondence' }),
+    state,
+    { identifiers: ['9900000000003'], names: ['Eigene Organisation'] }
+  );
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [{ index: 0, safe: true, replacement: '', reason: '', audience: 'external' }],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  const sent = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+  expect(sent.restricted).toContain('Lieferant C');
+  expect(sent.restricted).not.toContain('Eigene Organisation');
+  expect(parsed.draft.map((claim) => claim.text).join('\n')).not.toMatch(/Lieferant C/u);
+});
+
+// Gate G3 T4: the condition of a draft variant named a party from a case document; the
+// variant heading is shown to the recipient and goes through the same review and boundary.
+test('the condition of a draft variant is reviewed and bounded like the paragraphs', async () => {
+  const caseState = require('../src/case-state');
+  const { renderDraft } = require('../src/workbench-understanding');
+  const state = caseState.keepDisclosure(
+    caseState.keepDisclosure(caseState.createCaseState(), { participants: ['Lieferant C'] }),
+    { disclosure: { external: true, recipient: 'Lieferant A' } }
+  );
+  const contract = 'der Vertrag der Lieferant C gilt';
+  const parsed = {
+    draft: [
+      {
+        ...fixture.claim('Guten Tag Lieferant A,\nder Zeitraum ist zugeordnet.'),
+        condition: contract,
+      },
+      { ...fixture.claim('Die Zuordnung bleibt bestehen.'), condition: contract },
+      {
+        ...fixture.claim('Guten Tag Lieferant A,\nder Zeitraum ist frei.'),
+        condition: 'kein Vertrag besteht',
+      },
+    ],
+  };
+  const situation = caseState.withCaseDisclosure(
+    fixture.situation('', { outputKind: 'correspondence' }),
+    state
+  );
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [0, 1, 2, 3, 4].map((index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  const sent = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+  expect(sent.paragraphs.filter((item) => item.role === 'condition')).toHaveLength(2);
+  expect(parsed.draft.map((claim) => claim.condition)).toEqual([
+    'das Prüfergebnis A vorliegt',
+    'das Prüfergebnis A vorliegt',
+    'kein Vertrag besteht',
+  ]);
+  const rendered = renderDraft(parsed.draft);
+  expect(rendered).not.toMatch(/Lieferant C/u);
+  expect(rendered).toMatch(/Variante A – wenn das Prüfergebnis A vorliegt:/u);
+  expect(rendered).toMatch(/Variante B – wenn kein Vertrag besteht:/u);
+});
+
+test('two conditions the review words alike keep two variants', async () => {
+  const parsed = {
+    draft: [
+      { ...fixture.claim('Guten Tag Lieferant A,\nerstens.'), condition: 'Prüfung eins passt' },
+      { ...fixture.claim('Guten Tag Lieferant A,\nzweitens.'), condition: 'Prüfung zwei passt' },
+    ],
+  };
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [
+      { index: 0, safe: true, replacement: '', reason: '', audience: 'external' },
+      { index: 1, safe: true, replacement: '', reason: '', audience: 'external' },
+      {
+        index: 2,
+        safe: false,
+        replacement: 'die Prüfung passt',
+        reason: 'x',
+        audience: 'external',
+      },
+      {
+        index: 3,
+        safe: false,
+        replacement: 'die Prüfung passt',
+        reason: 'x',
+        audience: 'external',
+      },
+    ],
+  });
+  await reviewDisclosure(parsed, fixture.situation('', { outputKind: 'correspondence' }), {
+    tenantId: fixture.tenantId,
+  });
+  expect(parsed.draft.map((claim) => claim.condition)).toEqual([
+    'die Prüfung passt',
+    'das Prüfergebnis B vorliegt',
+  ]);
+});
+
+// Connect review of #454: without a configured own organisation the letter keeps the recipient's
+// full name and the own signature (common addressee of the case messages), the third party goes.
+test('without configuration the letter keeps the recipient and own names, not the third party', async () => {
+  const caseState = require('../src/case-state');
+  const state = caseState.keepDisclosure(
+    caseState.keepDisclosure(
+      caseState.createCaseState(),
+      {
+        participants: [
+          'Lieferant A GmbH',
+          'Lieferant C (9900000000010)',
+          'Eigene Organisation (9900000000003)',
+          'Eigene Organisation',
+        ],
+      },
+      { addresses: [{ from: '9900000000010', to: '9900000000003' }] }
+    ),
+    { disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant A GmbH'] } }
+  );
+  const parsed = {
+    draft: [
+      fixture.claim('Guten Tag Lieferant A GmbH,\nder Zeitraum ist zugeordnet.'),
+      fixture.claim('Der Zeitraum war Lieferant C (9900000000010) zugeordnet.'),
+      fixture.claim('Mit freundlichen Grüßen\nEigene Organisation'),
+    ],
+  };
+  const situation = caseState.withCaseDisclosure(
+    fixture.situation('', {
+      outputKind: 'correspondence',
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant A GmbH'] },
+      participants: ['Lieferant A GmbH', 'Eigene Organisation'],
+    }),
+    state
+  );
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [0, 1, 2].map((index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  const sent = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+  // Identifiers go to the model masked.
+  expect(sent.restricted).toHaveLength(1);
+  expect(sent.restricted[0]).toMatch(/^Lieferant C \(/u);
+  const letter = parsed.draft.map((claim) => claim.text).join('\n');
+  expect(letter).toMatch(/Guten Tag Lieferant A GmbH/u);
+  expect(letter).toMatch(/Mit freundlichen Grüßen\nEigene Organisation/u);
+  expect(letter).not.toMatch(/Lieferant C/u);
+});
+
+// Connect review of #454: without a configured own organisation the understanding names the own
+// organisation without its identifier; the letter's signature still stays as it is.
+test("the sender's signature stays unchanged through the review and the boundary", async () => {
+  const caseState = require('../src/case-state');
+  const state = caseState.keepDisclosure(
+    caseState.keepDisclosure(caseState.createCaseState(), {
+      participants: ['Eigene Organisation', 'Lieferant C'],
+    }),
+    { disclosure: { external: true, recipient: 'Lieferant A' } }
+  );
+  const parsed = {
+    draft: [
+      fixture.claim('Guten Tag Lieferant A,\nder Zeitraum war Lieferant C zugeordnet.'),
+      fixture.claim(
+        'Die Eigene Organisation prüft.\n\nMit freundlichen Grüßen\nEigene Organisation'
+      ),
+      fixture.claim('Mit freundlichen Grüßen'),
+      fixture.claim('Eigene Organisation\nAbteilung Netz'),
+    ],
+  };
+  const situation = caseState.withCaseDisclosure(
+    fixture.situation('', { outputKind: 'correspondence' }),
+    state
+  );
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [
+      { index: 0, safe: true, replacement: '', reason: '', audience: 'external' },
+      {
+        index: 1,
+        safe: false,
+        replacement: 'Wir prüfen.\n\nMit freundlichen Grüßen',
+        reason: 'x',
+        audience: 'external',
+      },
+      { index: 2, safe: true, replacement: '', reason: '', audience: 'external' },
+    ],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  const sent = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+  // The signature paragraph is not sent for review, the signature lines of the second are cut off.
+  expect(sent.paragraphs).toHaveLength(3);
+  expect(sent.paragraphs[1].text).toBe('Die Eigene Organisation prüft.\n\nMit freundlichen Grüßen');
+  expect(parsed.draft.map((claim) => claim.text)).toEqual([
+    'Guten Tag Lieferant A,\n\nDer Sachstand ist in Klärung mit beteiligten Stellen.\n\nMit freundlichen Grüßen',
+    'Wir prüfen.\n\nMit freundlichen Grüßen\nEigene Organisation',
+    'Mit freundlichen Grüßen',
+    'Eigene Organisation\nAbteilung Netz',
+  ]);
+});
+
+test('a line after the closing formula that names a restricted term is no signature', async () => {
+  const parsed = {
+    draft: [
+      fixture.claim('Guten Tag Lieferant A,\nder Stand ist offen.\nMit freundlichen Grüßen'),
+      fixture.claim('Lieferant B im Auftrag'),
+    ],
+  };
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [0, 1].map((index) => ({ index, safe: true, replacement: '', reason: '' })),
+  });
+  await reviewDisclosure(
+    parsed,
+    fixture.situation('', {
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+    }),
+    { tenantId: fixture.tenantId }
+  );
+  expect(parsed.draft.map((claim) => claim.text).join('\n')).not.toMatch(/Lieferant B/u);
+});
+
+// Connect review of #454: a restricted party named by a short form ("Musterfeld" for "Musterfeld
+// Energie GmbH") is a hit by its core words; words that stand outside its name in the case material
+// and the recipient's own words are none.
+describe('short forms of a restricted party (gate G3 T4)', () => {
+  const caseState = require('../src/case-state');
+  const review = async (texts, recipient, parties) => {
+    const state = caseState.keepDisclosure(
+      caseState.keepDisclosure(caseState.createCaseState(), { participants: parties }),
+      { disclosure: { external: true, recipient } }
+    );
+    const parsed = { draft: texts.map((text) => fixture.claim(text)) };
+    llm.generateStructured.mockResolvedValue({
+      paragraphs: texts.map((_text, index) => ({
+        index,
+        safe: true,
+        replacement: '',
+        reason: '',
+        audience: 'external',
+      })),
+    });
+    const material = [
+      {
+        value:
+          'Der Vertrag lief mit der Musterfeld Energie GmbH bis September. Energie und Strom liefert die Übertragungsnetz West GmbH weiter.',
+      },
+    ];
+    await reviewDisclosure(
+      parsed,
+      caseState.withCaseDisclosure(fixture.situation('', { outputKind: 'correspondence' }), state),
+      { tenantId: fixture.tenantId, evidence: material }
+    );
+    return parsed.draft.map((claim) => claim.text);
+  };
+
+  test('the short form of the restricted party is removed', async () => {
+    const letter = await review(
+      ['Guten Tag Lieferant A,\nder Zeitraum lag bei Musterfeld.', 'Bitte prüfen Sie Ihre Daten.'],
+      'Lieferant A',
+      ['Musterfeld Energie GmbH', 'Übertragungsnetz West GmbH']
+    );
+    expect(letter.join('\n')).not.toMatch(/Musterfeld/u);
+    expect(letter).toContain('Bitte prüfen Sie Ihre Daten.');
+  });
+
+  test('generic words of the party name that stand in the running text stay', async () => {
+    const texts = ['Guten Tag Lieferant A,\ndie Energie und der Strom werden weiter geliefert.'];
+    expect(
+      await review(texts, 'Lieferant A', ['Musterfeld Energie GmbH', 'Übertragungsnetz West GmbH'])
+    ).toEqual(texts);
+  });
+
+  test("the recipient's own short form stays", async () => {
+    const texts = ['Guten Tag Nordhafen,\nder Zeitraum ist geklärt.'];
+    const kept = await review(texts, 'Nordhafen Vertrieb', [
+      'Nordhafen Netz GmbH',
+      'Musterfeld Energie GmbH',
+    ]);
+    expect(kept).toEqual(texts);
+    // The restricted party sharing the recipient's word is still found by its own core word.
+    const other = await review(['Der Zähler gehört der Netz-Sparte.'], 'Nordhafen Vertrieb', [
+      'Nordhafen Netz GmbH',
+    ]);
+    expect(other.join('\n')).not.toMatch(/Netz-Sparte/u);
+  });
+});
+
+// Connect review of #454 (replay r1..r5): a literal hit emptied the letter. One repair call per
+// letter replaces only the names by their role; a paragraph whose only statement is the
+// restricted content goes; a failed repair leaves the neutral fallback.
+describe('the period of a restricted organisation (gate G3 replay)', () => {
+  const caseState = require('../src/case-state');
+  const safeReview = (count) => ({
+    paragraphs: Array.from({ length: count }, (_value, index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  const situation = () =>
+    caseState.withCaseDisclosure(
+      fixture.situation('', { outputKind: 'correspondence' }),
+      caseState.keepDisclosure(
+        caseState.keepDisclosure(
+          caseState.createCaseState(),
+          { participants: [] },
+          {
+            names: ['Lieferant C GmbH'],
+            periods: [{ name: 'Lieferant C GmbH', from: '2026-01-01', to: '2026-09-30' }],
+          }
+        ),
+        { disclosure: { external: true, recipient: 'Lieferant A' } }
+      )
+    );
+  const range =
+    'Der Marktlokation war der zugeteilte Anmeldezeitraum vom 1. Januar 2026 bis 30. September 2026 zugeordnet; er endete am 30. September 2026.';
+
+  test('a paragraph with the range goes to the repair: the range goes, the end finding stays', async () => {
+    const parsed = {
+      draft: [fixture.claim('Guten Tag Lieferant A,'), fixture.claim(range)],
+    };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(2)).mockResolvedValueOnce({
+      paragraphs: [
+        {
+          index: 1,
+          text: 'Der bisherige Anmeldezeitraum der Marktlokation endete am 30. September 2026.',
+          drop: false,
+        },
+      ],
+    });
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(2);
+    const asked = JSON.parse(llm.generateStructured.mock.calls[1][1]);
+    expect(asked.paragraphs.map((paragraph) => paragraph.index)).toEqual([1]);
+    expect(asked.periods).toEqual([{ from: '2026-01-01', to: '2026-09-30' }]);
+    expect(asked.instruction).toMatch(/periods/u);
+    const letter = parsed.draft.map((claim) => claim.text).join('\n');
+    expect(letter).not.toMatch(/1\. Januar 2026|01\.01\.2026/u);
+    expect(letter).toMatch(/endete am 30\. September 2026/u);
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({ hits: 1, repaired: 1, neutral: 0 })
+    );
+  });
+
+  test('a repair that keeps the start in another format does not stand', async () => {
+    const parsed = { draft: [fixture.claim(range)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [{ index: 0, text: 'Zugeordnet war der Zeitraum ab 01.01.2026.', drop: false }],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(parsed.draft[0].text).not.toMatch(/2026/u);
+  });
+
+  // Connect replay of #455: the repair spliced "endete am <Ende>" into a sentence and left "[…]" in
+  // a letter. It rewrites the whole sentence; a gap it leaves gets one more attempt.
+  test('the repair rewrites the sentence and never splices a fragment in', async () => {
+    const parsed = { draft: [fixture.claim(range)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [
+        { index: 0, text: 'Der bisherige Vertrag endete am 30. September 2026.', drop: false },
+      ],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    const { instruction } = JSON.parse(llm.generateStructured.mock.calls[1][1]);
+    expect(instruction).toMatch(/vollständiger, grammatisch korrekter deutscher Satz/u);
+    expect(instruction).toMatch(/keine Platzhalter, eckigen Klammern oder Auslassungspunkte/u);
+    expect(instruction).not.toMatch(/endete am <to>/u);
+    expect(parsed.draft[0].text).toBe('Der bisherige Vertrag endete am 30. September 2026.');
+  });
+
+  test('a repair that leaves a placeholder gets one more attempt', async () => {
+    const parsed = { draft: [fixture.claim(range)] };
+    llm.generateStructured
+      .mockResolvedValueOnce(safeReview(1))
+      .mockResolvedValueOnce({
+        paragraphs: [{ index: 0, text: 'Der Zeitraum war [...] zugeordnet.', drop: false }],
+      })
+      .mockResolvedValueOnce({
+        paragraphs: [
+          {
+            index: 0,
+            text: 'Der bisherige Anmeldezeitraum endete am 30. September 2026.',
+            drop: false,
+          },
+        ],
+      });
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(3);
+    const again = JSON.parse(llm.generateStructured.mock.calls[2][1]);
+    expect(again.repairInstruction).toMatch(/Platzhalter/u);
+    expect(again.paragraphs.map((paragraph) => paragraph.index)).toEqual([0]);
+    expect(parsed.draft[0].text).toBe(
+      'Der bisherige Anmeldezeitraum endete am 30. September 2026.'
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({ hits: 1, repaired: 1, neutral: 0 })
+    );
+  });
+
+  test('a placeholder the paragraph already had is no gap of the repair', async () => {
+    const withPlaceholder = `${range} Ihr Zeichen: [… Referenz]`;
+    const parsed = { draft: [fixture.claim(withPlaceholder)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [
+        {
+          index: 0,
+          text: 'Der bisherige Vertrag endete am 30. September 2026. Ihr Zeichen: [… Referenz]',
+          drop: false,
+        },
+      ],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(2);
+    expect(parsed.draft[0].text).toMatch(/^Der bisherige Vertrag endete/u);
+  });
+
+  test('an instruction to pass on the other party, even by its role, is not allowed', async () => {
+    const parsed = { draft: [fixture.claim(range)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [{ index: 0, text: 'Der bisherige Vertrag endete am 30.09.2026.', drop: false }],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    const review = JSON.parse(llm.generateStructured.mock.calls[0][1]).instruction;
+    expect(review).toMatch(/übermitteln, senden/u);
+    expect(review).toMatch(/auch nur als Rolle, etwa unter Angabe der beteiligten Stelle/u);
+    expect(review).not.toMatch(/etwa als in Klärung mit beteiligten Stellen/u);
+    const repair = JSON.parse(llm.generateStructured.mock.calls[1][1]).instruction;
+    expect(repair).toMatch(/role=instruction ist eine Anweisung an die Person und bleibt eine/u);
+  });
+
+  test('the end date alone is the finding and no hit', async () => {
+    const finding =
+      'Der bisherige Vertrag endete am 30.09.2026; ein Zeitraum ist Ihnen nicht zugeordnet.';
+    const parsed = { draft: [fixture.claim(finding)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1));
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+    expect(parsed.draft[0].text).toBe(finding);
+  });
+});
+
+describe('one repair of the literal hits per letter', () => {
+  const caseState = require('../src/case-state');
+  const safeReview = (count) => ({
+    paragraphs: Array.from({ length: count }, (_value, index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  const situation = () =>
+    caseState.withCaseDisclosure(
+      fixture.situation('', { outputKind: 'correspondence' }),
+      caseState.keepDisclosure(
+        caseState.keepDisclosure(caseState.createCaseState(), { participants: ['Lieferant C'] }),
+        { disclosure: { external: true, recipient: 'Lieferant A' } }
+      )
+    );
+  const finding =
+    'Der Vertrag mit Lieferant C endete am 30.09., daher kann Ihnen kein Zeitraum zugeordnet werden.';
+  const onlyParty = 'Lieferant C war vom 01.01. bis 30.09. beliefert.';
+
+  test('the finding stays, the name becomes its role, the statement about the party goes', async () => {
+    const parsed = {
+      draft: [
+        fixture.claim('Guten Tag Lieferant A,'),
+        fixture.claim(finding),
+        fixture.claim(onlyParty),
+        fixture.claim('Mit freundlichen Grüßen'),
+      ],
+    };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(4)).mockResolvedValueOnce({
+      paragraphs: [
+        {
+          index: 1,
+          text: 'Der Vertrag mit dem bisherigen Vertragspartner endete am 30.09., daher kann Ihnen kein Zeitraum zugeordnet werden.',
+          drop: false,
+        },
+        { index: 2, text: '', drop: true },
+      ],
+    });
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
+    // One repair call for both hits of the letter.
+    expect(llm.generateStructured).toHaveBeenCalledTimes(2);
+    const asked = JSON.parse(llm.generateStructured.mock.calls[1][1]);
+    expect(asked.paragraphs.map((paragraph) => paragraph.index)).toEqual([1, 2]);
+    expect(parsed.draft.map((claim) => claim.text)).toEqual([
+      'Guten Tag Lieferant A,',
+      'Der Vertrag mit dem bisherigen Vertragspartner endete am 30.09., daher kann Ihnen kein Zeitraum zugeordnet werden.',
+      'Mit freundlichen Grüßen',
+    ]);
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({ hits: 2, repaired: 1, neutral: 1 })
+    );
+  });
+
+  test('a repair that keeps the name, or rewords the statement about the party, does not stand', async () => {
+    const parsed = { draft: [fixture.claim(onlyParty), fixture.claim(finding)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(2)).mockResolvedValueOnce({
+      paragraphs: [
+        // The statement about the party reworded with its role is still the restricted content:
+        // the model must drop it. Here it keeps a core word, so the boundary still holds.
+        {
+          index: 0,
+          text: 'Der bisherige Lieferant C war vom 01.01. bis 30.09. beliefert.',
+          drop: false,
+        },
+        { index: 1, text: finding, drop: false },
+      ],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    const letter = parsed.draft.map((claim) => claim.text).join('\n');
+    expect(letter).not.toMatch(/Lieferant C/u);
+    expect(letter).toMatch(/Der Sachstand ist in Klärung mit beteiligten Stellen\./u);
+  });
+
+  test('the repair instruction keeps a finding with the role and drops a bare statement about the party', async () => {
+    const parsed = { draft: [fixture.claim(finding)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [{ index: 0, text: 'x', drop: false }],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    const { instruction } = JSON.parse(llm.generateStructured.mock.calls[1][1]);
+    expect(instruction).toMatch(/drop=true und text leer, keine Umschreibung derselben Angabe/u);
+    expect(instruction).toMatch(/Befund für die Empfängerin .* bleibt er mit der Rolle/u);
+    const review = JSON.parse(llm.generateStructured.mock.calls[0][1]).instruction;
+    expect(review).toMatch(/ersetze nur die nicht offenzulegende Angabe/u);
+    expect(review).not.toMatch(/vollständiger neutraler Ersatz/u);
+  });
+
+  test('a failed repair leaves the neutral fallback', async () => {
+    const parsed = { draft: [fixture.claim('Guten Tag Lieferant A,'), fixture.claim(finding)] };
+    llm.generateStructured
+      .mockResolvedValueOnce(safeReview(2))
+      .mockRejectedValueOnce(new Error('provider down'));
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(parsed.draft.map((claim) => claim.text)).toEqual([
+      'Guten Tag Lieferant A,',
+      'Der Sachstand ist in Klärung mit beteiligten Stellen.',
+    ]);
+  });
+});
+
+test('without a case recipient an analysis turn is not reviewed', async () => {
+  const parsed = { interpretation: [fixture.claim('Lieferant B war zugeordnet.')] };
+  await reviewDisclosure(parsed, fixture.situation('', { outputKind: 'analysis' }), {
+    tenantId: fixture.tenantId,
+  });
+  expect(llm.generateStructured).not.toHaveBeenCalled();
+});
