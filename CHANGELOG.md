@@ -40,6 +40,10 @@
 - Übersieht die Lesung eines späteren Turns eine Stelle, bleibt sie nicht zu nennen, solange ein
   früherer Turn des Falls sie gelesen hat. Übersieht schon die einzige Lesung des Dokuments sie, greift
   nur noch die inhaltliche Prüfung des Briefs.
+- Die Prüfung der Antwort nach der Offenlegungsprüfung (Belege, Befugnisse) sieht die Falldokumente und
+  konnte beim Überarbeiten den vollen Namen einer nicht zu nennenden Stelle in den Brief zurückholen.
+  Nennt die Überarbeitung eine solche Stelle öfter als die Antwort vor ihr, bleibt die Antwort
+  unverändert; das Protokoll nennt nur die beiden Zahlen.
 
 ## Unreleased — „Was soll ich antworten?“ bekommt einen Entwurf, die Offenlegungsprüfung gilt für den ganzen Fall
 
