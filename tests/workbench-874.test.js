@@ -2480,3 +2480,105 @@ test('a rule backed by the company knowledge is not labelled as an unsourced ass
   expect(parsed.interpretation[0].text).toBe('Vor der Freigabe ist der Nachweis zu prüfen.');
   expect(parsed.interpretation[1].text).toMatch(/^Zu prüfende Annahme, ohne belegte Fundstelle: /u);
 });
+
+// Gate G1 T8 / G3 T4: "Was soll ich … antworten?" was read as live help while the same reading took
+// the work as written correspondence, so no draft came.
+test('a reply wish read as live help but as written correspondence becomes work with a draft', async () => {
+  const message = 'Was soll ich dem Lieferanten antworten?';
+  llm.generateStructured.mockResolvedValue(
+    fixture.situation(message, {
+      conversationShape: 'assistance',
+      responseMode: 'correspondence',
+      outputKind: 'correspondence',
+    })
+  );
+  const understood = await understand({ message, tenantId: fixture.tenantId });
+  expect(understood.conversationShape).toBe('task');
+  expect(understood.turnKind).toBe('work');
+  expect(understood.requestedAction.draftRequested).toBe(true);
+});
+
+test('live help with someone present keeps its short form', async () => {
+  const message = 'Er ist gerade am Telefon, was sage ich ihm?';
+  llm.generateStructured.mockResolvedValue(
+    fixture.situation(message, {
+      conversationShape: 'assistance',
+      responseMode: 'conversation',
+      outputKind: 'correspondence',
+    })
+  );
+  const understood = await understand({ message, tenantId: fixture.tenantId });
+  expect(understood.conversationShape).toBe('assistance');
+});
+
+// Gate G1 T6: a turn read as analysis told the person what to pass on to the recipient and named the
+// other party; the case already knew both, so the review runs from the case state.
+test('the case recipient and restricted parties review a later analysis turn', async () => {
+  const dictated =
+    'Verfasse die Rückmeldung an Lieferant A und weise darauf hin, dass Lieferant B zugeordnet war.';
+  const diagnosis = 'Lieferant A war nie zugeordnet, laut Register war es Lieferant B.';
+  const parsed = {
+    interpretation: [fixture.claim(diagnosis)],
+    nextSteps: [fixture.claim(dictated)],
+  };
+  const situation = {
+    ...fixture.situation('', { outputKind: 'analysis' }),
+    caseDisclosure: { recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+  };
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [
+      { index: 0, safe: true, replacement: '', reason: '', audience: 'internal' },
+      { index: 1, safe: true, replacement: '', reason: '', audience: 'external' },
+    ],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+  expect(parsed.interpretation[0].text).toBe(diagnosis);
+  expect(parsed.nextSteps[0].text).not.toMatch(/Lieferant B/u);
+  expect(parsed.nextSteps[0].text).toMatch(/^Antworte Lieferant A nur mit Angaben/u);
+});
+
+// Gate G1 T8: the answer only paraphrased what to tell the recipient ("Teile … mit, dass …").
+test('a paraphrase of what to tell the recipient is reviewed like the draft', async () => {
+  const paraphrase = 'Teile Lieferant A mit, dass der Zeitraum Lieferant B zugeordnet war.';
+  const parsed = { interpretation: [fixture.claim(paraphrase)] };
+  const situation = {
+    ...fixture.situation('', { outputKind: 'correspondence' }),
+    caseDisclosure: { recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+  };
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [{ index: 0, safe: true, replacement: '', reason: '', audience: 'external' }],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  expect(JSON.parse(llm.generateStructured.mock.calls[0][1]).instruction).toMatch(
+    /auch als Umschreibung des Inhalts/u
+  );
+  expect(parsed.interpretation[0].text).not.toMatch(/Lieferant B/u);
+});
+
+test('without a case recipient an analysis turn is not reviewed', async () => {
+  const parsed = { interpretation: [fixture.claim('Lieferant B war zugeordnet.')] };
+  await reviewDisclosure(parsed, fixture.situation('', { outputKind: 'analysis' }), {
+    tenantId: fixture.tenantId,
+  });
+  expect(llm.generateStructured).not.toHaveBeenCalled();
+});
+
+test('the reply a case owes reaches the understanding as a given fact (gate G1 T8)', async () => {
+  const { owedReply } = require('../src/case-state');
+  const message = fixture.scenarios[2].turns[0].message;
+  llm.generateStructured.mockReset();
+  llm.generateStructured.mockResolvedValue(fixture.situation(message));
+  const to = 'Synthetischer Lieferant';
+  const state = { disclosure: { recipient: to, restricted: ['Synthetischer Altlieferant'] } };
+  await understand({ message, tenantId: fixture.tenantId, owedReply: owedReply(state) });
+  const prompt = JSON.parse(llm.generateStructured.mock.calls.at(-1)[1]);
+  expect(prompt.owedReply.to).toBe(to);
+  expect(prompt.owedReply.instruction).toContain('draftRequested=true');
+  // The restricted parties stay out: only the recipient is the given fact.
+  expect(JSON.stringify(prompt.owedReply)).not.toContain('Altlieferant');
+  // Without a recipient the prompt carries no such fact.
+  await understand({ message, tenantId: fixture.tenantId, owedReply: owedReply({}) });
+  expect(JSON.parse(llm.generateStructured.mock.calls.at(-1)[1]).owedReply).toBeUndefined();
+  expect(owedReply(null)).toBe('');
+});

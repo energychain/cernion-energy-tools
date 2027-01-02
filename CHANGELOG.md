@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased — „Was soll ich antworten?“ bekommt einen Entwurf, die Offenlegungsprüfung gilt für den ganzen Fall
+
+- Fragte die Person in einem laufenden Fall, was sie dem Gegenüber antworten soll, las das Verständnis
+  den Turn teils als Live-Gesprächshilfe: Es kam kein Entwurf, sondern ein kurzer Satz („Teile … mit,
+  dass …“) oder eine Rückfrage. Live-Gesprächshilfe setzt jetzt ein anwesendes Gegenüber voraus; liest
+  dasselbe Verständnis die Arbeit als Schriftverkehr, ist der Turn die fällige Antwort mit Entwurf.
+- Schuldet der Fall einem Gegenüber eine Antwort (der Fall kennt die Empfängerin), bekommt das
+  Verständnis das als gegebenen Fakt des Falls. Fragt der Turn dem Sinn nach, was die Person antworten
+  oder zurückschreiben soll, ist er die geschuldete Antwort mit Entwurf, auch wenn das Verständnis ihn
+  sonst als Analyse lesen würde; ob der Turn danach fragt, liest weiter das Verständnis.
+- Die Offenlegungsprüfung lief nur, wenn der Turn selbst als Schriftverkehr gelesen wurde, und kannte
+  die Empfängerin oft nicht. Der Fall behält jetzt die Empfängerin und die nicht zu nennenden
+  Beteiligten, sobald ein Turn sie nennt. In jedem späteren Turn des Falls läuft die Prüfung damit,
+  auch wenn der Turn als Analyse gelesen wird.
+- Die Prüfung liest auch einen Satz an die Person, der den Inhalt für die Empfängerin nur umschreibt
+  („weise darauf hin, dass …“), als Vorgabe nach außen. Ein Satz, der der Person den Sachstand erklärt,
+  bleibt unverändert.
+- Absätze eines Briefentwurfs, die das Modell als belegt markierte, ohne einen Beleg zu nennen, ließen
+  den ganzen Entwurf durchfallen. Ein Briefabsatz zeigt keine Quellenangabe; er behält jetzt die
+  vorhandenen Belege, die er nennt, und gilt sonst als Modelltext.
+- Stand ein Entwurf für die fällige Antwort, die Prüfungen entfernten aber die kurze Einordnung davor,
+  fiel der Turn auf die Ausweichantwort zurück. Der Entwurf steht jetzt.
+- Die Ausweichantwort eines Turns, dessen Ergebnis nach außen geht (Entwurf, Antwort, Fall mit
+  externer Empfängerin), listet keine rohen Fundstellen mehr: Sie wird vor jeder Offenlegungsprüfung
+  gelesen.
+- Die Antwort, die anstelle eines zurückgehaltenen Entwurfs gezeigt wird, durchläuft jetzt dieselbe
+  Offenlegungsprüfung wie jede Antwort; schlägt die Prüfung fehl, kommt die Ausweichantwort.
+- Das Protokoll einer verworfenen Antwort nennt den Ausweichgrund und die Schemafehler; die
+  Offenlegungsprüfung protokolliert nur Zahlen (Absätze, nach außen, ersetzt).
+
 ## Unreleased — Companion: Verbindungsprofile und Tresor für Zugangsdaten
 
 - Neuer Dienst `companion-vault` (REST unter `/api/companion/vault`): Verbindungsprofile eines

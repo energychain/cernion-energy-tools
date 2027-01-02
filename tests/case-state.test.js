@@ -2435,3 +2435,40 @@ describe('material the person only mentions is not quoted as read (practice test
     expect(String(prompt.instruction)).toContain('mentioned_as_read');
   });
 });
+
+describe('case disclosure parties (gate G1 T6, G3 T4)', () => {
+  const { createCaseState, keepDisclosure, withCaseDisclosure } = require('../src/case-state');
+
+  test('a named external recipient is kept with its restricted parties, never itself restricted', () => {
+    let state = keepDisclosure(createCaseState(), {
+      disclosure: {
+        external: true,
+        recipient: 'Lieferant A',
+        restricted: ['Lieferant B', 'Lieferant A'],
+      },
+    });
+    expect(state.disclosure).toMatchObject({
+      recipient: 'Lieferant A',
+      restricted: ['Lieferant B'],
+    });
+    // A later turn without a reading of the recipient keeps the case's parties and adds new ones.
+    state = keepDisclosure(state, {
+      disclosure: { external: false, recipient: '', restricted: ['System X'] },
+    });
+    expect(state.disclosure.recipient).toBe('Lieferant A');
+    expect(state.disclosure.restricted).toEqual(['Lieferant B', 'System X']);
+    expect(withCaseDisclosure({ outputKind: 'analysis' }, state).caseDisclosure).toEqual({
+      recipient: 'Lieferant A',
+      restricted: ['Lieferant B', 'System X'],
+    });
+  });
+
+  test('without any recipient the case and the situation stay unchanged', () => {
+    const state = createCaseState();
+    expect(keepDisclosure(state, { disclosure: { external: false, restricted: ['X'] } })).toBe(
+      state
+    );
+    const situation = { outputKind: 'analysis' };
+    expect(withCaseDisclosure(situation, state)).toBe(situation);
+  });
+});

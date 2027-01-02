@@ -169,3 +169,38 @@ test('earlier own answers rank after primary evidence, whatever their overlap', 
   );
   expect(prepared.map((hit) => hit.evidenceId)).toEqual(['E3', 'E2', 'E1']);
 });
+
+// Gate G3 T4 after #453: every letter paragraph came marked as evidence without any evidence id
+// and the whole reply draft was dropped.
+test('a letter paragraph marked as evidence without ids is kept as model text', () => {
+  const letter = (ids, text = 'Guten Tag,\nwir haben Ihre Anfrage erhalten.') => ({
+    text,
+    origin: 'model',
+    supported: 'evidence',
+    evidenceIds: ids,
+    completedAction: false,
+    specific: false,
+  });
+  const options = () => ({
+    evidence: [],
+    answerEvidence: [],
+    unresolved: [],
+    message: 'Was soll ich antworten?',
+    normalizeCondition: (value) => value,
+    counts: new Map(),
+  });
+  const kept = filterAnswer({ draft: [letter([])] }, options()).draft;
+  expect(kept).toHaveLength(1);
+  expect(kept[0].supported).toBe('model');
+  // A letter shows no citation: an unknown id is dropped, a known one keeps the evidence mark.
+  const hit = { source: 'workbench.documents', value: 'Register', evidenceId: 'E1' };
+  const cited = { ...options(), evidence: [hit], answerEvidence: [hit] };
+  const marks = filterAnswer(
+    { draft: [letter(['E9']), letter(['E1', 'E9'], 'Mit freundlichen Grüßen')] },
+    cited
+  ).draft;
+  expect(marks.map((claim) => [claim.supported, claim.evidenceIds])).toEqual([
+    ['model', []],
+    ['evidence', ['E1']],
+  ]);
+});

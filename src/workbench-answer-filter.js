@@ -260,6 +260,13 @@ function filterAnswer(
         )
       )
         rules.push('unresolved_code');
+      // A letter paragraph shows no citation; its evidence mark only records provenance. It keeps
+      // the evidence it names that exists and is model text without any: the mark alone dropped
+      // whole reply drafts (gate G3 T4 after #453: paragraphs marked as evidence without ids).
+      if (field === 'draft' && !artifact) {
+        claim.evidenceIds = (claim.evidenceIds || []).filter((id) => ids.has(id));
+        claim.supported = claim.evidenceIds.length ? 'evidence' : 'model';
+      }
       const salutation =
         /Sehr geehrte[rn]?\s+(?!Damen\s+und\s+Herren)[^,\n]+/iu.exec(claim.text)?.[0] ||
         /Guten Tag\s+(?:Frau|Herr)\s+[^,\n]+/iu.exec(claim.text)?.[0];
