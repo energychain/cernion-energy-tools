@@ -237,6 +237,42 @@ describe('structured messages in tenant dataset catalog', () => {
     expect(later.consent).toBeUndefined();
     expect(later.responseText).toContain('MOA 203');
   });
+  // Gate G1 T6: in a running case the UTILMD was filed as its raw text only; the reading with
+  // the segments and their code meanings stayed in the dataset answer.
+  test('an uploaded message returns its reading, and the case document carries it', async () => {
+    const utilmd = [
+      "UNA:+.? '",
+      "UNB+UNOC:3+9900000000011:500+9900000000012:500+261130:2316+SYNREF9'",
+      "UNH+SYNMSG9+UTILMD:D:11A:UN:S2.1'",
+      "BGM+E02+SYNDOC9'",
+      "DTM+137:202611302316?+00:303'",
+      "IDE+24+SYNVORGANG9'",
+      "DTM+93:202612302300?+00:303'",
+      "STS+7++ZT5'",
+      "LOC+Z16+10000000009'",
+      "UNT+8+SYNMSG9'",
+      "UNZ+1+SYNREF9'",
+    ].join('');
+    const upload = { name: 'Synthetic-utilmd.txt', text: utilmd };
+    const turn = await call('dataset.turn', {
+      question: 'Dokument aufnehmen.',
+      documents: [upload],
+      conversationId: 'synthetic-case-chat',
+    });
+    expect(turn.readings).toHaveLength(1);
+    expect(turn.readings[0].name).toBe('Synthetic-utilmd.txt');
+    expect(turn.readings[0].text).toContain('(BGM E02)');
+    expect(turn.readings[0].text).toContain('(STS ZT5)');
+    expect(turn.readings[0].text).toContain('10000000009 (LOC Z16)');
+    const [filed, other] = require('../src/structured-message').withReadings(
+      [upload, { name: 'other.csv', text: 'a;b' }],
+      turn.readings
+    );
+    expect(filed.text.startsWith('Ausgelesen:\n')).toBe(true);
+    expect(filed.text).toContain('(STS ZT5)');
+    expect(filed.text).toContain(`Originalnachricht:\n${utilmd}`);
+    expect(other).toEqual({ name: 'other.csv', text: 'a;b' });
+  });
 });
 
 describe('structured messages preserve ordinary dataset routing', () => {
