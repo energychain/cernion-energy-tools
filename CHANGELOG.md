@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Eine genannte beteiligte Person allein legt keinen Fall an
+
+- Das Verständnis führt die Person im Chat manchmal selbst unter den Beteiligten. Dann legte eine
+  bloße Ankündigung („Ich würde gern einen Fall bearbeiten. Bist du bereit?“) trotz der Regel
+  „Kein Fall ohne Fallinhalt“ einen Fall mit Wiedervorlage an. Beteiligte allein zählen jetzt
+  nicht als Fallinhalt: Ein solcher Turn geht an die Prüfung nach Bedeutung, ob die Nachricht
+  einen bestimmten Gegenstand nennt. Nennt sie einen, wird der Fall wie bisher angelegt.
+
 ## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
 
 - Bittet die Person ausdrücklich um eine ausführliche oder vollständige Darstellung, gilt für die
