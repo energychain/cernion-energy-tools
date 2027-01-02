@@ -155,34 +155,53 @@ async function applyBoundary(
   const counts = { hits: hits.length, repaired: 0, neutral: 0 };
   const fallbacks = new Set();
   for (const item of hits) {
-    const role = records[item.index].role;
-    const repair = repaired.get(item.index);
-    item.safe = false;
-    if (repair?.drop && role !== 'condition') {
-      // The paragraph said nothing but the restricted content itself: it goes.
-      item.replacement = '';
-      item.omit = true;
-      counts.neutral++;
-      continue;
-    }
-    if (repair?.text?.trim() && !names(repair.text)) {
-      item.replacement = repair.text;
-      counts.repaired++;
-      continue;
-    }
-    counts.neutral++;
-    item.fallback = true;
-    item.replacement =
-      role === 'condition'
-        ? conditionFallback(item.index)
-        : neutralFallback(role, claims[item.index].text, recipient);
-    // The neutral fallback stands once: repeated, it would turn a letter into a loop of the same
-    // sentence and greeting (conversation pack CROSS-004).
-    if (role === 'condition') continue;
-    if ([...fallbacks].some((earlier) => earlier.includes(item.replacement))) item.omit = true;
-    fallbacks.add(item.replacement);
+    const outcome = resolveHit(item, repaired.get(item.index), {
+      role: records[item.index].role,
+      original: claims[item.index].text,
+      names,
+      recipient,
+      conditionFallback,
+      fallbacks,
+    });
+    counts[outcome]++;
   }
-  // Two reviewed conditions that read the same would merge their variants into one.
+  distinctConditions(result, conditions, current, conditionFallback);
+  return counts;
+}
+
+// One hit paragraph after the repair: the repaired text where it names no one, dropped where its
+// only statement was the restricted content, else the neutral fallback. Returns the count it adds to.
+function resolveHit(
+  item,
+  repair,
+  { role, original, names, recipient, conditionFallback, fallbacks }
+) {
+  item.safe = false;
+  if (repair?.drop && role !== 'condition') {
+    // The paragraph said nothing but the restricted content itself: it goes.
+    item.replacement = '';
+    item.omit = true;
+    return 'neutral';
+  }
+  if (repair?.text?.trim() && !names(repair.text)) {
+    item.replacement = repair.text;
+    return 'repaired';
+  }
+  item.fallback = true;
+  if (role === 'condition') {
+    item.replacement = conditionFallback(item.index);
+    return 'neutral';
+  }
+  item.replacement = neutralFallback(role, original, recipient);
+  // The neutral fallback stands once: repeated, it would turn a letter into a loop of the same
+  // sentence and greeting (conversation pack CROSS-004).
+  if ([...fallbacks].some((earlier) => earlier.includes(item.replacement))) item.omit = true;
+  fallbacks.add(item.replacement);
+  return 'neutral';
+}
+
+// Two reviewed conditions that read the same would merge their variants into one.
+function distinctConditions(result, conditions, current, conditionFallback) {
   const seen = new Set();
   for (const index of conditions) {
     const item = result.paragraphs.find((entry) => entry.index === index);
@@ -192,7 +211,6 @@ async function applyBoundary(
     }
     seen.add(current(item));
   }
-  return counts;
 }
 
 const REPAIR_SCHEMA = {
