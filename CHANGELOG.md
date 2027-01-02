@@ -16,9 +16,20 @@
   dieser Stelle. Ist sie in einer Antwort nicht zu nennen, nennt ein Absatz sie auch über den Beginn
   dieses Zeitraums, in jeder Schreibweise („1. Januar 2026“, „01.01.2026“). Der Absatz geht in dieselbe
   eine Nachbesserung je Brief: Sie entfernt den Beginn oder den ganzen Zeitraum und behält ein Ende,
-  das einen Befund trägt („endete am 30.09.2026“). Das Ende allein ist kein Treffer. Ordnen die
+  das einen Befund trägt. Das Ende allein ist kein Treffer. Ordnen die
   Dokumente denselben Zeitraum auch dem Empfänger zu, bleibt er. Das Protokoll „Case document
   parties“ zählt auch die gelesenen Zeiträume.
+- Die Nachbesserung formuliert den betroffenen Satz vollständig und grammatisch neu, statt ein
+  Wortstück wie „endete am …“ in den Satz zu setzen, und schreibt keine Platzhalter, eckigen Klammern
+  oder Auslassungspunkte. Nennt ihr Ergebnis noch eine Stelle oder den Beginn oder hinterlässt es
+  einen Platzhalter, den der Absatz vorher nicht hatte, gibt es genau einen weiteren Versuch mit dem
+  Grund; erst danach steht der neutrale Ersatz.
+- Ein Satz an die Person, der vorgibt, was sie der Empfängerin übermitteln oder senden soll, wird
+  wie ein Entwurfsabsatz geprüft. Er darf nicht auffordern, eine andere Stelle, ihre Beteiligung
+  (auch nur als Rolle, „unter Angabe des beteiligten …“) oder ihren Zeitraum weiterzugeben; der
+  Ersatz gibt nur den Befund für die Empfängerin weiter. Ist die einzige Aussage eines Absatzes die
+  Angabe über eine andere Stelle, steht an ihrer Stelle der Befund für die Empfängerin (etwa dass
+  ihr kein Zeitraum zugeordnet ist) statt eines Satzes „in Klärung mit beteiligten Stellen“.
 - Ein Tabellenblatt mit nur einer Zeile unter der Überschrift (ein Vertragsregister mit einem
   Vertrag) wird für diese Lesung ebenfalls gelesen; als Datensatz gilt es weiterhin nicht.
 

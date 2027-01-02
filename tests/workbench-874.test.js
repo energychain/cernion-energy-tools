@@ -2532,8 +2532,8 @@ test('the case recipient and restricted parties review a later analysis turn', a
     ],
   });
   await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
-  // The review, then one repair for the literal hit (its answer here is no repair: neutral).
-  expect(llm.generateStructured).toHaveBeenCalledTimes(2);
+  // The review, one repair for the literal hit and one more attempt (both answer no repair: neutral).
+  expect(llm.generateStructured).toHaveBeenCalledTimes(3);
   expect(parsed.interpretation[0].text).toBe(diagnosis);
   expect(parsed.nextSteps[0].text).not.toMatch(/Lieferant B/u);
   expect(parsed.nextSteps[0].text).toMatch(/^Antworte Lieferant A nur mit Angaben/u);
@@ -2929,6 +2929,85 @@ describe('the period of a restricted organisation (gate G3 replay)', () => {
     });
     await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
     expect(parsed.draft[0].text).not.toMatch(/2026/u);
+  });
+
+  // Connect replay of #455: the repair spliced "endete am <Ende>" into a sentence and left "[…]" in
+  // a letter. It rewrites the whole sentence; a gap it leaves gets one more attempt.
+  test('the repair rewrites the sentence and never splices a fragment in', async () => {
+    const parsed = { draft: [fixture.claim(range)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [
+        { index: 0, text: 'Der bisherige Vertrag endete am 30. September 2026.', drop: false },
+      ],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    const { instruction } = JSON.parse(llm.generateStructured.mock.calls[1][1]);
+    expect(instruction).toMatch(/vollständiger, grammatisch korrekter deutscher Satz/u);
+    expect(instruction).toMatch(/keine Platzhalter, eckigen Klammern oder Auslassungspunkte/u);
+    expect(instruction).not.toMatch(/endete am <to>/u);
+    expect(parsed.draft[0].text).toBe('Der bisherige Vertrag endete am 30. September 2026.');
+  });
+
+  test('a repair that leaves a placeholder gets one more attempt', async () => {
+    const parsed = { draft: [fixture.claim(range)] };
+    llm.generateStructured
+      .mockResolvedValueOnce(safeReview(1))
+      .mockResolvedValueOnce({
+        paragraphs: [{ index: 0, text: 'Der Zeitraum war [...] zugeordnet.', drop: false }],
+      })
+      .mockResolvedValueOnce({
+        paragraphs: [
+          {
+            index: 0,
+            text: 'Der bisherige Anmeldezeitraum endete am 30. September 2026.',
+            drop: false,
+          },
+        ],
+      });
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(3);
+    const again = JSON.parse(llm.generateStructured.mock.calls[2][1]);
+    expect(again.repairInstruction).toMatch(/Platzhalter/u);
+    expect(again.paragraphs.map((paragraph) => paragraph.index)).toEqual([0]);
+    expect(parsed.draft[0].text).toBe(
+      'Der bisherige Anmeldezeitraum endete am 30. September 2026.'
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({ hits: 1, repaired: 1, neutral: 0 })
+    );
+  });
+
+  test('a placeholder the paragraph already had is no gap of the repair', async () => {
+    const withPlaceholder = `${range} Ihr Zeichen: [… Referenz]`;
+    const parsed = { draft: [fixture.claim(withPlaceholder)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [
+        {
+          index: 0,
+          text: 'Der bisherige Vertrag endete am 30. September 2026. Ihr Zeichen: [… Referenz]',
+          drop: false,
+        },
+      ],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(2);
+    expect(parsed.draft[0].text).toMatch(/^Der bisherige Vertrag endete/u);
+  });
+
+  test('an instruction to pass on the other party, even by its role, is not allowed', async () => {
+    const parsed = { draft: [fixture.claim(range)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [{ index: 0, text: 'Der bisherige Vertrag endete am 30.09.2026.', drop: false }],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    const review = JSON.parse(llm.generateStructured.mock.calls[0][1]).instruction;
+    expect(review).toMatch(/übermitteln, senden/u);
+    expect(review).toMatch(/auch nur als Rolle, etwa unter Angabe der beteiligten Stelle/u);
+    expect(review).not.toMatch(/etwa als in Klärung mit beteiligten Stellen/u);
+    const repair = JSON.parse(llm.generateStructured.mock.calls[1][1]).instruction;
+    expect(repair).toMatch(/role=instruction ist eine Anweisung an die Person und bleibt eine/u);
   });
 
   test('the end date alone is the finding and no hit', async () => {
