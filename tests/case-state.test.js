@@ -406,6 +406,52 @@ describe('pre-output answer review', () => {
     });
     expect(unknown).toMatchObject({ reply: draft, issues: [], revised: false });
   });
+
+  // Gate G1 T7: a finding drawn from a case file and a rule became an open question, because the
+  // review saw neither the file nor the rule. The files reach the review as observed sources.
+  test('the case files reach the review as observed sources, once each and within a budget', async () => {
+    const llm = llmReturning({ issues: [], revisedReply: '' });
+    await reviewAnswer(draft, state, {
+      llm,
+      turnEvidence: [{ source: 'Method A', content: 'A step needs an assignment.' }],
+      caseDocuments: [
+        { source: 'Method A', content: 'repeated' },
+        { source: 'list.csv', content: 'item;owner\nX-1;B' },
+        { source: 'empty.txt', content: '   ' },
+        ...Array.from({ length: 10 }, (_, index) => ({
+          source: `file-${index}.txt`,
+          content: 'x'.repeat(5000),
+        })),
+      ],
+    });
+    const { evidence } = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+    const files = evidence.filter((item) => item.id.startsWith('d'));
+    expect(files[0]).toEqual({
+      id: 'd1',
+      kind: 'source_observed',
+      source: 'list.csv',
+      content: 'item;owner X-1;B',
+    });
+    expect(files.map((item) => item.source)).not.toContain('Method A');
+    expect(files.map((item) => item.source)).not.toContain('empty.txt');
+    expect(files.length).toBeLessThanOrEqual(6);
+    expect(files.reduce((sum, item) => sum + item.content.length, 0)).toBeLessThanOrEqual(24000);
+  });
+
+  test('the review keeps a backed finding, labels an unsourced rule and still corrects own actions', async () => {
+    const llm = llmReturning({ issues: [], revisedReply: '' });
+    await reviewAnswer(draft, state, { llm });
+    const { instruction } = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+    const rule = instruction.slice(instruction.indexOf('Befund aus belegten Tatsachen'));
+    // Backed facts plus a rule from a source: the finding stays a fact.
+    expect(rule).toContain('bleibt als Tatsache stehen');
+    // Backed facts, rule in no source: an assessment, never an open question.
+    expect(rule).toContain('als Einschätzung gekennzeichnet');
+    expect(rule).toContain('nie zu einer offenen Frage');
+    // A carrying fact in no source keeps the usual correction; own actions stay claimed_execution.
+    expect(rule).toContain('gilt die übliche Korrektur');
+    expect(rule).toContain('bleiben claimed_execution');
+  });
 });
 
 test('case-state calls send the provider schema grammar', async () => {
