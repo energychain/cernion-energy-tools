@@ -10,7 +10,7 @@ test('phases default to fast in-turn models and a premium reflection model', () 
   });
   expect(phaseSettings('case_reflection', env)).toEqual({
     model: 'gemini-4-argon',
-    thinking: 'high',
+    thinking: 'medium',
   });
   expect(phaseSettings('unknown', env)).toEqual({ model: undefined, thinking: undefined });
   expect(phaseSettings('case_update', { LLM_PROVIDER: 'ollama' })).toEqual({

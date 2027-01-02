@@ -14,8 +14,11 @@ const DEFAULTS = Object.freeze({
     case_update: { model: 'gemini-3.5-flash', thinking: 'low' },
     // In-turn: pre-output check of the drafted answer against the case state.
     case_review: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
-    // Background, after the turn: hypothesis lifecycle, source comparison, closure.
-    case_reflection: { model: 'gemini-4-argon', thinking: 'high' },
+    // Background, after the turn: hypothesis lifecycle, source comparison, closure. Medium thinking:
+    // with high, one reflection thought for minutes (up to ~20,000 thinking tokens on a hard prompt,
+    // ~3,300 with medium) and often used up the output limit before any answer (2027-01-02). A
+    // thinking budget is no cap for this model (a budget turned thinking off), so it is the level.
+    case_reflection: { model: 'gemini-4-argon', thinking: 'medium' },
     // In-turn: how material from other conversations or cases may be used (CTX-01).
     context_gate: { model: 'gemini-3.5-flash-lite', thinking: 'minimal' },
     // In-turn: which of the proposed skills (topic playbooks) apply to the turn (#176).

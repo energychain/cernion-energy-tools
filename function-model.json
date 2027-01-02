@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "960e5a2fe49759b8de3c3d5e7b744eb93570eddb0ffd194ad1a4c83e6284b13b",
+  "sourceHash": "656977890f2c7b109a1c06b480894a8045b294e6bc7e553663b5a9c883caa3f7",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -5576,6 +5576,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mcp-client.js"
         },
         {
@@ -9626,6 +9634,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -13648,6 +13664,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -20789,6 +20813,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/metrics.js"
         },
         {
@@ -22359,6 +22391,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -33388,6 +33428,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -37716,6 +37764,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -42866,6 +42922,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -52485,6 +52549,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/metrics.js"
         },
         {
@@ -58185,6 +58257,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -68862,6 +68942,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -74869,6 +74957,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -80685,6 +80781,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -87080,6 +87184,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -90402,6 +90514,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -93438,6 +93558,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -97474,6 +97602,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -102653,6 +102789,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -111576,6 +111720,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mcp-client.js"
         },
         {
@@ -116784,6 +116936,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -129883,7 +130043,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/location-resolution.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -133340,6 +133508,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -135494,6 +135670,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -138866,6 +139050,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -141284,6 +141476,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -143744,6 +143944,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -148721,6 +148929,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -153757,6 +153973,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -160166,6 +160390,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -168676,7 +168908,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/local-provisioning-channel.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -178916,6 +179156,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -186463,6 +186711,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -189721,6 +189977,14 @@
         {
           "kind": "service",
           "ref": "src/llm-training-guard.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
         },
         {
           "kind": "service",
@@ -209203,6 +209467,14 @@
         },
         {
           "kind": "service",
+          "ref": "src/llm-usage.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/logger.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/mako-evidence-parser.js"
         },
         {
@@ -213242,7 +213514,7 @@
       },
       {
         "service": "agent",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "api",
@@ -213254,7 +213526,7 @@
       },
       {
         "service": "api",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "assets",
@@ -213270,7 +213542,7 @@
       },
       {
         "service": "capability-broker",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "chat-deliveries",
@@ -213278,7 +213550,7 @@
       },
       {
         "service": "chat-deliveries",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "companion",
@@ -213286,7 +213558,7 @@
       },
       {
         "service": "companion",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "company",
@@ -213298,7 +213570,7 @@
       },
       {
         "service": "cookbook",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "customer-service",
@@ -213314,7 +213586,7 @@
       },
       {
         "service": "cya",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "datapoint",
@@ -213322,7 +213594,7 @@
       },
       {
         "service": "datapoint",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "dataset",
@@ -213330,7 +213602,7 @@
       },
       {
         "service": "dataset",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "datasource-classifier",
@@ -213342,7 +213614,7 @@
       },
       {
         "service": "decision-frame",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "domain-router",
@@ -213350,7 +213622,7 @@
       },
       {
         "service": "domain-router",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "eeg-clawback-calculator",
@@ -213382,7 +213654,7 @@
       },
       {
         "service": "evidence-router",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "ewk-monitoring",
@@ -213394,7 +213666,7 @@
       },
       {
         "service": "failure-signals",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "files",
@@ -213402,7 +213674,7 @@
       },
       {
         "service": "files",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "finance-agent",
@@ -213410,7 +213682,7 @@
       },
       {
         "service": "finance-agent",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "forecast-sandbox",
@@ -213426,7 +213698,7 @@
       },
       {
         "service": "activation",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "function-coverage",
@@ -213434,7 +213706,7 @@
       },
       {
         "service": "function-coverage",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "gas-storage",
@@ -213462,7 +213734,7 @@
       },
       {
         "service": "knowledge-gateway",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "knowledge-needs",
@@ -213470,7 +213742,7 @@
       },
       {
         "service": "knowledge-needs",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "knowledge-rag",
@@ -213482,7 +213754,7 @@
       },
       {
         "service": "knowledge-rag",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "mastr-monitor",
@@ -213498,7 +213770,7 @@
       },
       {
         "service": "model-activation",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "nova",
@@ -213514,7 +213786,7 @@
       },
       {
         "service": "object-store",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "oep",
@@ -213526,7 +213798,7 @@
       },
       {
         "service": "openai-compatible",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "operations-runbook",
@@ -213542,7 +213814,7 @@
       },
       {
         "service": "packages",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "personal-agent-work-out-loud-listener",
@@ -213558,7 +213830,7 @@
       },
       {
         "service": "personal-agent",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "project-bundle",
@@ -213566,7 +213838,7 @@
       },
       {
         "service": "project-bundle",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "project-graph",
@@ -213574,7 +213846,7 @@
       },
       {
         "service": "project-graph",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "project-manifest",
@@ -213582,7 +213854,7 @@
       },
       {
         "service": "project-manifest",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "project-structure",
@@ -213590,7 +213862,7 @@
       },
       {
         "service": "project-structure",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "project-upload",
@@ -213598,7 +213870,7 @@
       },
       {
         "service": "project-upload",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "query",
@@ -213618,7 +213890,7 @@
       },
       {
         "service": "role-proposals",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "self-diagnosis",
@@ -213626,7 +213898,7 @@
       },
       {
         "service": "self-diagnosis",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "shared-service-agent",
@@ -213634,7 +213906,7 @@
       },
       {
         "service": "shared-service-agent",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "journal",
@@ -213642,7 +213914,7 @@
       },
       {
         "service": "journal",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "shared-service-learning",
@@ -213650,7 +213922,7 @@
       },
       {
         "service": "shared-service-learning",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "notices",
@@ -213662,7 +213934,7 @@
       },
       {
         "service": "notices",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "skill-index",
@@ -213670,7 +213942,7 @@
       },
       {
         "service": "skill-index",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "system",
@@ -213678,7 +213950,7 @@
       },
       {
         "service": "system",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "tabular",
@@ -213686,7 +213958,7 @@
       },
       {
         "service": "tabular",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "tenant-memory-policy",
@@ -213694,7 +213966,7 @@
       },
       {
         "service": "tenant-memory-policy",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "token-manager",
@@ -213702,7 +213974,7 @@
       },
       {
         "service": "token-manager",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "utility-report",
@@ -213710,7 +213982,7 @@
       },
       {
         "service": "utility-report",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "willi-federated",
@@ -213730,7 +214002,7 @@
       },
       {
         "service": "workbench",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       },
       {
         "service": "znp",
@@ -213738,7 +214010,7 @@
       },
       {
         "service": "znp",
-        "ref": "src/llm-client.js:266: dynamic emission"
+        "ref": "src/llm-client.js:279: dynamic emission"
       }
     ],
     "overrides": [],

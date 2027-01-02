@@ -21,8 +21,9 @@ const {
 // Background reflection after a turn (premium model, phase case_reflection): one per
 // conversation at a time, a turn that ends meanwhile is reflected afterwards; the result is
 // merged into the state current at write time and an addendum is shown with the next answer.
-// Off in tests unless CASE_REFLECTION enables it.
-const REFLECTION_TIMEOUT_MS = Number(process.env.CASE_REFLECTION_TIMEOUT_MS) || 300000;
+// Off in tests unless CASE_REFLECTION enables it. The time budget covers the whole reflection:
+// a reflection that is still thinking after two minutes comes too late for the next answer anyway.
+const REFLECTION_TIMEOUT_MS = Number(process.env.CASE_REFLECTION_TIMEOUT_MS) || 120000;
 const reflections = require('./case-reflection-queue').createReflectionQueue();
 
 function scheduleReflection(service, p, envelope, { caseState, recentTurns = [], logger } = {}) {

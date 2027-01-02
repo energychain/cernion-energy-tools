@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Verbrauch je Modellaufruf und begrenzte Fallreflexion
+
+- Jeder Modellaufruf über `src/llm-client.js` schreibt einen Verbrauchseintrag (Logzeile „LLM
+  usage“ und die Kennzahlen `cernion_llm_tokens_total` / `cernion_llm_usage_calls_total` unter
+  `/metrics`): angefordertes Modell, tatsächlich ausgelieferte Modellversion, Eingabe-, Ausgabe-
+  und Thinking-Tokens, Laufzeit, Phase und Operation, Versuche, Denkstufe, strukturierter
+  Fallback und Ergebnis (ok, timeout, empty, invalid, error, quota). Prompts, Antworten und
+  Fallinhalte stehen nie darin. Ein Aufruf ohne Antwort des Anbieters (Zeitüberschreitung,
+  Abbruch) hat unbekannten Verbrauch (`usage: unknown`), nie 0; eine verspätete Antwort nach der
+  Zeitüberschreitung wird nicht mehr nachgezählt.
+- Die Hintergrund-Fallreflexion denkt mit mittlerer statt hoher Stufe, hat ein Zeitbudget von
+  120 statt 300 Sekunden (`CASE_REFLECTION_TIMEOUT_MS`) und wird nach einem Fehlschlag nicht mehr
+  als zweiter voller Aufruf im Textmodus wiederholt (`CASE_REFLECTION_STRUCTURED_FALLBACK=true`
+  stellt das alte Verhalten her). Der Inhalt der Reflexion bleibt unverändert.
+- Der Gemini-Adapter reicht auf Wunsch eine Obergrenze der Ausgabetokens (`maxOutputTokens`)
+  durch.
+
 ## Unreleased — Companion: Verbindungsprofile und Tresor für Zugangsdaten
 
 - Neuer Dienst `companion-vault` (REST unter `/api/companion/vault`): Verbindungsprofile eines
