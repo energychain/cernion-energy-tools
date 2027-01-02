@@ -18,7 +18,8 @@
   nicht in den Dateien. Vorher las er nur Dateien und aktuelle Frage, prüfte die Einträge eines
   anderen Beteiligten als die des Anfragenden und übersah die Erinnerung. Er hält jetzt zuerst
   fest, wer anfragt und was jede Datei für genau diesen Beteiligten zeigt, und leitet den Schluss
-  daraus ab; andere Beteiligte nennt er nicht beim Namen. Er läuft mit dem Phasenmodell
+  daraus ab; andere Beteiligte nennt er nicht beim Namen und ihre Zeiträume nicht (ein Brief hatte
+  das Vertragsende eines anderen Lieferanten als „vorherigen Vertrag“ des Gegenübers genannt). Er läuft mit dem Phasenmodell
   `case_finding` (Gemini-Standard gemini-3.5-flash, über `LLM_PHASE_MODELS` änderbar).
 - Die Fallprüfung nach der Antwort sieht den Schluss und macht aus ihm keinen Prüfauftrag mehr:
   Sie hatte eine aus den Dateien gezogene Feststellung als überbewertet eingestuft und in „muss

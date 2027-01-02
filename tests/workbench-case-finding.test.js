@@ -75,6 +75,36 @@ describe('case finding (letter substance)', () => {
     expect(read.reduce((sum, file) => sum + file.content.length, 0)).toBeLessThanOrEqual(24000);
   });
 
+  test('a case turn without a finding logs why, with labels only', async () => {
+    const generate = jest.fn();
+    const logger = { info: jest.fn() };
+    await finding.caseFinding(
+      {
+        message: 'Hallo',
+        situation: { conversationShape: 'orientation' },
+        evidence: files,
+        caseView,
+        logger,
+      },
+      { generate }
+    );
+    await finding.caseFinding(
+      { message: 'Was folgt?', situation, evidence: [], caseView, logger },
+      { generate }
+    );
+    expect(logger.info.mock.calls).toEqual([
+      [
+        'Workbench case finding skipped',
+        { reason: 'not_wanted', shape: 'orientation', scope: '', nextStepOnly: false },
+      ],
+      [
+        'Workbench case finding skipped',
+        { reason: 'no_case_files', shape: 'task', scope: '', nextStepOnly: false },
+      ],
+    ]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
   test('a turn without case files gets no finding call', async () => {
     const generate = jest.fn();
     const out = await finding.caseFinding(
@@ -101,6 +131,7 @@ describe('case finding (letter substance)', () => {
     expect(prompt.files.map((file) => file.name)).toEqual(['Vertragsliste.xlsx', 'Meldungen.xlsx']);
     expect(prompt.instruction).toContain('formal richtige Nachricht');
     expect(prompt.instruction).toContain('requesterRecords');
+    expect(prompt.instruction).toContain('nie der des Gegenübers');
     // The finding reasons with the phase model where the provider has one.
     expect(generate.mock.calls[0][2].model).toBe(
       require('../src/llm-phases').phaseSettings('case_finding').model
