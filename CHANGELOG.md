@@ -13,6 +13,18 @@
 - Die Prüfung liest auch einen Satz an die Person, der den Inhalt für die Empfängerin nur umschreibt
   („weise darauf hin, dass …“), als Vorgabe nach außen. Ein Satz, der der Person den Sachstand erklärt,
   bleibt unverändert.
+- Absätze eines Briefentwurfs, die das Modell als belegt markierte, ohne einen Beleg zu nennen, ließen
+  den ganzen Entwurf durchfallen. Ein Briefabsatz zeigt keine Quellenangabe; er behält jetzt die
+  vorhandenen Belege, die er nennt, und gilt sonst als Modelltext.
+- Stand ein Entwurf für die fällige Antwort, die Prüfungen entfernten aber die kurze Einordnung davor,
+  fiel der Turn auf die Ausweichantwort zurück. Der Entwurf steht jetzt.
+- Die Ausweichantwort eines Turns, dessen Ergebnis nach außen geht (Entwurf, Antwort, Fall mit
+  externer Empfängerin), listet keine rohen Fundstellen mehr: Sie wird vor jeder Offenlegungsprüfung
+  gelesen.
+- Die Antwort, die anstelle eines zurückgehaltenen Entwurfs gezeigt wird, durchläuft jetzt dieselbe
+  Offenlegungsprüfung wie jede Antwort; schlägt die Prüfung fehl, kommt die Ausweichantwort.
+- Das Protokoll einer verworfenen Antwort nennt den Ausweichgrund und die Schemafehler; die
+  Offenlegungsprüfung protokolliert nur Zahlen (Absätze, nach außen, ersetzt).
 
 ## Unreleased — Harte Längengrenze für die Antwort
 

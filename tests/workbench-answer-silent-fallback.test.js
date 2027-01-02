@@ -306,3 +306,54 @@ test('a failed draft names the open information and never estimates it (AI-004)'
   );
   expect(result.responseText).toContain('Fehlende Angaben schätze ich nicht');
 });
+
+describe('the answer kept in place of a withheld draft is reviewed for disclosure (gate G1 T8)', () => {
+  const caseSituation = {
+    ...situation,
+    caseDisclosure: { recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+  };
+  const dictated = claim(
+    'Antworte Lieferant A, dass die Marktlokation bis Monatsende Lieferant B zugeordnet ist.'
+  );
+  const withheldAnswer = (log) => {
+    llm.generateText.mockResolvedValue(
+      JSON.stringify({ expectation: [], nextSteps: [], interpretation: [dictated], draft: [] })
+    );
+    return answer({
+      situation: caseSituation,
+      retrieval: { evidence: [] },
+      message: 'Mach mir die Antwort fertig',
+      followup: true,
+      logger: log,
+    });
+  };
+
+  test('a sentence that dictates the reply loses the restricted name', async () => {
+    llm.generateStructured.mockResolvedValue({
+      paragraphs: [
+        {
+          index: 0,
+          audience: 'external',
+          safe: false,
+          replacement: 'Antworte Lieferant A, dass ihm keine Zuordnung zur Marktlokation vorliegt.',
+          reason: 'restricted',
+        },
+      ],
+    });
+    const log = logger();
+    const result = await withheldAnswer(log);
+    expect(llm.generateStructured).toHaveBeenCalled();
+    expect(result.responseText).toContain('keine Zuordnung');
+    expect(result.responseText).not.toContain('Lieferant B');
+    expect(log.info.mock.calls.some(([message]) => message === 'Workbench draft withheld')).toBe(
+      true
+    );
+  });
+
+  test('a failed review gives the fallback, never the unreviewed sentence', async () => {
+    llm.generateStructured.mockRejectedValue(new Error('review unavailable'));
+    const result = await withheldAnswer(logger());
+    expect(result.answerStatus).toBe('fallback');
+    expect(result.responseText).not.toContain('Lieferant B');
+  });
+});

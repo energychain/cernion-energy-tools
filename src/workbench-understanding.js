@@ -1561,7 +1561,12 @@ function fallbackAnswer(
   // Working evidence meant only for the answer model (micro-agent findings, loop and core
   // material) never reaches the person unprocessed; the fallback lists citable sources only.
   const citable = evidence.filter((hit) => !hit?.metadata?.answerOnly);
-  const findings = prepareAnswerEvidence(citable, situation, 240).map((hit) =>
+  // A turn whose result goes to someone outside (a draft, a reply, a case with an external
+  // recipient) lists no raw excerpts: the fallback is read before any disclosure review could
+  // check them (gate G3 T4 after #453 quoted a restricted name from an excerpt).
+  const outward =
+    draftRequested || externalReply(situation) || Boolean(situation.caseDisclosure?.recipient);
+  const findings = (outward ? [] : prepareAnswerEvidence(citable, situation, 240)).map((hit) =>
     [sourceLine([hit]).replace(/^Quellen: /u, ''), safeSituationText(hit.value, 240)]
       .filter(Boolean)
       .join(': ')
@@ -2121,11 +2126,15 @@ async function generateAnswerResult({
           error.repairInstruction = repairForFilters(filterCounts);
           throw error;
         }
+        // The reply the case owes is the answer to "what do I answer?": a kept draft stands even
+        // when the checks removed its one-line classification (gate G1 T8 after #453).
+        const dueReplyDrafted = dueReply && (parsed.draft || []).length > 0;
         if (
           ((draftRequested && situation.conversationShape === 'task' && !isDraftRequest(message)) ||
             (require('./workbench-thread').isThreadInput(message) &&
               situation.outputKind === 'analysis')) &&
-          !(parsed.interpretation || []).length
+          !(parsed.interpretation || []).length &&
+          !dueReplyDrafted
         ) {
           const error = schemaError([], 'requested_analysis_missing');
           error.repairInstruction =
@@ -2727,7 +2736,24 @@ async function answer({
   } catch (error) {
     if (!skipModel && !error.workbenchLogged)
       require('./workbench-llm-errors').logLlmError(logger, 'answer', error);
-    if (artifactRequested && run.salvage?.artifact?.length) {
+    const salvaged = artifactRequested && run.salvage?.artifact?.length;
+    // The answer kept in place of a withheld draft passes the same disclosure review as every
+    // answer: the model can write the letter into it (gate G1 T8 after #453 named a restricted
+    // name there). A failed review gives the fallback.
+    const withheld =
+      !salvaged &&
+      draftRequested &&
+      run.withheldDraft &&
+      ['draft_missing', 'draft_filtered'].includes(fallbackReason(error))
+        ? await require('./workbench-disclosure-review')
+            .reviewDisclosure({ ...run.withheldDraft, draft: [] }, situation, {
+              tenantId,
+              logger,
+              evidence,
+            })
+            .catch(() => null)
+        : null;
+    if (salvaged) {
       logInfo(logger, 'Workbench artifact salvaged', {
         phase: 'answer',
         reason: fallbackReason(error),
@@ -2736,13 +2762,9 @@ async function answer({
       result = run.salvage;
       answerStatus = evidence.length ? 'grounded' : 'model_knowledge';
       run.partial = { part: 'artifact', cause: fallbackReason(error) };
-    } else if (
-      draftRequested &&
-      run.withheldDraft &&
-      ['draft_missing', 'draft_filtered'].includes(fallbackReason(error))
-    ) {
+    } else if (withheld) {
       logInfo(logger, 'Workbench draft withheld', { phase: 'answer', attempts: run.attempts });
-      result = { ...run.withheldDraft, draft: [] };
+      result = withheld;
       answerStatus = evidence.length ? 'grounded' : 'model_knowledge';
       draftWithheld = true;
       run.partial = { part: 'draft', cause: fallbackReason(error) };

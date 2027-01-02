@@ -199,6 +199,14 @@ async function reviewDisclosure(parsed, situation, options) {
     records[item.index].role === 'draft' &&
     item.replacement.includes('\n') &&
     keptDraft.some((index) => index < item.index);
+  // Counts only, no text: how many paragraphs went outside and how many the review changed.
+  options.logger?.info?.('Workbench disclosure review', {
+    paragraphs: review.paragraphs.length,
+    outward: review.paragraphs.filter(outward).length,
+    replaced: review.paragraphs.filter((item) => !item.safe && outward(item)).length,
+    boundary: review.paragraphs.filter((item) => item.fallback).length,
+    caseParties: Boolean(caseParties?.recipient),
+  });
   for (const item of review.paragraphs)
     if (!item.safe && outward(item)) {
       // A neutral paraphrase retains the existing provenance, never invents a source.
