@@ -196,7 +196,7 @@ function toShortModelName(name) {
 }
 
 function pickFallbackModel(models) {
-  const preferred = ['gemini-pro-latest', 'gemini-2.5-pro', 'gemini-2.5-flash'];
+  const preferred = ['gemini-pro-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
   const available = new Set(models.map((model) => toShortModelName(model.name)));
   const match = preferred.find((name) => available.has(name));
   return match || (models[0] ? toShortModelName(models[0].name) : 'gemini-pro-latest');

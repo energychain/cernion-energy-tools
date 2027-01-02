@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Gemini: veraltete Standardmodelle ersetzt
+
+- Der Gemini-Adapter nutzt als Standard für Text und Bilder Modelle, die die Gemini-API aktuell
+  anbietet; das bisherige Text-Standardmodell wird nicht mehr bereitgestellt. Der Text-Standard
+  entspricht jetzt dem Standard der Workbench. Beide Standards greifen nur, wenn weder
+  `LLM_MODEL`/`GEMINI_MODEL` noch `LLM_IMAGE_MODEL`/`GEMINI_IMAGE_MODEL` gesetzt sind.
+- `create-service.js` bevorzugt bei der Modellauswahl nur noch aktuell angebotene Modelle.
+- `.env.example` und das Deployment-Runbook nennen für `GEMINI_MODEL` ein angebotenes Modell.
+
 ## Unreleased — Companion: Verbindungsprofile und Tresor für Zugangsdaten
 
 - Neuer Dienst `companion-vault` (REST unter `/api/companion/vault`): Verbindungsprofile eines

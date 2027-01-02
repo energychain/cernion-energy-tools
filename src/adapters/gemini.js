@@ -3,10 +3,12 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { MoleculerError } = require('moleculer').Errors;
 
-const DEFAULT_MODEL = 'gemini-2.0-flash';
+// Defaults only apply when neither LLM_*_MODEL nor GEMINI_*_MODEL is set; they name models the
+// Gemini API serves (the text default matches the workbench default in workbench-understanding.js).
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const SKIP_THOUGHT_SIGNATURE = 'skip_thought_signature_validator';
 const DEFAULT_EMBEDDING_MODEL = 'gemini-embedding-001';
-const DEFAULT_IMAGE_MODEL = 'gemini-2.5-flash-image';
+const DEFAULT_IMAGE_MODEL = 'gemini-3.1-flash-image';
 
 function requireGeminiApiKey() {
   const key = process.env.LLM_API_KEY || process.env.GEMINI_API_KEY;

@@ -247,7 +247,7 @@ journalctl -u cernion -f
 | Variable | Default | Beschreibung |
 |----------|---------|--------------|
 | `GEMINI_API_KEY` | (leer) | **Pflicht.** Google Gemini API Key |
-| `GEMINI_MODEL` | `gemini-3-pro-preview` | Gemini Modell-ID |
+| `GEMINI_MODEL` | `gemini-3.1-pro-preview` | Gemini Modell-ID |
 | `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-001` | Embedding-Modell für Cookbook-Suche |
 | `ASYNC_POLLER_DEBUG` | `false` | Detailliertes Logging für async Job-Poller |
 
