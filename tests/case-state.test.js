@@ -2460,6 +2460,41 @@ describe('case disclosure parties (gate G1 T6, G3 T4)', () => {
     expect(withCaseDisclosure({ outputKind: 'analysis' }, state).caseDisclosure).toEqual({
       recipient: 'Lieferant A',
       restricted: ['Lieferant B', 'System X'],
+      own: { identifiers: [], names: [] },
+    });
+  });
+
+  // Gate G3 T4: a third party known only from a case document reached the reply, because no
+  // turn listed it as restricted.
+  test('a party read from a case document before any recipient is restricted in a later reply', () => {
+    let state = keepDisclosure(createCaseState(), {
+      participants: ['Lieferant A', 'Lieferant C', 'Eigene Organisation'],
+    });
+    expect(state.disclosure).toMatchObject({
+      recipient: '',
+      parties: ['Lieferant A', 'Lieferant C', 'Eigene Organisation'],
+    });
+    state = keepDisclosure(state, {
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: [] },
+    });
+    // Without own identifiers only the recipient is exempt.
+    expect(withCaseDisclosure({}, state).caseDisclosure.restricted).toEqual([
+      'Lieferant C',
+      'Eigene Organisation',
+    ]);
+  });
+
+  test("the tenant's own organisation is exempt by its identifier or configured name", () => {
+    const state = keepDisclosure(
+      keepDisclosure(createCaseState(), {
+        participants: ['Lieferant C', 'Eigene Organisation', 'Netzstelle 9900000000003'],
+      }),
+      { disclosure: { external: true, recipient: 'Lieferant A' } }
+    );
+    const own = { identifiers: ['9900000000003'], names: ['Eigene Organisation'] };
+    expect(withCaseDisclosure({}, state, own).caseDisclosure).toMatchObject({
+      restricted: ['Lieferant C'],
+      own,
     });
   });
 

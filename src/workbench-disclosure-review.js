@@ -41,6 +41,7 @@ function neutralFallback(role, text, recipient) {
 }
 
 async function reviewDisclosure(parsed, situation, options) {
+  const { ownParticipant } = require('./case-state');
   const request = situation.requestedOutput;
   // A letter is the result whenever the understanding reads the work's output as correspondence,
   // also when the turn ordered no explicit form (a due reply in a running case).
@@ -117,7 +118,11 @@ async function reviewDisclosure(parsed, situation, options) {
         .flatMap((hit) => hit.metadata?.caseSituation?.internalSubjects || [])
         .filter((value) => value !== recipient),
       ...(situation.participants || []).filter(
-        (value) => recipient && value !== recipient && !recipient.includes(value)
+        (value) =>
+          recipient &&
+          value !== recipient &&
+          !recipient.includes(value) &&
+          !ownParticipant(value, caseParties?.own)
       ),
     ]),
   ];

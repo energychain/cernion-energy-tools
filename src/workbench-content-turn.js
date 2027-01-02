@@ -2285,7 +2285,16 @@ async function runContentTurn(
       retrieval.evidence = require('./workbench-communication').restrictedEvidence(
         retrieval.evidence
       );
-    const answerSituation = require('./case-state').withCaseDisclosure(situation, caseState);
+    // The tenant's own organisation is never restricted in a reply (an unreadable entry
+    // exempts no one but the recipient, the safe direction).
+    const ownOrganisation = caseState?.disclosure?.recipient
+      ? await Promise.resolve(service.store.getOwnOrganisation?.(p.tenantId)).catch(() => null)
+      : null;
+    const answerSituation = require('./case-state').withCaseDisclosure(
+      situation,
+      caseState,
+      ownOrganisation
+    );
     reply = documentResult
       ? documentResult.conversationReply || documentFlow.documentAnswer(documentResult)
       : await understanding.answer({

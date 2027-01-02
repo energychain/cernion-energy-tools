@@ -2,15 +2,15 @@
   "schemaVersion": "cernion.operationCapabilityIndex.v1",
   "generator": "scripts/generate-operation-capability-index.js",
   "packageVersion": "0.99.22",
-  "sourceOpenApiHash": "8537e3fb6871c0b4877fad0d5528b8cc57eca4a59cb03b7deb10b9d2d0f6159d",
+  "sourceOpenApiHash": "e16215a77204cd8ad8b6657da6cb7e1f452ad49a4eb5986be389de59bd39573b",
   "coverage": {
-    "rawOperationCount": 1433,
-    "operationCount": 1168,
-    "agentableCount": 1166,
+    "rawOperationCount": 1435,
+    "operationCount": 1170,
+    "agentableCount": 1168,
     "nonAgentableCount": 2,
     "byOperationKind": {
-      "data_read": 516,
-      "admin": 29,
+      "data_read": 517,
+      "admin": 30,
       "object_store_write": 315,
       "process_step": 29,
       "process_start": 70,
@@ -20,7 +20,7 @@
       "dashboard_read": 125,
       "internal": 7
     },
-    "resolvedActionCount": 1148,
+    "resolvedActionCount": 1150,
     "unresolvedActionCount": 20,
     "unresolvedActions": [
       {
@@ -98549,6 +98549,158 @@
         "negativeCues": [],
         "examples": [
           "Show me list tenant and user mappings for the authenticated tenant and client"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_admin_ownOrganisation_get",
+      "method": "GET",
+      "path": "/api/workbench/admin/own-organisation",
+      "service": "workbench",
+      "action": "workbench.admin.ownOrganisation.get",
+      "summary": "Read the tenant's own organisation (own identifiers and names) used by the disclosure review",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "data_read",
+      "consequenceLevel": "none",
+      "recommendedExecutionMode": "direct",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.admin_own_organisation_get"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:read"
+      ],
+      "tenantScoped": true,
+      "writesTo": [],
+      "sideEffects": [],
+      "idempotency": "idempotent",
+      "rollbackHint": null,
+      "parameters": {
+        "required": [],
+        "optional": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "type": "string",
+            "description": null,
+            "extractionHint": "tenant_id"
+          }
+        ]
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "admin",
+          "own",
+          "organisation",
+          "read",
+          "tenant's",
+          "(own",
+          "identifiers",
+          "names)",
+          "used",
+          "by",
+          "disclosure",
+          "review"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Show me read the tenant's own organisation (own identifiers and names) used by the disclosure review"
+        ],
+        "synonyms": [
+          "agent infrastructure",
+          "system"
+        ],
+        "curated": false
+      },
+      "actionResolutionReason": null,
+      "aliases": []
+    },
+    {
+      "operationId": "workbench_admin_ownOrganisation_save",
+      "method": "PUT",
+      "path": "/api/workbench/admin/own-organisation",
+      "service": "workbench",
+      "action": "workbench.admin.ownOrganisation.save",
+      "summary": "Set the tenant's own organisation: its own identifiers and the names it goes by. A reply's disclosure review never restricts these parties.",
+      "tags": [
+        "Workbench"
+      ],
+      "uiPage": null,
+      "oeoClass": null,
+      "operationKind": "admin",
+      "consequenceLevel": "high",
+      "recommendedExecutionMode": "confirm",
+      "agentable": true,
+      "nonAgentableReason": null,
+      "capabilityCandidates": [
+        "workbench.admin_own_organisation_save"
+      ],
+      "domains": [
+        "platform"
+      ],
+      "dataSources": [],
+      "entityTypes": [],
+      "requiredScopes": [
+        "workbench:write",
+        "admin"
+      ],
+      "tenantScoped": true,
+      "writesTo": [
+        "workbench"
+      ],
+      "sideEffects": [
+        "privileged_configuration_change"
+      ],
+      "idempotency": "idempotent",
+      "rollbackHint": "May not be reversible via API - verify with backend/tenant admin before invoking.",
+      "parameters": {
+        "required": [],
+        "optional": []
+      },
+      "rankingSignals": {
+        "positiveKeywords": [
+          "workbench",
+          "admin",
+          "own",
+          "organisation",
+          "save",
+          "set",
+          "tenant's",
+          "its",
+          "identifiers",
+          "names",
+          "it",
+          "goes",
+          "by",
+          "reply's",
+          "disclosure",
+          "review",
+          "never",
+          "restricts",
+          "these",
+          "parties"
+        ],
+        "negativeCues": [],
+        "examples": [
+          "Please set the tenant's own organisation: its own identifiers and the names it goes by. a reply's disclosure review never restricts these parties."
         ],
         "synonyms": [
           "agent infrastructure",

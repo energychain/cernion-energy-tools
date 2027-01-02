@@ -1326,6 +1326,53 @@ module.exports = {
         return { saved: true, mapping };
       }
     ),
+    'admin.ownOrganisation.get': action(
+      'GET /admin/own-organisation',
+      "Read the tenant's own organisation (own identifiers and names) used by the disclosure review",
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const tenantId = this.authorizeTargetTenant(p, ctx.params.tenantId || p.tenantId);
+        const own = await this.store.getOwnOrganisation(tenantId);
+        return {
+          tenantId,
+          configured: Boolean(own),
+          identifiers: own?.identifiers || [],
+          names: own?.names || [],
+        };
+      },
+      { tenantId: { type: 'string', optional: true } }
+    ),
+    'admin.ownOrganisation.save': action(
+      'PUT /admin/own-organisation',
+      "Set the tenant's own organisation: its own identifiers and the names it goes by. A reply's disclosure review never restricts these parties.",
+      async function (ctx) {
+        const p = this.requireAdmin(ctx);
+        const tenantId = this.authorizeTargetTenant(p, ctx.params.tenantId || p.tenantId);
+        const values = (input, field) =>
+          [
+            ...new Set(
+              (Array.isArray(input) ? input : [])
+                .map((value) => cleanString(value, field, { max: 200 }))
+                .filter(Boolean)
+            ),
+          ].slice(0, 50);
+        const identifiers = values(ctx.params.identifiers, 'identifiers');
+        if (!identifiers.length)
+          throw new Errors.MoleculerClientError('identifiers fehlt.', 422, 'WORKBENCH_VALIDATION');
+        const saved = await this.store.saveOwnOrganisation({
+          tenantId,
+          identifiers,
+          names: values(ctx.params.names, 'names'),
+          changedBy: p.userId || p.actorId || null,
+        });
+        return { saved: true, tenantId, identifiers: saved.identifiers, names: saved.names };
+      },
+      {
+        tenantId: { type: 'string', optional: true },
+        identifiers: { type: 'array', items: 'string' },
+        names: { type: 'array', items: 'string', optional: true },
+      }
+    ),
     'admin.userMappings.create': action(
       'POST /admin/user-mappings',
       'Provision an Open WebUI user to CET actor and role mapping',

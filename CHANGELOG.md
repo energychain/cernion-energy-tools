@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Antwort an einen Empfänger: Beteiligte aus Falldokumenten bleiben draußen
+
+- Eine dritte Stelle, die nur in einem Falldokument vorkam, konnte in einem Antwortbrief stehen
+  bleiben, wenn kein Turn sie als nicht zu nennen markiert hatte. Der Fall merkt sich jetzt die
+  Beteiligten, die jede strukturierte Lesung eines Turns nennt (auch die eines Falldokuments), schon
+  bevor ein Empfänger feststeht. Antwortet ein späterer Turn dem Empfänger, gelten sie als nicht zu
+  nennen, außer dem Empfänger selbst und der eigenen Organisation.
+- Die eigene Organisation legt eine Mandantenadministration fest: eigene Kennungen und die Namen, unter
+  denen sie auftritt (`PUT /api/workbench/admin/own-organisation`, lesen mit `GET`). Ist nichts
+  festgelegt, ist nur der Empfänger ausgenommen; im Zweifel wird also mehr neutralisiert, nichts
+  zusätzlich genannt.
+
 ## Unreleased — „Was soll ich antworten?“ bekommt einen Entwurf, die Offenlegungsprüfung gilt für den ganzen Fall
 
 - Fragte die Person in einem laufenden Fall, was sie dem Gegenüber antworten soll, las das Verständnis

@@ -218,7 +218,9 @@ function createCaseState() {
     followUpNoticesFor: [],
     // The external recipient of the case's reply and the parties the reply must not name, kept
     // once the understanding named them: the disclosure review runs in every later turn of the
-    // case, also when that turn is not read as correspondence (gate G1 T6, G3 T4).
+    // case, also when that turn is not read as correspondence (gate G1 T6, G3 T4). It also keeps
+    // the parties each turn's structured reading named (parties), so a party known only from a
+    // case document is restricted when a later turn answers the recipient.
     disclosure: null,
   };
 }
@@ -4281,38 +4283,81 @@ function correctEnvelope(
 
 // The recipient and restricted parties of the case (see createCaseState.disclosure). A turn that
 // names an external recipient sets it; restricted parties add up, never the recipient itself. The
-// turn's other participants join at answer time, as for a recipient the turn names itself.
+// parties every turn's structured reading named (a case document's reading included) are kept
+// too, before any recipient is known: a reply later in the case must not name them either.
 const DISCLOSURE_PARTIES = 20;
 function keepDisclosure(state, situation) {
   if (!state) return state;
   const previous = state.disclosure || null;
   const named = situation?.disclosure || {};
   const recipient = (named.external && text(named.recipient)) || previous?.recipient || '';
-  if (!recipient) return state;
-  const others = (values) =>
+  const clean = (values) =>
     list(values)
       .map((value) => text(value))
-      .filter((value) => value && value !== recipient && !recipient.includes(value));
-  const restricted = [
-    ...new Set([...others(previous?.restricted), ...others(named.restricted)]),
+      .filter(Boolean);
+  const others = (values) =>
+    clean(values).filter(
+      (value) => !recipient || (value !== recipient && !recipient.includes(value))
+    );
+  const restricted = recipient
+    ? [...new Set([...others(previous?.restricted), ...others(named.restricted)])].slice(
+        -DISCLOSURE_PARTIES
+      )
+    : [];
+  const parties = [
+    ...new Set([...clean(previous?.parties), ...clean(situation?.participants)]),
   ].slice(-DISCLOSURE_PARTIES);
-  if (previous?.recipient === recipient && restricted.length === list(previous.restricted).length)
+  if (
+    (previous?.recipient || '') === recipient &&
+    restricted.length === list(previous?.restricted).length &&
+    parties.length === list(previous?.parties).length
+  )
     return state;
-  return { ...state, disclosure: { recipient, restricted, turn: state.turn } };
+  if (!recipient && !parties.length) return state;
+  return { ...state, disclosure: { recipient, restricted, parties, turn: state.turn } };
 }
 
-// The situation the answer is written for, with the case's recipient and restricted parties.
-function withCaseDisclosure(situation, state) {
+// A party is the tenant's own organisation when it carries one of the tenant's own identifiers or
+// is one of the names configured with them (never guessed from a name alone).
+function ownParticipant(value, own) {
+  const folded = String(value).toLocaleLowerCase('de');
+  return (
+    list(own?.identifiers).some(
+      (id) => id && folded.includes(String(id).toLocaleLowerCase('de'))
+    ) || list(own?.names).some((name) => name && folded === String(name).toLocaleLowerCase('de'))
+  );
+}
+
+// The situation the answer is written for, with the case's recipient and restricted parties. The
+// parties the case has seen join the restricted ones, except the recipient and the tenant's own
+// organisation (own: { identifiers, names }); without own identifiers only the recipient is exempt.
+function withCaseDisclosure(situation, state, own = null) {
   const kept = state?.disclosure;
   if (!situation || !kept?.recipient) return situation;
+  const recipient = kept.recipient;
+  const exempt = (value) =>
+    value === recipient ||
+    recipient.includes(value) ||
+    value.includes(recipient) ||
+    ownParticipant(value, own);
   return {
     ...situation,
-    caseDisclosure: { recipient: kept.recipient, restricted: list(kept.restricted) },
+    caseDisclosure: {
+      recipient,
+      restricted: [
+        ...new Set([
+          ...list(kept.restricted),
+          ...list(kept.parties).filter((value) => !exempt(value)),
+        ]),
+      ],
+      own: { identifiers: list(own?.identifiers), names: list(own?.names) },
+    },
   };
 }
 
 module.exports = {
   keepDisclosure,
+  ownParticipant,
   withCaseDisclosure,
   usableRevision,
   readinessOf,
