@@ -149,6 +149,14 @@ function transcriptOf({ p, envelope, response, build, at, id, retentionDays }) {
           finalWords: metadata.answerBudget.finalWords,
         }
       : null,
+    // The screen form post-check (PR-A): deviation codes before and after, none|repaired|shortened.
+    screenForm: metadata.screenForm
+      ? {
+          deviations: list(metadata.screenForm.deviations).slice(0, 10),
+          action: metadata.screenForm.action,
+          remaining: list(metadata.screenForm.remaining).slice(0, 10),
+        }
+      : null,
     partial: metadata.partial
       ? {
           part: metadata.partial.part || '',

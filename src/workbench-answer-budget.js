@@ -136,4 +136,13 @@ async function budgetAnswer(reply, { situation, tenantId, logger, env = process.
   return record('cut', cutAtParagraph(text, budget));
 }
 
-module.exports = { budgetAnswer, cutAtParagraph, exempt, wordBudget, words, MORE };
+module.exports = {
+  budgetAnswer,
+  cutAtParagraph,
+  exempt,
+  wordBudget,
+  words,
+  addsValue,
+  sentencesOf,
+  MORE,
+};

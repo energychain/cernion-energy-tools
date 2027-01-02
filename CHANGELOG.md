@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — Nachprüfung der Antwortform für einen gezeigten Bildschirm
+
+- Die Antwort auf einen gezeigten Bildschirm wird jetzt nach dem Modell fest gegen die Antwortform
+  geprüft: die Teile mit ihren Bezeichnungen in der Reihenfolge Befund, Einordnung, Nächster Schritt,
+  Nicht anfassen, der Befund zuerst, genau ein nächster Schritt und höchstens 120 Wörter ohne die
+  Go-Liste. Weicht sie ab, gibt es eine Korrektur mit den konkreten Abweichungen; Werte darf sie nur
+  aus der Antwort und der Bildabschrift nehmen. Weicht auch die Korrektur ab, wird die Antwort aus
+  ihren eigenen Teilen in der Form gekürzt; was ihr dann noch fehlt, hält das Turn-Protokoll fest.
+- Im selben Durchgang wird nach Bedeutung geprüft, ob der nächste Schritt auf etwas aufbaut, das
+  Befund oder Einordnung gerade als nicht belegt bezeichnen. Ein solcher Schritt wird korrigiert;
+  gelingt die Korrektur nicht, wird der nächste Schritt in der gekürzten Antwort zur Prüfung genau
+  des Punkts, den die Antwort als nicht belegt nennt („Prüfe, ob …“), und nur ohne diesen Punkt zur
+  Frage „Was möchtest Du als Nächstes prüfen?“, nie der widersprüchliche Schritt. Dafür läuft bei
+  jeder Bildschirmantwort ein kurzer strukturierter Modellaufruf.
+- Das Fall-Update schreibt eine Logzeile mit der Zahl der Prüfpunkte des Diagnosestands und wie viele
+  in diesem Turn neu dazukamen, sich änderten oder mangels Beleg offen blieben (nur Zahlen).
+- An die Antwort auf einen gezeigten Bildschirm hängt das System keine Fallblöcke (Wiedervorlage,
+  Zuständigkeitshinweis, Arbeitsartefakt) und keinen Ablagehinweis mehr an; Hinweise zu nicht
+  lesbaren Dateien, Fallabschluss und gesperrten Aktionen bleiben.
 ## Unreleased — Nächster Schritt: welche Ansicht in den Fall gehört, wenn kein Companion-Ablauf sie holt
 
 - Fehlte für den nächsten Schritt eine Angabe aus einer Anwendung der Person, endete die Antwort
