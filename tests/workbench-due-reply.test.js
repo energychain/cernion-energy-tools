@@ -114,7 +114,8 @@ test('once a draft was delivered, a next-step question stays short', async () =>
 
 test.each([
   ['analysis', { outputKind: 'analysis' }],
-  ['a conversation with someone present', { conversationShape: 'assistance' }],
+  ['a conversation with someone present', { responseMode: 'conversation' }],
+  ['filing', { conversationShape: 'filing' }],
   ['no reply due', { requestedAction: { description: 'x', draftRequested: false } }],
   ['a review', { turnKind: 'review' }],
 ])('no due reply draft for %s', (_label, overrides) => {
@@ -177,4 +178,59 @@ test('a due reply whose classification the checks removed keeps its draft', asyn
   });
   expect(result.answerStatus).not.toBe('fallback');
   expect(result.draft).toContain('keine Zuordnung bestand');
+});
+
+// Gate G1 T8 / G3 T4: the reply the case owes is the understanding's reading of the work
+// (correspondence, nobody present), not of the conversation's form.
+test('a reply owed gets its draft whatever form of conversation the turn was read as', () => {
+  expect(dueReplyDraft(dueSituation({ conversationShape: 'assistance' }))).toBe(true);
+  expect(
+    dueReplyDraft(dueSituation({ conversationShape: 'assistance', responseMode: 'conversation' }))
+  ).toBe(false);
+  expect(
+    dueReplyDraft(
+      dueSituation({
+        turnKind: 'knowledge',
+        conversationShape: 'orientation',
+        requestedAction: { description: '', draftRequested: false, externalEffect: false },
+      }),
+      '',
+      { workCase: true }
+    )
+  ).toBe(true);
+});
+
+// Gate parity run: the disclosure review of the answer runs within the answer's budget.
+test('the disclosure review of a due reply gets the time left in the answer budget', async () => {
+  const previous = process.env.WORKBENCH_LLM_TIMEOUT_MS;
+  process.env.WORKBENCH_LLM_TIMEOUT_MS = '30000';
+  try {
+    llm.generateText.mockResolvedValue(JSON.stringify(reply));
+    llm.generateStructured.mockImplementation(releaseAll);
+    const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+    const result = await answer({
+      situation: dueSituation({
+        disclosure: { external: true, recipient: 'Synthetischer Lieferant', restricted: [] },
+      }),
+      message: 'Was soll ich nun antworten?',
+      followup: true,
+      retrieval: { evidence: [] },
+      tenantId: 'synthetic',
+      logger,
+    });
+    const reviewCall = llm.generateStructured.mock.calls.find(([, prompt]) =>
+      String(JSON.parse(prompt).instruction || '').startsWith('Bestimme NACH Erstellung')
+    );
+    expect(reviewCall).toBeDefined();
+    expect(reviewCall[2].timeoutMs).toBeLessThanOrEqual(30000 - 1500);
+    expect(reviewCall[2].thinking).toBe('minimal');
+    expect(result.draft).toContain('bestätigen die Abmeldung');
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench draft decision',
+      expect.objectContaining({ dueReply: true, outputKind: 'correspondence' })
+    );
+  } finally {
+    if (previous === undefined) delete process.env.WORKBENCH_LLM_TIMEOUT_MS;
+    else process.env.WORKBENCH_LLM_TIMEOUT_MS = previous;
+  }
 });

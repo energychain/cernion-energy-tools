@@ -1455,21 +1455,22 @@ function renderDraft(claims) {
 }
 
 // K2: a reply the case owes its counterpart is drafted when the person asks how to go on, until a
-// draft has been delivered once. The readings are the understanding's: a letter is the result of the
-// work (outputKind) and either the turn is a work item with a due reply (turnKind, draftRequested)
-// or a work case is running (its case state names a task). The second keeps "Was soll ich nun
-// antworten?" read as a knowledge question in a running case from losing its draft (practice
-// replay 3). A conversation with someone present and filing never get one.
+// draft has been delivered once. The readings are the understanding's: a reply is owed where a
+// letter is the result of the work (outputKind) and nobody is present (responseMode), whatever
+// form of conversation the turn was read as; and either the turn is a work item with a due reply
+// (turnKind, draftRequested) or a work case is running (its case state names a task). The second
+// keeps "Was soll ich nun antworten?" read as a knowledge question in a running case from losing
+// its draft (practice replay 3). A conversation with someone present and filing never get one
+// (gate G1 T8: read as live help, the reply the case owed lost its draft).
 function dueReplyDraft(situation, previousDraft = '', { workCase = false } = {}) {
+  const replyOwed =
+    situation?.outputKind === 'correspondence' && situation.responseMode !== 'conversation';
   const workItem =
-    situation?.turnKind === 'work' &&
-    situation.requestedAction?.draftRequested === true &&
-    !['orientation', 'knowledge'].includes(situation.conversationShape);
+    situation?.turnKind === 'work' && situation.requestedAction?.draftRequested === true;
   return Boolean(
-    situation?.outputKind === 'correspondence' &&
+    replyOwed &&
     (workItem || (workCase && situation.turnKind !== 'review')) &&
-    situation.responseMode !== 'conversation' &&
-    !['assistance', 'filing'].includes(situation.conversationShape) &&
+    situation.conversationShape !== 'filing' &&
     !String(previousDraft || '').trim()
   );
 }
@@ -2877,6 +2878,19 @@ async function answer({
       return { field, rule, count };
     }),
   });
+  // The readings behind the draft decision, for the turn log (no text).
+  if (followup)
+    logInfo(logger, 'Workbench draft decision', {
+      outputKind: situation.outputKind || '',
+      responseMode: situation.responseMode || '',
+      conversationShape: situation.conversationShape || '',
+      turnKind: situation.turnKind || '',
+      followupKind: situation.followupKind || '',
+      dueReply: Boolean(dueReply),
+      draftRequested: Boolean(draftRequested),
+      previousDraft: Boolean(String(previousDraft || '').trim()),
+      workCase: Boolean(caseView?.workIntent?.task),
+    });
   const hasReadTool =
     (retrieval.toolTrace || []).some(
       (entry) => entry.name && entry.name !== 'Werkzeugplanung' && entry.name !== 'Werkzeugbudget'
