@@ -13,6 +13,18 @@
   ein widersprechender Entwurf wird einmal mit dem Grund neu geschrieben. Ein Entwurf, der den
   Schluss nur auslässt, bleibt stehen. Ohne Falldateien, bei Wissensfragen und Begrüßungen läuft
   keiner der Aufrufe.
+- Der Schluss liest auch die bisherigen Nachrichten der Person, in denen meist das Schreiben des
+  Gegenübers steht: Wer das Anliegen stellt und ob seine Frist verstrichen ist, steht dort und
+  nicht in den Dateien. Vorher las er nur Dateien und aktuelle Frage, prüfte die Einträge eines
+  anderen Beteiligten als die des Anfragenden und übersah die Erinnerung.
+- Die Fallprüfung nach der Antwort sieht den Schluss und macht aus ihm keinen Prüfauftrag mehr:
+  Sie hatte eine aus den Dateien gezogene Feststellung als überbewertet eingestuft und in „muss
+  im nächsten Prüfschritt untersucht werden“ umgeschrieben.
+- Auch eine Frage zum eigenen Fall dieses Gesprächs („Was bedeutet das für die Anfrage?“) bekommt
+  den Schluss, nicht nur ein Arbeitsauftrag; eine allgemeine Wissensfrage weiterhin nicht.
+- Ein Briefabsatz, der eine in den Falldateien dieses Gesprächs belegte Handlung wiedergibt (etwa
+  die versandte Ablehnung, die er begründet), gilt nicht mehr als Behauptung eigener Ausführung.
+  Vorher fiel er weg und mit ihm jede Variante, die ihn teilte; der Brief blieb leer.
 
 ## Unreleased — Die Antwortprüfung lässt einen belegten Befund als Tatsache stehen
 

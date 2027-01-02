@@ -2654,6 +2654,8 @@ async function answer({
   let fallback = null;
   let modelFailed = false;
   let draftWithheld = false;
+  // The finding of the case files for this question; the case review after the answer sees it.
+  let caseFinding = null;
   // The counts travel with the rejected paragraphs' excerpts for the turn record.
   const filterCounts = Object.assign(new Map(), { samples: [] });
   const dueReply =
@@ -2708,18 +2710,17 @@ async function answer({
       });
     // The finding the case files support for this question: the answer states it, a letter
     // states it (gate G1 T7/T8, G3 T4).
-    const caseFinding = skipModel
-      ? null
-      : await require('./workbench-case-finding').caseFinding({
-          message,
-          situation,
-          evidence,
-          caseView,
-          tenantId,
-          logger,
-          nextStepOnly,
-          draftRequested,
-        });
+    caseFinding = await require('./workbench-case-finding').caseFinding({
+      message,
+      situation,
+      evidence,
+      caseView,
+      conversation,
+      tenantId,
+      logger,
+      nextStepOnly,
+      draftRequested,
+    });
     const parsed = await generateAnswerResult({
       caseFinding,
       situation,
@@ -3164,6 +3165,9 @@ async function answer({
   // enumerable: no spread of the reply and no serialization carries them to the chat response.
   if (answerStatus === 'fallback' && filterCounts.samples?.length)
     Object.defineProperty(answered, 'filterSamples', { value: filterCounts.samples });
+  // The finding under a symbol key: spreads of the reply keep it for the case review, no
+  // serialization carries it to the chat response.
+  if (caseFinding) answered[require('./workbench-case-finding').CASE_FINDING] = caseFinding;
   return answered;
 }
 

@@ -2297,6 +2297,9 @@ const REVIEW_SCHEMA = obj({
   revisedReply: str(12000),
 });
 
+const CASE_FINDING_REVIEW_RULE =
+  'caseFinding ist der Schluss, den eine eigene Prüfung vor der Antwort aus den Dateien des Falls (basis) für die aktuelle Frage gezogen hat. Gibt die Antwort ihn mit seinem Grund wieder, ist das kein overstated_evidence, unbacked_inference, unsupported_rule oder premature_closure; fehlt eine tragende Regel in den Quellen, wird er höchstens als Einschätzung gekennzeichnet. Eine Korrektur macht aus ihm keine offene Frage, keinen Prüfauftrag und nicht sein Gegenteil; offen bleibt nur, was caseFinding.open nennt. Widerspricht er einer Tatsache, die evidence ausdrücklich zeigt, gilt die Tatsache.';
+
 const REVIEW_INSTRUCTION = [
   'Prüfe den Antwortentwurf (reply) gegen den Fallzustand (caseState), bevor er ausgegeben wird. Antworte ausschließlich als JSON nach Schema. Das Gespräch sind die Nachrichten der Person (personMessages): was dort steht, zeigt das Gespräch und ist von der Person geliefertes Material, kein unbelegter Inhalt der Antwort.',
   'issues: inactive_hypothesis, wenn eine Hypothese aus noLongerValid als aktive oder gleichwertige mögliche Ursache erscheint; unlisted_cause, wenn als Ursache etwas genannt wird, das weder in activeHypotheses steht noch aus claims folgt und dem Stand widerspricht; overstated_evidence, wenn eine Aussage als gesichert, geprüft oder belegt dargestellt wird, deren basis nicht source_observed oder confirmed ist, oder wenn ein ergebnisloser Suchlauf über seinen Suchraum, Zeitraum und Suchwert hinaus als Nachweis des Fehlens oder als Widerlegung erscheint, während im Fall genannte Suchvarianten oder Suchräume offen sind; missed_contradiction, wenn ein entscheidungsrelevanter Unterschied aus sourceComparison fehlt; off_task, wenn die Antwort nicht den Auftrag aus workIntent bedient.',
@@ -2445,6 +2448,18 @@ async function reviewAnswer(reply, state, options = {}) {
         : {}),
       // Case-state ids found in the draft that the person never used (found deterministically).
       ...(internalIds.length ? { internalIds } : {}),
+      // The finding worked out from the case files before the answer (gate G1 T7): a revision
+      // must not turn it back into an open check.
+      ...(options.caseFinding?.finding
+        ? {
+            caseFinding: {
+              finding: text(options.caseFinding.finding, 900),
+              basis: list(options.caseFinding.basis).slice(0, 6),
+              open: text(options.caseFinding.open, 500),
+            },
+            caseFindingRule: CASE_FINDING_REVIEW_RULE,
+          }
+        : {}),
       // The person's sub-questions of an analysis assignment, each to be worked out.
       ...(list(options.questions).length
         ? { questions: list(options.questions).slice(0, 12) }

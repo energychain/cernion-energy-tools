@@ -31,6 +31,25 @@ describe('case finding (letter substance)', () => {
       false
     );
     expect(finding.findingWanted({ situation, caseView: null })).toBe(false);
+    // A question about this conversation's own case gets the finding; a general one does not.
+    expect(
+      finding.findingWanted({
+        situation: { conversationShape: 'knowledge', contextScope: 'conversation' },
+        caseView,
+      })
+    ).toBe(true);
+    expect(
+      finding.findingWanted({
+        situation: { conversationShape: 'knowledge', contextScope: 'tenant' },
+        caseView,
+      })
+    ).toBe(false);
+    expect(
+      finding.findingWanted({
+        situation: { conversationShape: 'filing', contextScope: 'conversation' },
+        caseView,
+      })
+    ).toBe(false);
     expect(finding.findingWanted({ situation, caseView, nextStepOnly: true })).toBe(false);
     expect(
       finding.findingWanted({
@@ -76,6 +95,37 @@ describe('case finding (letter substance)', () => {
     const prompt = JSON.parse(generate.mock.calls[0][1]);
     expect(prompt.files.map((file) => file.name)).toEqual(['Vertragsliste.xlsx', 'Meldungen.xlsx']);
     expect(prompt.instruction).toContain('formal richtige Nachricht');
+  });
+
+  test("the finding reads the person's earlier messages, where the counterpart's letter is", async () => {
+    const generate = jest.fn().mockResolvedValue(result);
+    const letter = 'Von Partei A: Bitte bestätigen Sie unsere Abmeldung bis zum 08.12.2026.';
+    await finding.caseFinding(
+      {
+        message: 'Was soll ich antworten?',
+        situation,
+        evidence: files,
+        caseView,
+        conversation: [
+          { role: 'user', content: letter },
+          { role: 'assistant', content: 'Eine frühere Antwort.' },
+          { role: 'user', content: 'Was soll ich antworten?' },
+        ],
+      },
+      { generate }
+    );
+    const prompt = JSON.parse(generate.mock.calls[0][1]);
+    expect(prompt.personMessages).toEqual([letter]);
+    expect(prompt.instruction).toContain('wer das Anliegen stellt');
+  });
+
+  test("the person's messages stay within their budget, the latest kept", () => {
+    const long = (n) => ({ role: 'user', content: `${n}`.repeat(7000) });
+    const kept = finding.personMessages([long(1), long(2), long(3)], '');
+    expect(kept).toHaveLength(2);
+    expect(kept.map((text) => text[0])).toEqual(['2', '3']);
+    expect(kept.join('').length).toBeLessThanOrEqual(12000);
+    expect(finding.personMessages(null, '')).toEqual([]);
   });
 
   test('an answer the files do not carry, or an invalid one, gives no finding', async () => {
@@ -188,6 +238,29 @@ describe('the answer states the finding of the case files', () => {
     const prompt = JSON.parse(llm.generateText.mock.calls[0][0]);
     expect(prompt.caseFinding.finding).toBe(result.finding);
     expect(prompt.instruction).toContain('caseFinding ist der aus den Dateien des Falls');
+    // The finding travels with the reply for the case review, never into its serialization.
+    expect(reply[finding.CASE_FINDING].finding).toBe(result.finding);
+    expect(JSON.stringify(reply)).not.toContain('caseFinding');
+    expect({ ...reply }[finding.CASE_FINDING]).toBe(reply[finding.CASE_FINDING]);
+  });
+
+  test('the case review sees the finding, so a revision keeps it', async () => {
+    const { reviewTurnReply } = require('../src/workbench-case-state');
+    llm.generateStructured.mockResolvedValue({ issues: [], revisedReply: '' });
+    const reply = {
+      responseText: 'Die Ablehnung war richtig: keine Zuordnung laut Vertragsliste.',
+      answerStatus: 'grounded',
+      [finding.CASE_FINDING]: { finding: result.finding, basis: result.basis, open: '' },
+    };
+    const caseState = require('../src/case-state').createCaseState();
+    await reviewTurnReply(reply, caseState, { tenantId: 'tenant-a', evidence: files });
+    const call = llm.generateStructured.mock.calls.find(([, body]) =>
+      String(body).includes('caseFindingRule')
+    );
+    expect(call).toBeDefined();
+    const body = JSON.parse(call[1]);
+    expect(body.caseFinding.finding).toBe(result.finding);
+    expect(body.caseFindingRule).toContain('keine offene Frage');
   });
 
   test('a knowledge question gets no finding', async () => {

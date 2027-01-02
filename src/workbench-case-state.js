@@ -305,6 +305,8 @@ async function reviewTurnReply(
       assignments,
       logger,
       orderedOutput: ordered,
+      // The finding the answer stated from the case files (letter substance, gate G1 T7).
+      caseFinding: reply[require('./workbench-case-finding').CASE_FINDING] || null,
       // The previous answer, so a correction turn does not blame the person's material for it.
       previousAnswer: typeof previousAnswer === 'string' ? previousAnswer : '',
       personMessages: [

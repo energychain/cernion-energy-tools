@@ -304,6 +304,17 @@ function filterAnswer(
       // An action the person reported in this conversation, quoted word for word from their own
       // messages, is their report and no claim of CET's own execution. A quote of a few letters
       // ("ich habe") proves no report.
+      // A letter restating what the case files of this conversation record as done (a rejection
+      // sent, a message received) reports the case and claims no execution of CET's own: the
+      // letter states the finding of those files (gate G1 T8, G2 T4: every variant of the letter
+      // was dropped for the recorded rejection it explained).
+      const citesCaseFile =
+        field === 'draft' &&
+        citesEvidence &&
+        claim.evidenceIds.some((id) => {
+          const hit = evidence.find((entry) => entry.evidenceId === id);
+          return hit?.retrievalSource === 'documents' && hit.metadata?.ownConversation === true;
+        });
       const personReport =
         typeof claim.inputQuote === 'string' &&
         claim.inputQuote.trim().length >= MIN_REPORT_QUOTE &&
@@ -313,6 +324,7 @@ function filterAnswer(
         !personReport &&
         !(field === 'draft' && claim.condition?.trim()) &&
         !(reportedOutput && citesEvidence) &&
+        !citesCaseFile &&
         !(
           claim.supported === 'evidence' &&
           claim.evidenceIds.some((id) =>
