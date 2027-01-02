@@ -78,6 +78,15 @@ describe('D1 every attachment reaches the answer', () => {
     expect(caseViewRules({}, { knowledge: true }).join(' ')).not.toMatch(rule);
   });
 
+  test('material reported from elsewhere but missing from the case is named as not in the case', () => {
+    // G2 T2: without a learned system map there was no rule for a reported hand-over at all.
+    const { caseViewRules } = require('../src/case-state');
+    const rule = /dem Fall noch nicht vorliegt und du sie deshalb nicht geprüft hast/u;
+    expect(caseViewRules({}).join(' ')).toMatch(rule);
+    expect(caseViewRules({}).join(' ')).toMatch(/sonst als Datei in dieses Gespräch/u);
+    expect(caseViewRules({}, { knowledge: true }).join(' ')).not.toMatch(rule);
+  });
+
   test('the case view rules bind file names to the inventory', () => {
     expect(CASE_VIEW_RULES.join(' ')).toMatch(
       /Anlagenverzeichnis des Falls, ist es die vollständige Liste/u

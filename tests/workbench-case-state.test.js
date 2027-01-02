@@ -355,6 +355,33 @@ test('the station artefact and the value of clarification follow the reviewed re
   expect(await workbenchCaseState.reviewTurnReply(draft, state)).toBe(draft);
 });
 
+test('in a later case turn the value of clarification follows as a compact note, not a section', async () => {
+  const state = applyCaseUpdate(
+    createCaseState(),
+    {
+      ...emptyDelta,
+      resolutionValue: {
+        set: true,
+        ifClarified: 'Vorgang läuft weiter',
+        ifNotClarified: 'Vorgang bleibt stehen',
+        measuredBy: '',
+      },
+    },
+    { turn: 1 }
+  );
+  const reply = { responseText: 'Einordnung des Falls.', draft: '', questions: [] };
+  llm.generateStructured
+    .mockResolvedValueOnce({ issues: [], revisedReply: '' })
+    .mockResolvedValueOnce({ statements: [] });
+  const deferred = [];
+  const text = (await workbenchCaseState.reviewTurnReply(reply, state, { deferred })).responseText;
+  expect(text).not.toContain('Wert der Klärung');
+  const block = require('../src/workbench-chat-presentation').caseNotesBlock(deferred);
+  expect(block).toBe(
+    'Zum Fall:\n- Wert der Klärung: Mit Klärung: Vorgang läuft weiter; Ohne Klärung: Vorgang bleibt stehen'
+  );
+});
+
 describe('background reflection in the workbench', () => {
   const p = { tenantId: 't1', actorId: 'a1' };
   const envelope = { channel: 'api', conversationId: 'c1', userRequest: 'x' };
