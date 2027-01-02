@@ -558,6 +558,7 @@ function completionPath(service, p, envelope, ctx, turn) {
       llmTimeoutMs: timeoutMs,
     });
     return workbenchCaseState.reviewTurnReply(completed, caseState, {
+      situation: { ...turn.situation, requestedOutput },
       tenantId: p.tenantId,
       logger: service.logger,
       evidence: turn.retrieval.evidence,
@@ -2446,6 +2447,8 @@ async function runContentTurn(
     }
     const reviewStarted = performance.now();
     reply = await workbenchCaseState.reviewTurnReply(reply, caseState, {
+      // The turn's disclosure terms: a revision never names what the review kept out.
+      situation: answerSituation,
       deferred: caseNotes || laterNotes,
       tenantId: p.tenantId,
       logger: service.logger,
