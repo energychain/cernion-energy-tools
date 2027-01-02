@@ -81,19 +81,54 @@ function neutralFallback(role, text, recipient) {
   return 'Der Sachstand ist in Klärung mit beteiligten Stellen.';
 }
 
+// Whole words of a text, folded (letters and digits; format, not meaning).
+const words = (text) =>
+  String(text || '')
+    .toLocaleLowerCase('de')
+    .match(/[\p{L}\p{N}]+/gu) || [];
+
+// The distinctive core words of each restricted name: a word of the name that, in the case
+// material read so far, stands only inside that name. It is no word of another read name,
+// the own organisation's or the recipient's, and no word of the material's running text; a word
+// stands inside the name where it is part of a run of at least two words of that name. Words
+// shorter than three characters name no one. A text mentions the name by one of them.
+function coreWords(parties, { others = [], material = [] } = {}) {
+  const core = new Set();
+  const texts = material.map(words);
+  for (const term of parties) {
+    const own = new Set(words(term));
+    const elsewhere = new Set(
+      others.filter((name) => name !== term).flatMap((name) => words(name))
+    );
+    const running = new Set();
+    for (const tokens of texts)
+      tokens.forEach((token, index) => {
+        const inside = own.has(token) && (own.has(tokens[index - 1]) || own.has(tokens[index + 1]));
+        if (!inside) running.add(token);
+      });
+    for (const token of own)
+      if (token.length >= 3 && !elsewhere.has(token) && !running.has(token)) core.add(token);
+  }
+  return core;
+}
+
 // The literal disclosure boundary over the review's result: an outward paragraph that still names
 // a restricted term gets the fixed neutral text; the independent review never overrides it.
-function applyBoundary(result, { records, claims, restricted, recipient, outward }) {
+function applyBoundary(
+  result,
+  { records, claims, restricted, core = new Set(), recipient, outward }
+) {
   const conditions = records
     .map((record, index) => (record.role === 'condition' ? index : -1))
     .filter((index) => index >= 0);
   // A variant keeps a condition of its own: a shared one would merge two variants.
   const conditionFallback = (index) =>
     `das Prüfergebnis ${String.fromCodePoint(65 + conditions.indexOf(index))} vorliegt`;
+  // A full name, or a short form by one of its core words, is a hit.
   const names = (text) =>
     restricted.some(
       (term) => term.trim() && text.toLocaleLowerCase().includes(term.toLocaleLowerCase())
-    );
+    ) || words(text).some((token) => core.has(token));
   const fallbacks = new Set();
   for (const item of result.paragraphs) {
     if (records[item.index].declaredAudience === 'external') item.audience = 'external';
@@ -169,6 +204,20 @@ async function reviewDisclosure(parsed, situation, options) {
       ...(situation.internalSubjects || []),
     ].filter(other)
   );
+  // The restricted terms the case reads as parties (a concept such as a system keeps its full
+  // term) and their core words, against every other name and the case material.
+  const knownParties = [...(caseParties?.parties || []), ...(situation.participants || [])];
+  const restrictedParties = restricted.filter((term) => knownParties.includes(term));
+  const core = coreWords(restrictedParties, {
+    others: [
+      ...knownParties,
+      ...restricted,
+      recipient,
+      ...(caseParties?.own?.names || []),
+      ...(caseParties?.own?.identifiers || []),
+    ],
+    material: (options.evidence || []).map((hit) => hit.value),
+  });
   const signatureOnly = new Set();
   const records = (parsed.artifact || [])
     .flatMap((part, index) => [
@@ -297,7 +346,7 @@ async function reviewDisclosure(parsed, situation, options) {
         )
       )
         throw schemaError([], 'disclosure_incomplete');
-      applyBoundary(result, { records, claims, restricted, recipient, outward });
+      applyBoundary(result, { records, claims, restricted, core, recipient, outward });
       return result;
     },
   });

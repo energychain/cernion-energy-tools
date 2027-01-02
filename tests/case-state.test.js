@@ -2461,6 +2461,7 @@ describe('case disclosure parties (gate G1 T6, G3 T4)', () => {
       recipient: 'Lieferant A',
       restricted: ['Lieferant B', 'System X'],
       named: ['Lieferant B', 'System X'],
+      parties: [],
       own: { identifiers: [], names: [] },
     });
   });

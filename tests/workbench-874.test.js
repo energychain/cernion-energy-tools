@@ -2794,6 +2794,72 @@ test('a line after the closing formula that names a restricted term is no signat
   expect(parsed.draft.map((claim) => claim.text).join('\n')).not.toMatch(/Lieferant B/u);
 });
 
+// Connect review of #454: a restricted party named by a short form ("Musterfeld" for "Musterfeld
+// Energie GmbH") is a hit by its core words; words that stand outside its name in the case material
+// and the recipient's own words are none.
+describe('short forms of a restricted party (gate G3 T4)', () => {
+  const caseState = require('../src/case-state');
+  const review = async (texts, recipient, parties) => {
+    const state = caseState.keepDisclosure(
+      caseState.keepDisclosure(caseState.createCaseState(), { participants: parties }),
+      { disclosure: { external: true, recipient } }
+    );
+    const parsed = { draft: texts.map((text) => fixture.claim(text)) };
+    llm.generateStructured.mockResolvedValue({
+      paragraphs: texts.map((_text, index) => ({
+        index,
+        safe: true,
+        replacement: '',
+        reason: '',
+        audience: 'external',
+      })),
+    });
+    const material = [
+      {
+        value:
+          'Der Vertrag lief mit der Musterfeld Energie GmbH bis September. Energie und Strom liefert die Übertragungsnetz West GmbH weiter.',
+      },
+    ];
+    await reviewDisclosure(
+      parsed,
+      caseState.withCaseDisclosure(fixture.situation('', { outputKind: 'correspondence' }), state),
+      { tenantId: fixture.tenantId, evidence: material }
+    );
+    return parsed.draft.map((claim) => claim.text);
+  };
+
+  test('the short form of the restricted party is removed', async () => {
+    const letter = await review(
+      ['Guten Tag Lieferant A,\nder Zeitraum lag bei Musterfeld.', 'Bitte prüfen Sie Ihre Daten.'],
+      'Lieferant A',
+      ['Musterfeld Energie GmbH', 'Übertragungsnetz West GmbH']
+    );
+    expect(letter.join('\n')).not.toMatch(/Musterfeld/u);
+    expect(letter).toContain('Bitte prüfen Sie Ihre Daten.');
+  });
+
+  test('generic words of the party name that stand in the running text stay', async () => {
+    const texts = ['Guten Tag Lieferant A,\ndie Energie und der Strom werden weiter geliefert.'];
+    expect(
+      await review(texts, 'Lieferant A', ['Musterfeld Energie GmbH', 'Übertragungsnetz West GmbH'])
+    ).toEqual(texts);
+  });
+
+  test("the recipient's own short form stays", async () => {
+    const texts = ['Guten Tag Nordhafen,\nder Zeitraum ist geklärt.'];
+    const kept = await review(texts, 'Nordhafen Vertrieb', [
+      'Nordhafen Netz GmbH',
+      'Musterfeld Energie GmbH',
+    ]);
+    expect(kept).toEqual(texts);
+    // The restricted party sharing the recipient's word is still found by its own core word.
+    const other = await review(['Der Zähler gehört der Netz-Sparte.'], 'Nordhafen Vertrieb', [
+      'Nordhafen Netz GmbH',
+    ]);
+    expect(other.join('\n')).not.toMatch(/Netz-Sparte/u);
+  });
+});
+
 test('without a case recipient an analysis turn is not reviewed', async () => {
   const parsed = { interpretation: [fixture.claim('Lieferant B war zugeordnet.')] };
   await reviewDisclosure(parsed, fixture.situation('', { outputKind: 'analysis' }), {

@@ -4405,6 +4405,8 @@ function withCaseDisclosure(situation, state, own = null) {
       ],
       // The parties a turn named as restricted, apart from those the case only read.
       named: list(kept.restricted),
+      // Every party the case has read, exempt ones included (to tell their names apart).
+      parties,
       own: ownOrganisation,
     },
   };
