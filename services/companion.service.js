@@ -80,6 +80,7 @@
 const crypto = require('node:crypto');
 const { MoleculerClientError, MoleculerError } = require('moleculer').Errors;
 const { createPouchDbLifecycleMixin } = require('../src/pouchdb-lifecycle-mixin');
+const { loadOwnCase } = require('../src/companion/case-access');
 const { getTenantId } = require('../src/tenant-context');
 const llm = require('../src/llm-client');
 const screen = require('../src/companion/screen');
@@ -3343,17 +3344,8 @@ module.exports = {
     },
 
     // A case of the person themselves (their own, visible to them); 404 for any other.
-    async ownCase(p, caseId) {
-      const router = this.broker.getLocalService('domain-router');
-      if (!router)
-        throw new MoleculerClientError('Case store unavailable.', 503, 'CASES_UNAVAILABLE');
-      const state = await router.loadCase(p, caseId).catch((err) => {
-        if (err.status === 404) return null;
-        throw err;
-      });
-      if (!state || state.actorId !== p.actorId)
-        throw new MoleculerClientError('Case not found.', 404, 'CASE_NOT_FOUND');
-      return state;
+    ownCase(p, caseId) {
+      return loadOwnCase(this.broker, p, caseId);
     },
 
     // The case number shown to people, if the case has one (never allocates one).
