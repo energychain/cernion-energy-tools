@@ -7,6 +7,9 @@
   „Kein Fall ohne Fallinhalt“ einen Fall mit Wiedervorlage an. Beteiligte allein zählen jetzt
   nicht als Fallinhalt: Ein solcher Turn geht an die Prüfung nach Bedeutung, ob die Nachricht
   einen bestimmten Gegenstand nennt. Nennt sie einen, wird der Fall wie bisher angelegt.
+- Hinweise zu einem Fall („Zum Fall:“, etwa eine vorgeschlagene Wiedervorlage) erscheinen nur in
+  einem Turn, der einen Fall hat. Eine Begrüßung ohne Fall bekam sonst eine Wiedervorlage
+  darunter.
 
 ## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
 

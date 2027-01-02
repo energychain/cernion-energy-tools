@@ -97,6 +97,31 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     expect(greeting.cetCaseId).toBeFalsy();
   });
 
+  // Gate G1 T1 on #457: the announcement opened no case, but a review day proposed in that turn
+  // still followed the answer as "Zum Fall:" notes. Notes about a case need a case.
+  test('a turn without a case shows no case notes', async () => {
+    const situation = await llm.generateStructured();
+    llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
+      options?.phase === 'case_assignment'
+        ? { newCase: false, subject: false, basis: '' }
+        : { ...situation, identifiers: [], concern: 'Einen Fall bearbeiten.' }
+    );
+    const caseStateStub = require('../src/workbench-case-state');
+    const original = caseStateStub.reviewTurnReply;
+    caseStateStub.reviewTurnReply = async (reply, state, options = {}) => {
+      options.deferred?.push('Wiedervorlage vorgeschlagen: 05.01.2027 für „Angaben erfragen“.');
+      return reply;
+    };
+    try {
+      const greeting = await chat('announce-notes', 'Ich möchte mit Dir einen Fall bearbeiten.');
+      expect(greeting.cetCaseId).toBeFalsy();
+      expect(greeting.responseText).not.toContain('Zum Fall:');
+      expect(greeting.responseText).not.toContain('Wiedervorlage');
+    } finally {
+      caseStateStub.reviewTurnReply = original;
+    }
+  });
+
   test('a participant with a named subject still opens a case', async () => {
     const situation = await llm.generateStructured();
     llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
