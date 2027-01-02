@@ -222,25 +222,27 @@ function namedPlaceholder(inner) {
   label = label.trim();
   return /\p{L}/u.test(label) && !label.includes('…') && !label.includes('...');
 }
+// The gap starting at `at`, if any, and where the scan goes on.
+function gapAt(value, at, state, keepNamed) {
+  const char = value[at];
+  if (char === '…') return { count: 1, next: at + 1 };
+  if (char === '.' && value.startsWith('...', at)) return { count: 1, next: at + 3 };
+  if (char !== '[') return { count: 0, next: at + 1 };
+  if (state.close < at) state.close = nextAt(value, ']', at + 1);
+  if (state.line < at) state.line = nextAt(value, '\n', at + 1);
+  if (state.close >= state.line) return { count: 0, next: at + 1 };
+  const named = keepNamed && namedPlaceholder(value.slice(at + 1, state.close));
+  return { count: named ? 0 : 1, next: state.close + 1 };
+}
 function gaps(text, { keepNamed = false } = {}) {
   const value = String(text || '');
+  const state = { close: -1, line: -1 };
   let count = 0;
-  let close = -1;
-  let line = -1;
-  for (let index = 0; index < value.length; index++) {
-    const char = value[index];
-    if (char === '…') count++;
-    else if (char === '.' && value.startsWith('...', index)) {
-      count++;
-      index += 2;
-    } else if (char === '[') {
-      if (close < index) close = nextAt(value, ']', index + 1);
-      if (line < index) line = nextAt(value, '\n', index + 1);
-      if (close < line) {
-        if (!keepNamed || !namedPlaceholder(value.slice(index + 1, close))) count++;
-        index = close;
-      }
-    }
+  let at = 0;
+  while (at < value.length) {
+    const gap = gapAt(value, at, state, keepNamed);
+    count += gap.count;
+    at = gap.next;
   }
   return count;
 }
