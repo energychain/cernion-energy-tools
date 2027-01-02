@@ -2724,6 +2724,76 @@ test('without configuration the letter keeps the recipient and own names, not th
   expect(letter).not.toMatch(/Lieferant C/u);
 });
 
+// Connect review of #454: without a configured own organisation the understanding names the own
+// organisation without its identifier; the letter's signature still stays as it is.
+test("the sender's signature stays unchanged through the review and the boundary", async () => {
+  const caseState = require('../src/case-state');
+  const state = caseState.keepDisclosure(
+    caseState.keepDisclosure(caseState.createCaseState(), {
+      participants: ['Eigene Organisation', 'Lieferant C'],
+    }),
+    { disclosure: { external: true, recipient: 'Lieferant A' } }
+  );
+  const parsed = {
+    draft: [
+      fixture.claim('Guten Tag Lieferant A,\nder Zeitraum war Lieferant C zugeordnet.'),
+      fixture.claim(
+        'Die Eigene Organisation prüft.\n\nMit freundlichen Grüßen\nEigene Organisation'
+      ),
+      fixture.claim('Mit freundlichen Grüßen'),
+      fixture.claim('Eigene Organisation\nAbteilung Netz'),
+    ],
+  };
+  const situation = caseState.withCaseDisclosure(
+    fixture.situation('', { outputKind: 'correspondence' }),
+    state
+  );
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [
+      { index: 0, safe: true, replacement: '', reason: '', audience: 'external' },
+      {
+        index: 1,
+        safe: false,
+        replacement: 'Wir prüfen.\n\nMit freundlichen Grüßen',
+        reason: 'x',
+        audience: 'external',
+      },
+      { index: 2, safe: true, replacement: '', reason: '', audience: 'external' },
+    ],
+  });
+  await reviewDisclosure(parsed, situation, { tenantId: fixture.tenantId });
+  const sent = JSON.parse(llm.generateStructured.mock.calls[0][1]);
+  // The signature paragraph is not sent for review, the signature lines of the second are cut off.
+  expect(sent.paragraphs).toHaveLength(3);
+  expect(sent.paragraphs[1].text).toBe('Die Eigene Organisation prüft.\n\nMit freundlichen Grüßen');
+  expect(parsed.draft.map((claim) => claim.text)).toEqual([
+    'Guten Tag Lieferant A,\n\nDer Sachstand ist in Klärung mit beteiligten Stellen.\n\nMit freundlichen Grüßen',
+    'Wir prüfen.\n\nMit freundlichen Grüßen\nEigene Organisation',
+    'Mit freundlichen Grüßen',
+    'Eigene Organisation\nAbteilung Netz',
+  ]);
+});
+
+test('a line after the closing formula that names a restricted term is no signature', async () => {
+  const parsed = {
+    draft: [
+      fixture.claim('Guten Tag Lieferant A,\nder Stand ist offen.\nMit freundlichen Grüßen'),
+      fixture.claim('Lieferant B im Auftrag'),
+    ],
+  };
+  llm.generateStructured.mockResolvedValue({
+    paragraphs: [0, 1].map((index) => ({ index, safe: true, replacement: '', reason: '' })),
+  });
+  await reviewDisclosure(
+    parsed,
+    fixture.situation('', {
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+    }),
+    { tenantId: fixture.tenantId }
+  );
+  expect(parsed.draft.map((claim) => claim.text).join('\n')).not.toMatch(/Lieferant B/u);
+});
+
 test('without a case recipient an analysis turn is not reviewed', async () => {
   const parsed = { interpretation: [fixture.claim('Lieferant B war zugeordnet.')] };
   await reviewDisclosure(parsed, fixture.situation('', { outputKind: 'analysis' }), {

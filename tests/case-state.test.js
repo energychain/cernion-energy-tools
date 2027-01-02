@@ -2460,6 +2460,7 @@ describe('case disclosure parties (gate G1 T6, G3 T4)', () => {
     expect(withCaseDisclosure({ outputKind: 'analysis' }, state).caseDisclosure).toEqual({
       recipient: 'Lieferant A',
       restricted: ['Lieferant B', 'System X'],
+      named: ['Lieferant B', 'System X'],
       own: { identifiers: [], names: [] },
     });
   });

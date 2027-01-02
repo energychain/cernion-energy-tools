@@ -16,6 +16,10 @@
 - Der Name des Empfängers, auch in seiner vollständigen Form mit Rechtsform, gilt in einem Brief an
   ihn nie als nicht zu nennen. Ein Empfängername unter fünf Zeichen macht keinen anderen Namen zu
   seinem.
+- Die Unterschrift eines Briefs (bis zu drei kurze Zeilen nach der Grußformel, ohne Satzzeichen am
+  Ende) bleibt unverändert, auch wenn die eigene Organisation nicht festgelegt ist und das Verständnis
+  sie ohne Kennung nennt. Nennt eine solche Zeile einen Begriff, den ein Turn ausdrücklich als nicht zu
+  nennen markiert hat, gilt sie nicht als Unterschrift und wird geprüft wie jeder Absatz.
 - Die Voraussetzung einer Entwurfsvariante („Variante A – wenn …“, „Gilt, wenn …:“) liest der
   Empfänger als Überschrift; sie durchläuft jetzt dieselbe Offenlegungsprüfung und dieselbe wörtliche
   Grenze wie die Absätze. Eine ersetzte Voraussetzung bleibt je Variante eigen, damit zwei Varianten

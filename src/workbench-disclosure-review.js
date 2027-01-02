@@ -29,13 +29,54 @@ const SCHEMA = {
 };
 const validate = new Ajv().compile(SCHEMA);
 
+// The opening and closing formulas of a letter (format, not meaning).
+const LETTER =
+  /(?<opening>Guten Tag|Sehr geehrte)|(?<closing>Mit freundlichen Grüßen|Freundliche Grüße|Viele Grüße)/iu;
+const closes = (line) => Boolean(LETTER.exec(line)?.groups.closing);
+
+// The sender's signature of a letter: up to three short lines after its closing formula, in the
+// same paragraph (tail) or as the paragraph right after it (whole). It names the sender, never
+// anyone else, and stays as it is (Connect review of #454: without a configured own organisation
+// the own signature was neutralised).
+function signatureOf(text, previous = '', named = new Set()) {
+  // Signature lines are short, end without a sentence mark and name none of the named terms.
+  const short = (lines) =>
+    lines.length > 0 &&
+    lines.length <= 3 &&
+    lines.every(
+      (line) =>
+        line.length <= 80 &&
+        !/[.!?:;]$/u.test(line) &&
+        ![...named].some(
+          (term) => term.trim() && line.toLocaleLowerCase().includes(term.toLocaleLowerCase())
+        )
+    );
+  const lines = String(text || '').split('\n');
+  const previousLines = String(previous || '')
+    .trim()
+    .split('\n');
+  const whole = lines.map((line) => line.trim()).filter(Boolean);
+  if (closes(previousLines.at(-1) || '') && !closes(text) && short(whole))
+    return { head: '', tail: String(text) };
+  const closing = lines.findLastIndex((line) => closes(line));
+  const after = lines
+    .slice(closing + 1)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (closing < 0 || !short(after)) return null;
+  return {
+    head: lines.slice(0, closing + 1).join('\n'),
+    tail: lines.slice(closing + 1).join('\n'),
+  };
+}
+
 // The fixed neutral text that stands where the literal disclosure boundary rejects a paragraph.
 function neutralFallback(role, text, recipient) {
   const to = recipient ? ` ${recipient}` : '';
   if (role === 'title') return recipient ? `Externer Entwurf an ${recipient}` : 'Externer Entwurf';
   if (role === 'instruction')
     return `Antworte${to} nur mit Angaben, die die Empfängerin selbst betreffen; andere Beteiligte nennst du nicht.`;
-  if (/Guten Tag|Sehr geehrte|Mit freundlichen Grüßen|Freundliche Grüße|Viele Grüße/iu.test(text))
+  if (LETTER.test(text))
     return `Guten Tag${to},\n\nDer Sachstand ist in Klärung mit beteiligten Stellen.\n\nMit freundlichen Grüßen`;
   return 'Der Sachstand ist in Klärung mit beteiligten Stellen.';
 }
@@ -55,6 +96,37 @@ async function reviewDisclosure(parsed, situation, options) {
     request?.parts.some((part) => part.audience === 'external') ||
     Boolean(caseParties?.recipient);
   if (!needsReview) return parsed;
+  const recipient =
+    situation.disclosure?.recipient ||
+    request?.parts.find((part) => part.audience === 'external')?.recipient ||
+    caseParties?.recipient ||
+    '';
+  // The recipient's own names (its full legal name included) never count as restricted in a letter
+  // addressed to it; with no recipient named, nothing is exempt.
+  const other = (value) => !recipient || !sameAddressee(value, recipient);
+  const restricted = [
+    ...new Set([
+      ...(situation.disclosure?.restricted || []).filter(other),
+      ...(caseParties?.restricted || []).filter(other),
+      ...(situation.internalSubjects || []).filter(other),
+      ...(options.evidence || [])
+        .flatMap((hit) => hit.metadata?.caseSituation?.internalSubjects || [])
+        .filter(other),
+      ...(situation.participants || []).filter(
+        (value) => recipient && other(value) && !ownParticipant(value, caseParties?.own)
+      ),
+    ]),
+  ];
+  // The terms a turn named as not to be disclosed, apart from the parties the case only read: a
+  // signature is checked against these (a name read from the documents may be the sender's own).
+  const named = new Set(
+    [
+      ...(situation.disclosure?.restricted || []),
+      ...(caseParties?.named || caseParties?.restricted || []),
+      ...(situation.internalSubjects || []),
+    ].filter(other)
+  );
+  const signatureOnly = new Set();
   const records = (parsed.artifact || [])
     .flatMap((part, index) => [
       {
@@ -78,12 +150,26 @@ async function reviewDisclosure(parsed, situation, options) {
       })),
     ])
     .concat(
-      (parsed.draft || []).map((claim) => ({
-        claim,
-        partTitle: '',
-        declaredAudience: 'external',
-        role: 'draft',
-      }))
+      (parsed.draft || []).flatMap((claim, index, draft) => {
+        const signature = signatureOf(claim.text, draft[index - 1]?.text, named);
+        // A paragraph that is only the signature is not reviewed; one that ends with it is
+        // reviewed without it and gets it back after the review.
+        if (signature && !signature.head.trim()) {
+          signatureOnly.add(claim);
+          return [];
+        }
+        const reviewed = signature
+          ? {
+              get text() {
+                return signature.head;
+              },
+              set text(value) {
+                claim.text = value ? `${value}\n${signature.tail}` : value;
+              },
+            }
+          : claim;
+        return [{ claim: reviewed, partTitle: '', declaredAudience: 'external', role: 'draft' }];
+      })
     )
     // The condition of a draft variant is shown to the recipient as the variant's heading; it is
     // reviewed like the paragraphs (gate G3 T4 named another organisation in one). Claims with the
@@ -129,27 +215,6 @@ async function reviewDisclosure(parsed, situation, options) {
     records[item.index].role === 'instruction'
       ? item.audience === 'external'
       : item.audience !== 'internal';
-  const recipient =
-    situation.disclosure?.recipient ||
-    request?.parts.find((part) => part.audience === 'external')?.recipient ||
-    caseParties?.recipient ||
-    '';
-  // The recipient's own names (its full legal name included) never count as restricted in a letter
-  // addressed to it; with no recipient named, nothing is exempt.
-  const other = (value) => !recipient || !sameAddressee(value, recipient);
-  const restricted = [
-    ...new Set([
-      ...(situation.disclosure?.restricted || []).filter(other),
-      ...(caseParties?.restricted || []).filter(other),
-      ...(situation.internalSubjects || []).filter(other),
-      ...(options.evidence || [])
-        .flatMap((hit) => hit.metadata?.caseSituation?.internalSubjects || [])
-        .filter(other),
-      ...(situation.participants || []).filter(
-        (value) => recipient && other(value) && !ownParticipant(value, caseParties?.own)
-      ),
-    ]),
-  ];
   const { llmOptions, toFacadeSchema, answerProviderSchema } = require('./workbench-understanding');
   const safe = opaqueContext({
     recipient,
@@ -264,6 +329,10 @@ async function reviewDisclosure(parsed, situation, options) {
       claims[item.index].text = item.omit || secondLetter(item) ? '' : item.replacement;
     }
   const kept = (claim) => String(claim.text || '').trim();
+  // A signature stays with its letter: it goes when the letter before it went.
+  (parsed.draft || []).forEach((claim, index, draft) => {
+    if (signatureOnly.has(claim) && index > 0 && !kept(draft[index - 1])) claim.text = '';
+  });
   for (const field of ['draft', 'interpretation', 'nextSteps'])
     if (parsed[field]?.some((claim) => !kept(claim))) parsed[field] = parsed[field].filter(kept);
   for (const part of parsed.artifact || [])

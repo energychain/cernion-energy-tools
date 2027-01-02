@@ -4403,6 +4403,8 @@ function withCaseDisclosure(situation, state, own = null) {
       restricted: [
         ...new Set([...list(kept.restricted), ...parties.filter((value) => !exempt(value))]),
       ],
+      // The parties a turn named as restricted, apart from those the case only read.
+      named: list(kept.restricted),
       own: ownOrganisation,
     },
   };
