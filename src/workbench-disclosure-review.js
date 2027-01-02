@@ -586,7 +586,9 @@ async function reviewDisclosure(parsed, situation, options) {
   // where the caller gives none (a withheld draft, a review after the answer).
   const reviewOptions = {
     ...llmOptions(options.tenantId, 'answer'),
-    thinking: 'minimal',
+    // A low thinking level: the answer model rejects "minimal", and its fallback without any
+    // configuration thinks at the model's default (gate parity run: reviews of 15-20 s).
+    thinking: 'low',
     logger: options.logger,
   };
   const budgetMs = Number.isFinite(options.deadline)

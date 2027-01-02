@@ -3174,7 +3174,7 @@ describe('the disclosure review within the answer budget', () => {
     ],
   });
 
-  test('the review gets the time left in the answer budget, with minimal thinking', async () => {
+  test('the review gets the time left in the answer budget, with low thinking', async () => {
     const parsed = letter();
     llm.generateStructured.mockResolvedValueOnce(safeReview(3)).mockResolvedValueOnce({
       paragraphs: [
@@ -3188,7 +3188,7 @@ describe('the disclosure review within the answer budget', () => {
     const options = llm.generateStructured.mock.calls[0][2];
     expect(options.timeoutMs).toBeLessThanOrEqual(7500);
     expect(options.timeoutMs).toBeGreaterThan(4000);
-    expect(options.thinking).toBe('minimal');
+    expect(options.thinking).toBe('low');
     expect(llm.generateStructured.mock.calls[1][2].timeoutMs).toBeLessThanOrEqual(7500);
   });
 

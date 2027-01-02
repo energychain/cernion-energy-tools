@@ -223,7 +223,7 @@ test('the disclosure review of a due reply gets the time left in the answer budg
     );
     expect(reviewCall).toBeDefined();
     expect(reviewCall[2].timeoutMs).toBeLessThanOrEqual(30000 - 1500);
-    expect(reviewCall[2].thinking).toBe('minimal');
+    expect(reviewCall[2].thinking).toBe('low');
     expect(result.draft).toContain('bestätigen die Abmeldung');
     expect(logger.info).toHaveBeenCalledWith(
       'Workbench draft decision',
