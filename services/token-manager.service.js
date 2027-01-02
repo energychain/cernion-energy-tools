@@ -18,6 +18,7 @@ const {
   isDomainRouterAdvisoryInvocation,
   isKnowledgeGatewayRequest,
   isSkillsRegistryReport,
+  isCompanionVaultRedemption,
   isChatJobRequest,
   isChatDeliveryRequest,
 } = require('../src/gateway-request-classifiers');
@@ -36,6 +37,8 @@ const ALLOWED_EXTRA_SCOPES = new Set([
   'rundeck-ack',
   'rundeck-execute-dev',
   'skills-registry',
+  // The companion server's own token for redeeming companion session codes (companion-vault).
+  'companion-vault',
 ]);
 // Free-form user identity for token binding: letters, digits, and . _ @ : - separators
 // (e.g. "thorsten", "svc:data-quality-campaign"), max 120 chars.
@@ -226,6 +229,7 @@ module.exports = {
               'rundeck-ack',
               'rundeck-execute-dev',
               'skills-registry',
+              'companion-vault',
             ],
           },
         },
@@ -327,6 +331,7 @@ module.exports = {
               'rundeck-ack',
               'rundeck-execute-dev',
               'skills-registry',
+              'companion-vault',
             ],
           },
         },
@@ -448,7 +453,8 @@ module.exports = {
           !isOperationsRunbookInvocation(method, requestPath) &&
           !isDomainRouterAdvisoryInvocation(method, requestPath) &&
           !isKnowledgeGatewayRequest(method, requestPath) &&
-          !isSkillsRegistryReport(method, requestPath)
+          !isSkillsRegistryReport(method, requestPath) &&
+          !isCompanionVaultRedemption(method, requestPath)
         ) {
           return {
             success: true,

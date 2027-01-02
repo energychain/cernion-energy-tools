@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "b03a2b3dc2adb7a1042ecbd9bdee9ce2c89a55461d9012fd38c976c835328db3",
+  "sourceHash": "0374a8047de01fc674f4391c65ff524cf55daf15deef66d33bdd7254748ab4ba",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -1128,7 +1128,7 @@
       "new": 1,
       "previousSourceHash": "e1cd487bc97abf453b239f1fc2e58ddc8d8aa1a9323240bb636fa38445ccd474"
     },
-    "indexOperationCount": 1170,
+    "indexOperationCount": 1180,
     "indexOperationsWithoutAction": 20,
     "capabilityCount": 173,
     "functionCount": 107,
@@ -168972,6 +168972,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/secret-box.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/security-events.js"
         },
         {
@@ -213338,7 +213342,7 @@
       },
       {
         "service": "api",
-        "ref": "services/api.service.js:564: dynamic emission"
+        "ref": "services/api.service.js:565: dynamic emission"
       },
       {
         "service": "api",

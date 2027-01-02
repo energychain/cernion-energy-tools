@@ -1,6 +1,6 @@
 # Function model — generated report
 
-Source SHA-256: `b03a2b3dc2adb7a1042ecbd9bdee9ce2c89a55461d9012fd38c976c835328db3`
+Source SHA-256: `0374a8047de01fc674f4391c65ff524cf55daf15deef66d33bdd7254748ab4ba`
 
 Capabilities: 173; functions: 107.
 Function vectors: 107/107; missing or incompatible capability vectors: 0.
@@ -14,7 +14,7 @@ Maximum degree target: ≤ 0.25 × 107 = 26.75; met: yes.
 
 Candidate degree before mutual selection: {"minimum":0,"median":4,"maximum":37,"isolatedFraction":0.27102803738317754}; pruned directed edges: 86; peer limit: 26.
 
-Operation index entries without action: 20/1170.
+Operation index entries without action: 20/1180.
 
 All curated capabilities are assigned once, including entries without resolvable operations.
 Edges describe catalog evidence only; they grant no authorization.
@@ -487,7 +487,7 @@ None.
 
 - {"service":"agent","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"agent","ref":"src/llm-client.js:266: dynamic emission"}
-- {"service":"api","ref":"services/api.service.js:564: dynamic emission"}
+- {"service":"api","ref":"services/api.service.js:565: dynamic emission"}
 - {"service":"api","ref":"src/job-store.js:67: dynamic emission"}
 - {"service":"api","ref":"src/llm-client.js:266: dynamic emission"}
 - {"service":"assets","ref":"src/job-store.js:67: dynamic emission"}

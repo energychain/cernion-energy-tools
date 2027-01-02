@@ -181,6 +181,7 @@ const OPENAPI_TAG_DOMAIN_MAP = {
   'Skill Registry': 'platform',
   'Cernion Connect': 'platform',
   Companion: 'platform',
+  'Companion Vault': 'platform',
   Packages: 'platform',
   'Self-improvement': 'platform',
   'Self-diagnosis': 'platform',
