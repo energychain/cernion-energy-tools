@@ -12,6 +12,15 @@
 - Diese Stellen gelten in einer späteren Antwort als nicht zu nennen, außer dem Empfänger und der
   eigenen Organisation. Namen, die ein Dokument mit einer eigenen Kennung zeigt, gelten als eigene,
   auch wenn keine eigene Organisation festgelegt ist.
+- Ein Zeitraum („01.01.2026 - 30.09.2026“) in einer Tabellenzeile, die eine Stelle nennt, gehört zu
+  dieser Stelle. Ist sie in einer Antwort nicht zu nennen, nennt ein Absatz sie auch über den Beginn
+  dieses Zeitraums, in jeder Schreibweise („1. Januar 2026“, „01.01.2026“). Der Absatz geht in dieselbe
+  eine Nachbesserung je Brief: Sie entfernt den Beginn oder den ganzen Zeitraum und behält ein Ende,
+  das einen Befund trägt („endete am 30.09.2026“). Das Ende allein ist kein Treffer. Ordnen die
+  Dokumente denselben Zeitraum auch dem Empfänger zu, bleibt er. Das Protokoll „Case document
+  parties“ zählt auch die gelesenen Zeiträume.
+- Ein Tabellenblatt mit nur einer Zeile unter der Überschrift (ein Vertragsregister mit einem
+  Vertrag) wird für diese Lesung ebenfalls gelesen; als Datensatz gilt es weiterhin nicht.
 
 ## Unreleased — Antwort an einen Empfänger: Beteiligte aus Falldokumenten bleiben draußen
 

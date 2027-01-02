@@ -4290,7 +4290,7 @@ const DISCLOSURE_PARTIES = 20;
 function keepDisclosure(
   state,
   situation,
-  { addresses: seen = [], names = [], ownNames = [] } = {}
+  { addresses: seen = [], names = [], ownNames = [], periods: ranges = [] } = {}
 ) {
   if (!state) return state;
   const previous = state.disclosure || null;
@@ -4322,18 +4322,29 @@ function keepDisclosure(
   const own = [...new Set([...clean(previous?.ownNames), ...clean(ownNames)])].slice(
     -DISCLOSURE_PARTIES
   );
+  // The date ranges the case documents tie to a named organisation (a contract register row).
+  const periods = keptPeriods([...list(previous?.periods), ...list(ranges)]);
   if (
     (previous?.recipient || '') === recipient &&
     restricted.length === list(previous?.restricted).length &&
     parties.length === list(previous?.parties).length &&
     addresses.length === list(previous?.addresses).length &&
-    own.length === list(previous?.ownNames).length
+    own.length === list(previous?.ownNames).length &&
+    periods.length === list(previous?.periods).length
   )
     return state;
   if (!recipient && !parties.length && !addresses.length) return state;
   return {
     ...state,
-    disclosure: { recipient, restricted, parties, addresses, ownNames: own, turn: state.turn },
+    disclosure: {
+      recipient,
+      restricted,
+      parties,
+      addresses,
+      ownNames: own,
+      periods,
+      turn: state.turn,
+    },
   };
 }
 
@@ -4380,6 +4391,29 @@ function ownParticipant(value, own) {
 // organisation (own: { identifiers, names }). Without configured identifiers the common addressee
 // of the case's structured messages stands for them; without either only the recipient is exempt.
 // A party named by a part of an own party's name (the name without its identifier) is own too.
+// The periods a case keeps: named, with a start, each once, the latest DISCLOSURE_PARTIES.
+function keptPeriods(values) {
+  const periods = new Map();
+  for (const period of values) {
+    const kept = { name: text(period?.name), from: text(period?.from), to: text(period?.to) };
+    if (kept.name && kept.from) periods.set(`${kept.name}|${kept.from}|${kept.to}`, kept);
+  }
+  return [...periods.values()].slice(-DISCLOSURE_PARTIES);
+}
+
+// The ranges of the restricted organisations' periods, without those the recipient shares.
+function periodsOf(periods, restricted, recipient) {
+  const range = (period) => `${period.from}|${period.to}`;
+  const recipients = new Set(
+    periods.filter((period) => sameAddressee(period.name, recipient)).map(range)
+  );
+  const ranges = new Map();
+  for (const period of periods)
+    if (restricted.includes(period.name) && !recipients.has(range(period)))
+      ranges.set(range(period), { from: period.from, to: period.to });
+  return [...ranges.values()];
+}
+
 function withCaseDisclosure(situation, state, own = null) {
   const kept = state?.disclosure;
   if (!situation || !kept?.recipient) return situation;
@@ -4409,18 +4443,23 @@ function withCaseDisclosure(situation, state, own = null) {
   const ownOrganisation = { identifiers, names };
   const exempt = (value) =>
     sameAddressee(value, recipient) || ownParticipant(value, ownOrganisation);
+  const restricted = [
+    ...new Set([...list(kept.restricted), ...parties.filter((value) => !exempt(value))]),
+  ];
+  // A restricted organisation's period is part of it, unless the documents tie the same range to
+  // the recipient too.
+  const restrictedPeriods = periodsOf(list(kept.periods), restricted, recipient);
   return {
     ...situation,
     caseDisclosure: {
       recipient,
-      restricted: [
-        ...new Set([...list(kept.restricted), ...parties.filter((value) => !exempt(value))]),
-      ],
+      restricted,
       // The parties a turn named as restricted, apart from those the case only read.
       named: list(kept.restricted),
       // Every party the case has read, exempt ones included (to tell their names apart).
       parties,
       own: ownOrganisation,
+      periods: restrictedPeriods,
     },
   };
 }

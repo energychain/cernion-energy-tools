@@ -2864,6 +2864,84 @@ describe('short forms of a restricted party (gate G3 T4)', () => {
 // Connect review of #454 (replay r1..r5): a literal hit emptied the letter. One repair call per
 // letter replaces only the names by their role; a paragraph whose only statement is the
 // restricted content goes; a failed repair leaves the neutral fallback.
+describe('the period of a restricted organisation (gate G3 replay)', () => {
+  const caseState = require('../src/case-state');
+  const safeReview = (count) => ({
+    paragraphs: Array.from({ length: count }, (_value, index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  const situation = () =>
+    caseState.withCaseDisclosure(
+      fixture.situation('', { outputKind: 'correspondence' }),
+      caseState.keepDisclosure(
+        caseState.keepDisclosure(
+          caseState.createCaseState(),
+          { participants: [] },
+          {
+            names: ['Lieferant C GmbH'],
+            periods: [{ name: 'Lieferant C GmbH', from: '2026-01-01', to: '2026-09-30' }],
+          }
+        ),
+        { disclosure: { external: true, recipient: 'Lieferant A' } }
+      )
+    );
+  const range =
+    'Der Marktlokation war der zugeteilte Anmeldezeitraum vom 1. Januar 2026 bis 30. September 2026 zugeordnet; er endete am 30. September 2026.';
+
+  test('a paragraph with the range goes to the repair: the range goes, the end finding stays', async () => {
+    const parsed = {
+      draft: [fixture.claim('Guten Tag Lieferant A,'), fixture.claim(range)],
+    };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(2)).mockResolvedValueOnce({
+      paragraphs: [
+        {
+          index: 1,
+          text: 'Der bisherige Anmeldezeitraum der Marktlokation endete am 30. September 2026.',
+          drop: false,
+        },
+      ],
+    });
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(2);
+    const asked = JSON.parse(llm.generateStructured.mock.calls[1][1]);
+    expect(asked.paragraphs.map((paragraph) => paragraph.index)).toEqual([1]);
+    expect(asked.periods).toEqual([{ from: '2026-01-01', to: '2026-09-30' }]);
+    expect(asked.instruction).toMatch(/periods/u);
+    const letter = parsed.draft.map((claim) => claim.text).join('\n');
+    expect(letter).not.toMatch(/1\. Januar 2026|01\.01\.2026/u);
+    expect(letter).toMatch(/endete am 30\. September 2026/u);
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({ hits: 1, repaired: 1, neutral: 0 })
+    );
+  });
+
+  test('a repair that keeps the start in another format does not stand', async () => {
+    const parsed = { draft: [fixture.claim(range)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1)).mockResolvedValueOnce({
+      paragraphs: [{ index: 0, text: 'Zugeordnet war der Zeitraum ab 01.01.2026.', drop: false }],
+    });
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(parsed.draft[0].text).not.toMatch(/2026/u);
+  });
+
+  test('the end date alone is the finding and no hit', async () => {
+    const finding =
+      'Der bisherige Vertrag endete am 30.09.2026; ein Zeitraum ist Ihnen nicht zugeordnet.';
+    const parsed = { draft: [fixture.claim(finding)] };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(1));
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+    expect(parsed.draft[0].text).toBe(finding);
+  });
+});
+
 describe('one repair of the literal hits per letter', () => {
   const caseState = require('../src/case-state');
   const safeReview = (count) => ({

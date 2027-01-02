@@ -586,7 +586,7 @@ async function readCaseDocumentNames(service, p, envelope, caseState, situation)
     ...(envelope.documents || []),
     ...(envelope.caseTableFiles || envelope.attachedTables || []),
   ].filter((doc, index, all) => all.findIndex((other) => other?.text === doc?.text) === index);
-  if (!documents.length) return { names: [], ownNames: [] };
+  if (!documents.length) return { names: [], ownNames: [], periods: [] };
   const caseStateModule = require('./case-state');
   const configured = await Promise.resolve(service.store.getOwnOrganisation?.(p.tenantId)).catch(
     () => null
@@ -612,7 +612,7 @@ async function readCaseDocumentNames(service, p, envelope, caseState, situation)
   } catch (error) {
     // A document that cannot be read this way adds no names; the turn goes on as before.
     service.logger.warn('Workbench case document names unreadable', { error: error.message });
-    return { names: [], ownNames: [] };
+    return { names: [], ownNames: [], periods: [] };
   }
 }
 
@@ -2192,6 +2192,7 @@ async function runContentTurn(
     addresses: envelope.messageAddresses,
     names: documentNames.names,
     ownNames: documentNames.ownNames,
+    periods: documentNames.periods,
   });
   // Counts only, no names: how many organisations the documents named, how many are own and how
   // many a reply to the recipient would restrict.
@@ -2205,6 +2206,7 @@ async function runContentTurn(
       read: documentNames.names.length,
       own: documentNames.ownNames.length,
       restricted: restricted ? restricted.length : null,
+      periods: documentNames.periods.length,
     });
   }
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).

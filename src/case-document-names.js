@@ -11,6 +11,9 @@
 //    known (by 1, the recipient or the own organisation) names an organisation in every value.
 //    A "<number> - <name>" value names the organisation after the separator.
 // No header words and no word lists: which column names organisations follows from its values.
+//
+// A date range in a row that names an organisation ("01.01.2026 - 30.09.2026") is that
+// organisation's period: the case documents tie it to it (a contract register row).
 
 const { parseDatasetText } = require('./dataset-input');
 
@@ -52,14 +55,46 @@ function sameName(a, b) {
 // A value with letters: a name can be in it (a date, amount or flag cannot).
 const lettered = (value) => /\p{L}{2}/u.test(String(value ?? ''));
 
+// The sheets of an extracted workbook ("Sheet: <name>" and its comma-separated rows, as the file
+// channel writes it), each with its text.
+const SHEET = 'Sheet: ';
+function sheetsOf(text) {
+  if (!text.startsWith(SHEET)) return [text];
+  return text
+    .split(`\n\n${SHEET}`)
+    .map((part, index) => (index ? SHEET + part : part))
+    .filter((part) => part.trim());
+}
+
+// A sheet too small for a dataset (its header and a single row) is still a table of the case: a
+// contract register with one contract names its parties in that row.
+function smallSheet(text) {
+  const { parseRecords, parseCsvLine } = require('./csv-text');
+  const body = text.slice(text.indexOf('\n') + 1);
+  const [header, ...rows] = parseRecords(body)
+    .filter((line) => line.trim())
+    .map((line) => parseCsvLine(line, ','));
+  if (!header || header.length < 2 || !rows.length) return [];
+  if (rows.some((row) => row.length !== header.length)) return [];
+  return [
+    {
+      rows: rows.map((row) => Object.fromEntries(header.map((name, i) => [name, row[i]]))),
+      profile: { columns: header.map((name) => ({ name })) },
+    },
+  ];
+}
+
 function tablesOf(documents) {
   return (documents || []).flatMap((doc) => {
     if (typeof doc?.text !== 'string' || !doc.text.trim()) return [];
-    try {
-      return parseDatasetText(doc.text, doc.name || 'Tabelle');
-    } catch {
-      return [];
-    }
+    return sheetsOf(doc.text.trim()).flatMap((text) => {
+      try {
+        const tables = parseDatasetText(text, doc.name || 'Tabelle');
+        return tables.length || !text.startsWith(SHEET) ? tables : smallSheet(text);
+      } catch {
+        return [];
+      }
+    });
   });
 }
 
@@ -124,14 +159,95 @@ function overlappingColumns(table, add, { knownNames, knownIds, ownIds, ownNames
   }
 }
 
+// The calendar month names of the locale, folded: the format of a written date, not a word list.
+const MONTHS = Array.from({ length: 12 }, (_, month) =>
+  new Intl.DateTimeFormat('de', { month: 'long', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(2000, month, 1)))
+    .toLocaleLowerCase('de')
+);
+
+const pad = (value) => String(value).padStart(2, '0');
+
+// A day, month and year read as one calendar date (yyyy-mm-dd), or '' where they are none.
+function dateKey(day, month, year) {
+  const d = Number(day);
+  const m = DIGITS.test(month) ? Number(month) : MONTHS.indexOf(month) + 1;
+  const y = Number(year);
+  if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1900 && y <= 2999)) return '';
+  return `${y}-${pad(m)}-${pad(d)}`;
+}
+
+// Three tokens as a date: day, month (number or name), year; or year, month, day.
+function tokenDate(a, b, c) {
+  if (b === undefined || c === undefined) return '';
+  if (/^\d{1,2}$/u.test(a) && /^\d{4}$/u.test(c)) return dateKey(a, b, c);
+  if (/^\d{4}$/u.test(a) && /^\d{1,2}$/u.test(b) && /^\d{1,2}$/u.test(c)) return dateKey(c, b, a);
+  return '';
+}
+
+/**
+ * The calendar dates a text writes, in any of its formats: "1.1.2026", "01.01.2026",
+ * "1. Januar 2026", "2026-01-01". Read from its tokens, never from its wording.
+ * @param {string} text
+ * @returns {Set<string>} the dates as yyyy-mm-dd
+ */
+function datesIn(text) {
+  const tokens =
+    String(text ?? '')
+      .toLocaleLowerCase('de')
+      .match(/[\p{L}\p{N}]+/gu) || [];
+  const dates = new Set();
+  tokens.forEach((token, index) => {
+    const key = tokenDate(token, tokens[index + 1], tokens[index + 2]);
+    if (key) dates.add(key);
+  });
+  return dates;
+}
+
+// A cell holding one date range "<date> - <date>": its start and end, or null.
+function cellRange(value) {
+  const text = String(value ?? '').trim();
+  for (const separator of [' - ', ' – ', ' bis ']) {
+    const at = text.indexOf(separator);
+    if (at <= 0) continue;
+    const [from] = [...datesIn(text.slice(0, at))];
+    const [to] = [...datesIn(text.slice(at + separator.length))];
+    if (from && to && from <= to) return { from, to };
+  }
+  return null;
+}
+
+// The date ranges of a row, for each organisation the row names.
+function periodsOfRow(cells, organisations) {
+  const named = organisations.filter((name) =>
+    cells.some((cell) => lettered(cell) && sameName(cellName(cell).name, name))
+  );
+  const ranges = named.length ? cells.map(cellRange).filter(Boolean) : [];
+  return named.flatMap((name) => ranges.map((range) => ({ name, ...range })));
+}
+
+// The date ranges of every row that names an organisation read from the documents.
+function rowPeriods(tables, organisations) {
+  const periods = new Map();
+  for (const table of tables)
+    for (const row of table.rows || [])
+      for (const period of periodsOfRow(
+        columnsOf(table).map((column) => row[column]),
+        organisations
+      ))
+        periods.set(`${period.name}|${period.from}|${period.to}`, period);
+  return [...periods.values()];
+}
+
 /**
  * Reads the organisations the documents name.
  * @param {Array<{name?: string, text: string}>} documents
  * @param {{ recipient?: string, own?: { identifiers?: string[], names?: string[] },
  *   identifiers?: string[] }} known - recipient, own organisation and identifiers already read
  *   (e.g. EDIFACT addressees)
- * @returns {{ names: string[], ownNames: string[] }} the organisations named and, among them,
- *   those carrying an own identifier
+ * @returns {{ names: string[], ownNames: string[], periods: Array<{name: string, from: string,
+ *   to: string}> }} the organisations named, among them those carrying an own identifier, and the
+ *   date ranges of the rows naming one
  */
 function readDocumentNames(documents, known = {}) {
   const ownIds = new Set((known.own?.identifiers || []).map(String));
@@ -159,7 +275,11 @@ function readDocumentNames(documents, known = {}) {
     ownNames: known.own?.names || [],
   };
   for (const table of tables) overlappingColumns(table, add, context);
-  return { names: [...names.values()], ownNames: [...ownNames.values()] };
+  return {
+    names: [...names.values()],
+    ownNames: [...ownNames.values()],
+    periods: rowPeriods(tables, [...names.values(), ...ownNames.values()]),
+  };
 }
 
-module.exports = { readDocumentNames, cellName, sameName };
+module.exports = { readDocumentNames, cellName, sameName, datesIn };

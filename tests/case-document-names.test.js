@@ -131,5 +131,61 @@ test('a register without any known organisation and running text name no one', a
     readDocumentNames([{ name: 'mail.txt', text: 'Guten Tag,\nbitte um Klärung.\nGrüße' }], {
       recipient: 'Lieferant A',
     })
-  ).toEqual({ names: [], ownNames: [] });
+  ).toEqual({ names: [], ownNames: [], periods: [] });
+});
+
+test('dates in every format read as one calendar date', () => {
+  const { datesIn } = require('../src/case-document-names');
+  expect([
+    ...datesIn('vom 1. Januar 2026 bis 30. September 2026, ab 01.10.2026, Stichtag 2026-12-31'),
+  ]).toEqual(['2026-01-01', '2026-09-30', '2026-10-01', '2026-12-31']);
+  expect([...datesIn('Zählpunkt 52345678901, Version 3')]).toEqual([]);
+});
+
+// Gate G3 replay: the letter named no third party, but the period the contract register ties to
+// it ("vom 1. Januar 2026 bis 30. September 2026"). A register with one contract is read too.
+test('the period of a register row belongs to the organisation the row names', async () => {
+  const doc = await workbook(
+    'Vertragsregister.xlsx',
+    ['Gültig', 'Vertragspartner', 'Vertragszeitraum', 'Netzbetreiber', 'Lieferant'],
+    [
+      [
+        'Ja',
+        '12611 - Musterfeld Energie GmbH',
+        '01.01.2026 - 30.09.2026',
+        'Eigene Netz GmbH',
+        'Musterfeld Energie GmbH',
+      ],
+    ]
+  );
+  const own = { identifiers: [OWN], names: ['Eigene Netz GmbH'] };
+  // The supplier is known by its identifier from the case messages (as in the replay).
+  const earlier = await workbook(
+    'Nachrichten.xlsx',
+    ['Absender', 'Empfänger', 'Referenz'],
+    [
+      ['Musterfeld Energie GmbH (9900000000010)', `Eigene Netz GmbH (${OWN})`, 'REF0'],
+      ['Nordhafen Vertrieb GmbH (9900000000027)', `Eigene Netz GmbH (${OWN})`, 'REF1'],
+    ]
+  );
+  const read = readDocumentNames([doc, earlier], { recipient: 'Nordhafen Vertrieb', own });
+  expect(read.names).toContain('Musterfeld Energie GmbH');
+  expect(read.periods).toContainEqual({
+    name: 'Musterfeld Energie GmbH',
+    from: '2026-01-01',
+    to: '2026-09-30',
+  });
+  let state = caseState.keepDisclosure(caseState.createCaseState(), { participants: [] }, read);
+  state = caseState.keepDisclosure(state, {
+    disclosure: { external: true, recipient: 'Nordhafen Vertrieb', restricted: [] },
+  });
+  const disclosure = caseState.withCaseDisclosure({}, state, own).caseDisclosure;
+  expect(disclosure.restricted).toEqual(['Musterfeld Energie GmbH']);
+  expect(disclosure.periods).toEqual([{ from: '2026-01-01', to: '2026-09-30' }]);
+  // Written to the party itself, the period is its own and restricts nothing.
+  const toParty = caseState.keepDisclosure(
+    caseState.keepDisclosure(caseState.createCaseState(), { participants: [] }, read),
+    { disclosure: { external: true, recipient: 'Musterfeld Energie GmbH', restricted: [] } }
+  );
+  expect(caseState.withCaseDisclosure({}, toParty, own).caseDisclosure.periods).toEqual([]);
 });
