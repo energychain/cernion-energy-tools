@@ -602,11 +602,12 @@ async function readCaseDocumentNames(service, p, envelope, caseState, situation)
     caseState?.disclosure?.recipient ||
     '';
   try {
-    return require('./case-document-names').readDocumentNames(documents, {
+    const read = require('./case-document-names').readDocumentNames(documents, {
       recipient,
       own,
       identifiers: addresses.flatMap((address) => [address?.from, address?.to]).filter(Boolean),
     });
+    return { ...read, configured: configured?.identifiers?.length ? configured : null };
   } catch (error) {
     // A document that cannot be read this way adds no names; the turn goes on as before.
     service.logger.warn('Workbench case document names unreadable', { error: error.message });
@@ -2191,6 +2192,20 @@ async function runContentTurn(
     names: documentNames.names,
     ownNames: documentNames.ownNames,
   });
+  // Counts only, no names: how many organisations the documents named, how many are own and how
+  // many a reply to the recipient would restrict.
+  if (documentNames.names.length || documentNames.ownNames.length) {
+    const restricted = require('./case-state').withCaseDisclosure(
+      {},
+      caseState,
+      documentNames.configured
+    )?.caseDisclosure?.restricted;
+    service.logger.info('Case document parties', {
+      read: documentNames.names.length,
+      own: documentNames.ownNames.length,
+      restricted: restricted ? restricted.length : null,
+    });
+  }
   // The skills' sections are citable evidence of the answer (replacing those of an earlier turn).
   retrieval.evidence = [
     ...turnSkills.evidence,
