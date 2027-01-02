@@ -880,7 +880,13 @@ async function runContentTurn(
       situation.requestedOutput,
       analysisQuestions
     );
-  if (situation.analysisRequest?.asked && !situation.requestedOutput?.requested)
+  // One question is no multi-part assignment: it gets the regular short answer, not the frame
+  // (gate G2 T5: a single question in a running case became ten sections and 1095 words).
+  if (
+    situation.analysisRequest?.asked &&
+    analysisQuestions.length !== 1 &&
+    !situation.requestedOutput?.requested
+  )
     // With the person's own numbered sub-questions, the answer follows their outline (compact
     // frame); the full frame applies to an assignment without listed questions.
     situation.requestedOutput = require('./answer-frame').requestedOutputFor(
@@ -2321,6 +2327,16 @@ async function runContentTurn(
           }),
           logger: service.logger,
         });
+    // Hard length budget for the model's answer (P4); system additions below are not counted.
+    if (!documentResult) {
+      const budgetStarted = performance.now();
+      reply = await require('./workbench-answer-budget').budgetAnswer(reply, {
+        situation,
+        tenantId: p.tenantId,
+        logger: service.logger,
+      });
+      phaseTimes.budgetMs = Math.round(performance.now() - budgetStarted);
+    }
     if (!documentResult)
       completeLater = completionPath(service, p, envelope, ctx, {
         situation: answerSituation,
