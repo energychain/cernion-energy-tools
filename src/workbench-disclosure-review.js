@@ -213,7 +213,16 @@ const nextAt = (value, char, from) => {
   const at = value.indexOf(char, from);
   return at === -1 ? Infinity : at;
 };
-function gaps(text) {
+// A named placeholder ("[… Datum]": an ellipsis, then a label and nothing after it) marks one
+// value the person fills in before sending; with keepNamed it is no gap.
+function namedPlaceholder(inner) {
+  let label = inner.trim();
+  if (label.startsWith('…')) label = label.slice(1);
+  else if (label.startsWith('...')) label = label.slice(3);
+  label = label.trim();
+  return /\p{L}/u.test(label) && !label.includes('…') && !label.includes('...');
+}
+function gaps(text, { keepNamed = false } = {}) {
   const value = String(text || '');
   let count = 0;
   let close = -1;
@@ -228,7 +237,7 @@ function gaps(text) {
       if (close < index) close = nextAt(value, ']', index + 1);
       if (line < index) line = nextAt(value, '\n', index + 1);
       if (close < line) {
-        count++;
+        if (!keepNamed || !namedPlaceholder(value.slice(index + 1, close))) count++;
         index = close;
       }
     }
@@ -779,4 +788,4 @@ async function reviewDisclosure(parsed, situation, options) {
   return parsed;
 }
 
-module.exports = { SCHEMA, reviewDisclosure, disclosureTerms, mentionCount, literalHit };
+module.exports = { SCHEMA, reviewDisclosure, disclosureTerms, mentionCount, literalHit, gaps };

@@ -2175,12 +2175,13 @@ async function generateAnswerResult({
             ' Die Antwort hatte keinen verwendbaren fachlichen Inhalt. Beantworte die konkrete aktuelle Frage direkt in interpretation, nicht mit Meta-Sätzen über die Person. expectation bleibt leer. Bei einem Arbeitsauftrag liefere das konkrete Ergebnis und die nächsten Schritte. Keine Fragen in claims.';
           throw error;
         }
-        return await require('./workbench-disclosure-review').reviewDisclosure(parsed, situation, {
-          tenantId,
-          logger,
-          evidence,
-          deadline,
-        });
+        const reviewed = await require('./workbench-disclosure-review').reviewDisclosure(
+          parsed,
+          situation,
+          { tenantId, logger, evidence, deadline }
+        );
+        // The letter is final here, after the review or its literal fallback: no gap in it.
+        return require('./workbench-letter-gaps').finishLetter(reviewed, logger);
       } catch (error) {
         error.outputLength = typeof raw === 'string' ? raw.length : (metadata.outputLength ?? null);
         error.truncated =

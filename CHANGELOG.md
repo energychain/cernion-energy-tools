@@ -46,6 +46,11 @@
 - Eine Antwort, die der Fall dem Gegenüber schuldet (Schreiben als Arbeitsergebnis, niemand
   anwesend), bekommt ihren Entwurf unabhängig davon, als welche Gesprächsform der Turn gelesen
   wurde. Das Protokoll „Workbench draft decision“ nennt die Lesungen hinter der Entscheidung.
+- Ein Briefentwurf enthält keine Lücke mehr: Ein Satz mit einer eckigen Klammer ohne Bezeichnung,
+  mit Auslassungspunkten nach der Bezeichnung oder mit Auslassungspunkten im Text entfällt, auch
+  wenn die Offenlegungsprüfung nicht rechtzeitig zurückkam. Ein benannter Platzhalter für einen
+  Einzelwert („[… Datum]“) bleibt. Bleibt vom Brief nur Anrede und Gruß, bekommt die Antwort einen
+  weiteren Anlauf. Das Protokoll „Workbench letter gaps“ zählt entfallene Sätze und Absätze.
 
 ## Unreleased — Antwort an einen Empfänger: Beteiligte aus Falldokumenten bleiben draußen
 

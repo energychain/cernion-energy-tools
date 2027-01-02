@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "7d4d56edd30b4f6d67200c6f8cd7a0e20a3fae11b6cf013e03b70e4609aedae3",
+  "sourceHash": "cb7380f9c18baa26fb0bdaf01d83733a8fb4888669db6235bbc3c8ab2bcc2ca3",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -10066,6 +10066,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -14076,6 +14080,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -22799,6 +22807,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -33836,6 +33848,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -38172,6 +38188,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -58632,6 +58652,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -69322,6 +69346,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -75325,6 +75353,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -81149,6 +81181,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -87556,6 +87592,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -90870,6 +90910,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -93922,6 +93966,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -103145,6 +103193,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -117287,6 +117339,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -130467,6 +130523,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -133833,6 +133893,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -139370,6 +139434,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -144248,6 +144316,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -149225,6 +149297,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -154265,6 +154341,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -169320,6 +169400,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-linked-proposal.js"
         },
         {
@@ -179436,6 +179520,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-llm-errors.js"
         },
         {
@@ -186988,6 +187076,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
@@ -209736,6 +209828,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-knowledge-access.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-letter-gaps.js"
         },
         {
           "kind": "service",
