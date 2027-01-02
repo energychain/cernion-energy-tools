@@ -2635,6 +2635,111 @@ test('the condition of a draft variant is reviewed and bounded like the paragrap
   expect(rendered).toMatch(/Variante B – wenn kein Vertrag besteht:/u);
 });
 
+// Connect replay of #458 on #455 (G3 r4 T4): variant A stood as "wenn das Prüfergebnis A vorliegt:"
+// with only the neutral letter, in front of the variant that carried the finding.
+describe('a variant the boundary emptied', () => {
+  const { renderDraft } = require('../src/workbench-understanding');
+  const situation = () =>
+    fixture.situation('', {
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: ['Lieferant B'] },
+    });
+  const safe = (count) => ({
+    paragraphs: Array.from({ length: count }, (_value, index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  const stillNaming = (indexes) => ({
+    paragraphs: indexes.map((index) => ({
+      index,
+      text: 'Lieferant B war zugeordnet.',
+      drop: false,
+    })),
+  });
+
+  test('is dropped when another variant keeps its letter, and the single one left loses its heading', async () => {
+    const parsed = {
+      draft: [
+        {
+          ...fixture.claim(
+            'Guten Tag Lieferant A,\nder Vertrag lag bei Lieferant B.\nMit freundlichen Grüßen'
+          ),
+          condition: 'der Vertrag von Lieferant B gilt',
+        },
+        {
+          ...fixture.claim(
+            'Guten Tag Lieferant A,\nfür Sie besteht kein Vertrag.\nMit freundlichen Grüßen'
+          ),
+          condition: 'kein Vertrag besteht',
+        },
+      ],
+    };
+    llm.generateStructured
+      .mockResolvedValueOnce(safe(4))
+      .mockResolvedValueOnce(stillNaming([0, 2]))
+      .mockResolvedValueOnce(stillNaming([0, 2]));
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
+    const rendered = renderDraft(parsed.draft);
+    expect(rendered).not.toMatch(/Lieferant B|Prüfergebnis|Sachstand ist in Klärung|Variante/u);
+    expect(rendered).toMatch(/^Gilt, wenn kein Vertrag besteht:/u);
+    expect(rendered).toMatch(/für Sie besteht kein Vertrag/u);
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({
+        hits: 2,
+        neutral: 2,
+        unusable: expect.objectContaining({ names: 2 }),
+      })
+    );
+  });
+
+  test('a single variant left with the fixed condition stands as a plain letter', async () => {
+    const parsed = {
+      draft: [
+        {
+          ...fixture.claim(
+            'Guten Tag Lieferant A,\nfür Sie besteht kein Vertrag.\nMit freundlichen Grüßen'
+          ),
+          condition: 'der Vertrag von Lieferant B endete',
+        },
+      ],
+    };
+    llm.generateStructured
+      .mockResolvedValueOnce(safe(2))
+      .mockResolvedValueOnce(stillNaming([1]))
+      .mockResolvedValueOnce(stillNaming([1]));
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(parsed.draft[0].condition).toBeUndefined();
+    const rendered = renderDraft(parsed.draft);
+    expect(rendered).not.toMatch(/Lieferant B|Prüfergebnis|Gilt, wenn/u);
+    expect(rendered).toMatch(/für Sie besteht kein Vertrag/u);
+  });
+
+  test('the only letter the boundary emptied keeps its neutral letter', async () => {
+    const parsed = {
+      draft: [
+        {
+          ...fixture.claim(
+            'Guten Tag Lieferant A,\nder Vertrag lag bei Lieferant B.\nMit freundlichen Grüßen'
+          ),
+          condition: 'kein Vertrag besteht',
+        },
+      ],
+    };
+    llm.generateStructured
+      .mockResolvedValueOnce(safe(2))
+      .mockResolvedValueOnce(stillNaming([0]))
+      .mockResolvedValueOnce(stillNaming([0]));
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(parsed.draft[0].text).toContain('Der Sachstand ist in Klärung mit beteiligten Stellen.');
+    expect(parsed.draft[0].condition).toBe('kein Vertrag besteht');
+  });
+});
+
 test('two conditions the review words alike keep two variants', async () => {
   const parsed = {
     draft: [

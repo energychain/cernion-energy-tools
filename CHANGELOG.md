@@ -30,6 +30,17 @@
   einer Falldatei belegte Aussage galt dort als unbelegt und wurde zu „Der Stand dazu ist noch
   offen“ umgeschrieben.
 
+## Unreleased — Eine Briefvariante ohne Inhalt fällt weg
+
+- Konnte die Offenlegungsprüfung eine Briefvariante nicht reparieren, stand sie mit dem festen
+  Satz „Der Sachstand ist in Klärung mit beteiligten Stellen.“ und der festen Voraussetzung
+  „wenn das Prüfergebnis A vorliegt“ vor der Variante mit dem Befund. Eine solche Variante fällt
+  jetzt weg, sobald eine andere Variante ihren Brief behält. Bleibt nur eine Variante mit der
+  festen Voraussetzung, steht der Brief ohne Voraussetzung. Ist der ersetzte Brief der einzige,
+  bleibt er wie bisher.
+- Das Protokoll der Offenlegungsprüfung zählt, warum eine Reparatur nicht stehen konnte (keine
+  Antwort, verworfene Voraussetzung, noch eine Nennung, eine Lücke); nur Zahlen, kein Text.
+
 ## Unreleased — Beteiligte aus Falldokumenten werden aus ihrer Struktur gelesen
 
 - Nannte das Verständnis eine Stelle aus einem Falldokument nicht, etwa einen Lieferanten, der nur

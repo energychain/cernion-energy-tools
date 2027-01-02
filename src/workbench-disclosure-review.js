@@ -166,9 +166,21 @@ async function applyBoundary(
     for (const [index, item] of again) repaired.set(index, item);
   }
   const counts = { hits: hits.length, repaired: 0, neutral: 0 };
+  // Why a repair could not stand, as counts: none came back, it dropped a condition, it still
+  // named someone, or it added a gap.
+  const unusable = { missing: 0, dropped: 0, names: 0, gaps: 0 };
   const fallbacks = new Set();
   for (const item of hits) {
-    const outcome = resolveHit(item, repaired.get(item.index), {
+    const repair = repaired.get(item.index);
+    if (
+      !usableRepair(repair, {
+        role: records[item.index].role,
+        original: claims[item.index].text,
+        names,
+      })
+    )
+      unusable[unusableReason(repair, names)]++;
+    const outcome = resolveHit(item, repair, {
       role: records[item.index].role,
       original: claims[item.index].text,
       names,
@@ -179,7 +191,14 @@ async function applyBoundary(
     counts[outcome]++;
   }
   distinctConditions(result, conditions, current, conditionFallback);
-  return counts;
+  return { ...counts, unusable };
+}
+
+function unusableReason(repair, names) {
+  if (!repair) return 'missing';
+  if (repair.drop) return 'dropped';
+  if (!String(repair.text || '').trim()) return 'missing';
+  return names(repair.text) ? 'names' : 'gaps';
 }
 
 // A placeholder, bracket or ellipsis a repair added where the paragraph had none (format, not
@@ -225,6 +244,22 @@ function resolveHit(
   if ([...fallbacks].some((earlier) => earlier.includes(item.replacement))) item.omit = true;
   fallbacks.add(item.replacement);
   return 'neutral';
+}
+
+// The fixed condition the boundary put in place only keeps variants apart. When a single variant
+// is left, it separates nothing and tells the recipient nothing ("Gilt, wenn das Prüfergebnis A
+// vorliegt"): the letter stands without a condition.
+function withoutNeutralCondition(draft, paragraphs, records) {
+  if (!draft?.length) return;
+  const left = new Set(draft.map((claim) => claim.condition).filter(Boolean));
+  if (left.size !== 1) return;
+  const neutral = new Set(
+    paragraphs
+      .filter((item) => item.fallback && records[item.index].role === 'condition')
+      .map((item) => item.replacement)
+  );
+  if (!neutral.has([...left][0])) return;
+  for (const claim of draft) delete claim.condition;
 }
 
 // Two reviewed conditions that read the same would merge their variants into one.
@@ -355,6 +390,9 @@ async function reviewDisclosure(parsed, situation, options) {
   if (!terms) return parsed;
   const { recipient, restricted, named, core, periods, request } = terms;
   const signatureOnly = new Set();
+  // The variant (its condition before the review) of each draft record; kept out of the records,
+  // which go to the review as they are.
+  const variantOf = new Map();
   const records = (parsed.artifact || [])
     .flatMap((part, index) => [
       {
@@ -396,7 +434,14 @@ async function reviewDisclosure(parsed, situation, options) {
               },
             }
           : claim;
-        return [{ claim: reviewed, partTitle: '', declaredAudience: 'external', role: 'draft' }];
+        const record = {
+          claim: reviewed,
+          partTitle: '',
+          declaredAudience: 'external',
+          role: 'draft',
+        };
+        variantOf.set(record, claim.condition || '');
+        return [record];
       })
     )
     // The condition of a draft variant is shown to the recipient as the variant's heading; it is
@@ -493,7 +538,7 @@ async function reviewDisclosure(parsed, situation, options) {
       return new Map();
     }
   };
-  let boundary = { hits: 0, repaired: 0, neutral: 0 };
+  let boundary = { hits: 0, repaired: 0, neutral: 0, unusable: null };
   const review = await repairOutput({
     phase: 'disclosure',
     options: { ...llmOptions(options.tenantId, 'answer'), logger: options.logger },
@@ -535,16 +580,20 @@ async function reviewDisclosure(parsed, situation, options) {
     },
   });
   // A further letter or variant the boundary replaced is dropped when kept text of the draft
-  // stands before it: its placeholder would stand as a second letter (gate G3 T4). The placeholder
+  // stands before it, or when another variant keeps its text: its placeholder would stand as a
+  // second letter (gate G3 T4), or as a variant that tells the recipient nothing. The placeholder
   // letter is the fallback that spans several lines; a replaced sentence stays.
   const keptDraft = review.paragraphs
     .filter((item) => records[item.index].role === 'draft' && !item.fallback)
     .map((item) => item.index);
+  const variant = (index) => variantOf.get(records[index]);
   const secondLetter = (item) =>
     item.fallback &&
     records[item.index].role === 'draft' &&
     item.replacement.includes('\n') &&
-    keptDraft.some((index) => index < item.index);
+    keptDraft.some(
+      (index) => index < item.index || (variant(index) && variant(index) !== variant(item.index))
+    );
   // Counts only, no text: how many paragraphs went outside and how many the review changed.
   options.logger?.info?.('Workbench disclosure review', {
     paragraphs: review.paragraphs.length,
@@ -554,6 +603,7 @@ async function reviewDisclosure(parsed, situation, options) {
     hits: boundary.hits,
     repaired: boundary.repaired,
     neutral: boundary.neutral,
+    unusable: boundary.unusable,
     caseParties: Boolean(situation.caseDisclosure?.recipient),
   });
   for (const item of review.paragraphs)
@@ -568,6 +618,7 @@ async function reviewDisclosure(parsed, situation, options) {
   });
   for (const field of ['draft', 'interpretation', 'nextSteps'])
     if (parsed[field]?.some((claim) => !kept(claim))) parsed[field] = parsed[field].filter(kept);
+  withoutNeutralCondition(parsed.draft, review.paragraphs, records);
   for (const part of parsed.artifact || [])
     if (part.content?.some((claim) => !kept(claim))) part.content = part.content.filter(kept);
   require('./workbench-communication').validateCommunication(
