@@ -446,6 +446,27 @@ describe('background reflection', () => {
       ],
     });
 
+  test('a failed reflection is not repeated in text mode unless the operator restores it', async () => {
+    const seen = [];
+    const llm = {
+      generateStructured: async (_schema, _prompt, options) => {
+        seen.push(options.structuredFallback);
+        return { addendum: '' };
+      },
+    };
+    const previous = process.env.CASE_REFLECTION_STRUCTURED_FALLBACK;
+    try {
+      delete process.env.CASE_REFLECTION_STRUCTURED_FALLBACK;
+      await reflectCaseState(base(), {}, { llm, tenantId: 't' });
+      process.env.CASE_REFLECTION_STRUCTURED_FALLBACK = 'true';
+      await reflectCaseState(base(), {}, { llm, tenantId: 't' });
+    } finally {
+      if (previous === undefined) delete process.env.CASE_REFLECTION_STRUCTURED_FALLBACK;
+      else process.env.CASE_REFLECTION_STRUCTURED_FALLBACK = previous;
+    }
+    expect(seen).toEqual([false, true]);
+  });
+
   test('runs in the reflection phase; route fit and empty lists stay unchanged', async () => {
     const calls = [];
     const llm = {

@@ -25,6 +25,7 @@ const { withPhase } = require('./llm-phases');
 const tracing = require('./tracing');
 const { getObservabilityContext } = require('./observability-context');
 const rateQuotaStore = require('./rate-quota-store');
+const llmUsage = require('./llm-usage');
 const geminiAdapter = require('./adapters/gemini');
 const openAiCompatAdapter = require('./adapters/openai-compat');
 const ollamaAdapter = require('./adapters/ollama');
@@ -128,6 +129,7 @@ async function withRetries(task, options = {}) {
   const state = { deadline: performance.now() + getTimeoutMs(options), callOptions: options };
   for (let attempt = 1; attempt <= retries; attempt++) {
     const timeoutMs = attemptBudget(state, options);
+    llmUsage.attempt();
     try {
       return await withTimeout(task({ ...state.callOptions, timeoutMs }), timeoutMs);
     } catch (error) {
@@ -197,6 +199,17 @@ function visionAvailable() {
     return !!caps.vision && typeof adapter.describeImage === 'function';
   } catch {
     return false;
+  }
+}
+
+// The usage status of a structured answer: empty (e.g. thinking used up the output limit) or
+// invalid JSON, as parseJsonResponse would judge it.
+function structuredStatus(raw) {
+  try {
+    parseJsonResponse(raw);
+    return 'ok';
+  } catch (error) {
+    return llmUsage.failureStatus(error);
   }
 }
 
@@ -334,11 +347,41 @@ async function recordLlmUsageSafely({
   }
 }
 
-async function observeLlmCall(adapter, operation, options, usageInput, task) {
+// One usage record per observed call (src/llm-usage.js): no prompt, answer or case content.
+function emitUsage(record, options) {
+  try {
+    metrics.recordLlmUsage(record);
+    require('./logger').emitStructuredLog('info', 'LLM usage', {
+      tenantId: resolveQuotaTenantId(options) || undefined,
+      extra: { llmUsage: record },
+    });
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn(`[llm-usage] failed to record a model call: ${error.message}`);
+    }
+  }
+}
+
+// classify(result) names the outcome of an answered call that its caller still rejects (an empty
+// or non-JSON structured answer); without it an answered call counts as ok.
+async function observeLlmCall(adapter, operation, options, usageInput, task, { classify } = {}) {
   const startedAt = Date.now();
   const provider = adapter?.id || getProviderId();
   const model = options?.model || process.env.LLM_MODEL || 'default';
   const jobId = options?.jobId || null;
+  const accounting = llmUsage.track();
+  const usageRecord = (status) =>
+    emitUsage(
+      llmUsage.recordOf({
+        scope: accounting.scope,
+        provider,
+        operation,
+        options: { ...options, model },
+        latencyMs: Date.now() - startedAt,
+        status,
+      }),
+      options
+    );
 
   return tracing.withSpan(
     `llm.${operation}`,
@@ -384,7 +427,8 @@ async function observeLlmCall(adapter, operation, options, usageInput, task) {
           regression: options.modelRegression === true,
         });
         await enforceLlmQuota(options, usageInput);
-        const result = await task();
+        const result = await accounting.run(task);
+        usageRecord(classify ? classify(result) : 'ok');
         const elapsedMs = Date.now() - startedAt;
         // RFP AI-001: the call is a step of the processing record of the running turn, if any.
         require('./processing-record').recordLlmCall({ phase: options?.phase, operation, model });
@@ -427,6 +471,7 @@ async function observeLlmCall(adapter, operation, options, usageInput, task) {
         return result;
       } catch (error) {
         const elapsedMs = Date.now() - startedAt;
+        if (!accounting.scope.closed) usageRecord(llmUsage.failureStatus(error));
 
         // Log LLM call error if jobId provided
         if (jobId) {
@@ -498,15 +543,21 @@ async function generateStructured(responseSchema, prompt, options = {}) {
   const scrubbedPrompt = scrubPrompt(prompt);
 
   try {
-    const raw = await observeLlmCall(adapter, 'generate_structured', options, scrubbedPrompt, () =>
-      withRetries(
-        (attemptOptions) =>
-          adapter.generateStructured(responseSchema, scrubbedPrompt, {
-            ...attemptOptions,
-            structuredMode: mode,
-          }),
-        options
-      )
+    const raw = await observeLlmCall(
+      adapter,
+      'generate_structured',
+      options,
+      scrubbedPrompt,
+      () =>
+        withRetries(
+          (attemptOptions) =>
+            adapter.generateStructured(responseSchema, scrubbedPrompt, {
+              ...attemptOptions,
+              structuredMode: mode,
+            }),
+          options
+        ),
+      { classify: structuredStatus }
     );
     return parseJsonResponse(raw);
   } catch (_error) {
@@ -525,7 +576,8 @@ async function generateStructured(responseSchema, prompt, options = {}) {
       'generate_structured_fallback',
       options,
       fallbackPrompt,
-      () => withRetries(() => adapter.generateText(fallbackPrompt, options), options)
+      () => withRetries(() => adapter.generateText(fallbackPrompt, options), options),
+      { classify: structuredStatus }
     );
     return parseJsonResponse(fallbackRaw);
   }

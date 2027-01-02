@@ -2,6 +2,7 @@
 
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { MoleculerError } = require('moleculer').Errors;
+const llmUsage = require('../llm-usage');
 
 const DEFAULT_MODEL = 'gemini-2.0-flash';
 const SKIP_THOUGHT_SIGNATURE = 'skip_thought_signature_validator';
@@ -56,6 +57,8 @@ function providerSchema(value) {
 function generationOptions(options) {
   const config = options.temperature != null ? { temperature: options.temperature } : {};
   if (options.responseMimeType) config.responseMimeType = options.responseMimeType;
+  if (Number.isInteger(options.maxOutputTokens) && options.maxOutputTokens > 0)
+    config.maxOutputTokens = options.maxOutputTokens;
   if (options.responseSchema) {
     config.responseMimeType = 'application/json';
     config.responseSchema = providerSchema(options.responseSchema);
@@ -71,10 +74,16 @@ function generationOptions(options) {
   return config;
 }
 
+// Every provider answer reports its usage (model version, input, output and thinking tokens).
+function reported(result, extra = {}) {
+  llmUsage.report({ ...llmUsage.fromGemini(result?.response), ...extra });
+  return result;
+}
+
 async function contentWithThinkingFallback(modelParams, input, options) {
   const client = getClient();
   try {
-    return await client.getGenerativeModel(modelParams).generateContent(input);
+    return reported(await client.getGenerativeModel(modelParams).generateContent(input));
   } catch (error) {
     const status = error.status || error.response?.status || error.code;
     if (
@@ -89,9 +98,10 @@ async function contentWithThinkingFallback(modelParams, input, options) {
       'thinking retry without configuration',
       error
     );
-    return await client
-      .getGenerativeModel({ ...modelParams, generationConfig })
-      .generateContent(input);
+    return reported(
+      await client.getGenerativeModel({ ...modelParams, generationConfig }).generateContent(input),
+      { thinkingRetry: true }
+    );
   }
 }
 
@@ -177,7 +187,7 @@ async function generateImage(prompt, options = {}) {
     model: options.model || getImageModelName(),
     generationConfig: IMAGE_GENERATION_CONFIG,
   });
-  const result = await model.generateContent(prompt);
+  const result = reported(await model.generateContent(prompt));
   const parts = result?.response?.candidates?.[0]?.content?.parts || [];
 
   const images = parts

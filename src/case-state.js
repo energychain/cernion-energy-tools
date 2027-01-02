@@ -3185,6 +3185,10 @@ async function reflectCaseState(previous, input = {}, options = {}) {
       tenantId: options.tenantId,
       timeoutMs: options.timeoutMs,
       broker: options.broker,
+      // A failed reflection is not repeated as a second full call in text mode (the structured
+      // fallback doubled the time and cost of every timed-out or empty reflection, up to ~590 s
+      // against a 300 s budget). CASE_REFLECTION_STRUCTURED_FALLBACK=true restores it.
+      structuredFallback: envSwitchOn(process.env.CASE_REFLECTION_STRUCTURED_FALLBACK),
     }
   );
   const result = raw?.data || raw || {};
@@ -3218,8 +3222,12 @@ function mergeReflection(current, reflection = {}) {
 }
 
 // Background reflection runs outside tests unless CASE_REFLECTION says otherwise.
+function envSwitchOn(value) {
+  return /^(1|true|yes|on)$/i.test(String(value ?? ''));
+}
+
 function reflectionEnabled(env = process.env) {
-  if (env.CASE_REFLECTION != null) return /^(1|true|yes|on)$/i.test(String(env.CASE_REFLECTION));
+  if (env.CASE_REFLECTION != null) return envSwitchOn(env.CASE_REFLECTION);
   return env.NODE_ENV !== 'test';
 }
 

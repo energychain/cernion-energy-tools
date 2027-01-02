@@ -1,6 +1,7 @@
 'use strict';
 
 const axios = require('axios');
+const llmUsage = require('../llm-usage');
 
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_MODEL = 'gpt-4o-mini';
@@ -40,6 +41,7 @@ async function post(path, body, connection = {}) {
     headers,
     timeout: connection.timeoutMs || Number(process.env.LLM_TIMEOUT_MS) || 30000,
   });
+  llmUsage.report(llmUsage.fromOpenAi(response.data));
   return response.data;
 }
 

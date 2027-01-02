@@ -144,6 +144,22 @@ function createState() {
     registers: [register],
   });
 
+  // Usage per model call (src/llm-usage.js): tokens only where the provider reported them; calls
+  // without usage (timeout, abort) count under usage="unknown", never as 0 tokens.
+  state.llmTokensTotal = new client.Counter({
+    name: 'cernion_llm_tokens_total',
+    help: 'LLM tokens reported by the provider, by kind (input, output, thinking)',
+    labelNames: ['provider', 'model', 'model_version', 'phase', 'operation', 'kind'],
+    registers: [register],
+  });
+
+  state.llmUsageCallsTotal = new client.Counter({
+    name: 'cernion_llm_usage_calls_total',
+    help: 'LLM calls by outcome and by whether their usage is known',
+    labelNames: ['provider', 'model', 'model_version', 'phase', 'operation', 'status', 'usage'],
+    registers: [register],
+  });
+
   state.mcpRequestTotal = new client.Counter({
     name: 'cernion_mcp_request_total',
     help: 'MCP tool requests by tool/status',
@@ -315,6 +331,30 @@ function recordLlmRequest({ provider, model, operation, status, durationMs }) {
     .observe(Math.max(0, Number(durationMs || 0) / 1000));
 }
 
+const LLM_TOKEN_KINDS = Object.freeze({
+  input: 'inputTokens',
+  output: 'outputTokens',
+  thinking: 'thinkingTokens',
+});
+
+function recordLlmUsage(record = {}) {
+  initMetrics();
+  const base = [
+    safeLabel(record.provider),
+    safeLabel(record.requestedModel, 'default'),
+    safeLabel(record.modelVersion),
+    safeLabel(record.phase, 'none'),
+    safeLabel(record.operation),
+  ];
+  state.llmUsageCallsTotal.labels(...base, safeLabel(record.status), safeLabel(record.usage)).inc();
+  for (const [kind, field] of Object.entries(LLM_TOKEN_KINDS)) {
+    const value = Number(record[field]);
+    if (record[field] != null && Number.isFinite(value) && value > 0) {
+      state.llmTokensTotal.labels(...base, kind).inc(value);
+    }
+  }
+}
+
 function recordMcpRequest({ tool, status, durationMs }) {
   initMetrics();
   const labels = [safeLabel(tool || 'unknown'), safeLabel(status || 'success')];
@@ -399,6 +439,7 @@ module.exports = {
   recordRagQuery,
   recordMastrDelta,
   recordLlmRequest,
+  recordLlmUsage,
   recordMcpRequest,
   recordUtilityReportPhase,
   recordUtilityReportRetry,

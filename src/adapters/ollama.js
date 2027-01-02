@@ -2,6 +2,7 @@
 
 const axios = require('axios');
 const { MoleculerError } = require('moleculer').Errors;
+const llmUsage = require('../llm-usage');
 
 const DEFAULT_BASE_URL = 'http://127.0.0.1:11434';
 const DEFAULT_MODEL = 'llama3.1:8b';
@@ -29,6 +30,7 @@ async function generateText(prompt, options = {}) {
     },
     { timeout: Number(process.env.LLM_TIMEOUT_MS) || 30000 }
   );
+  llmUsage.report(llmUsage.fromOllama(response?.data));
 
   return response?.data?.response || '';
 }
@@ -48,6 +50,7 @@ async function generateStructured(_schema, prompt, options = {}) {
   const response = await axios.post(`${getBaseUrl()}/api/generate`, body, {
     timeout: Number(process.env.LLM_TIMEOUT_MS) || 30000,
   });
+  llmUsage.report(llmUsage.fromOllama(response?.data));
   return response?.data?.response || '';
 }
 
