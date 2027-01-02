@@ -2394,8 +2394,13 @@ module.exports = {
             // their text stays evidence of this conversation, so the case answer sees the rows
             // themselves, not only an analysis of a question the table cannot answer (REG-01 T03).
             const kept = new Set(datasetTurn.documents.map((doc) => doc?.text));
-            const tables = (envelope.documents || []).filter(
-              (doc) => typeof doc?.text === 'string' && doc.text.trim() && !kept.has(doc.text)
+            // A structured message is filed with its reading, so the case document carries the
+            // decoded segments and code meanings, not only the raw message (gate G1 T6).
+            const tables = require('../src/structured-message').withReadings(
+              (envelope.documents || []).filter(
+                (doc) => typeof doc?.text === 'string' && doc.text.trim() && !kept.has(doc.text)
+              ),
+              datasetTurn.readings
             );
             envelope.attachedTables = tables.slice(0, 3);
             // Tables attached together with documents are files of the case as well: the case's

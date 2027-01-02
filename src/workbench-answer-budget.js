@@ -162,4 +162,13 @@ async function budgetAnswer(
   return record('cut', cutAtParagraph(text, budget), budget, depth);
 }
 
-module.exports = { budgetAnswer, cutAtParagraph, exempt, wordBudget, words, MORE };
+module.exports = {
+  budgetAnswer,
+  cutAtParagraph,
+  exempt,
+  wordBudget,
+  words,
+  addsValue,
+  sentencesOf,
+  MORE,
+};

@@ -749,12 +749,25 @@ describe('tenant memory acceptance and lifecycle', () => {
       envelope: { userRequest: 'Plan', channel: 'api', conversationId: 'invalid' },
     });
     expect(capture.ids).toEqual([]);
-    llm.generateStructured.mockResolvedValueOnce(situation('Plan', [item]));
-    const reply = await app.call('workbench.chat', {
-      userRequest: 'Plan',
-      channel: 'api',
-      conversationId: 'invalid-flow',
+    // The turn carries case content (a named participant), so normal assignment opens a case.
+    const base = llm.generateStructured.getMockImplementation();
+    const withParticipant = (value) => ({ ...value, participants: ['Projektteam'] });
+    llm.generateStructured.mockImplementation(async (schema, prompt) => {
+      const input = JSON.parse(prompt);
+      const value = await base(schema, prompt);
+      return input.message === 'Plan' && !input.task ? withParticipant(value) : value;
     });
+    llm.generateStructured.mockResolvedValueOnce(withParticipant(situation('Plan', [item])));
+    let reply;
+    try {
+      reply = await app.call('workbench.chat', {
+        userRequest: 'Plan',
+        channel: 'api',
+        conversationId: 'invalid-flow',
+      });
+    } finally {
+      llm.generateStructured.mockImplementation(base);
+    }
     expect(reply.cetCaseId || reply.caseSelection || reply.state === 'case_selection').toBeTruthy();
   });
 
