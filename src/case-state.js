@@ -1472,6 +1472,11 @@ const CASE_VIEW_RULE_ENTRIES = [
   work(
     'Schließe mit dem nächsten ausführbaren Schritt aus nextActions (Input, benötigte Funktion, erwartetes Ergebnis, Abschlusskriterium) und höchstens den Rückfragen aus openQuestions. Ist orderedOutput gesetzt, hat die Person die Ausgabe bestellt: die Antwort besteht nur aus den bestellten Teilen, ohne vorangestellten Hinweis zu Methode oder Vorgehen und ohne angehängten Arbeitsschritt, Arbeitsauftrag, Kontrolltermin oder Grenzenblock; offene Aufträge erscheinen nur, wo ein bestellter Teil nach ihnen fragt.'
   ),
+  // Case gate R2 (after #415): the mail turn ended with "look it up in the system" and never named
+  // what to bring into the case. A tenant without a learned system map had no way to name at all.
+  work(
+    'Steht eine Angabe, die der nächste Schritt braucht, nur in einer Anwendung der Person, und nennt systemMap keinen flow, der sie in den Fall holt, dann ist der nächste Schritt, dass die Person dir genau diese Ansicht als Bildschirmfoto oder die Liste als Export in dieses Gespräch gibt: nenne die Ansicht oder Liste, wonach sie dort sucht (die Kennung aus dem Fall mit ihrer Bezeichnung) und was darauf zu sehen sein muss; danach ordnest du es ein. Nicht nur allgemein auf das Nachsehen im System verweisen.'
+  ),
   work(
     when(
       (v) => has(v.nextActions),
