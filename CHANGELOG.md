@@ -32,6 +32,16 @@
   ihr kein Zeitraum zugeordnet ist) statt eines Satzes „in Klärung mit beteiligten Stellen“.
 - Ein Tabellenblatt mit nur einer Zeile unter der Überschrift (ein Vertragsregister mit einem
   Vertrag) wird für diese Lesung ebenfalls gelesen; als Datensatz gilt es weiterhin nicht.
+- Die Offenlegungsprüfung läuft innerhalb der Zeit der Antwort: Sie bekommt nur die dort noch
+  verbleibende Zeit statt einer eigenen vollen Frist, die den ganzen Entwurf verwerfen konnte. Reicht
+  die Zeit nicht oder kommt die Prüfung nicht rechtzeitig zurück, bleibt der Entwurf stehen; nur
+  Absätze mit einem wörtlichen Treffer ändern sich: Der betroffene Satz entfällt, Anrede, Gruß und
+  die übrigen Sätze bleiben, kein ganzer Ersatzbrief. Das Protokoll „Workbench disclosure review“
+  zählt Prüfdauer, verfügbare Zeit, geprüfte Anweisungssätze und `reviewTimeout`.
+- Geprüft werden nur noch Titel, Entwurfsabsätze und Variantenbedingungen, dazu Sätze an die Person
+  nur, wenn sie wörtlich eine nicht zu nennende Stelle oder Beginn oder Ende eines ihr zugeordneten
+  Zeitraums nennen. Ein Ersatz darf nicht wesentlich länger als sein Absatz sein. Die Prüfung läuft
+  mit minimaler Denkstufe.
 
 ## Unreleased — Antwort an einen Empfänger: Beteiligte aus Falldokumenten bleiben draußen
 

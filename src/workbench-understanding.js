@@ -1775,6 +1775,10 @@ async function generateAnswerResult({
     phase: 'answer',
     maxAttempts: situation.requestedOutput?.requested ? 4 : 2,
     generate: async ({ attempt, repairInstruction, attemptOptions }) => {
+      // The end of this attempt's share of the answer budget: the disclosure review runs inside
+      // it and gets only the time left (gate parity run: a review with its own full budget ran
+      // the answer past its deadline and discarded valid drafts).
+      const deadline = performance.now() + attemptOptions.timeoutMs;
       // Repairs keep the evidence of the first attempt (AP4).
       const answerEvidence = preparedEvidence;
       const freeAnswer = require('./workbench-free-answer');
@@ -1939,7 +1943,7 @@ async function generateAnswerResult({
             const reviewed = await require('./workbench-disclosure-review').reviewDisclosure(
               candidate,
               situation,
-              { tenantId, logger, evidence }
+              { tenantId, logger, evidence, deadline }
             );
             require('./workbench-communication').validateCommunication(
               reviewed,
@@ -2163,6 +2167,7 @@ async function generateAnswerResult({
           tenantId,
           logger,
           evidence,
+          deadline,
         });
       } catch (error) {
         error.outputLength = typeof raw === 'string' ? raw.length : (metadata.outputLength ?? null);

@@ -3134,3 +3134,155 @@ test('without a case recipient an analysis turn is not reviewed', async () => {
   });
   expect(llm.generateStructured).not.toHaveBeenCalled();
 });
+
+// Gate parity run: the disclosure review ran with its own full budget inside the answer's and
+// ran the answer past its deadline, which discarded valid drafts. It gets only the time left;
+// when that does not suffice, only the paragraphs with a literal hit change.
+describe('the disclosure review within the answer budget', () => {
+  const caseState = require('../src/case-state');
+  const safeReview = (count) => ({
+    paragraphs: Array.from({ length: count }, (_value, index) => ({
+      index,
+      safe: true,
+      replacement: '',
+      reason: '',
+      audience: 'external',
+    })),
+  });
+  const situation = () =>
+    caseState.withCaseDisclosure(
+      fixture.situation('', { outputKind: 'correspondence' }),
+      caseState.keepDisclosure(
+        caseState.keepDisclosure(
+          caseState.createCaseState(),
+          { participants: [] },
+          {
+            names: ['Lieferant C GmbH'],
+            periods: [{ name: 'Lieferant C GmbH', from: '2026-01-01', to: '2026-09-30' }],
+          }
+        ),
+        { disclosure: { external: true, recipient: 'Lieferant A' } }
+      )
+    );
+  const letter = () => ({
+    draft: [
+      fixture.claim('Guten Tag Lieferant A,'),
+      fixture.claim(
+        'Ihre Abmeldung konnte nicht bestätigt werden. Bisher war Lieferant C GmbH zugeordnet.'
+      ),
+      fixture.claim('Mit freundlichen Grüßen'),
+    ],
+  });
+
+  test('the review gets the time left in the answer budget, with minimal thinking', async () => {
+    const parsed = letter();
+    llm.generateStructured.mockResolvedValueOnce(safeReview(3)).mockResolvedValueOnce({
+      paragraphs: [
+        { index: 1, text: 'Ihre Abmeldung konnte nicht bestätigt werden.', drop: false },
+      ],
+    });
+    await reviewDisclosure(parsed, situation(), {
+      tenantId: fixture.tenantId,
+      deadline: performance.now() + 9000,
+    });
+    const options = llm.generateStructured.mock.calls[0][2];
+    expect(options.timeoutMs).toBeLessThanOrEqual(7500);
+    expect(options.timeoutMs).toBeGreaterThan(4000);
+    expect(options.thinking).toBe('minimal');
+    expect(llm.generateStructured.mock.calls[1][2].timeoutMs).toBeLessThanOrEqual(7500);
+  });
+
+  test('with too little time left the literal boundary keeps the letter and drops only the hit sentence', async () => {
+    const parsed = letter();
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), {
+      tenantId: fixture.tenantId,
+      logger,
+      deadline: performance.now() + 2000,
+    });
+    expect(llm.generateStructured).not.toHaveBeenCalled();
+    expect(parsed.draft.map((claim) => claim.text)).toEqual([
+      'Guten Tag Lieferant A,',
+      'Ihre Abmeldung konnte nicht bestätigt werden.',
+      'Mit freundlichen Grüßen',
+    ]);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Workbench disclosure review timeout',
+      expect.objectContaining({ hits: 1 })
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({ reviewTimeout: 1 })
+    );
+  });
+
+  test('a review that does not come back in time leaves the draft to the literal boundary', async () => {
+    const parsed = letter();
+    parsed.draft[1].text = 'Bisher war Lieferant C GmbH zugeordnet, ab dem 1. Januar 2026.';
+    llm.generateStructured.mockImplementationOnce(() => new Promise(() => {}));
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    const started = performance.now();
+    await reviewDisclosure(parsed, situation(), {
+      tenantId: fixture.tenantId,
+      logger,
+      deadline: performance.now() + 5600,
+    });
+    expect(performance.now() - started).toBeLessThan(5600);
+    // The paragraph's only sentence named the other party: it goes, the letter frame stays.
+    expect(parsed.draft.map((claim) => claim.text)).toEqual([
+      'Guten Tag Lieferant A,',
+      'Mit freundlichen Grüßen',
+    ]);
+    expect(parsed.draft.join(' ')).not.toMatch(/in Klärung mit beteiligten Stellen/u);
+  }, 10000);
+
+  test('only an instruction sentence with a literal hit is reviewed, the period end included', async () => {
+    const parsed = {
+      draft: [fixture.claim('Guten Tag Lieferant A,')],
+      interpretation: [
+        fixture.claim('Prüfe den Vorgang im Abrechnungssystem.'),
+        fixture.claim('Teile ihr mit, dass der bisherige Vertrag am 30. September 2026 endete.'),
+      ],
+    };
+    llm.generateStructured.mockResolvedValueOnce(safeReview(2));
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId, logger });
+    const asked = JSON.parse(llm.generateStructured.mock.calls[0][1]).paragraphs;
+    expect(asked.map((paragraph) => [paragraph.role, paragraph.text])).toEqual([
+      ['draft', 'Guten Tag Lieferant A,'],
+      ['instruction', 'Teile ihr mit, dass der bisherige Vertrag am 30. September 2026 endete.'],
+    ]);
+    expect(parsed.interpretation).toHaveLength(2);
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench disclosure review',
+      expect.objectContaining({ instructions: 1, reviewTimeout: 0 })
+    );
+  });
+
+  test('a replacement far longer than its paragraph does not stand', async () => {
+    const parsed = letter();
+    const long = safeReview(3);
+    long.paragraphs[1] = {
+      index: 1,
+      safe: false,
+      replacement: 'Ihre Abmeldung konnte nicht bestätigt werden. '.repeat(40),
+      reason: 'Drittstelle',
+      audience: 'external',
+    };
+    const short = safeReview(3);
+    short.paragraphs[1] = {
+      index: 1,
+      safe: false,
+      replacement: 'Ihre Abmeldung konnte nicht bestätigt werden.',
+      reason: 'Drittstelle',
+      audience: 'external',
+    };
+    llm.generateStructured.mockResolvedValueOnce(long).mockResolvedValueOnce(short);
+    await reviewDisclosure(parsed, situation(), { tenantId: fixture.tenantId });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(llm.generateStructured.mock.calls[0][1]).instruction).toMatch(
+      /höchstens so lang wie sein Absatz/u
+    );
+    expect(parsed.draft[1].text).toBe('Ihre Abmeldung konnte nicht bestätigt werden.');
+  });
+});
