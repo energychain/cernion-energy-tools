@@ -2708,8 +2708,10 @@ async function runContentTurn(
           }),
     ]
       .concat(assignment?.question || '')
+      // Notes about a case (review day, value of clarification) need a case: a turn without one
+      // shows none (gate G1 T1: a review day proposed under a greeting that opened no case).
       .concat(
-        caseNotes
+        caseNotes && presentationCaseId
           ? require('./workbench-chat-presentation').caseNotesBlock([
               ...caseNotes,
               caseNotice
@@ -2724,7 +2726,11 @@ async function runContentTurn(
             ])
           : ''
       )
-      .concat(laterNotes ? require('./workbench-chat-presentation').caseNotesBlock(laterNotes) : '')
+      .concat(
+        laterNotes && presentationCaseId
+          ? require('./workbench-chat-presentation').caseNotesBlock(laterNotes)
+          : ''
+      )
       .filter(Boolean)
       .join('\n\n')
   );

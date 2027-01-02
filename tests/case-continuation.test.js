@@ -81,6 +81,58 @@ describe('Case continuation #764 with persisted router and workbench', () => {
     expect(content.cetCaseId).toBeTruthy();
   });
 
+  // Gate G1 T1 after #447: the understanding listed the person in the chat as a participant of a
+  // mere announcement, and the announcement opened a case.
+  test('a participant alone opens no case when the message names no subject', async () => {
+    const situation = await llm.generateStructured();
+    llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
+      options?.phase === 'case_assignment'
+        ? { newCase: false, subject: false, basis: '' }
+        : { ...situation, identifiers: [], participants: ['Nutzer'], concern: 'Einen Fall.' }
+    );
+    const greeting = await chat(
+      'announce-participant',
+      'Ich möchte einen Fall bearbeiten. Bereit?'
+    );
+    expect(greeting.cetCaseId).toBeFalsy();
+  });
+
+  // Gate G1 T1 on #457: the announcement opened no case, but a review day proposed in that turn
+  // still followed the answer as "Zum Fall:" notes. Notes about a case need a case.
+  test('a turn without a case shows no case notes', async () => {
+    const situation = await llm.generateStructured();
+    llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
+      options?.phase === 'case_assignment'
+        ? { newCase: false, subject: false, basis: '' }
+        : { ...situation, identifiers: [], concern: 'Einen Fall bearbeiten.' }
+    );
+    const caseStateStub = require('../src/workbench-case-state');
+    const original = caseStateStub.reviewTurnReply;
+    caseStateStub.reviewTurnReply = async (reply, state, options = {}) => {
+      options.deferred?.push('Wiedervorlage vorgeschlagen: 05.01.2027 für „Angaben erfragen“.');
+      return reply;
+    };
+    try {
+      const greeting = await chat('announce-notes', 'Ich möchte mit Dir einen Fall bearbeiten.');
+      expect(greeting.cetCaseId).toBeFalsy();
+      expect(greeting.responseText).not.toContain('Zum Fall:');
+      expect(greeting.responseText).not.toContain('Wiedervorlage');
+    } finally {
+      caseStateStub.reviewTurnReply = original;
+    }
+  });
+
+  test('a participant with a named subject still opens a case', async () => {
+    const situation = await llm.generateStructured();
+    llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
+      options?.phase === 'case_assignment'
+        ? { newCase: false, subject: true, basis: 'Beschwerde des Lieferanten' }
+        : { ...situation, identifiers: [], participants: ['Lieferant'] }
+    );
+    const opened = await chat('participant-subject', 'Es geht um die Beschwerde des Lieferanten.');
+    expect(opened.cetCaseId).toBeTruthy();
+  });
+
   test('an explicit request for a new case without content still gets one', async () => {
     const situation = await llm.generateStructured();
     llm.generateStructured.mockImplementation(async (schema, prompt, options) =>
@@ -1017,7 +1069,15 @@ describe('case content of a turn', () => {
       caseReference: '',
     };
     expect(caseContent(none, {})).toBe(false);
-    expect(caseContent({ ...none, participants: ['Lieferant'] }, {})).toBe(true);
+    // Participants alone are left to the semantic subject check: the person in the chat is
+    // listed among them as well.
+    expect(caseContent({ ...none, participants: ['Nutzer'] }, {})).toBe(false);
+    expect(
+      caseContent(
+        { ...none, participants: ['Lieferant'], identifiers: [{ kind: 'MaLo', value: 'x' }] },
+        {}
+      )
+    ).toBe(true);
     expect(caseContent({ ...none, identifiers: [{ kind: 'MaLo', value: 'x' }] }, {})).toBe(true);
     expect(caseContent({ ...none, risks: ['Frist läuft ab'] }, {})).toBe(true);
     expect(caseContent({ ...none, caseReference: 'F-1' }, {})).toBe(true);

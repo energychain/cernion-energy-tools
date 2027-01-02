@@ -103,6 +103,16 @@
   Offenlegungsprüfung wie jede Antwort; schlägt die Prüfung fehl, kommt die Ausweichantwort.
 - Das Protokoll einer verworfenen Antwort nennt den Ausweichgrund und die Schemafehler; die
   Offenlegungsprüfung protokolliert nur Zahlen (Absätze, nach außen, ersetzt).
+## Unreleased — Eine genannte beteiligte Person allein legt keinen Fall an
+
+- Das Verständnis führt die Person im Chat manchmal selbst unter den Beteiligten. Dann legte eine
+  bloße Ankündigung („Ich würde gern einen Fall bearbeiten. Bist du bereit?“) trotz der Regel
+  „Kein Fall ohne Fallinhalt“ einen Fall mit Wiedervorlage an. Beteiligte allein zählen jetzt
+  nicht als Fallinhalt: Ein solcher Turn geht an die Prüfung nach Bedeutung, ob die Nachricht
+  einen bestimmten Gegenstand nennt. Nennt sie einen, wird der Fall wie bisher angelegt.
+- Hinweise zu einem Fall („Zum Fall:“, etwa eine vorgeschlagene Wiedervorlage) erscheinen nur in
+  einem Turn, der einen Fall hat. Eine Begrüßung ohne Fall bekam sonst eine Wiedervorlage
+  darunter.
 
 ## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
 

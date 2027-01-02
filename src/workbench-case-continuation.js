@@ -109,16 +109,18 @@ async function explicitNewCase(p, message, client = require('./llm-client')) {
   }
 }
 
-// Whether the turn carries anything a case is about: a reference, a file, a named participant, a
-// deadline, a described risk or sequence, a value, a link to another case, or an ordered output.
-// Structured fields of the understanding only, no wording (gate G1: a greeting that announced a
-// case opened one, with follow-up date and routing, in some runs and not in others).
+// Whether the turn carries anything a case is about: a reference, a file, a deadline, a described
+// risk or sequence, a value, a link to another case, or an ordered output. Structured fields of
+// the understanding only, no wording (gate G1: a greeting that announced a case opened one, with
+// follow-up date and routing, in some runs and not in others). Participants alone are no case
+// content: the understanding lists the person in the chat among them as well (gate G1 T1 after
+// #447: "participants": ["Nutzer"] for a mere announcement opened a case in 2 of 4 runs); such a
+// turn is left to the semantic check of its subject.
 function caseContent(situation = {}, envelope = {}) {
   const some = (value) => Array.isArray(value) && value.length > 0;
   return (
     [
       situation.identifiers,
-      situation.participants,
       situation.deadlines,
       situation.risks,
       situation.timeline,
