@@ -81,6 +81,49 @@ function neutralFallback(role, text, recipient) {
   return 'Der Sachstand ist in Klärung mit beteiligten Stellen.';
 }
 
+// The literal disclosure boundary over the review's result: an outward paragraph that still names
+// a restricted term gets the fixed neutral text; the independent review never overrides it.
+function applyBoundary(result, { records, claims, restricted, recipient, outward }) {
+  const conditions = records
+    .map((record, index) => (record.role === 'condition' ? index : -1))
+    .filter((index) => index >= 0);
+  // A variant keeps a condition of its own: a shared one would merge two variants.
+  const conditionFallback = (index) =>
+    `das Prüfergebnis ${String.fromCodePoint(65 + conditions.indexOf(index))} vorliegt`;
+  const names = (text) =>
+    restricted.some(
+      (term) => term.trim() && text.toLocaleLowerCase().includes(term.toLocaleLowerCase())
+    );
+  const fallbacks = new Set();
+  for (const item of result.paragraphs) {
+    if (records[item.index].declaredAudience === 'external') item.audience = 'external';
+    const text = item.safe ? claims[item.index].text : item.replacement;
+    if (!outward(item) || !names(text)) continue;
+    item.safe = false;
+    item.fallback = true;
+    const role = records[item.index].role;
+    item.replacement =
+      role === 'condition'
+        ? conditionFallback(item.index)
+        : neutralFallback(role, claims[item.index].text, recipient);
+    // The neutral fallback stands once: repeated, it would turn a letter into a loop of the same
+    // sentence and greeting (conversation pack CROSS-004).
+    if (role === 'condition') continue;
+    if ([...fallbacks].some((earlier) => earlier.includes(item.replacement))) item.omit = true;
+    fallbacks.add(item.replacement);
+  }
+  // Two reviewed conditions that read the same would merge their variants into one.
+  const seen = new Set();
+  for (const index of conditions) {
+    const item = result.paragraphs.find((entry) => entry.index === index);
+    if (seen.has(item.safe ? claims[index].text : item.replacement)) {
+      item.safe = false;
+      item.replacement = conditionFallback(index);
+    }
+    seen.add(item.safe ? claims[index].text : item.replacement);
+  }
+}
+
 async function reviewDisclosure(parsed, situation, options) {
   const { ownParticipant, sameAddressee } = require('./case-state');
   const request = situation.requestedOutput;
@@ -254,53 +297,7 @@ async function reviewDisclosure(parsed, situation, options) {
         )
       )
         throw schemaError([], 'disclosure_incomplete');
-      const conditions = records
-        .map((record, index) => (record.role === 'condition' ? index : -1))
-        .filter((index) => index >= 0);
-      const conditionFallback = (index) =>
-        `das Prüfergebnis ${String.fromCodePoint(65 + conditions.indexOf(index))} vorliegt`;
-      const fallbacks = new Set();
-      for (const item of result.paragraphs) {
-        if (records[item.index].declaredAudience === 'external') item.audience = 'external';
-        const text = item.safe ? claims[item.index].text : item.replacement;
-        if (
-          outward(item) &&
-          restricted.some(
-            (term) => term.trim() && text.toLocaleLowerCase().includes(term.toLocaleLowerCase())
-          )
-        ) {
-          // The independent review never overrides the literal disclosure boundary.
-          item.safe = false;
-          if (records[item.index].role === 'condition') {
-            // A variant keeps a condition of its own: a shared one would merge two variants.
-            item.replacement = conditionFallback(item.index);
-            item.fallback = true;
-            continue;
-          }
-          item.replacement = neutralFallback(
-            records[item.index].role,
-            claims[item.index].text,
-            recipient
-          );
-          // The neutral fallback stands once: repeated, it would turn a letter into a loop of the
-          // same sentence and greeting (conversation pack CROSS-004).
-          if ([...fallbacks].some((earlier) => earlier.includes(item.replacement)))
-            item.omit = true;
-          fallbacks.add(item.replacement);
-          item.fallback = true;
-        }
-      }
-      // Two reviewed conditions that read the same would merge their variants into one.
-      const seen = new Set();
-      for (const index of conditions) {
-        const item = result.paragraphs.find((entry) => entry.index === index);
-        const text = item.safe ? claims[index].text : item.replacement;
-        if (seen.has(text)) {
-          item.safe = false;
-          item.replacement = conditionFallback(index);
-        }
-        seen.add(item.safe ? claims[index].text : item.replacement);
-      }
+      applyBoundary(result, { records, claims, restricted, recipient, outward });
       return result;
     },
   });

@@ -315,7 +315,7 @@ class WorkbenchStore {
       if (e.status !== 404) throw e;
     }
     const doc = {
-      ...(existing || {}),
+      ...existing,
       _id,
       type: 'workbench_own_organisation',
       tenantId,
