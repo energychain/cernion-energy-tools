@@ -130,7 +130,7 @@
     "prom-client": "^15.1.3",
     "swagger-ui-dist": "^5.36.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "yaml": "^2.9.0",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
