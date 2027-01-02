@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased — Antworten folgen der Richtung eines Belegs; Briefe geben Aufgezeichnetes wieder
+
+- Zeigt ein Bildschirm eine Übertragung, die ein Gegenüber an uns geschickt hat, und behandelt die
+  Antwort diese Übertragung oder ihre Quittung als unsere Antwort oder empfiehlt, sie dem Gegenüber
+  als Nachweis zu schicken, erkennt die Prüfung der Bildschirmantwort das nach Bedeutung
+  (`direction_conflict`). Die Antwort wird nachgebessert; ohne brauchbare Nachbesserung sagt die
+  Einordnung, dass der Beleg nur den Eingang der Nachricht des Gegenübers zeigt, und der nächste
+  Schritt prüft die Gegenrichtung.
+- Die Absätze eines Briefs werden vor den Prüfungen in einem Aufruf nach Bedeutung gelesen: ob ein
+  Absatz etwas als geschehen darstellt, wer es getan hat (wir, das Gegenüber, eine technische
+  Verarbeitung) und woher er es hat (eine zitierte Unterlage dieses Gesprächs, die eigene
+  Beobachtung der Person oder nur eine frühere Behauptung). Eine Handlung, die eine zitierte
+  Unterlage oder ein Bildschirm dieses Gesprächs aufzeichnet, darf der Brief wiedergeben, auch eine
+  Quittung des Gegenübers. Eine Handlung der eigenen Seite, die nur eine frühere, von der Person
+  eingefügte Nachricht behauptet (etwa „wurde fristgerecht bestätigt“), gilt nicht mehr als Bericht
+  der Person und bleibt ohne Beleg verboten, auch wenn der Absatz sie nicht als erledigt markiert.
+  Eine Nachricht des Gegenübers oder ihre Quittung als unsere Antwort dargestellt ist die neue
+  Regel `reversed_direction`. Schlägt der Aufruf fehl, gilt die strenge Regel wie bisher.
+- Gibt die Prüfung einen Brief nicht frei, sagt die Antwort in einem Satz, was fehlt: die offene
+  Frage des Falls, sonst den Beleg zu der Prüfung, die die meisten Absätze entfernt hat. Keine
+  Fundstellenliste und keine allgemeinen Hinweise mehr.
+
 ## Unreleased — Beteiligte aus Falldokumenten werden aus ihrer Struktur gelesen
 
 - Nannte das Verständnis eine Stelle aus einem Falldokument nicht, etwa einen Lieferanten, der nur

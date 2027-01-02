@@ -305,7 +305,11 @@ describe('Workbench understands, answers with evidence, and keeps the case in th
     });
     expect(state.knownContext.situation.deadlines[0].basis).toBe('Frist überschritten');
     expect(state.initialRequest).toBe(`${result.situation.concern}\n${result.situation.situation}`);
-    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+    // One understanding call; the letter's restatement reading (G2 T4) is a call of its own.
+    const { SCHEMA: RESTATEMENT } = require('../src/workbench-restatement');
+    expect(
+      llm.generateStructured.mock.calls.filter(([schema]) => schema !== RESTATEMENT)
+    ).toHaveLength(1);
     expect(JSON.stringify(llm.generateStructured.mock.calls[0][0])).not.toContain(
       'additionalProperties'
     );

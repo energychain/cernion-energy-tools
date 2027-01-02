@@ -181,6 +181,22 @@ const SOFT_CONTRACT = new Set([
   'artifact_step_contract',
 ]);
 
+/** Whether an ordered part goes outside, and whether it is a letter (salutation and closing). */
+function letterPart(expected = {}, request = {}) {
+  const external =
+    expected.audience === 'external' || (!expected.audience && request.kind === 'correspondence');
+  return { external, letter: expected.letter === true || (expected.letter !== false && external) };
+}
+
+/** The paragraphs of the ordered letter parts (after materializeTables), in part order. */
+function letterClaims(parsed, request = {}) {
+  return (parsed?.artifact || []).flatMap((part, index) =>
+    letterPart(request.parts?.[index], request).letter && Array.isArray(part?.content)
+      ? part.content
+      : []
+  );
+}
+
 function validateArtifact(parsed, request, options) {
   const { schemaError } = require('./workbench-llm-repair');
   const fail = (reason, detail = '') => {
@@ -207,9 +223,7 @@ function validateArtifact(parsed, request, options) {
       expected = request.parts[i];
     if (sameHeading(part.title, expected.title)) part.title = expected.title;
     else fail('artifact_title_mismatch');
-    const external =
-      expected.audience === 'external' || (!expected.audience && request.kind === 'correspondence');
-    const letter = expected.letter === true || (expected.letter !== false && external);
+    const { external, letter } = letterPart(expected, request);
     const originalCount = part.content.length;
     // An ordered non-letter part reproduces the material by purpose, like any requested output
     // (filterAnswer's requestedOutput); the copy check removed quoted findings and with them the
@@ -416,6 +430,8 @@ module.exports = {
   instruction,
   headingKey,
   validateArtifact,
+  letterPart,
+  letterClaims,
   renderArtifact,
   materializeTables,
   escapeTableCell,

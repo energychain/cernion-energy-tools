@@ -1549,6 +1549,39 @@ function fallbackGuidance(cause, situation, hasFindings) {
   return '';
 }
 
+// What a letter the checks did not release is missing, by the check that removed most of its
+// paragraphs (rule names only, never claim text).
+const LETTER_MISSING = {
+  completed_action: 'den Beleg für einen Schritt, den es als erledigt nennen müsste',
+  reversed_direction:
+    'den Beleg für unsere eigene Antwort; vorliegend ist nur der Eingang der Nachricht des Gegenübers',
+  unresolved_code: 'die Bedeutung eines Codes, auf den es sich stützen müsste',
+  binding_draft: 'die Freigabe für eine verbindliche Erklärung, die es enthalten müsste',
+};
+const LETTER_RULES = new Set([
+  'artifact_filtered',
+  'draft_missing',
+  'external_artifact_incomplete',
+]);
+
+// A letter the checks did not release (gate G2 T4): one sentence on what is missing, no list of
+// excerpts and no general guidance. The open question of the case, when there is one, is what
+// is missing; otherwise the check that removed most letter paragraphs names it.
+function letterFallback(situation, rules = {}) {
+  const open = (situation?.missingInformation || [])
+    .filter((item) => item && item.answered !== true && String(item.question || '').trim())
+    .map((item) => safeSituationText(item.question, 300))[0];
+  if (open)
+    return `Das Schreiben gebe ich noch nicht heraus; dafür brauche ich noch die Antwort auf: ${open}`;
+  const [top] = Object.entries(rules)
+    .map(([key, count]) => [String(key).split(':').pop(), count])
+    .filter(([rule]) => Object.hasOwn(LETTER_MISSING, rule))
+    .sort((left, right) => right[1] - left[1]);
+  return `Das Schreiben gebe ich noch nicht heraus; dafür brauche ich noch ${
+    top ? LETTER_MISSING[top[0]] : 'Belege für Aussagen, die es als Tatsache nennen müsste'
+  }.`;
+}
+
 function fallbackAnswer(
   situation,
   evidence = [],
@@ -1556,8 +1589,20 @@ function fallbackAnswer(
   draftRequested = false,
   modelFailed = false,
   message = '',
-  { reason = '', attempts = 0 } = {}
+  { reason = '', attempts = 0, rules = {} } = {}
 ) {
+  const cause = fallbackCause({ reason, modelFailed, attempts });
+  if (
+    draftRequested &&
+    cause === 'checks' &&
+    (reason === 'artifact_filtered' ||
+      (LETTER_RULES.has(reason) &&
+        Object.keys(rules || {}).some((key) => key.startsWith('draft:'))))
+  )
+    return [
+      letterFallback(situation, rules),
+      ...questions.map((item) => safeSituationText(item.question, 1200)).filter(Boolean),
+    ].join('\n\n');
   // Working evidence meant only for the answer model (micro-agent findings, loop and core
   // material) never reaches the person unprocessed; the fallback lists citable sources only.
   const citable = evidence.filter((hit) => !hit?.metadata?.answerOnly);
@@ -1587,7 +1632,6 @@ function fallbackAnswer(
               )
           )
       : '';
-  const cause = fallbackCause({ reason, modelFailed, attempts });
   return [
     fallbackOpening(cause, attempts),
     draftRequested ? 'Der Entwurf ist gerade nicht sauber zustande gekommen.' : '',
@@ -1911,6 +1955,12 @@ async function generateAnswerResult({
           run.writtenFreely = true;
           delete parsed.questions;
         } else if (!validateAnswer(parsed)) throw schemaError(validateAnswer.errors);
+        const restatementOptions = {
+          message,
+          userFacts: situation.personFacts || [],
+          tenantId,
+          logger,
+        };
         if (situation.requestedOutput?.requested) {
           const artifacts = require('./workbench-artifact');
           const artifactOptions = {
@@ -1927,6 +1977,11 @@ async function generateAnswerResult({
           // Checks and disclosure review of an artifact, strict or (salvage) lenient.
           const accept = async (candidate, lenient) => {
             artifacts.materializeTables(candidate, situation.requestedOutput, { lenient });
+            // Who did what in the letter parts, read by meaning before the checks (G2 T4).
+            await require('./workbench-restatement').judgeRestatements(
+              artifacts.letterClaims(candidate, situation.requestedOutput),
+              { ...restatementOptions, evidence }
+            );
             require('./workbench-communication').validateCommunication(
               candidate,
               situation,
@@ -2046,6 +2101,11 @@ async function generateAnswerResult({
           requireCompleteDraft:
             draftRequested && situation.conversationShape === 'task' && !isDraftRequest(message),
         };
+        // Who did what in the letter, read by meaning before the checks (G2 T4).
+        await require('./workbench-restatement').judgeRestatements(parsed.draft, {
+          ...restatementOptions,
+          evidence,
+        });
         filterAnswer(parsed, filterOptions);
         require('./workbench-communication').validateCommunication(parsed, situation, evidence);
         if (
@@ -2990,7 +3050,11 @@ async function answer({
     decisive: decisive && !run.writtenFreely,
     result,
     modelFailed,
-    failure: { reason: answerStatus === 'fallback' ? fallback : '', attempts: run.attempts },
+    failure: {
+      reason: answerStatus === 'fallback' ? fallback : '',
+      attempts: run.attempts,
+      rules: answerStatus === 'fallback' ? filterRuleCounts(filterCounts) : {},
+    },
   });
   if (draftWithheld && answerStatus !== 'fallback')
     lines.push('Einen Entwurf erstelle ich, sobald die offenen Angaben vorliegen.');

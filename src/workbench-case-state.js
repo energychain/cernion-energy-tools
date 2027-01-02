@@ -277,6 +277,10 @@ async function reviewTurnReply(
     knowledge = false,
     deferred = null,
     situation = null,
+    // Applied again to a text the review or the authority gate revised: a revision that restores
+    // an open task of the case must still pass the turn's own check (gate G2 T3: the review put
+    // back the step of sending the counterpart its own acknowledged message as proof).
+    recheck = null,
   } = {}
 ) {
   // A fallback is no answer to correct: a revision would turn it into an invented one (TWL).
@@ -333,7 +337,14 @@ async function reviewTurnReply(
         unbacked: gate.unbacked.map((row) => row.subject),
         revised: gate.revised,
       });
-    const revised = keptDisclosure(reply.responseText, gate.reply, situation, evidence, logger);
+    const rechecked =
+      recheck && (review.revised || gate.revised) && gate.reply !== reply.responseText
+        ? await recheck(gate.reply).catch((error) => {
+            logger?.warn?.(`Workbench answer recheck failed: ${error.message}`);
+            return gate.reply;
+          })
+        : gate.reply;
+    const revised = keptDisclosure(reply.responseText, rechecked, situation, evidence, logger);
     // The station's artefact and the value of clarification follow as their own sections; a
     // document draft stays as it is.
     // A file the turn does not know never stands as a source, whatever the review left.

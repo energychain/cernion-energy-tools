@@ -2464,7 +2464,26 @@ async function runContentTurn(
         service.logger.info('Micro-agent provenance check', { unsourced: unsourced.length });
     }
     const reviewStarted = performance.now();
+    // The answer to a shown screen is checked again when the case review revised it (gate G2 T3:
+    // the review restored an open task that read the shown direction backwards).
+    let screenRecheck = null;
+    const recheck =
+      shownScreen && !documentResult && reply?.metadata?.screenForm
+        ? async (text) => {
+            const checked = await require('./workbench-screen-check').checkScreenAnswer(
+              { ...reply, responseText: text },
+              {
+                tenantId: p.tenantId,
+                logger: service.logger,
+                sources: (envelope.documents || []).map((doc) => String(doc?.text || '')),
+              }
+            );
+            screenRecheck = checked.metadata?.screenForm || null;
+            return checked.responseText;
+          }
+        : null;
     reply = await workbenchCaseState.reviewTurnReply(reply, caseState, {
+      recheck,
       // The turn's disclosure terms: a revision never names what the review kept out.
       situation: answerSituation,
       deferred: caseNotes || laterNotes,
@@ -2503,6 +2522,23 @@ async function runContentTurn(
       knowledge: require('./case-state').knowledgeTurn(situation) || Boolean(shownScreen),
     });
     phaseTimes.reviewMs = Math.round(performance.now() - reviewStarted);
+    if (screenRecheck?.deviations?.length && reply?.metadata?.screenForm) {
+      const first = reply.metadata.screenForm;
+      reply = {
+        ...reply,
+        metadata: {
+          ...reply.metadata,
+          screenForm: {
+            deviations: [
+              ...first.deviations,
+              ...screenRecheck.deviations.map((code) => `after_review:${code}`),
+            ],
+            action: screenRecheck.action,
+            remaining: screenRecheck.remaining,
+          },
+        },
+      };
+    }
     // Mitdenken 1.4: the delivery record of an outlined artifact, before notes are appended.
     require('./workbench-partial-delivery').recordDelivery(
       caseState,
