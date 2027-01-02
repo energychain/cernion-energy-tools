@@ -200,6 +200,25 @@ describe('case finding (letter substance)', () => {
     ).toBeNull();
   });
 
+  test('an over-long field is cut to its bound; a missing finding logs why', async () => {
+    const long = jest.fn().mockResolvedValue({ ...result, answerLead: 'x'.repeat(900) });
+    const out = await finding.caseFinding(
+      { message: 'Was folgt daraus?', situation, evidence: files, caseView },
+      { generate: long }
+    );
+    expect(out.answerLead).toHaveLength(700);
+    const logger = { info: jest.fn() };
+    const none = jest.fn().mockResolvedValue({ ...result, applies: false });
+    await finding.caseFinding(
+      { message: 'Was folgt daraus?', situation, evidence: files, caseView, logger },
+      { generate: none }
+    );
+    expect(logger.info).toHaveBeenCalledWith(
+      'Workbench case finding skipped',
+      expect.objectContaining({ reason: 'not_applicable' })
+    );
+  });
+
   const draft = [{ text: 'Wir bestätigen Ihre Abmeldung.', condition: '' }];
   const caseFinding = { finding: result.finding, open: '', lateReply: true };
 

@@ -181,7 +181,22 @@ async function caseFinding(
       ),
       safe.reidentMap
     );
-    if (!validFinding(out) || !out.applies || !out.finding.trim()) return null;
+    // An over-long field is cut to its bound rather than losing the finding (gate G3 T4 took no
+    // finding in some runs); why a finding did not come is logged as a label.
+    const valid = validFinding(
+      out && typeof out === 'object'
+        ? require('./workbench-understanding').clampToSchema(out, FINDING_SCHEMA)
+        : out
+    );
+    if (!valid || !out.applies || !out.finding.trim()) {
+      logger?.info?.('Workbench case finding skipped', {
+        reason: valid ? 'not_applicable' : 'invalid_output',
+        shape: situation?.conversationShape || '',
+        scope: situation?.contextScope || '',
+        nextStepOnly: Boolean(nextStepOnly),
+      });
+      return null;
+    }
     const letter = draftRequested ? out.letter.map((part) => part.trim()).filter(Boolean) : [];
     logger?.info?.('Workbench case finding', {
       files: files.length,

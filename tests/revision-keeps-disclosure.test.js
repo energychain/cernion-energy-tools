@@ -102,4 +102,47 @@ describe('a revision after the answer keeps the disclosure review', () => {
       spy.mockRestore();
     }
   });
+
+  // Connect replay of #460 (G1 T7): the review rewrote the finding's lead as "noch genauer zu
+  // bewerten". The sentences the finding wrote stand; a revision dropping one is kept out.
+  test('a revision that drops a sentence of the case finding is kept out', async () => {
+    const { CASE_FINDING } = require('../src/workbench-case-finding');
+    const { state, situation } = replyTurn();
+    const lead = 'Die Ablehnung war richtig: Lieferant A ist laut Vertragsliste nicht zugeordnet.';
+    const answer = `${lead}\n\nAls Nächstes antwortest du Lieferant A.`;
+    const reply = { responseText: answer, [CASE_FINDING]: { answerLead: lead, letter: [] } };
+    const llm = require('../src/llm-client');
+    const spy = jest.spyOn(llm, 'generateStructured').mockImplementation(async (_schema, prompt) =>
+      'reply' in JSON.parse(prompt)
+        ? {
+            issues: [
+              {
+                kind: 'overstated_evidence',
+                excerpt: lead,
+                fix: 'abschwächen',
+                replacement: 'Ob die Ablehnung richtig war, ist noch genauer zu bewerten.',
+              },
+            ],
+            revisedReply: '',
+            unbacked: [],
+          }
+        : { issues: [], revisedReply: '', unbacked: [], sections: [] }
+    );
+    const logger = { info: jest.fn(), warn: jest.fn() };
+    try {
+      const result = await reviewTurnReply(reply, state, {
+        tenantId: 't1',
+        logger,
+        evidence: [caseDocument],
+        situation,
+      });
+      expect(result.responseText).toContain(lead);
+      expect(result.responseText).not.toContain('genauer zu bewerten');
+      expect(logger.info).toHaveBeenCalledWith('Workbench answer revision kept out', {
+        finding: 1,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

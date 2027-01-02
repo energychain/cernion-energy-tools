@@ -259,6 +259,20 @@ function keptDisclosure(answer, revised, situation, evidence, logger) {
   return answer;
 }
 
+// The sentences the finding of the case files wrote (the lead of the answer, the paragraphs of the
+// letter) stand as written: a revision that drops one of them undid the finding (gate G1 T7: the
+// review rewrote the lead as "noch genauer zu bewerten"), so the answer stands unrevised.
+function keptFinding(answer, revised, finding, logger) {
+  if (!finding || revised === answer) return revised;
+  const own = [finding.answerLead, ...(Array.isArray(finding.letter) ? finding.letter : [])]
+    .map((text) => String(text || '').trim())
+    .filter((text) => text && answer.includes(text));
+  const dropped = own.filter((text) => !revised.includes(text)).length;
+  if (!dropped) return revised;
+  logger?.info?.('Workbench answer revision kept out', { finding: dropped });
+  return answer;
+}
+
 async function reviewTurnReply(
   reply,
   caseState,
@@ -336,7 +350,12 @@ async function reviewTurnReply(
         unbacked: gate.unbacked.map((row) => row.subject),
         revised: gate.revised,
       });
-    const revised = keptDisclosure(reply.responseText, gate.reply, situation, evidence, logger);
+    const revised = keptFinding(
+      reply.responseText,
+      keptDisclosure(reply.responseText, gate.reply, situation, evidence, logger),
+      reply[require('./workbench-case-finding').CASE_FINDING],
+      logger
+    );
     // The station's artefact and the value of clarification follow as their own sections; a
     // document draft stays as it is.
     // A file the turn does not know never stands as a source, whatever the review left.
