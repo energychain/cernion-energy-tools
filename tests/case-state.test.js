@@ -2435,3 +2435,170 @@ describe('material the person only mentions is not quoted as read (practice test
     expect(String(prompt.instruction)).toContain('mentioned_as_read');
   });
 });
+
+describe('case disclosure parties (gate G1 T6, G3 T4)', () => {
+  const { createCaseState, keepDisclosure, withCaseDisclosure } = require('../src/case-state');
+
+  test('a named external recipient is kept with its restricted parties, never itself restricted', () => {
+    let state = keepDisclosure(createCaseState(), {
+      disclosure: {
+        external: true,
+        recipient: 'Lieferant A',
+        restricted: ['Lieferant B', 'Lieferant A'],
+      },
+    });
+    expect(state.disclosure).toMatchObject({
+      recipient: 'Lieferant A',
+      restricted: ['Lieferant B'],
+    });
+    // A later turn without a reading of the recipient keeps the case's parties and adds new ones.
+    state = keepDisclosure(state, {
+      disclosure: { external: false, recipient: '', restricted: ['System X'] },
+    });
+    expect(state.disclosure.recipient).toBe('Lieferant A');
+    expect(state.disclosure.restricted).toEqual(['Lieferant B', 'System X']);
+    expect(withCaseDisclosure({ outputKind: 'analysis' }, state).caseDisclosure).toEqual({
+      recipient: 'Lieferant A',
+      restricted: ['Lieferant B', 'System X'],
+      named: ['Lieferant B', 'System X'],
+      parties: [],
+      own: { identifiers: [], names: [] },
+      periods: [],
+    });
+  });
+
+  // Gate G3 T4: a third party known only from a case document reached the reply, because no
+  // turn listed it as restricted.
+  test('a party read from a case document before any recipient is restricted in a later reply', () => {
+    let state = keepDisclosure(createCaseState(), {
+      participants: ['Lieferant A', 'Lieferant C', 'Eigene Organisation'],
+    });
+    expect(state.disclosure).toMatchObject({
+      recipient: '',
+      parties: ['Lieferant A', 'Lieferant C', 'Eigene Organisation'],
+    });
+    state = keepDisclosure(state, {
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: [] },
+    });
+    // Without own identifiers only the recipient is exempt.
+    expect(withCaseDisclosure({}, state).caseDisclosure.restricted).toEqual([
+      'Lieferant C',
+      'Eigene Organisation',
+    ]);
+  });
+
+  test("the tenant's own organisation is exempt by its identifier or configured name", () => {
+    const state = keepDisclosure(
+      keepDisclosure(createCaseState(), {
+        participants: ['Lieferant C', 'Eigene Organisation', 'Netzstelle 9900000000003'],
+      }),
+      { disclosure: { external: true, recipient: 'Lieferant A' } }
+    );
+    const own = { identifiers: ['9900000000003'], names: ['Eigene Organisation'] };
+    expect(withCaseDisclosure({}, state, own).caseDisclosure).toMatchObject({
+      restricted: ['Lieferant C'],
+      own: {
+        identifiers: ['9900000000003'],
+        names: ['Eigene Organisation', 'Netzstelle 9900000000003'],
+      },
+    });
+  });
+
+  // Gate G3 T4 without a configured own organisation: the common addressee of the case's
+  // structured messages is the tenant's own; its name without the identifier is own too.
+  test('without configuration the common addressee of the case messages is the own organisation', () => {
+    const { addressedOwn } = require('../src/case-state');
+    let state = keepDisclosure(
+      createCaseState(),
+      {
+        participants: [
+          'Lieferant C (9900000000010)',
+          'Eigene Organisation (9900000000003)',
+          'Eigene Organisation',
+        ],
+      },
+      {
+        addresses: [
+          { from: '9900000000010', to: '9900000000003' },
+          { from: '9900000000027', to: '9900000000003' },
+        ],
+      }
+    );
+    state = keepDisclosure(state, {
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: [] },
+    });
+    expect(state.disclosure.addresses).toHaveLength(2);
+    expect(withCaseDisclosure({}, state).caseDisclosure).toMatchObject({
+      restricted: ['Lieferant C (9900000000010)'],
+      own: {
+        identifiers: ['9900000000003'],
+        names: ['Eigene Organisation (9900000000003)', 'Eigene Organisation'],
+      },
+    });
+    // A configured entry wins over the addressee read from the messages.
+    const configured = { identifiers: ['9900000000010'], names: [] };
+    expect(withCaseDisclosure({}, state, configured).caseDisclosure.restricted).toEqual([
+      'Eigene Organisation (9900000000003)',
+      'Eigene Organisation',
+    ]);
+    // A single message received: its recipient; no common addressee or two: none.
+    expect(addressedOwn([{ from: 'A1', to: 'B1' }])).toEqual(['B1']);
+    expect(
+      addressedOwn([
+        { from: 'A1', to: 'B1' },
+        { from: 'C1', to: 'D1' },
+      ])
+    ).toEqual([]);
+    expect(
+      addressedOwn([
+        { from: 'A1', to: 'B1' },
+        { from: 'B1', to: 'A1' },
+      ])
+    ).toEqual([]);
+    expect(addressedOwn([])).toEqual([]);
+  });
+
+  test("the recipient's own names, its full legal name included, are never restricted", () => {
+    const { sameAddressee } = require('../src/case-state');
+    const state = keepDisclosure(
+      keepDisclosure(createCaseState(), {
+        participants: ['Lieferant A GmbH', 'Lieferant C'],
+      }),
+      {
+        disclosure: {
+          external: true,
+          recipient: 'Lieferant A',
+          restricted: ['Lieferant A GmbH', 'Lieferant C'],
+        },
+      }
+    );
+    expect(withCaseDisclosure({}, state).caseDisclosure.restricted).toEqual(['Lieferant C']);
+    expect(sameAddressee('Lieferant A GmbH', 'Lieferant A')).toBe(true);
+    expect(sameAddressee('lieferant a', 'Lieferant A')).toBe(true);
+    // A short recipient name is contained in no other name.
+    expect(sameAddressee('Nordnetz GmbH', 'Nord')).toBe(false);
+    expect(sameAddressee('Lieferant C', 'Lieferant A')).toBe(false);
+  });
+
+  // A reading that misses a party in a later turn: the parties of earlier turns stay restricted.
+  test('a party read in an earlier turn stays restricted when a later reading misses it', () => {
+    let state = keepDisclosure(createCaseState(), { participants: ['Lieferant C'] });
+    state = keepDisclosure(state, {
+      participants: [],
+      disclosure: { external: true, recipient: 'Lieferant A', restricted: [] },
+    });
+    state = keepDisclosure(state, { participants: ['Lieferant A'] });
+    expect(withCaseDisclosure({ participants: [] }, state).caseDisclosure.restricted).toEqual([
+      'Lieferant C',
+    ]);
+  });
+
+  test('without any recipient the case and the situation stay unchanged', () => {
+    const state = createCaseState();
+    expect(keepDisclosure(state, { disclosure: { external: false, restricted: ['X'] } })).toBe(
+      state
+    );
+    const situation = { outputKind: 'analysis' };
+    expect(withCaseDisclosure(situation, state)).toBe(situation);
+  });
+});
