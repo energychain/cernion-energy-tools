@@ -1683,6 +1683,7 @@ function answerPrompt(
       // The person's applications (systemMap) decide where a missing fact is found.
       ...(value.systemMapRule ? [value.systemMapRule] : []),
       ...(value.screenAnswerRule ? [value.screenAnswerRule] : []),
+      ...(value.caseFindingRule ? [value.caseFindingRule] : []),
     ].join('\n'),
     conversationInstruction: conversationMode
       ? 'Gesprächshilfe: kurze bedingte Antwort für das aktuelle Gegenüber in interpretation, keine Imperativ-Schritte, keine getarnten Rückfragen. nextSteps, assumptions und draft müssen [] bleiben. Die eine natürliche Rückfrage rendert das System aus missingInformation. Nur Fragen nach tatsächlich entscheidenden Fakten, nicht nach schon beantworteten Punkten. Nicht bekannte entscheidende Angaben nicht annehmen. Dimensionsfehler gezielt klären; Energie ist keine Leistung.'
@@ -1730,6 +1731,7 @@ function answerPrompt(
 }
 
 async function generateAnswerResult({
+  caseFinding = null,
   situation,
   evidence,
   preparedEvidence,
@@ -1835,6 +1837,10 @@ async function generateAnswerResult({
         // A shown screen (companion or pasted image) gets the fixed short answer form (F2).
         ...(screenShown
           ? { screenAnswerRule: require('./workbench-screen-answer').SCREEN_ANSWER_FORM }
+          : {}),
+        // The finding the case files support for this question (letter substance).
+        ...(caseFinding
+          ? { caseFinding, caseFindingRule: require('./workbench-case-finding').FINDING_RULE }
           : {}),
         ...(continuesWork(situation, followup) && !draftRequested
           ? { continuationRule: CONTINUATION_RULE }
@@ -2159,6 +2165,12 @@ async function generateAnswerResult({
             ' Die Antwort hatte keinen verwendbaren fachlichen Inhalt. Beantworte die konkrete aktuelle Frage direkt in interpretation, nicht mit Meta-Sätzen über die Person. expectation bleibt leer. Bei einem Arbeitsauftrag liefere das konkrete Ergebnis und die nächsten Schritte. Keine Fragen in claims.';
           throw error;
         }
+        await require('./workbench-case-finding').checkDraft(parsed, {
+          caseFinding,
+          attempt,
+          tenantId,
+          logger,
+        });
         return await require('./workbench-disclosure-review').reviewDisclosure(parsed, situation, {
           tenantId,
           logger,
@@ -2694,7 +2706,22 @@ async function answer({
       throw Object.assign(new Error('Understanding unavailable'), {
         fallbackReason: 'understanding_unavailable',
       });
+    // The finding the case files support for this question: the answer states it, a letter
+    // states it (gate G1 T7/T8, G3 T4).
+    const caseFinding = skipModel
+      ? null
+      : await require('./workbench-case-finding').caseFinding({
+          message,
+          situation,
+          evidence,
+          caseView,
+          tenantId,
+          logger,
+          nextStepOnly,
+          draftRequested,
+        });
     const parsed = await generateAnswerResult({
+      caseFinding,
       situation,
       evidence,
       preparedEvidence,

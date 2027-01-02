@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "3007c265ef0ec0cacc3503daa9156c16de6416c948ae0b0018204747120f2cde",
+  "sourceHash": "d49c06ed27047f00c9a6cb5005009617a0be4e1fe54c9109b5d5acdff8b3c02a",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -9346,6 +9346,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -9431,6 +9435,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -9682,6 +9690,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -9834,6 +9846,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -9958,7 +9974,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -10079,6 +10103,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -13371,6 +13403,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -13456,6 +13492,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -13707,6 +13747,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -13851,6 +13895,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -13971,7 +14019,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -14092,6 +14148,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -22074,6 +22138,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -22159,6 +22227,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -22426,6 +22498,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -22570,6 +22646,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -22694,7 +22774,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -22815,6 +22903,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -33112,6 +33208,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -33197,6 +33297,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -33456,6 +33560,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -33604,6 +33712,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -33728,7 +33840,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -33849,6 +33969,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -37439,6 +37567,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -37524,6 +37656,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -37795,6 +37931,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -37943,6 +38083,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -38067,7 +38211,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -38188,6 +38340,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -57924,6 +58084,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -58009,6 +58173,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -58260,6 +58428,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -58404,6 +58576,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -58524,7 +58700,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -58645,6 +58829,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -68598,6 +68790,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -68683,6 +68879,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -68942,6 +69142,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -69090,6 +69294,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -69214,7 +69422,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -69335,6 +69551,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -74625,6 +74849,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -74710,6 +74938,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -74953,6 +75185,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -75097,6 +75333,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -75217,7 +75457,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -75338,6 +75586,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -80428,6 +80684,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -80513,6 +80773,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -80776,6 +81040,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -80920,6 +81188,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -81044,7 +81316,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -81165,6 +81445,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -86836,6 +87124,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -86921,6 +87213,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -87176,6 +87472,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -87324,6 +87624,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -87448,7 +87752,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -87569,6 +87881,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -90170,6 +90490,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -90255,6 +90579,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -90494,6 +90822,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -90642,6 +90974,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -90762,7 +91098,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -90883,6 +91227,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -93177,6 +93529,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -93262,6 +93618,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -93545,6 +93905,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -93693,6 +94057,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -93817,7 +94185,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -93938,6 +94314,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -102400,6 +102784,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -102485,6 +102873,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -102764,6 +103156,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -102916,6 +103312,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -103040,7 +103440,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -103161,6 +103569,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -116547,6 +116963,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -116632,6 +117052,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -116899,6 +117323,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -117055,6 +117483,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -117179,7 +117611,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -117300,6 +117740,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -129643,6 +130091,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/chat-delivery.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/clarification-policy-registry.js"
         },
         {
@@ -130067,6 +130519,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -130227,6 +130683,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -130359,7 +130819,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -130480,6 +130948,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -133128,6 +133604,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -133213,6 +133693,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -133456,6 +133940,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -133600,6 +134088,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -133728,7 +134220,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -133849,6 +134349,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -138634,6 +139142,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -138719,6 +139231,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -138990,6 +139506,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -139138,6 +139658,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -139262,7 +139786,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -139383,6 +139915,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -143511,6 +144051,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -143596,6 +144140,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -143871,6 +144419,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -144019,6 +144571,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -144143,7 +144699,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -144264,6 +144828,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -148520,6 +149092,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -148605,6 +149181,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -148852,6 +149432,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -149000,6 +149584,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -149120,7 +149708,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -149241,6 +149837,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -153564,6 +154168,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -153649,6 +154257,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -153892,6 +154504,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -154036,6 +154652,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -154160,7 +154780,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -154281,6 +154909,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -169144,6 +169780,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-linking.js"
         },
         {
@@ -178644,6 +179284,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -178729,6 +179373,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -179060,6 +179708,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -179204,6 +179856,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -179324,7 +179980,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -179445,6 +180109,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -186255,6 +186927,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -186340,6 +187016,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -186607,6 +187287,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -186755,6 +187439,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -186879,7 +187567,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -187000,6 +187696,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",
@@ -208999,6 +209703,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/case-reflection-queue.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/case-source-gaps.js"
         },
         {
@@ -209084,6 +209792,10 @@
         {
           "kind": "service",
           "ref": "src/cet-script/values.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/chat-delivery.js"
         },
         {
           "kind": "service",
@@ -209351,6 +210063,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/pilot-metrics.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/pouchdb-lifecycle-mixin.js"
         },
         {
@@ -209503,6 +210219,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/source-file-names.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/source-license-map.js"
         },
         {
@@ -209627,7 +210347,15 @@
         },
         {
           "kind": "service",
+          "ref": "src/workbench-case-finding.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/workbench-case-search.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-case-state.js"
         },
         {
           "kind": "service",
@@ -209748,6 +210476,14 @@
         {
           "kind": "service",
           "ref": "src/workbench-package-suggestion.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-partial-delivery.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-pending-completion.js"
         },
         {
           "kind": "service",

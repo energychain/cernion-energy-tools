@@ -50,6 +50,8 @@ function freeAnswerPrompt(value, { repairInstruction, deliverable } = {}) {
       value.systemMapRule || '',
       // A shown screen gets the fixed short answer form (F2).
       value.screenAnswerRule || '',
+      // The finding the case files support for this question (letter substance).
+      value.caseFindingRule || '',
     ]
       .filter(Boolean)
       .join(' '),

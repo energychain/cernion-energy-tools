@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Der Schluss aus den Falldateien trägt Antwort und Brief
+
+- Chatantwort und Brief zogen aus denselben Falldateien verschiedene Schlüsse oder gar keinen:
+  Der Chat erkannte, dass das Gegenüber nicht zugeordnet ist, der Brief bestätigte dessen Anfrage;
+  oder die Antwort blieb beim Prüfauftrag. Vor der Antwort leitet jetzt ein eigener Modellaufruf
+  aus den Dateien des Falls und der aktuellen Frage den Schluss ab (mit Grund, tragenden Dateien,
+  wirklich Offenem und ob eine Frist des Gegenübers verstrichen ist). Die Antwort nennt ihn als
+  Ergebnis oder Einschätzung, ein Entwurf trägt ihn als Kernaussage und entschuldigt sich bei
+  verstrichener Frist für die Verspätung.
+- Nach der Antwort prüft ein zweiter Aufruf nach Bedeutung, ob der Entwurf dem Schluss widerspricht;
+  ein widersprechender Entwurf wird einmal mit dem Grund neu geschrieben. Ein Entwurf, der den
+  Schluss nur auslässt, bleibt stehen. Ohne Falldateien, bei Wissensfragen und Begrüßungen läuft
+  keiner der Aufrufe.
+
 ## Unreleased — Die Antwortprüfung lässt einen belegten Befund als Tatsache stehen
 
 - Die Prüfung der Fallantwort machte aus einem Befund, der aus den Falldateien und einer Regel
