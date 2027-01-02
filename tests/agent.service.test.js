@@ -104,7 +104,7 @@ describe('Agent Service', () => {
 
   beforeAll(async () => {
     process.env.GEMINI_API_KEY = 'test-api-key';
-    process.env.GEMINI_MODEL = 'gemini-2.0-flash';
+    process.env.GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
     broker = new ServiceBroker({ logger: false });
     broker.createService(AgentService);
