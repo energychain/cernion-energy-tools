@@ -201,6 +201,33 @@ describe('turn transcripts', () => {
     expect(JSON.stringify(doc)).not.toContain('Synthetischer Satz');
   });
 
+  test('the rejected paragraphs are kept as rule and a short excerpt', () => {
+    const doc = transcripts.transcriptOf({
+      p,
+      envelope,
+      response: {
+        ...response,
+        metadata: {
+          degraded: true,
+          degradedReason: 'artifact_filtered',
+          filterRules: { 'draft:salutation': 1 },
+        },
+        filterSamples: [
+          { rule: 'draft:completed_action', excerpt: `Wir haben ${'x'.repeat(200)}` },
+          { rule: 'kein Regelname', excerpt: 'verworfen' },
+          { rule: 'draft:salutation' },
+        ],
+      },
+      build: 'cet-test',
+      at: '2026-12-10T10:00:00.000Z',
+      id: 'tt:tenant-a:s',
+      retentionDays: 14,
+    });
+    expect(doc.degraded.samples).toHaveLength(1);
+    expect(doc.degraded.samples[0].rule).toBe('draft:completed_action');
+    expect(doc.degraded.samples[0].excerpt).toHaveLength(120);
+  });
+
   test('a partial delivery is kept as counts in the transcript and its summary', () => {
     const doc = transcripts.transcriptOf({
       p,
