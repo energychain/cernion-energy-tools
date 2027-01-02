@@ -7,7 +7,9 @@
   als Nachweis zu schicken, erkennt die Prüfung der Bildschirmantwort das nach Bedeutung
   (`direction_conflict`). Die Antwort wird nachgebessert; ohne brauchbare Nachbesserung sagt die
   Einordnung, dass der Beleg nur den Eingang der Nachricht des Gegenübers zeigt, und der nächste
-  Schritt prüft die Gegenrichtung.
+  Schritt prüft die Gegenrichtung: eine Übertragung von uns an das Gegenüber mit demselben Bezug,
+  mit eigener Kennung und eigener Quittung. Überarbeitet die Fallprüfung danach die Antwort, geht
+  die Überarbeitung noch einmal durch diese Prüfung.
 - Die Absätze eines Briefs werden vor den Prüfungen in einem Aufruf nach Bedeutung gelesen: ob ein
   Absatz etwas als geschehen darstellt, wer es getan hat (wir, das Gegenüber, eine technische
   Verarbeitung) und woher er es hat (eine zitierte Unterlage dieses Gesprächs, die eigene
@@ -17,7 +19,9 @@
   eingefügte Nachricht behauptet (etwa „wurde fristgerecht bestätigt“), gilt nicht mehr als Bericht
   der Person und bleibt ohne Beleg verboten, auch wenn der Absatz sie nicht als erledigt markiert.
   Eine Nachricht des Gegenübers oder ihre Quittung als unsere Antwort dargestellt ist die neue
-  Regel `reversed_direction`. Schlägt der Aufruf fehl, gilt die strenge Regel wie bisher.
+  Regel `reversed_direction`; gelesen wird dafür auch ein Brief, der nur auf einer Unterlage
+  dieses Gesprächs aufbaut („hiermit übersenden wir Ihnen die Bestätigungsreferenz …“). Schlägt
+  der Aufruf fehl, gilt die strenge Regel wie bisher.
 - Gibt die Prüfung einen Brief nicht frei, sagt die Antwort in einem Satz, was fehlt: die offene
   Frage des Falls, sonst den Beleg zu der Prüfung, die die meisten Absätze entfernt hat. Keine
   Fundstellenliste und keine allgemeinen Hinweise mehr.

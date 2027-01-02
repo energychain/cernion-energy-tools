@@ -335,3 +335,36 @@ describe('the case review of a screen answer (T3)', () => {
     expect(recheck).not.toHaveBeenCalled();
   });
 });
+
+describe('the reading also covers a letter built on a document of this conversation (T4)', () => {
+  test('a paragraph citing the screen is read even when nothing is marked as done', async () => {
+    llm.generateStructured.mockResolvedValue({
+      paragraphs: [
+        { index: 0, statesDone: true, actor: 'own', basis: 'none', recipientOwnAsOurs: true },
+      ],
+    });
+    const claim = paragraph(
+      'Hiermit übersenden wir Ihnen die Bestätigungsreferenz vom 05.10.2026.',
+      {
+        completedAction: false,
+      }
+    );
+    await judgeRestatements([claim], { evidence, tenantId: 't' });
+    expect(llm.generateStructured).toHaveBeenCalledTimes(1);
+    const { counts } = filter([claim]);
+    expect(counts.get('draft:reversed_direction')).toBe(1);
+  });
+
+  test('our own unrecorded action without a basis gets no report exception', () => {
+    const claim = verdict(
+      paragraph('Die Meldung SYNREF1 wurde Ihnen fristgerecht bestätigt.', {
+        origin: 'input',
+        supported: 'model',
+        evidenceIds: [],
+        inputQuote: 'die Meldung SYNREF1 wurde Ihnen fristgerecht bestätigt',
+      }),
+      { statesDone: true, actor: 'own', basis: 'none', recipientOwnAsOurs: false }
+    );
+    expect(filter([claim]).counts.get('draft:completed_action')).toBe(1);
+  });
+});

@@ -322,10 +322,11 @@ function filterAnswer(
       // them ("your message of …") is a reference, no claim of ours.
       const recipientsOwn =
         verdict?.statesDone === true && verdict.actor === 'recipient' && verdict.basis !== 'none';
-      // Our own side's action that only an earlier message claims (a pasted mail thread: "was
-      // confirmed in time") is no fact until a record carries it (gate G2 T4: the letter repeated
-      // the claim as a fact, because the quote stood in the person's messages).
-      const ownClaimOnly = verdict?.actor === 'own' && verdict.basis === 'claim';
+      // Our own side's action that neither a record carries nor the person reports in their own
+      // words (a pasted mail thread: "was confirmed in time") is no fact (gate G2 T4: the letter
+      // repeated the claim as a fact, because the quote stood in the person's messages).
+      const ownClaimOnly =
+        verdict?.actor === 'own' && verdict.basis !== 'person' && verdict.basis !== 'record';
       // An action the person reported in this conversation, quoted word for word from their own
       // messages, is their report and no claim of CET's own execution. A quote of a few letters
       // ("ich habe") proves no report, nor does the quote of an earlier claim they pasted.
