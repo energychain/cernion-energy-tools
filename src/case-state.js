@@ -4417,12 +4417,19 @@ function withCaseDisclosure(situation, state, own = null) {
   };
 }
 
+// The counterpart the case owes a reply to: the external recipient the case keeps once the
+// understanding named one (see createCaseState.disclosure). Empty without one.
+function owedReply(state) {
+  return text(state?.disclosure?.recipient).slice(0, 200);
+}
+
 module.exports = {
   keepDisclosure,
   addressedOwn,
   ownParticipant,
   sameAddressee,
   withCaseDisclosure,
+  owedReply,
   usableRevision,
   readinessOf,
   readinessNote,

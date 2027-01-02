@@ -634,6 +634,23 @@ async function runContentTurn(
     previousShape: pending?.lastConversationShape,
   });
   if (documentFollowup) return documentFollowup;
+  // The stored case state of the conversation's case, read once per case id and turn: the
+  // understanding reads the reply the case owes from it, the case update below builds on it.
+  const storedCaseStates = new Map();
+  const readStoredCaseState = (id) => {
+    if (!id || !service.store?.getCaseState) return Promise.resolve(null);
+    if (!storedCaseStates.has(id))
+      storedCaseStates.set(
+        id,
+        service.store.getCaseState({ tenantId: p.tenantId, caseId: id }).catch(() => null)
+      );
+    return storedCaseStates.get(id);
+  };
+  // The counterpart this case owes a reply to, as a given fact for the understanding: a turn that
+  // asks what to answer reads as the reply, not as analysis (gate G1 T8).
+  const owedReply = require('./case-state').owedReply(
+    pending?.caseState || (await readStoredCaseState(conversation?.cetCaseId))
+  );
   const glossary = await require('./workbench-tenant-glossary').loadTenantGlossary(
     ctx,
     p,
@@ -734,6 +751,7 @@ async function runContentTurn(
       model: service.settings.systemActivityModel,
       logger: service.logger,
       packageTriggers: await triggerCandidates(),
+      owedReply,
     });
   };
   try {
@@ -772,6 +790,7 @@ async function runContentTurn(
                 codeCatalog: service.settings.workbenchCodeCatalog,
                 logger: service.logger,
                 packageTriggers: await triggerCandidates(),
+                owedReply,
                 onRecovery: ({ reason }) => {
                   understandingRecoveryReason = reason;
                 },
@@ -2057,12 +2076,7 @@ async function runContentTurn(
   const orgRouting = require('./org-routing');
   // A lapsed pending turn keeps its case state in the case (durable per case).
   const durableCaseId = caseId || conversation?.cetCaseId;
-  const storedCaseState =
-    durableCaseId && service.store?.getCaseState
-      ? await service.store
-          .getCaseState({ tenantId: p.tenantId, caseId: durableCaseId })
-          .catch(() => null)
-      : null;
+  const storedCaseState = await readStoredCaseState(durableCaseId);
   // Corrections made through the case API while the turn was pending are kept (FR-UI-004).
   const previousCaseState = pending?.caseState
     ? require('./case-state').withStoredCorrections(pending.caseState, storedCaseState)
