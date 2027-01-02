@@ -31,20 +31,26 @@ function abbreviation(text, dot) {
   return word.length <= 2 || (word.length <= 4 && word === word.toLowerCase());
 }
 
-// The sentences of one line: a sentence ends at ".", "!" or "?" followed by a space and an
-// upper-case letter, or at the end of the line. Three dots are no end.
+// Where the next sentence starts when the mark at `index` ends one, else -1: ".", "!" or "?"
+// followed by a space and an upper-case letter. Three dots are no end, nor is an abbreviation.
+function sentenceEnd(line, index) {
+  const char = line[index];
+  if (char !== '.' && char !== '!' && char !== '?') return -1;
+  if (char === '.' && (line[index + 1] === '.' || line[index - 1] === '.')) return -1;
+  let next = index + 1;
+  while (next < line.length && isSpace(line[next])) next++;
+  if (next === line.length || next === index + 1 || !isUpper(line[next])) return -1;
+  if (char === '.' && abbreviation(line, index)) return -1;
+  return next;
+}
+
+// The sentences of one line; the last one runs to the end of the line.
 function lineSentences(line) {
   const out = [];
   let start = 0;
   for (let index = 0; index < line.length; index++) {
-    const char = line[index];
-    if (char !== '.' && char !== '!' && char !== '?') continue;
-    if (char === '.' && (line[index + 1] === '.' || line[index - 1] === '.')) continue;
-    let next = index + 1;
-    while (next < line.length && isSpace(line[next])) next++;
-    if (next === line.length) break;
-    if (next === index + 1 || !isUpper(line[next])) continue;
-    if (char === '.' && abbreviation(line, index)) continue;
+    const next = sentenceEnd(line, index);
+    if (next === -1) continue;
     out.push(line.slice(start, next));
     start = next;
   }
