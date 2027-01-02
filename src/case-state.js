@@ -3028,6 +3028,12 @@ async function authorityGate(reply, state, options = {}) {
   const s = normalizeCaseState(state);
   const llm = options.llm || require('./llm-client');
   const call = { phase: 'case_review', tenantId: options.tenantId, timeoutMs: options.timeoutMs };
+  // The case's files back a statement as the review's do (gate G1 T7 on #458: a finding read from
+  // a file was taken for an unbacked status and rewritten into "Der Stand dazu ist noch offen").
+  const evidence = [
+    ...reviewEvidence(s, options.turnEvidence, options.caseDocuments),
+    ...routeEvidence(s),
+  ];
   const raw = await llm.generateStructured(
     providerSchema(AUTHORITY_SCHEMA),
     JSON.stringify({
@@ -3035,7 +3041,7 @@ async function authorityGate(reply, state, options = {}) {
       reply: draft,
       roles: caseStateView(s).roles.map((role, index) => ({ id: s.roles[index].id, ...role })),
       decisions: s.decisions.map(({ id, statement, status }) => ({ id, statement, status })),
-      evidence: [...reviewEvidence(s, options.turnEvidence), ...routeEvidence(s)],
+      evidence,
     }),
     call
   );
@@ -3045,6 +3051,7 @@ async function authorityGate(reply, state, options = {}) {
     component: 'src/case-state.js',
   });
   const backing = authorityBacking(s, options.turnEvidence);
+  for (const item of evidence) if (item.kind === 'source_observed') backing.add(item.id);
   if (routeEvidence(s).length) backing.add('case-route');
   // A position towards a third party counts in every form (a reservation phrased as a note is
   // still a stance) and only a decision taken in the case backs it.

@@ -12,6 +12,9 @@
   keiner Quelle, wird er als Einschätzung gekennzeichnet, nie zur offenen Frage.
 - Unverändert korrigiert werden: eine tragende Tatsache, die in keiner Grundlage steht, und
   eigene Handlungen (Versand, Termin, Systemänderung) ohne Werkzeugergebnis.
+- Auch die Prüfung von Zuständigkeits- und Standaussagen sieht jetzt die Falldateien: Eine aus
+  einer Falldatei belegte Aussage galt dort als unbelegt und wurde zu „Der Stand dazu ist noch
+  offen“ umgeschrieben.
 
 ## Unreleased — Längengrenze: wer ausdrücklich Details möchte, bekommt den dreifachen Umfang
 

@@ -307,6 +307,7 @@ async function reviewTurnReply(
     const gate = await authorityGate(review.reply, caseState, {
       tenantId,
       turnEvidence,
+      caseDocuments,
       outbound,
       message,
     }).catch((error) => {

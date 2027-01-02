@@ -1291,6 +1291,31 @@ describe('authority gate (DEV-UAT-003)', () => {
     expect((await authorityGate(reply, state, { llm: without })).unbacked).toHaveLength(1);
   });
 
+  // Gate G1 T7 on #458: a status read from a case file was taken for unbacked and rewritten into
+  // "Der Stand dazu ist noch offen"; the gate sees the case's files as the review does.
+  test('a case file backs a statement in the authority gate', async () => {
+    const file = {
+      source: 'Bestandsliste.xlsx',
+      content: 'Marktlokation DEMO-MALO-1: ab 01.10.2026 kein Vertrag von Lieferant A.',
+    };
+    const statement = {
+      excerpt: 'Du leitest die Netzwirtschaft.',
+      subject: 'status',
+      presentedAs: 'existing',
+      backing: 'd1',
+    };
+    const client = llm([statement], 'x');
+    const result = await authorityGate(reply, state, { llm: client, caseDocuments: [file] });
+    expect(result).toMatchObject({ unbacked: [], revised: false, reply });
+    const asked = JSON.parse(client.generateStructured.mock.calls[0][1]);
+    expect(asked.evidence).toContainEqual(
+      expect.objectContaining({ id: 'd1', source: file.source, content: file.content })
+    );
+    // Without the file the same id backs nothing.
+    const without = llm([statement], 'Als Option leitest du die Netzwirtschaft.');
+    expect((await authorityGate(reply, state, { llm: without })).unbacked).toHaveLength(1);
+  });
+
   test('the review knows dropped safeguards and unbacked inferences and sees the method', async () => {
     const { reviewAnswer } = require('../src/case-state');
     const draft =
