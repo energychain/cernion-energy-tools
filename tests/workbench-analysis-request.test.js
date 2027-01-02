@@ -179,3 +179,55 @@ test('a work turn classified as analysis reaches the micro-agents as an analysis
     await environment.cleanup();
   }
 });
+
+// Gate G2 T5: one question in a running case ("Kann es sein, dass …?") was taken as an analysis
+// assignment and got the ten-part frame (1095 words). One question gets the regular answer.
+test('an analysis request with a single question gets no analysis frame', async () => {
+  // The test before resets the module registry; the broker loads the current llm-client.
+  const llm = require('../src/llm-client');
+  const { createCaseBroker } = require('./helpers/case-linking-broker');
+  const environment = await createCaseBroker();
+  llm.generateStructured.mockResolvedValue({
+    concern: 'Prüfen, ob der Vorgang überholt ist',
+    situation: 'Ein Vorgang läuft, die Person vermutet, dass er sich erledigt hat.',
+    participants: [],
+    identifiers: [],
+    deadlines: [],
+    hypotheses: [],
+    missingInformation: [],
+    requestedAction: { description: 'Einschätzen', externalEffect: false, draftRequested: false },
+    turnKind: 'work',
+    retrievalTerms: [],
+    dataNeeds: '',
+    outputKind: 'analysis',
+    analysisRequest: {
+      asked: true,
+      basis: 'Vorgang überholt?',
+      questions: ['Kann es sein, dass der Vorgang bereits abgeschlossen ist?'],
+    },
+  });
+  llm.generateText.mockResolvedValue(
+    JSON.stringify({ interpretation: [], expectation: [], nextSteps: [], draft: [] })
+  );
+  await environment.broker.start();
+  try {
+    await environment.call(
+      'workbench.chat',
+      {
+        channel: 'open-webui',
+        conversationId: 'synthetic-single-question',
+        message: 'Synthetisch: Kann es sein, dass der Vorgang bereits abgeschlossen ist?',
+      },
+      meta
+    );
+    const prompts = JSON.stringify([
+      ...llm.generateText.mock.calls,
+      ...llm.generateStructured.mock.calls.slice(1),
+      ...llm.generateChat.mock.calls,
+    ]);
+    expect(prompts).not.toContain('Fachliches Zwischenurteil');
+    expect(prompts).not.toContain('Grenzen der Aussage');
+  } finally {
+    await environment.cleanup();
+  }
+});
