@@ -69,6 +69,33 @@ describe('D1 every attachment reaches the answer', () => {
     expect(prepared[1].value.length).toBeGreaterThan(2000);
   });
 
+  test('no entry of the kind in question in a supplied export is a finding within its scope', () => {
+    // Case gate N5: an absence the export already showed came back as an assumption with a check.
+    const { caseViewRules } = require('../src/case-state');
+    const rule = /ist das ein Befund mit der Reichweite dieses Exports/u;
+    expect(caseViewRules({}).join(' ')).toMatch(rule);
+    expect(caseViewRules({}).join(' ')).toMatch(/Filter, Zeitraum oder Ausschnitt des Exports/u);
+    expect(caseViewRules({}, { knowledge: true }).join(' ')).not.toMatch(rule);
+  });
+
+  test('a fact only in an application of the person is asked for as a screenshot or export', () => {
+    // Case gate R2: without a learned system map the next step was only "look it up in the system".
+    const { caseViewRules } = require('../src/case-state');
+    const rule = /als Bildschirmfoto oder die Liste als Export in dieses Gespräch gibt/u;
+    expect(caseViewRules({}).join(' ')).toMatch(rule);
+    expect(caseViewRules({}).join(' ')).toMatch(/nennt systemMap keinen flow/u);
+    expect(caseViewRules({}, { knowledge: true }).join(' ')).not.toMatch(rule);
+  });
+
+  test('material reported from elsewhere but missing from the case is named as not in the case', () => {
+    // G2 T2: without a learned system map there was no rule for a reported hand-over at all.
+    const { caseViewRules } = require('../src/case-state');
+    const rule = /dem Fall noch nicht vorliegt und du sie deshalb nicht geprüft hast/u;
+    expect(caseViewRules({}).join(' ')).toMatch(rule);
+    expect(caseViewRules({}).join(' ')).toMatch(/sonst als Datei in dieses Gespräch/u);
+    expect(caseViewRules({}, { knowledge: true }).join(' ')).not.toMatch(rule);
+  });
+
   test('the case view rules bind file names to the inventory', () => {
     expect(CASE_VIEW_RULES.join(' ')).toMatch(
       /Anlagenverzeichnis des Falls, ist es die vollständige Liste/u

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "cernion.functionModel.v1",
   "generator": "scripts/generate-function-model.js",
-  "sourceHash": "bc5971a9763198cc68fa4ebeabc71a1ff7c2799b0732b39fcc727d26101ea7b3",
+  "sourceHash": "ce1d1591c59c180c5bb22a9c94504bfec179315a05ad668ee1c3ab136622f5f1",
   "parameters": {
     "version": "2",
     "generatedAt": "1970-01-01T00:00:00.000Z",
@@ -168920,6 +168920,10 @@
         },
         {
           "kind": "service",
+          "ref": "src/structured-message.js"
+        },
+        {
+          "kind": "service",
           "ref": "src/table-analysis.js"
         },
         {
@@ -169017,6 +169021,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-activity-taxonomy.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-answer-budget.js"
         },
         {
           "kind": "service",
@@ -169297,6 +169305,10 @@
         {
           "kind": "service",
           "ref": "src/workbench-screen-answer.js"
+        },
+        {
+          "kind": "service",
+          "ref": "src/workbench-screen-check.js"
         },
         {
           "kind": "service",

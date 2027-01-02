@@ -152,6 +152,10 @@ function asksQuestion(text) {
   return false;
 }
 
+const MIN_REPORT_QUOTE = 20;
+const MAX_SAMPLES = 12;
+const SAMPLE_LENGTH = 120;
+
 function filterAnswer(
   parsed,
   {
@@ -174,6 +178,9 @@ function filterAnswer(
     // quoting it word for word is the answer, not a copy (COR-004 chat-notes29: the verbatim
     // notes and references of F-361 were removed and only the limits paragraph was left).
     quotable = [],
+    // Collects the rejected paragraphs (rule and a short excerpt) for the tenant's own turn
+    // record only, never for the chat response (R4: reasons without guessing).
+    samples = null,
   }
 ) {
   const ids = new Set(answerEvidence.map((entry) => entry.evidenceId));
@@ -181,9 +188,11 @@ function filterAnswer(
     ? evidence.filter((hit) => !quotable.includes(hit))
     : evidence;
   const seenClaims = new Set();
-  const reject = (field, rule) => {
+  const reject = (field, rule, claim) => {
     const key = `${field}:${rule}`;
     counts.set(key, (counts.get(key) || 0) + 1);
+    if (samples && claim && samples.length < MAX_SAMPLES)
+      samples.push({ rule: key, excerpt: String(claim.text || '').slice(0, SAMPLE_LENGTH) });
   };
   for (const field of ['interpretation', 'expectation', 'nextSteps', 'assumptions', 'draft']) {
     const original = parsed[field] || [];
@@ -254,12 +263,15 @@ function filterAnswer(
       const salutation =
         /Sehr geehrte[rn]?\s+(?!Damen\s+und\s+Herren)[^,\n]+/iu.exec(claim.text)?.[0] ||
         /Guten Tag\s+(?:Frau|Herr)\s+[^,\n]+/iu.exec(claim.text)?.[0];
+      // A gendered salutation the person did not write is a guess (AC-04). The letter keeps its
+      // paragraph with a neutral salutation instead of losing it, and with it every variant that
+      // shares it (G2 T4 after #431: three rejected salutations emptied the whole draft).
       if (
         field === 'draft' &&
         salutation &&
         !message.toLocaleLowerCase().includes(salutation.toLocaleLowerCase())
       )
-        rules.push('salutation');
+        claim.text = claim.text.replace(salutation, 'Guten Tag');
       if (
         field === 'draft' &&
         bindingDraftPatterns.some((pattern) => new RegExp(pattern, 'i').test(claim.text))
@@ -282,8 +294,16 @@ function filterAnswer(
         claim.supported === 'evidence' &&
         claim.evidenceIds.length > 0 &&
         claim.evidenceIds.every((id) => ids.has(id));
+      // An action the person reported in this conversation, quoted word for word from their own
+      // messages, is their report and no claim of CET's own execution. A quote of a few letters
+      // ("ich habe") proves no report.
+      const personReport =
+        typeof claim.inputQuote === 'string' &&
+        claim.inputQuote.trim().length >= MIN_REPORT_QUOTE &&
+        [message, ...userFacts].some((fact) => String(fact || '').includes(claim.inputQuote));
       if (
         claim.completedAction &&
+        !personReport &&
         !(field === 'draft' && claim.condition?.trim()) &&
         !(reportedOutput && citesEvidence) &&
         !(
@@ -302,7 +322,7 @@ function filterAnswer(
           : !claim.evidenceIds.length || !claim.evidenceIds.every((id) => ids.has(id))
       )
         rules.push('evidence_rules');
-      for (const rule of rules) reject(field, rule);
+      for (const rule of rules) reject(field, rule, claim);
       if (rules.length) {
         if (field === 'draft') rejectedConditions.add(conditionOf(claim, normalizeCondition));
         return false;
@@ -320,7 +340,7 @@ function filterAnswer(
             // only itself (LON-A interim status). Letters and drafts stay whole or are dropped.
             if (partialContent && !variants) return true;
             if (rejectedConditions.has('') || rejectedConditions.has(condition)) {
-              reject(field, 'incomplete_variant');
+              reject(field, 'incomplete_variant', claim);
               return false;
             }
             return true;
